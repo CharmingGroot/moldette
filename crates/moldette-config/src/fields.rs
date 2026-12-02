@@ -1,4 +1,4 @@
-use crate::model::ParserSection;
+use crate::model::{FormatEntry, ParserSection};
 use crate::node::{index_path, key_path};
 use crate::position::Position;
 
@@ -27,4 +27,20 @@ pub(crate) fn parser_field_names<'s>(
 
 pub(crate) fn body_path(path: &str, index: usize) -> String {
     index_path(&key_path(path, "bodies"), index)
+}
+
+pub(crate) fn list_field_names(section: &ParserSection) -> Vec<&str> {
+    let mut names: Vec<&str> = match section.format {
+        FormatEntry::Json => section
+            .fields
+            .iter()
+            .filter(|(_, path)| path.split('/').skip(1).any(|token| token == "-"))
+            .map(|(name, _)| name.as_str())
+            .collect(),
+        _ => Vec::new(),
+    };
+    for body in &section.bodies {
+        names.extend(list_field_names(&body.parser));
+    }
+    names
 }

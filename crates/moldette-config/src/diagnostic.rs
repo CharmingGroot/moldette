@@ -55,7 +55,9 @@ impl Diagnostic {
         match self.kind {
             DiagnosticKind::UnknownSourceField(_)
             | DiagnosticKind::AbsentRequiredField(_)
-            | DiagnosticKind::SchemaMismatch { .. } => Severity::Error,
+            | DiagnosticKind::SchemaMismatch { .. }
+            | DiagnosticKind::ListSourceOfScalarField { .. }
+            | DiagnosticKind::SplitOfListSource { .. } => Severity::Error,
             DiagnosticKind::AbsentField(_)
             | DiagnosticKind::UnreadField(_)
             | DiagnosticKind::DeprecatedField(_) => Severity::Warning,
@@ -108,6 +110,12 @@ pub enum DiagnosticKind {
     /// The resp section references another schema than the one the mapper
     /// section maps to, given here. An error.
     SchemaMismatch { name: String, version: u32 },
+    /// A field that is not a list reads a parser field whose JSON path reads
+    /// every element of an array (#150). An error.
+    ListSourceOfScalarField { field: String, source: String },
+    /// A rule splits into items with a `split` without `index` while it reads
+    /// a parser field that already gives the items (#150). An error.
+    SplitOfListSource { field: String, source: String },
 }
 
 impl fmt::Display for DiagnosticKind {
@@ -123,6 +131,14 @@ impl fmt::Display for DiagnosticKind {
             Self::SchemaMismatch { name, version } => {
                 write!(f, "the mapper maps to schema `{name}` version {version}")
             }
+            Self::ListSourceOfScalarField { field, source } => write!(
+                f,
+                "field `{field}` is not a list but reads the list of parser field `{source}`"
+            ),
+            Self::SplitOfListSource { field, source } => write!(
+                f,
+                "field `{field}` splits parser field `{source}`, which already gives the items"
+            ),
         }
     }
 }

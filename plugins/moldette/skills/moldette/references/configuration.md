@@ -159,6 +159,13 @@ Strings are read without their quotes and escapes; numbers, `true`, `false`,
 arrays and objects keep their JSON text. The format has no arguments; the
 configuration at the start of this document uses it.
 
+At an array, the token `-` reads every element, such as `/items/-/sku` for the
+`sku` of each item, and the field holds a list for a list field; see
+[Lists](#lists). An element without a value at the rest of the path, or with
+`null`, adds nothing, and an empty array gives an empty list. Where the value is
+an object, `-` is the key `-`. A path has at most one `-` of this kind, and a
+body path has none.
+
 ### delimited
 
 One line per record, split into columns. A path is a zero-based column index
@@ -605,6 +612,45 @@ web-2;10.0.0.2, 10.0.0.300;80,443,8080,9000
 {"status":"ok","fields":{"name":"web-2","addresses":["10.0.0.2"]},"emptied":["addresses[1]","ports"]}
 ```
 
+A list field that reads a JSON path with `-` takes the values found there as its
+items, and every op of its rule runs on each item; such a rule has no `split`
+without `index`.
+
+```yaml
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: skus, type: string, list: true}
+      - {name: quantities, type: int, list: true}
+
+parser:
+  format: json
+  fields:
+    id: /id
+    skus: /items/-/sku
+    quantities: /items/-/qty
+
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - {target: skus, from: skus, via: [trim]}
+
+resp:
+  schema: {name: order, version: 1}
+```
+
+```text input
+{"id":"A-1","items":[{"sku":" B-7","qty":2},{"sku":"C-3","qty":"two"}]}
+{"id":"A-2","items":[]}
+```
+
+```json output
+{"status":"ok","fields":{"id":"A-1","skus":["B-7","C-3"],"quantities":[2]},"emptied":["quantities[1]"]}
+{"status":"ok","fields":{"id":"A-2","skus":[],"quantities":[]},"emptied":[]}
+```
+
 ## resp
 
 Checks the mapped record against one schema and gives it one status.
@@ -669,6 +715,8 @@ does not.
 | an optional field has no rule and no parser field of the same name | warning |
 | no rule reads a parser field | warning |
 | a deprecated field is mapped | warning |
+| a field that is not a list reads a parser field whose path has `-` | error |
+| a rule splits with a `split` without `index` a parser field whose path has `-` | error |
 
 ## Formats and ops registered by programs
 

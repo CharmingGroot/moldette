@@ -402,3 +402,55 @@ fn rejects_schemas_defined_twice() {
         )
     );
 }
+
+#[test]
+fn rejects_list_sources_of_scalar_fields_and_their_splits() {
+    let config = r#"schemas:
+  - name: host
+    version: 1
+    fields:
+      - {name: name, type: string}
+      - {name: ports, type: int, list: true}
+      - {name: tags, type: string, list: true}
+      - {name: skus, type: string, list: true}
+parser:
+  format: json
+  fields: {ports: /ports/-, tags: /tags/-, skus: /items/-/sku, first: /items/0/sku}
+mapper:
+  schema: {name: host, version: 1}
+  rules:
+    - {target: name, from: skus, fallback: first}
+    - {target: tags, from: tags, via: [{split: {separator: ","}}]}
+    - {target: skus, coalesce: [first, skus]}
+"#;
+    let kinds: Vec<_> = diagnostics(&check_yaml(config))
+        .into_iter()
+        .map(|(kind, severity, path, _)| (kind, severity, path.to_owned()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            (
+                DiagnosticKind::ListSourceOfScalarField {
+                    field: "name".into(),
+                    source: "skus".into(),
+                },
+                Severity::Error,
+                "mapper.rules[0].from".to_owned(),
+            ),
+            (
+                DiagnosticKind::SplitOfListSource {
+                    field: "tags".into(),
+                    source: "tags".into(),
+                },
+                Severity::Error,
+                "mapper.rules[1].from".to_owned(),
+            ),
+        ]
+    );
+    assert!(
+        build_error(config, &Registry::new())
+            .to_string()
+            .contains("field `name` is not a list but reads the list of parser field `skus`")
+    );
+}

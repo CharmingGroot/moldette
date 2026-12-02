@@ -12,12 +12,17 @@ use crate::text::array_index;
 #[derive(Debug, Clone)]
 pub(crate) struct JsonPaths {
     root: Node,
+    lists: Vec<bool>,
 }
+
+// Reads every element of an array; see #150.
+const EVERY_ELEMENT: &str = "-";
 
 #[derive(Debug, Clone, Default)]
 struct Node {
     fields: Vec<usize>,
     children: Vec<Child>,
+    list_fields: Vec<usize>,
 }
 
 #[derive(Debug, Clone)]
@@ -30,28 +35,45 @@ struct Child {
 impl JsonPaths {
     pub(crate) fn new(pointers: &[String]) -> Result<Self, SpecError> {
         let mut root = Node::default();
+        let mut lists = Vec::with_capacity(pointers.len());
         for (field, pointer) in pointers.iter().enumerate() {
             let tokens =
                 reference_tokens(pointer).ok_or_else(|| SpecError::InvalidPath(pointer.clone()))?;
+            let every = tokens.iter().filter(|t| *t == EVERY_ELEMENT).count();
+            if every > 1 {
+                return Err(SpecError::InvalidPath(pointer.clone()));
+            }
             let mut node = &mut root;
             for token in tokens {
+                let every_element = token == EVERY_ELEMENT;
                 node = node.child_mut(token);
+                if every_element {
+                    node.list_fields.push(field);
+                }
             }
             node.fields.push(field);
+            lists.push(every == 1);
         }
-        Ok(Self { root })
+        Ok(Self { root, lists })
+    }
+
+    pub(crate) fn lists(&self) -> &[bool] {
+        &self.lists
     }
 
     pub(crate) fn find<'a>(
         &self,
         raw: &'a str,
         values: &mut [Option<Cow<'a, str>>],
+        items: &mut [Option<Vec<Cow<'a, str>>>],
     ) -> Result<(), Malformed> {
         let mut deserializer = serde_json::Deserializer::from_str(raw);
         deserializer
             .deserialize_map(Walk {
                 node: &self.root,
                 texts: values,
+                items,
+                listing: false,
             })
             .and_then(|()| deserializer.end())
             .map_err(malformed)?;
@@ -66,6 +88,17 @@ impl JsonPaths {
                 Some(Cow::Borrowed(text)) => field_value(text)?,
                 other => other,
             };
+        }
+        for list in items.iter_mut().flatten() {
+            let mut texts = Vec::with_capacity(list.len());
+            for item in list.drain(..) {
+                if let Cow::Borrowed(text) = item
+                    && let Some(text) = field_value(text)?
+                {
+                    texts.push(text);
+                }
+            }
+            *list = texts;
         }
         Ok(())
     }
@@ -137,13 +170,24 @@ impl Node {
 struct Walk<'s, 'a> {
     node: &'s Node,
     texts: &'s mut [Option<Cow<'a, str>>],
+    items: &'s mut [Option<Vec<Cow<'a, str>>>],
+    listing: bool,
 }
 
 impl<'a> Walk<'_, 'a> {
-    fn take<E: de::Error>(&mut self, node: &Node, value: &'a RawValue) -> Result<(), E> {
+    fn take<E: de::Error>(
+        &mut self,
+        node: &Node,
+        value: &'a RawValue,
+        listing: bool,
+    ) -> Result<(), E> {
         let text = value.get();
         for &field in &node.fields {
-            if let Some(slot) = self.texts.get_mut(field) {
+            if listing {
+                if let Some(items) = self.items.get_mut(field) {
+                    items.get_or_insert_with(Vec::new).push(Cow::Borrowed(text));
+                }
+            } else if let Some(slot) = self.texts.get_mut(field) {
                 slot.get_or_insert(Cow::Borrowed(text));
             }
         }
@@ -154,6 +198,8 @@ impl<'a> Walk<'_, 'a> {
         let walk = Walk {
             node,
             texts: self.texts,
+            items: self.items,
+            listing,
         };
         match text.as_bytes().first() {
             Some(b'{') => deserializer.deserialize_map(walk),
@@ -177,7 +223,7 @@ impl<'de> Visitor<'de> for Walk<'_, 'de> {
             match child {
                 Some(child) => {
                     let value = map.next_value()?;
-                    self.take(&child.node, value)?;
+                    self.take(&child.node, value, self.listing)?;
                 }
                 None => {
                     map.next_value::<IgnoredAny>()?;
@@ -189,17 +235,30 @@ impl<'de> Visitor<'de> for Walk<'_, 'de> {
 
     fn visit_seq<A: SeqAccess<'de>>(mut self, mut seq: A) -> Result<(), A::Error> {
         let node = self.node;
-        for index in 0.. {
-            match node.element(index) {
-                Some(child) => match seq.next_element()? {
-                    Some(value) => self.take(&child.node, value)?,
-                    None => break,
-                },
-                None => {
-                    if seq.next_element::<IgnoredAny>()?.is_none() {
-                        break;
-                    }
+        let every = node.children.iter().find(|c| c.token == EVERY_ELEMENT);
+        if let Some(every) = every {
+            for &field in &every.node.list_fields {
+                if let Some(items) = self.items.get_mut(field) {
+                    items.get_or_insert_with(Vec::new);
                 }
+            }
+        }
+        for index in 0.. {
+            let child = node.element(index);
+            if child.is_none() && every.is_none() {
+                if seq.next_element::<IgnoredAny>()?.is_none() {
+                    break;
+                }
+                continue;
+            }
+            let Some(value) = seq.next_element()? else {
+                break;
+            };
+            if let Some(child) = child {
+                self.take(&child.node, value, self.listing)?;
+            }
+            if let Some(every) = every {
+                self.take(&every.node, value, true)?;
             }
         }
         Ok(())

@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
 use crate::diagnostic::{Diagnostic, DiagnosticKind, Report};
-use crate::fields::parser_field_names;
-use crate::model::{Config, MapperSection, RuleEntry, SchemaEntry, SourceEntry};
+use crate::fields::{list_field_names, parser_field_names};
+use crate::model::{Config, MapperSection, OpEntry, RuleEntry, SchemaEntry, SourceEntry};
 use crate::node::{index_path, key_path};
 use crate::position::Position;
 
@@ -36,6 +36,15 @@ impl Config {
         }
         if let Some((section, _, entry)) = mapper {
             rule_targets_and_sources(section, entry, outputs.as_deref(), &mut diagnostics);
+        }
+        if let (Some(parser), Some((section, i, entry))) = (&self.parser, mapper) {
+            list_sources(
+                section,
+                i,
+                entry,
+                &list_field_names(parser),
+                &mut diagnostics,
+            );
         }
         let schemas = self.mapper.as_ref().zip(self.resp.as_ref());
         if let Some((mapper, resp)) = schemas.filter(|(mapper, resp)| mapper.schema != resp.schema)
@@ -155,6 +164,58 @@ fn rule_targets_and_sources(
             }
         }
     }
+}
+
+fn list_sources(
+    section: &MapperSection,
+    schema_index: usize,
+    entry: &SchemaEntry,
+    lists: &[&str],
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let fields_path = key_path(&index_path("schemas", schema_index), "fields");
+    for (k, field) in entry.fields.iter().enumerate() {
+        let rule = section
+            .rules
+            .iter()
+            .enumerate()
+            .find(|(_, rule)| rule.target == field.name);
+        let sources = match rule {
+            Some((i, rule)) => rule_sources(rule, i),
+            None if section.explicit_rules => continue,
+            None => vec![(
+                field.name.as_str(),
+                index_path(&fields_path, k),
+                field.position,
+            )],
+        };
+        let splits = rule.is_some_and(|(_, rule)| {
+            rule.via
+                .iter()
+                .any(|op| matches!(op, OpEntry::Split { index: None, .. }))
+        });
+        for (source, path, position) in sources {
+            if !lists.contains(&source) {
+                continue;
+            }
+            let (field, source) = (field.name.clone(), source.to_owned());
+            let kind = if !field_is_list(entry, &field) {
+                DiagnosticKind::ListSourceOfScalarField { field, source }
+            } else if splits {
+                DiagnosticKind::SplitOfListSource { field, source }
+            } else {
+                continue;
+            };
+            diagnostics.push(Diagnostic::new(kind, path, position));
+        }
+    }
+}
+
+fn field_is_list(entry: &SchemaEntry, name: &str) -> bool {
+    entry
+        .fields
+        .iter()
+        .any(|field| field.name == name && field.list)
 }
 
 fn rule_sources(rule: &RuleEntry, index: usize) -> Vec<Declared<'_>> {

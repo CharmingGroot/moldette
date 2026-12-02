@@ -48,8 +48,9 @@ Read it from left to right:
 For a list field, the read of the source text carries the ops before the
 `split` without `index` and no `value`. One read per item follows, with its
 zero-based `element`, the item text, the ops after the `split` and the item's
-value. An item listed in `emptied` as `name[index]` has the read whose
-`element` is that index.
+value. A list read from a JSON path with `-` has the item reads only. An item
+listed in `emptied` as `name[index]` has the read whose `element` is that
+index.
 
 A `default` applies only when no text is read: a text that is read and then
 rejected leaves the field emptied, not defaulted. A `fallback` is read whenever

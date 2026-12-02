@@ -346,6 +346,62 @@ mod tests {
     }
 
     #[test]
+    fn list_fields_take_record_lists_as_items() {
+        let schema = OutputSchema::builder("host", 1)
+            .field(Field::new("ports", Type::Int).list().max_items(3))
+            .field(Field::new("tags", Type::String).list().required())
+            .field(Field::new("name", Type::String))
+            .build()
+            .expect("valid schema");
+        let spec = MapperSpec::builder(schema)
+            .rule(Rule::new("ports", "ports").trim())
+            .rule(Rule::new("name", "ports"))
+            .build()
+            .expect("valid rules");
+        let mut record = FieldRecord::new();
+        record.insert_list("ports", vec![" 80".into(), "x".into(), "443".into()]);
+        record.insert_list("tags", Vec::new());
+
+        let mapped = spec.map(&record);
+        assert_eq!(
+            mapped.get("ports"),
+            Some(&Value::List(vec![Value::Int(80), Value::Int(443)]))
+        );
+        assert_eq!(mapped.get("tags"), Some(&Value::List(Vec::new())));
+        assert_eq!(mapped.get("name"), None);
+        assert_eq!(mapped.emptied().collect::<Vec<_>>(), ["ports[1]"]);
+
+        let (_, explain) = spec.explain(&record);
+        let reads = explain.field("ports").expect("ports").reads();
+        let elements: Vec<_> = reads
+            .iter()
+            .map(|read| (read.element(), read.text()))
+            .collect();
+        assert_eq!(
+            elements,
+            [
+                (Some(0), Some(" 80")),
+                (Some(1), Some("x")),
+                (Some(2), Some("443"))
+            ]
+        );
+        assert!(
+            reads
+                .iter()
+                .all(|read| read.source() == &ExplainSource::Field("ports".into()))
+        );
+
+        let mut over = FieldRecord::new();
+        over.insert_list(
+            "ports",
+            vec!["1".into(), "2".into(), "3".into(), "4".into()],
+        );
+        let mapped = spec.map(&over);
+        assert_eq!(mapped.get("ports"), None);
+        assert_eq!(mapped.emptied().collect::<Vec<_>>(), ["ports"]);
+    }
+
+    #[test]
     fn list_ops_and_defaults_fit_the_field() {
         let schema = OutputSchema::builder("host", 1)
             .field(Field::new("name", Type::String))
@@ -1001,6 +1057,10 @@ mod tests {
 
         fn constant(&mut self, value: &'a str) {
             self.0.push(format!("constant {value:?}"));
+        }
+
+        fn items(&mut self, field: &'a str) {
+            self.0.push(format!("items {field}"));
         }
 
         fn element(&mut self, index: usize, text: &Cow<'a, str>) {
