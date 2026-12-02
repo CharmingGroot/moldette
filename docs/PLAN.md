@@ -228,7 +228,7 @@ user guide release `v0.8.0`.
 
 1. a reference time from the caller gives the year of a `timestamp` format that reads none: `Context` in the library, `--reference-time` in the CLI, the arrival time or a `moldette-reference-time` header in the sidecar (#149)
 2. a `classify` op: the value of the first matching pattern, with a `default` (#151)
-3. lists of one scalar type as output fields (#150)
+3. lists of one scalar type as output fields: `list` and `max_items` on schema fields, `split` without `index`, failed items reported as `name[index]`; JSON array paths in the parser (#150)
 4. `CHANGELOG.md` and the plugin version updated; release 0.9.0, confirmed by the maintainer first
 
 ## After v0.9

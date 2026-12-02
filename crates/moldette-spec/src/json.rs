@@ -8,7 +8,9 @@
 //! - `malformed`: `reason`.
 //! - `missing_required`, `emptied`: `fields`, the names of the fields.
 //!
-//! Values are JSON strings, numbers and booleans. A float that is not finite
+//! Values are JSON strings, numbers and booleans, and a list field is an array
+//! of them. An item of a list field that could not be converted is named
+//! `field[index]` among the emptied fields. A float that is not finite
 //! is a string (`"NaN"`, `"inf"`, `"-inf"`), an IP address is its text, and a
 //! timestamp is RFC 3339 text with its offset, or an object of `nanos`,
 //! `offset_seconds` and `seconds` when RFC 3339 cannot represent it.
@@ -107,6 +109,7 @@ impl Serialize for JsonValue<'_, '_> {
                 }
             },
             Value::Ip(address) => serializer.collect_str(address),
+            Value::List(items) => serializer.collect_seq(items.iter().map(JsonValue::new)),
         }
     }
 }
@@ -158,7 +161,11 @@ struct ExplainReadJson<'r, 'a>(&'r ExplainRead<'a>);
 
 impl Serialize for ExplainReadJson<'_, '_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut map = serializer.serialize_struct("ExplainRead", 4)?;
+        let mut map = serializer.serialize_struct("ExplainRead", 5)?;
+        match self.0.element() {
+            Some(element) => map.serialize_field("element", &element)?,
+            None => map.skip_field("element")?,
+        }
         map.serialize_field("source", &ExplainSourceJson(self.0.source()))?;
         map.serialize_field("steps", &Seq(self.0.steps(), ExplainStepJson))?;
         map.serialize_field("text", &self.0.text())?;
@@ -287,15 +294,23 @@ mod tests {
         total.push(read);
         let mut region = ExplainField::new("region");
         region.push(ExplainRead::new(ExplainSource::Constant, None));
+        let mut tags = ExplainField::new("tags");
+        tags.push(ExplainRead::with_element(
+            ExplainSource::Field("tags".into()),
+            "gift".into(),
+            1,
+        ));
         let mut explain = Explain::new("order", 2);
         explain.push(total);
         explain.push(region);
+        explain.push(tags);
         assert_eq!(
             text(&JsonExplain::new(&explain)),
             concat!(
                 r#"{"fields":[{"name":"total","reads":[{"source":{"field":"total"},"#,
                 r#""steps":[{"op":"float","output":"12.5"}],"text":"12.50","value":12.5}]},"#,
-                r#"{"name":"region","reads":[{"source":"constant","steps":[],"text":null,"value":null}]}],"#,
+                r#"{"name":"region","reads":[{"source":"constant","steps":[],"text":null,"value":null}]},"#,
+                r#"{"name":"tags","reads":[{"element":1,"source":{"field":"tags"},"steps":[],"text":"gift","value":null}]}],"#,
                 r#""schema":"order","version":2}"#
             )
         );
@@ -337,6 +352,11 @@ mod tests {
         assert_eq!(value(Value::Bool(false)), json!(false));
         let address = "2001:db8::1".parse().expect("IPv6 address");
         assert_eq!(value(Value::Ip(address)), json!("2001:db8::1"));
+        assert_eq!(
+            value(Value::List(vec![Value::Int(80), Value::Int(443)])),
+            json!([80, 443])
+        );
+        assert_eq!(value(Value::List(Vec::new())), json!([]));
     }
 
     #[test]

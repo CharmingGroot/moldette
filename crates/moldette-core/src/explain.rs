@@ -98,6 +98,7 @@ impl<'a> ExplainField<'a> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExplainRead<'a> {
     source: ExplainSource<'a>,
+    element: Option<usize>,
     text: Option<Cow<'a, str>>,
     steps: Vec<ExplainStep<'a>>,
     value: Option<Value<'a>>,
@@ -107,9 +108,18 @@ impl<'a> ExplainRead<'a> {
     pub fn new(source: ExplainSource<'a>, text: Option<Cow<'a, str>>) -> Self {
         Self {
             source,
+            element: None,
             text,
             steps: Vec::new(),
             value: None,
+        }
+    }
+
+    /// A read of the item at `element` of a list field (#150).
+    pub fn with_element(source: ExplainSource<'a>, text: Cow<'a, str>, element: usize) -> Self {
+        Self {
+            element: Some(element),
+            ..Self::new(source, Some(text))
         }
     }
 
@@ -125,6 +135,12 @@ impl<'a> ExplainRead<'a> {
         &self.source
     }
 
+    /// The position of the list item this read converts, or `None` for a read
+    /// of the source text.
+    pub fn element(&self) -> Option<usize> {
+        self.element
+    }
+
     /// The text read, or `None` when the source field is not in the record.
     pub fn text(&self) -> Option<&str> {
         self.text.as_deref()
@@ -135,7 +151,8 @@ impl<'a> ExplainRead<'a> {
     }
 
     /// The value converted to the field's schema type, or `None` when no text
-    /// was read, an op yielded no text or the conversion failed.
+    /// was read, an op yielded no text, the conversion failed or, for a list
+    /// field, the text was split into item reads.
     pub fn value(&self) -> Option<&Value<'a>> {
         self.value.as_ref()
     }
@@ -143,6 +160,7 @@ impl<'a> ExplainRead<'a> {
     pub fn into_owned(self) -> ExplainRead<'static> {
         ExplainRead {
             source: self.source.into_owned(),
+            element: self.element,
             text: self.text.map(|text| Cow::Owned(text.into_owned())),
             steps: self
                 .steps

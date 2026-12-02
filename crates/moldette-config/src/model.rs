@@ -41,13 +41,29 @@ pub struct FieldEntry {
     pub ty: Type,
     pub required: bool,
     pub deprecated: bool,
+    /// A list of values of `ty`, holding at most `max_items` (#150).
+    pub list: bool,
+    pub max_items: Option<usize>,
     pub(crate) position: Option<Position>,
 }
 
 impl PartialEq for FieldEntry {
     fn eq(&self, other: &Self) -> bool {
-        (&self.name, self.ty, self.required, self.deprecated)
-            == (&other.name, other.ty, other.required, other.deprecated)
+        (
+            &self.name,
+            self.ty,
+            self.required,
+            self.deprecated,
+            self.list,
+            self.max_items,
+        ) == (
+            &other.name,
+            other.ty,
+            other.required,
+            other.deprecated,
+            other.list,
+            other.max_items,
+        )
     }
 }
 
@@ -183,9 +199,10 @@ pub enum SourceEntry {
 #[non_exhaustive]
 pub enum OpEntry {
     Trim,
+    /// Without `index`, the parts are the items of a list field (#150).
     Split {
         separator: char,
-        index: usize,
+        index: Option<usize>,
     },
     Extract {
         pattern: String,
@@ -297,13 +314,25 @@ fn schema(cursor: Cursor<'_>) -> Result<SchemaEntry, LoadError> {
 fn field(cursor: Cursor<'_>) -> Result<FieldEntry, LoadError> {
     let position = cursor.node.position;
     let map = cursor.map()?;
-    map.allow(&["name", "type", "required", "deprecated"])?;
+    map.allow(&[
+        "name",
+        "type",
+        "required",
+        "deprecated",
+        "list",
+        "max_items",
+    ])?;
     let ty = map.require("type")?;
     Ok(FieldEntry {
         name: map.require("name")?.string()?,
         ty: field_type(&ty)?,
         required: map.flag("required")?,
         deprecated: map.flag("deprecated")?,
+        list: map.flag("list")?,
+        max_items: map
+            .get("max_items")
+            .map(|max_items| max_items.integer())
+            .transpose()?,
         position,
     })
 }
@@ -494,7 +523,7 @@ fn op_with_arguments(name: &str, cursor: Cursor<'_>) -> Result<OpEntry, LoadErro
     Ok(match name {
         "split" => OpEntry::Split {
             separator: map.require("separator")?.character()?,
-            index: map.require("index")?.integer()?,
+            index: map.get("index").map(|index| index.integer()).transpose()?,
         },
         "extract" => OpEntry::Extract {
             pattern: map.require("pattern")?.string()?,

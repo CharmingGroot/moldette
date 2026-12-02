@@ -103,19 +103,27 @@ impl Encoder {
             ty,
             required,
             deprecated,
+            list,
+            max_items,
             position: _,
         } = entry;
         self.text(name);
-        self.tag(match ty {
+        let scalar = match ty {
             Type::String => 0,
             Type::Int => 1,
             Type::Float => 2,
             Type::Bool => 3,
             Type::Timestamp => 4,
             Type::Ip => 5,
-        });
+        };
+        self.tag(if *list { scalar + 6 } else { scalar });
         self.flag(*required);
         self.flag(*deprecated);
+        if *list {
+            self.option(max_items.as_ref(), |encoder, max_items| {
+                encoder.size(*max_items)
+            });
+        }
     }
 
     fn parser(&mut self, section: &ParserSection) {
@@ -229,7 +237,17 @@ impl Encoder {
     fn op(&mut self, op: &OpEntry) {
         match op {
             OpEntry::Trim => self.tag(0),
-            OpEntry::Split { separator, index } => {
+            OpEntry::Split {
+                separator,
+                index: None,
+            } => {
+                self.tag(10);
+                self.character(*separator);
+            }
+            OpEntry::Split {
+                separator,
+                index: Some(index),
+            } => {
                 self.tag(1);
                 self.character(*separator);
                 self.size(*index);

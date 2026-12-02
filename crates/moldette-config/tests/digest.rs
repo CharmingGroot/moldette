@@ -119,6 +119,13 @@ fn digests_configurations_that_differ_differently() {
             "via: [trim]",
             "via: [{classify: {rules: [{pattern: c, value: d}, {pattern: a, value: b}]}}]",
         ),
+        CSV_ORDERS
+            .replace("type: float", "type: float, list: true")
+            .replace("via: [trim]", "via: [{split: {separator: '-'}}]"),
+        CSV_ORDERS.replace("via: [trim]", "via: [{split: {separator: '-', index: 0}}]"),
+        CSV_ORDERS.replace("type: float", "type: float, list: true"),
+        CSV_ORDERS.replace("type: float", "type: float, list: true, max_items: 4"),
+        CSV_ORDERS.replace("type: float", "type: int"),
         CSV_ORDERS.replace("via: [trim]", "via: [trim], default: '0'"),
         CSV_ORDERS.replace(
             r#"delimiter: ",""#,

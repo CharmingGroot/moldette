@@ -4,7 +4,7 @@ use moldette_core::{Context, Field, FieldRecord, Mapped, SpecError, Type, Value}
 
 use crate::coerce::{coerce, to_timestamp};
 use crate::op::{
-    CompiledOp, CustomOp, DeclaredOp, Op, TimestampDefaults, Unmatched, invalid_argument,
+    self, CompiledOp, CustomOp, DeclaredOp, Op, TimestampDefaults, Unmatched, invalid_argument,
 };
 use crate::recorder::Recorder;
 use crate::telemetry;
@@ -88,6 +88,13 @@ impl Rule {
     /// `index`.
     pub fn split(self, separator: char, index: usize) -> Self {
         self.push(DeclaredOp::Split { separator, index })
+    }
+
+    /// Splits the text on `separator` into the items of a list field; the ops
+    /// after it run on each item (#150). The build fails for a field that is
+    /// not a list and for a rule with a second `split_all`.
+    pub fn split_all(self, separator: char) -> Self {
+        self.push(DeclaredOp::SplitAll(separator))
     }
 
     /// Keeps the text matched by the capture group of `pattern`. The build
@@ -178,14 +185,20 @@ impl Rule {
         self
     }
 
-    pub(crate) fn compile(self, ty: Type) -> Result<CompiledRule, SpecError> {
+    pub(crate) fn compile(self, field: &Field) -> Result<CompiledRule, SpecError> {
         if matches!(&self.source, Source::Coalesce(from) if from.is_empty()) {
             return Err(invalid_argument("coalesce.from", ""));
         }
         if let Some(value) = &self.default
-            && coerce(Cow::Borrowed(value), ty).is_none()
+            && (field.is_list() || coerce(Cow::Borrowed(value), field.ty()).is_none())
         {
             return Err(invalid_argument("default", value));
+        }
+        let list_ops: Vec<usize> = (0..self.via.len())
+            .filter(|&i| matches!(self.via[i], DeclaredOp::SplitAll(_)))
+            .collect();
+        if list_ops.len() > usize::from(field.is_list()) {
+            return Err(invalid_argument("split.index", ""));
         }
         let via = self
             .via
@@ -195,6 +208,7 @@ impl Rule {
         Ok(CompiledRule {
             declared: self,
             via,
+            list_op: list_ops.first().copied(),
         })
     }
 }
@@ -216,6 +230,7 @@ fn classify(
 pub(crate) struct CompiledRule {
     declared: Rule,
     via: Vec<CompiledOp>,
+    list_op: Option<usize>,
 }
 
 impl PartialEq for CompiledRule {
@@ -238,7 +253,7 @@ impl CompiledRule {
         recorder.field(field.name());
         let primary = self.read(record, recorder);
         let mut found = primary.is_some();
-        let mut value = primary.and_then(|text| self.convert(text, field.ty(), context, recorder));
+        let mut value = primary.and_then(|text| self.convert(text, field, context, recorder));
         if value.is_none() {
             let fallback = self
                 .declared
@@ -246,15 +261,22 @@ impl CompiledRule {
                 .as_deref()
                 .and_then(|name| read_field(name, record, recorder));
             found |= fallback.is_some();
-            value = fallback.and_then(|text| self.convert(text, field.ty(), context, recorder));
+            value = fallback.and_then(|text| self.convert(text, field, context, recorder));
         }
         if let (false, Some(default)) = (found, &self.declared.default) {
             recorder.constant(default);
-            value = coerce(Cow::Borrowed(default.as_str()), field.ty());
-            recorder.coerced(value.as_ref());
+            let converted = coerce(Cow::Borrowed(default.as_str()), field.ty());
+            recorder.coerced(converted.as_ref());
+            value = converted.map(|value| (value, Vec::new()));
         }
         match value {
-            Some(value) => mapped.insert(field.name(), value),
+            Some((value, failed_items)) => {
+                for index in failed_items {
+                    telemetry::emptied(field.name());
+                    mapped.mark_emptied(format!("{}[{index}]", field.name()));
+                }
+                mapped.insert(field.name(), value);
+            }
             None if found => {
                 telemetry::emptied(field.name());
                 mapped.mark_emptied(field.name());
@@ -283,22 +305,54 @@ impl CompiledRule {
     fn convert<'a, R: Recorder<'a>>(
         &'a self,
         text: Cow<'a, str>,
-        ty: Type,
+        field: &Field,
         context: &Context,
         recorder: &mut R,
-    ) -> Option<Value<'a>> {
-        let value = match (self.via.split_last(), ty) {
-            (Some((last @ CompiledOp::Timestamp(reader), leading)), Type::Timestamp) => {
-                let text = apply_ops(leading, text, context, recorder)?;
-                let time = reader.read_rfc3339(&text, context.reference());
-                recorder.step_time(last, time.as_ref());
-                to_timestamp(time?).map(Value::Timestamp)
-            }
-            _ => coerce(apply_ops(&self.via, text, context, recorder)?, ty),
+    ) -> Option<(Value<'a>, Vec<usize>)> {
+        let Some(limit) = field.item_limit() else {
+            return convert_text(&self.via, text, field.ty(), context, recorder)
+                .map(|value| (value, Vec::new()));
         };
-        recorder.coerced(value.as_ref());
-        value
+        let (leading, list_op, per_item) = match self.list_op {
+            Some(i) => (&self.via[..i], self.via.get(i), &self.via[i + 1..]),
+            None => (&[][..], None, &self.via[..]),
+        };
+        let text = apply_ops(leading, text, context, recorder)?;
+        let items = op::items(text, list_op);
+        if items.len() > limit {
+            return None;
+        }
+        let mut values = Vec::with_capacity(items.len());
+        let mut failed = Vec::new();
+        for (index, item) in items.into_iter().enumerate() {
+            recorder.element(index, &item);
+            match convert_text(per_item, item, field.ty(), context, recorder) {
+                Some(value) => values.push(value),
+                None => failed.push(index),
+            }
+        }
+        Some((Value::List(values), failed))
     }
+}
+
+fn convert_text<'a, R: Recorder<'a>>(
+    ops: &'a [CompiledOp],
+    text: Cow<'a, str>,
+    ty: Type,
+    context: &Context,
+    recorder: &mut R,
+) -> Option<Value<'a>> {
+    let value = match (ops.split_last(), ty) {
+        (Some((last @ CompiledOp::Timestamp(reader), leading)), Type::Timestamp) => {
+            let text = apply_ops(leading, text, context, recorder)?;
+            let time = reader.read_rfc3339(&text, context.reference());
+            recorder.step_time(last, time.as_ref());
+            to_timestamp(time?).map(Value::Timestamp)
+        }
+        _ => coerce(apply_ops(ops, text, context, recorder)?, ty),
+    };
+    recorder.coerced(value.as_ref());
+    value
 }
 
 fn apply_ops<'a, R: Recorder<'a>>(
