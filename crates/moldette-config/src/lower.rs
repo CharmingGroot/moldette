@@ -332,6 +332,14 @@ fn rule(entry: &RuleEntry, registry: &Registry) -> Result<Rule, LoadError> {
                 }
                 rule.timestamp_with(formats, defaults)
             }
+            OpEntry::Classify {
+                rules,
+                default: None,
+            } => rule.classify(rules.iter().cloned()),
+            OpEntry::Classify {
+                rules,
+                default: Some(default),
+            } => rule.classify_with(rules.iter().cloned(), default),
             OpEntry::EmptyAsNone => rule.empty_as_none(),
             OpEntry::Custom { name, arguments } => rule.via(registry.build_op(name, arguments)?),
         })
@@ -382,7 +390,8 @@ fn argument_path(rule: &RuleEntry, name: &str, value: &str) -> Option<String> {
             .then(|| "coalesce".to_owned());
     }
     rule.via.iter().enumerate().find_map(|(j, op)| {
-        let argument = key_path(&index_path("via", j), name);
+        let op_path = index_path("via", j);
+        let argument = key_path(&op_path, name);
         match op {
             OpEntry::Extract { pattern } if name == "extract.pattern" && pattern == value => {
                 Some(argument)
@@ -394,6 +403,16 @@ fn argument_path(rule: &RuleEntry, name: &str, value: &str) -> Option<String> {
                 offset: Some(offset),
                 ..
             } if name == "timestamp.offset" && offset == value => Some(argument),
+            OpEntry::Classify { rules, .. } if name == "classify.rules" && rules.is_empty() => {
+                Some(key_path(&op_path, "classify.rules"))
+            }
+            OpEntry::Classify { rules, .. } if name == "classify.pattern" => rules
+                .iter()
+                .position(|(pattern, _)| pattern == value)
+                .map(|k| {
+                    let rule = index_path(&key_path(&op_path, "classify.rules"), k);
+                    key_path(&rule, "pattern")
+                }),
             OpEntry::Timestamp { formats, .. } if name == "timestamp.formats" => {
                 if formats.is_empty() {
                     Some(argument)

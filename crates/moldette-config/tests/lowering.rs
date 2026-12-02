@@ -370,6 +370,16 @@ parser:
                         spec(invalid_argument("timestamp.offset", "09:00")),
                         "mapper.rules[0].via[0].timestamp.offset",
                     ),
+                    (
+                        "    - target: id\n      from: id\n      via: [trim, {classify: {rules: [{pattern: a, value: x}, {pattern: '(', value: y}]}}]\n",
+                        spec(invalid_argument("classify.pattern", "(")),
+                        "mapper.rules[0].via[1].classify.rules[1].pattern",
+                    ),
+                    (
+                        "    - target: id\n      from: id\n      via: [{classify: {rules: []}}]\n",
+                        spec(invalid_argument("classify.rules", "")),
+                        "mapper.rules[0].via[0].classify.rules",
+                    ),
                 ];
                 for (rules, kind, path) in cases {
                     let err = mapper_error(rules);
@@ -506,6 +516,44 @@ mapper:
                             .lookup_with(no_entries, Unmatched::Value("failure".into())),
                     )
                     .rule(Rule::new("kind", "id").lookup([("1", "create")]))
+                    .build()
+                    .expect("valid spec");
+                assert_eq!(specs.mapper(), Some(&expected));
+            }
+
+            #[test]
+            fn builds_classify_rules_and_their_default() {
+                let specs = build_yaml(
+                    r#"
+schemas:
+  - {name: event, version: 1, fields: [{name: kind, type: string}, {name: cleared, type: bool}]}
+mapper:
+  schema: {name: event, version: 1}
+  rules:
+    - target: kind
+      from: message
+      via: [{classify: {rules: [{pattern: 'timed out', value: timeout}, {pattern: failed, value: failure}]}}]
+    - target: cleared
+      from: message
+      via: [{classify: {rules: [{pattern: 'changed state to up', value: "true"}], default: "false"}}]
+"#,
+                    &Registry::new(),
+                )
+                .expect("specs are built");
+                let schema = OutputSchema::builder("event", 1)
+                    .field(Field::new("kind", Type::String))
+                    .field(Field::new("cleared", Type::Bool))
+                    .build()
+                    .expect("valid schema");
+                let expected = MapperSpec::builder(schema)
+                    .rule(
+                        Rule::new("kind", "message")
+                            .classify([("timed out", "timeout"), ("failed", "failure")]),
+                    )
+                    .rule(
+                        Rule::new("cleared", "message")
+                            .classify_with([("changed state to up", "true")], "false"),
+                    )
                     .build()
                     .expect("valid spec");
                 assert_eq!(specs.mapper(), Some(&expected));

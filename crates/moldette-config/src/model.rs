@@ -203,6 +203,12 @@ pub enum OpEntry {
         year: Option<i32>,
         offset: Option<String>,
     },
+    /// `(pattern, value)` rules in declared order; a text no pattern matches
+    /// takes `default`, or yields no value (#151).
+    Classify {
+        rules: Vec<(String, String)>,
+        default: Option<String>,
+    },
     EmptyAsNone,
     /// An op registered by the caller.
     Custom {
@@ -227,12 +233,13 @@ pub(crate) const BUILT_IN_FORMATS: [(&str, &[&str]); 4] = [
     ("kv", &["pair_delimiter", "key_value_delimiter"]),
 ];
 
-pub(crate) const BUILT_IN_OPS: [(&str, &[&str]); 6] = [
+pub(crate) const BUILT_IN_OPS: [(&str, &[&str]); 7] = [
     ("trim", &[]),
     ("split", &["separator", "index"]),
     ("extract", &["pattern"]),
     ("lookup", &["table", "default", "keep_unmatched"]),
     ("timestamp", &["formats", "year", "offset"]),
+    ("classify", &["rules", "default"]),
     ("empty_as_none", &[]),
 ];
 
@@ -512,6 +519,20 @@ fn op_with_arguments(name: &str, cursor: Cursor<'_>) -> Result<OpEntry, LoadErro
             offset: map
                 .get("offset")
                 .map(|offset| offset.string())
+                .transpose()?,
+        },
+        "classify" => OpEntry::Classify {
+            rules: map.require("rules")?.list(|item| {
+                let rule = item.map()?;
+                rule.allow(&["pattern", "value"])?;
+                Ok((
+                    rule.require("pattern")?.string()?,
+                    rule.require("value")?.string()?,
+                ))
+            })?,
+            default: map
+                .get("default")
+                .map(|default| default.string())
                 .transpose()?,
         },
         "trim" => OpEntry::Trim,

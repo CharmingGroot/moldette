@@ -272,6 +272,39 @@ mod tests {
     }
 
     #[test]
+    fn classify_writes_the_value_of_the_first_matching_pattern() {
+        let rules = [
+            ("timed out|timeout", "timeout"),
+            ("failed", "failure"),
+            ("time", "time"),
+        ];
+        let spec = MapperSpec::builder(order_schema())
+            .rule(Rule::new("order_id", "message").classify(rules))
+            .rule(
+                Rule::new("paid", "message")
+                    .classify_with([("^payment (accepted|captured)", "true")], "false"),
+            )
+            .build()
+            .expect("valid rules");
+        let cases = [
+            ("payment timed out after 3000 ms", Some("timeout"), false),
+            ("upload failed at the first time", Some("failure"), false),
+            ("payment captured", None, true),
+        ];
+        for (message, kind, paid) in cases {
+            let mapped = spec.map(&record(&[("message", message)]));
+            match kind {
+                Some(kind) => assert!(
+                    matches!(mapped.get("order_id"), Some(Value::Str(Cow::Borrowed(value))) if *value == kind),
+                    "{message:?}"
+                ),
+                None => assert_eq!(mapped.emptied().collect::<Vec<_>>(), ["order_id"]),
+            }
+            assert_eq!(mapped.get("paid"), Some(&Value::Bool(paid)), "{message:?}");
+        }
+    }
+
+    #[test]
     fn lookup_values_and_constants_borrow_from_the_spec() {
         let spec = MapperSpec::builder(order_schema())
             .rule(Rule::new("order_id", "channel").lookup([("w", "WEB"), ("s", "STORE")]))
@@ -792,6 +825,16 @@ mod tests {
                 "+24:00",
             ),
             (Rule::coalesce("quantity", empty), "coalesce.from", ""),
+            (
+                Rule::new("order_id", "raw").classify([("timeout", "t"), ("(A-", "a")]),
+                "classify.pattern",
+                "(A-",
+            ),
+            (
+                Rule::new("order_id", "raw").classify([("", ""); 0]),
+                "classify.rules",
+                "",
+            ),
         ];
         for (rule, name, value) in cases {
             let result = MapperSpec::builder(order_schema()).rule(rule).build();

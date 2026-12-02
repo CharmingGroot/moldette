@@ -393,6 +393,30 @@ fn rejects_lookup_default_together_with_keep_unmatched() {
 }
 
 #[test]
+fn rejects_unknown_or_missing_keys_of_a_classify_rule() {
+    let config = |rule: &str| {
+        format!(
+            "mapper:\n  schema: {{name: order, version: 1}}\n  rules:\n    - target: id\n      from: id\n      via:\n        - classify: {{rules: [{rule}]}}\n"
+        )
+    };
+    let err = yaml_error(&config("{pattern: a, value: b, valu: c}"));
+    assert_eq!(
+        location(&err),
+        (
+            &LoadErrorKind::UnknownKey("valu".into()),
+            "mapper.rules[0].via[0].classify.rules[0]",
+            Some((7, 53))
+        )
+    );
+    let err = yaml_error(&config("{pattern: a}"));
+    assert_eq!(
+        location(&err).1,
+        "mapper.rules[0].via[0].classify.rules[0]",
+        "{err}"
+    );
+}
+
+#[test]
 fn rejects_more_than_one_op_name_in_a_via_item() {
     let err = yaml_error(
         "mapper:\n  schema: {name: order, version: 1}\n  rules:\n    - target: id\n      from: id\n      via:\n        - split: {separator: '-', index: 0}\n          trim:\n",

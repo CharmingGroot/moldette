@@ -83,8 +83,8 @@ A record passes through three layers, all described by the configuration:
   parsed in turn.
 - **mapper** fills each field of the output schema from those fields, with
   fallbacks, defaults, constants and a small set of operations (trim, split,
-  extract, lookup, timestamp parsing), then converts the text to string, int,
-  float, bool, timestamp or IP address.
+  extract, lookup, timestamp parsing, classification by pattern), then converts
+  the text to string, int, float, bool, timestamp or IP address.
 - **resp** checks the result against the schema and gives the record one
   status: `ok`, `malformed`, `missing_required`, or `emptied` in strict mode.
 

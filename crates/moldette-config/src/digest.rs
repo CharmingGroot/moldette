@@ -276,6 +276,11 @@ impl Encoder {
                 });
                 self.option(offset.as_ref(), |encoder, offset| encoder.text(offset));
             }
+            OpEntry::Classify { rules, default } => {
+                self.tag(9);
+                self.pairs(rules);
+                self.option(default.as_ref(), |encoder, value| encoder.text(value));
+            }
             OpEntry::EmptyAsNone => self.tag(5),
             OpEntry::Custom { name, arguments } => {
                 self.tag(6);

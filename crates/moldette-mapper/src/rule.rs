@@ -120,6 +120,27 @@ impl Rule {
         self.push(DeclaredOp::Lookup { table, unmatched })
     }
 
+    /// Replaces the text with the value of the first `(pattern, value)` rule
+    /// whose pattern matches anywhere in it. A text no pattern matches yields
+    /// no value. The build fails when `rules` is empty or a pattern is not
+    /// valid.
+    pub fn classify(
+        self,
+        rules: impl IntoIterator<Item = (impl Into<String>, impl Into<String>)>,
+    ) -> Self {
+        self.push(classify(rules, None))
+    }
+
+    /// Like [`classify`](Self::classify), writing `default` for a text no
+    /// pattern matches (#151).
+    pub fn classify_with(
+        self,
+        rules: impl IntoIterator<Item = (impl Into<String>, impl Into<String>)>,
+        default: impl Into<String>,
+    ) -> Self {
+        self.push(classify(rules, Some(default.into())))
+    }
+
     /// Reads the text with the first of `formats` that matches it and writes
     /// it as RFC 3339. Formats use the version 2 format description syntax of
     /// the `time` crate; a format without an offset reads the text as UTC, and
@@ -175,6 +196,19 @@ impl Rule {
             declared: self,
             via,
         })
+    }
+}
+
+fn classify(
+    rules: impl IntoIterator<Item = (impl Into<String>, impl Into<String>)>,
+    default: Option<String>,
+) -> DeclaredOp {
+    DeclaredOp::Classify {
+        rules: rules
+            .into_iter()
+            .map(|(pattern, value)| (pattern.into(), value.into()))
+            .collect(),
+        default,
     }
 }
 
