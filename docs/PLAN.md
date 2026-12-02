@@ -103,8 +103,9 @@ use core types only. M0 to M5 make up v0.1 (tag `v0.1.0`); the v0.2
 improvements are tagged `v0.2.0`, the first public release `v0.3.0`, the
 CLI release `v0.4.0`, the configuration and parallel CLI release `v0.5.0`
 the first users, input shapes and sidecar release `v0.6.0`, the sidecar
-configurations and metrics release `v0.7.0` and the configuration source and
-user guide release `v0.8.0`.
+configurations and metrics release `v0.7.0`, the configuration source and
+user guide release `v0.8.0` and the reference time, classification and lists
+release `v0.9.0`.
 
 ### M0 core
 

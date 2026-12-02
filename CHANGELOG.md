@@ -18,6 +18,54 @@ moldette is at version 0.x.
 
 ## Unreleased
 
+## 0.9.0 (2026-12-03)
+
+### Added
+
+- `moldette-core`, `moldette`: `Context` carries a reference time, and
+  `Pipeline::process_with`, `process_batch_with` and `explain_with` take one
+  (#149, #152).
+- `moldette-mapper`: a `timestamp` format that reads no year, in a rule
+  without `year`, takes the year that puts the time closest to the reference
+  time (#149, #152).
+- `moldette-cli`: `--reference-time <RFC 3339>` gives that reference time
+  (#152).
+- `moldette-sidecar`: the time a request arrives is its reference time, and a
+  `moldette-reference-time` header with an RFC 3339 time replaces it; a header
+  that is not one is refused with 400 (#152).
+- `moldette-spec`: the `rfc3339` feature with `rfc3339::parse` (#152).
+- `moldette-mapper`: the `classify` op gives the value of the first rule whose
+  pattern matches the text, with an optional `default` (#151, #153).
+- `moldette-core`, `moldette-config`: list fields, written `list: true` with
+  an optional `max_items` (1024 by default); `Value::List`,
+  `Field::list`, `Field::max_items`, `Field::item_limit` (#150, #154).
+- `moldette-mapper`: a `split` without `index` (`Rule::split_all`) makes the
+  items of a list field, and the ops after it run on each item. An item that
+  fails is left out and reported in `emptied` as `name[index]`; more items
+  than `max_items` leave the field emptied (#150, #154).
+- `moldette-parser`: in a JSON path, `-` at an array reads every element, such
+  as `/items/-/sku`, and gives a list; `FieldRecord::insert_list` and
+  `FieldRecord::get_list` (#150, #155).
+- `moldette-config`: the checks `ListSourceOfScalarField` and
+  `SplitOfListSource` reject a list path read by a field that is not a list or
+  split again (#155).
+- `moldette-spec`: a list field is a JSON array, and an explain read of a list
+  item has `element` (#154).
+
+### Changed
+
+- `moldette-core`: `Value` has the variant `List`, so a `match` over `Value`
+  outside the workspace needs an arm for it (#154).
+- `moldette-core`: a field name cannot contain `[` or `]`, which mark list
+  items in `emptied`; `SpecError::InvalidFieldName` reports it (#154).
+- `moldette-config`: `OpEntry::Split::index` is an `Option<usize>` (#154).
+- `moldette-config`: `classify` is a built-in op name, so
+  `Registry::op("classify", ...)` fails with `RegistryError::BuiltInName`
+  (#153).
+
+The syslog example sets the year with `--reference-time` instead of `year`.
+`moldette-resp` has no changes besides the version.
+
 ## 0.8.0 (2026-11-24)
 
 ### Added
