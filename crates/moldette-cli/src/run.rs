@@ -12,7 +12,7 @@ use std::thread;
 
 use flate2::bufread::MultiGzDecoder;
 use moldette::framing::Framer;
-use moldette::{Explain, Pipeline, Response};
+use moldette::{Context, Explain, Pipeline, Response};
 use moldette_spec::json::JsonResponse;
 
 use crate::load;
@@ -51,6 +51,7 @@ pub(crate) fn run(
     framer: Framer,
     mode: Mode,
     threads: NonZeroUsize,
+    context: Context,
 ) -> ExitCode {
     let specs = match load::specs(config) {
         Ok(specs) => specs,
@@ -88,7 +89,13 @@ pub(crate) fn run(
             let processed_sender = processed_sender.clone();
             let (pipeline, mode) = (pipeline.clone(), &mode);
             scope.spawn(move || {
-                process_batches(&pipeline, mode, &batch_receiver, &processed_sender);
+                process_batches(
+                    &pipeline,
+                    mode,
+                    &context,
+                    &batch_receiver,
+                    &processed_sender,
+                );
             });
         }
         drop((batch_receiver, processed_sender));
@@ -208,6 +215,7 @@ impl<'a> Batcher<'a> {
 fn process_batches(
     pipeline: &Pipeline,
     mode: &Mode,
+    context: &Context,
     receiver: &Mutex<Receiver<Batch>>,
     sender: &SyncSender<Processed>,
 ) {
@@ -219,13 +227,16 @@ fn process_batches(
         let Ok(batch) = batch else {
             return;
         };
-        if sender.send(process_batch(pipeline, mode, &batch)).is_err() {
+        if sender
+            .send(process_batch(pipeline, mode, context, &batch))
+            .is_err()
+        {
             return;
         }
     }
 }
 
-fn process_batch(pipeline: &Pipeline, mode: &Mode, batch: &Batch) -> Processed {
+fn process_batch(pipeline: &Pipeline, mode: &Mode, context: &Context, batch: &Batch) -> Processed {
     let mut output = Vec::with_capacity(batch.text.len() * 2);
     let mut counts = Counts::default();
     let mut error = None;
@@ -235,12 +246,12 @@ fn process_batch(pipeline: &Pipeline, mode: &Mode, batch: &Batch) -> Processed {
         start = end;
         let written = match mode {
             Mode::Run => {
-                let response = pipeline.process(record);
+                let response = pipeline.process_with(record, context);
                 counts.add(&response);
                 write_line(&mut output, &response, None)
             }
             Mode::Explain => {
-                let (response, explain) = pipeline.explain(record);
+                let (response, explain) = pipeline.explain_with(record, context);
                 counts.add(&response);
                 write_line(&mut output, &response, Some(explain.as_ref()))
             }

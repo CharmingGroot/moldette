@@ -5,7 +5,7 @@ use std::io;
 use std::panic::RefUnwindSafe;
 use std::sync::Arc;
 
-use moldette_core::SpecError;
+use moldette_core::{Context, SpecError, Timestamp};
 use regex::Regex;
 use time::error::TryFromParsed;
 use time::format_description::well_known::Rfc3339;
@@ -249,7 +249,11 @@ impl CompiledOp {
         }
     }
 
-    pub(crate) fn apply<'a>(&'a self, text: Cow<'a, str>) -> Option<Cow<'a, str>> {
+    pub(crate) fn apply<'a>(
+        &'a self,
+        text: Cow<'a, str>,
+        context: &Context,
+    ) -> Option<Cow<'a, str>> {
         match self {
             Self::Trim => substring(text, |text| Some(text.trim())),
             Self::Split { separator, index } => {
@@ -267,7 +271,7 @@ impl CompiledOp {
                 },
             },
             Self::Timestamp(reader) => reader
-                .read(&text)
+                .read(&text, context.reference())
                 .and_then(|time| time.format(&Rfc3339).ok())
                 .map(Cow::Owned),
             Self::EmptyAsNone => (!text.is_empty()).then_some(text),
@@ -287,32 +291,62 @@ fn substring<'a>(
 }
 
 impl TimeReader {
-    pub(crate) fn read_rfc3339(&self, text: &str) -> Option<OffsetDateTime> {
-        self.read(text)
+    pub(crate) fn read_rfc3339(
+        &self,
+        text: &str,
+        reference: Option<Timestamp>,
+    ) -> Option<OffsetDateTime> {
+        self.read(text, reference)
             .filter(|time| time.format_into(&mut io::sink(), &Rfc3339).is_ok())
     }
 
-    fn read(&self, text: &str) -> Option<OffsetDateTime> {
+    fn read(&self, text: &str, reference: Option<Timestamp>) -> Option<OffsetDateTime> {
         self.formats
             .iter()
-            .find_map(|format| self.parse(text, format))
+            .find_map(|format| self.parse(text, format, reference))
     }
 
-    fn parse(&self, text: &str, format: &OwnedFormatItem) -> Option<OffsetDateTime> {
+    fn parse(
+        &self,
+        text: &str,
+        format: &OwnedFormatItem,
+        reference: Option<Timestamp>,
+    ) -> Option<OffsetDateTime> {
         let mut parsed = Parsed::new();
         parsed
             .parse_item(text.as_bytes(), format)
             .ok()
             .filter(|rest| rest.is_empty())?;
-        if let (None, Some(year)) = (parsed.year(), self.year) {
-            parsed.set_year(year)?;
-        }
         // A format that reads no time of day reads the start of the day.
         if parsed.hour_24().is_none() && parsed.hour_12().is_none() {
             parsed.set_hour_24(0)?;
             parsed.set_minute(0)?;
             parsed.set_second(0)?;
         }
+        match (parsed.year(), self.year, reference) {
+            (None, Some(year), _) => {
+                parsed.set_year(year)?;
+                self.complete(parsed)
+            }
+            (None, None, Some(reference)) => self.nearest_year(parsed, reference),
+            _ => self.complete(parsed),
+        }
+    }
+
+    fn nearest_year(&self, parsed: Parsed, reference: Timestamp) -> Option<OffsetDateTime> {
+        let reference = OffsetDateTime::from_unix_timestamp(reference.seconds()).ok()?;
+        let year = reference.year();
+        [year - 1, year, year + 1]
+            .into_iter()
+            .filter_map(|candidate| {
+                let mut parsed = parsed;
+                parsed.set_year(candidate)?;
+                self.complete(parsed)
+            })
+            .min_by_key(|time| (*time - reference).unsigned_abs())
+    }
+
+    fn complete(&self, parsed: Parsed) -> Option<OffsetDateTime> {
         match OffsetDateTime::try_from(parsed) {
             Ok(timestamp) => Some(timestamp),
             Err(TryFromParsed::InsufficientInformation) => PrimitiveDateTime::try_from(parsed)

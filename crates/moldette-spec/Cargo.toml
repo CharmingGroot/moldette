@@ -21,6 +21,7 @@ serde_json = "1.0.154"
 [features]
 default = ["json"]
 json = ["dep:serde_core", "dep:time"]
+rfc3339 = ["dep:time", "time/parsing"]
 
 [package.metadata.docs.rs]
 all-features = true

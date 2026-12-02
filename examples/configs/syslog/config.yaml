@@ -29,7 +29,6 @@ mapper:
       via:
         - timestamp:
             formats: ["[month repr:short] [day padding:space] [hour]:[minute]:[second]"]
-            year: 2026
             offset: "+09:00"
     - {target: priority, from: pri}
     - {target: host, from: host}

@@ -36,6 +36,13 @@ The container image `ghcr.io/charminggroot/moldette-sidecar` runs on
 Each processing response carries the digest of its configuration in the
 `moldette-config-digest` header.
 
+A `timestamp` format that reads no year, in a rule without `year`, takes the
+year that puts the time closest to the time the request arrived. A
+`moldette-reference-time` request header with an RFC 3339 time, such as
+`2027-01-01T00:00:30+09:00` for records received upstream at that time,
+replaces the arrival time. A header that is not an RFC 3339 time is refused
+with 400.
+
 When the body cannot be read to the end, the responses before the failing
 record are followed by one line, such as
 `{"error":{"message":"not valid UTF-8","record":2}}`, and the response ends. The

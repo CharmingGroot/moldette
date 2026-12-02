@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
-use moldette::Pipeline;
+use moldette::{Context, Pipeline};
 use moldette_spec::json::JsonResponse;
 use tokio::sync::OwnedSemaphorePermit;
 use tokio::sync::mpsc::UnboundedSender;
@@ -28,6 +28,7 @@ pub(crate) struct Batch {
 
 pub(crate) struct Job {
     pub(crate) target: Arc<Target>,
+    pub(crate) context: Context,
     pub(crate) batch: Batch,
     pub(crate) permit: OwnedSemaphorePermit,
     pub(crate) budget: Arc<Budget>,
@@ -87,6 +88,7 @@ fn work(receiver: &Mutex<Receiver<Job>>) {
         };
         let Ok(Job {
             target,
+            context,
             batch,
             permit,
             budget,
@@ -96,7 +98,7 @@ fn work(receiver: &Mutex<Receiver<Job>>) {
             return;
         };
         let mut counts = RecordCounts::default();
-        let (output, error) = process(&target.pipeline, &batch, &mut counts);
+        let (output, error) = process(&target.pipeline, &context, &batch, &mut counts);
         target.metrics.add_records(&counts);
         budget.hold(output.len());
         budget.release(batch.len());
@@ -115,6 +117,7 @@ fn work(receiver: &Mutex<Receiver<Job>>) {
 /// batch.
 fn process(
     pipeline: &Pipeline,
+    context: &Context,
     batch: &Batch,
     counts: &mut RecordCounts,
 ) -> (Vec<u8>, Option<RecordError>) {
@@ -126,7 +129,7 @@ fn process(
         start = end;
         let line_start = output.len();
         let written = panic::catch_unwind(AssertUnwindSafe(|| {
-            let response = pipeline.process(raw);
+            let response = pipeline.process_with(raw, context);
             counts.count(&response);
             serde_json::to_writer(&mut output, &JsonResponse::new(&response))
         }));
@@ -284,6 +287,7 @@ mod tests {
             assert!(
                 pool.submit(Job {
                     target: Arc::clone(target),
+                    context: Context::default(),
                     batch,
                     permit: Arc::new(Semaphore::new(1))
                         .try_acquire_owned()

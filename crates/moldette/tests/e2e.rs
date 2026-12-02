@@ -546,9 +546,10 @@ mod json {
 
 mod kv {
     use moldette::mapper::MapperSpec;
+    use moldette::mapper::{Rule, TimestampDefaults};
     use moldette::parser::{Format, ParserSpec};
     use moldette::resp::RespSpec;
-    use moldette::{Field, OutputSchema, Pipeline, Response, Type, Value};
+    use moldette::{Context, Field, OutputSchema, Pipeline, Response, Timestamp, Type, Value};
 
     #[test]
     fn runs_layer_specs_built_without_configuration() {
@@ -579,5 +580,53 @@ mod kv {
             Response::MissingRequired(vec!["id".into()])
         );
         assert!(matches!(pipeline.process("=3"), Response::Malformed(_)));
+    }
+    #[test]
+    fn context_reference_reaches_every_processing_method() {
+        let schema = OutputSchema::builder("order", 1)
+            .field(Field::new("ordered_at", Type::Timestamp).required())
+            .build()
+            .expect("valid schema");
+        let parser = ParserSpec::builder(Format::Delimited { delimiter: ',' })
+            .field("at", "0")
+            .build()
+            .expect("valid spec");
+        let mapper = MapperSpec::builder(schema.clone())
+            .rule(Rule::new("ordered_at", "at").timestamp_with(
+                ["[month repr:short] [day padding:space] [hour]:[minute]:[second]"],
+                TimestampDefaults::new(),
+            ))
+            .build()
+            .expect("valid spec");
+        let pipeline = Pipeline::new(parser, mapper, RespSpec::builder(schema).build());
+        let new_year = 1_704_067_200;
+        let context =
+            Context::with_reference(Timestamp::new(new_year + 30, 0, 0).expect("valid time"));
+        let lines = ["Dec 31 23:59:50", "Jan  1 00:00:20"];
+        let expected: Vec<_> = [new_year - 10, new_year + 20]
+            .into_iter()
+            .map(|seconds| {
+                let mut mapped = moldette::Mapped::with_capacity(1);
+                mapped.insert(
+                    "ordered_at",
+                    Value::Timestamp(Timestamp::new(seconds, 0, 0).expect("valid time")),
+                );
+                Response::Ok(mapped)
+            })
+            .collect();
+
+        let processed: Vec<_> = lines
+            .iter()
+            .map(|line| pipeline.process_with(line, &context))
+            .collect();
+        assert_eq!(processed, expected);
+        assert_eq!(pipeline.process_batch_with(lines, &context).0, expected);
+        for (line, expected) in lines.iter().zip(&expected) {
+            assert_eq!(&pipeline.explain_with(line, &context).0, expected);
+        }
+        assert_eq!(
+            pipeline.process(lines[0]),
+            Response::MissingRequired(vec!["ordered_at".into()])
+        );
     }
 }

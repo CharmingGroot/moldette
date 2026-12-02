@@ -3,7 +3,7 @@ use std::fmt;
 
 #[cfg(feature = "config")]
 use moldette_config::Specs;
-use moldette_core::{Explain, Malformed, Response, StatusCounts};
+use moldette_core::{Context, Explain, Malformed, Response, StatusCounts};
 use moldette_mapper::MapperSpec;
 use moldette_parser::ParserSpec;
 use moldette_resp::RespSpec;
@@ -52,11 +52,17 @@ impl Pipeline {
         }
     }
 
-    /// Parses, maps and responds to one raw record. A record the parser cannot
-    /// read gives [`Response::Malformed`].
+    /// Parses, maps and responds to one raw record with an empty [`Context`].
+    /// A record the parser cannot read gives [`Response::Malformed`].
     pub fn process<'a>(&'a self, raw: &'a str) -> Response<'a> {
+        self.process_with(raw, &Context::default())
+    }
+
+    /// Processes one raw record like [`process`](Self::process) with what
+    /// `context` tells about it.
+    pub fn process_with<'a>(&'a self, raw: &'a str, context: &Context) -> Response<'a> {
         match self.parser.parse(raw) {
-            Ok(record) => self.resp.respond(self.mapper.map(&record)),
+            Ok(record) => self.resp.respond(self.mapper.map_with(&record, context)),
             Err(malformed) => Response::Malformed(malformed),
         }
     }
@@ -67,12 +73,25 @@ impl Pipeline {
     where
         I: IntoIterator<Item = &'a str>,
     {
+        self.process_batch_with(raws, &Context::default())
+    }
+
+    /// Processes a batch like [`process_batch`](Self::process_batch) with one
+    /// `context` for every record.
+    pub fn process_batch_with<'a, I>(
+        &'a self,
+        raws: I,
+        context: &Context,
+    ) -> (Vec<Response<'a>>, StatusCounts)
+    where
+        I: IntoIterator<Item = &'a str>,
+    {
         let mut malformed: Vec<(usize, Malformed)> = Vec::new();
         let mapped =
             raws.into_iter()
                 .enumerate()
                 .filter_map(|(index, raw)| match self.parser.parse(raw) {
-                    Ok(record) => Some(self.mapper.map(&record)),
+                    Ok(record) => Some(self.mapper.map_with(&record, context)),
                     Err(reason) => {
                         malformed.push((index, reason));
                         None
@@ -94,9 +113,19 @@ impl Pipeline {
     /// records how the mapper filled each field (#39). The record is `None`
     /// for a malformed record, which never reaches the mapper.
     pub fn explain<'a>(&'a self, raw: &'a str) -> (Response<'a>, Option<Explain<'a>>) {
+        self.explain_with(raw, &Context::default())
+    }
+
+    /// Explains one raw record like [`explain`](Self::explain) with what
+    /// `context` tells about it.
+    pub fn explain_with<'a>(
+        &'a self,
+        raw: &'a str,
+        context: &Context,
+    ) -> (Response<'a>, Option<Explain<'a>>) {
         match self.parser.parse(raw) {
             Ok(record) => {
-                let (mapped, explain) = self.mapper.explain(&record);
+                let (mapped, explain) = self.mapper.explain_with(&record, context);
                 (self.resp.respond(mapped), Some(explain))
             }
             Err(malformed) => (Response::Malformed(malformed), None),

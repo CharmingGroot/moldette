@@ -463,9 +463,14 @@ map from one op name to its arguments.
 
 `timestamp` formats use the format description syntax, version 2, of the Rust
 `time` crate, such as `[day]/[month]/[year] [hour]:[minute]`. A format that
-reads no year takes `year` (up to 9999), a format that reads no offset takes
-`offset`, or UTC without it, and a format that reads no time of day reads the
-start of the day, such as `[year]-[month]-[day]` for `2026-11-18`. `default` and `keep_unmatched` of
+reads no year takes `year` (up to 9999). Without `year`, it takes the year that
+puts the time closest to the reference time of the records, such as when they
+were received: `--reference-time` of the `moldette` command, the arrival time
+or the `moldette-reference-time` header in the sidecar, or `Context` in the
+library. Without either, it gives no value. A long-running process therefore
+leaves `year` out. A format that reads no offset takes `offset`, or UTC without
+it, and a format that reads no time of day reads the start of the day, such as
+`[year]-[month]-[day]` for `2026-11-18`. `default` and `keep_unmatched` of
 `lookup` cannot be given together.
 
 ```yaml

@@ -1045,3 +1045,56 @@ fn the_configuration_source_options_are_checked_before_listening() {
         );
     }
 }
+
+#[test]
+fn the_reference_time_header_or_the_arrival_time_gives_the_year() {
+    let config = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/configs/syslog/config.yaml"
+    );
+    let sidecar = Sidecar::start_with(&[config]);
+    let body = "<30>Dec 31 23:59:50 web-1 orders[4721]: order A-1 saved\n\
+                <30>Jan  1 00:00:20 web-1 orders[4721]: order A-2 saved\n";
+    let post = |header: &str| {
+        sidecar.send(
+            format!(
+                "POST /v1/process HTTP/1.1\r\nHost: sidecar\r\nConnection: close\r\n{header}Content-Length: {}\r\n\r\n{body}",
+                body.len()
+            )
+            .as_bytes(),
+        )
+    };
+    let times = |reply: &Reply| -> Vec<serde_json::Value> {
+        reply
+            .lines()
+            .iter()
+            .map(|line| line["fields"]["time"].clone())
+            .collect()
+    };
+
+    let reply = post("Moldette-Reference-Time: 2027-01-01T00:00:30+09:00\r\n");
+    assert_eq!(reply.status, 200);
+    assert_eq!(
+        times(&reply),
+        [
+            serde_json::json!("2026-12-31T23:59:50+09:00"),
+            serde_json::json!("2027-01-01T00:00:20+09:00")
+        ]
+    );
+
+    let arrived = post("");
+    assert_eq!(arrived.status, 200);
+    assert!(
+        arrived.lines().iter().all(|line| line["status"] == "ok"),
+        "{}",
+        arrived.text()
+    );
+
+    let invalid = post("Moldette-Reference-Time: 2027-01-01\r\n");
+    assert_eq!(invalid.status, 400);
+    assert!(
+        invalid.text().contains("moldette-reference-time"),
+        "{}",
+        invalid.text()
+    );
+}

@@ -89,6 +89,10 @@ version is unknown.
   nothing. A format without a time of day, such as `[year]-[month]-[day]`,
   reads the start of the day; moldette 0.7 gives no value for it, so there
   include a time in the format or keep the field a `string`.
+- **A format without a year** needs `year`, or from moldette 0.9 a reference
+  time: `--reference-time` for `moldette run`, the arrival time or the
+  `moldette-reference-time` header in the sidecar. `year` wins when both are
+  given, so a long-running sidecar leaves `year` out.
 - **`fallback` versus `coalesce`.** `fallback` is read when the source gives no
   value after its ops and conversion. `coalesce` picks the first source field
   present in the record and does not move on when that value fails to convert.

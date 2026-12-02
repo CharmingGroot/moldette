@@ -13,6 +13,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::thread;
 
+use moldette::Context;
 use moldette::framing::Framer;
 use run::Mode;
 
@@ -46,6 +47,10 @@ Options (an option and its value may also be joined with `=`, as in
   --record-start <regex>  For `multiline`, the pattern of a line that starts a
                           record; each following line that does not match
                           joins it
+  --reference-time <time> An RFC 3339 time, such as when the input was
+                          received; a timestamp whose format reads no year
+                          and that has no `year` argument takes the year
+                          that puts it closest to this time
 
 A configuration file whose name ends in `.json` is read as JSON, any other as
 YAML. Only built-in formats and ops are available. An input file whose name
@@ -55,14 +60,18 @@ const USAGE_ERROR: u8 = 2;
 
 fn main() -> ExitCode {
     let mut args: Vec<OsString> = env::args_os().skip(1).collect();
-    let (Ok(threads), Ok(records), Ok(record_start)) = (
+    let (Ok(threads), Ok(records), Ok(record_start), Ok(reference_time)) = (
         take_option(&mut args, "--threads"),
         take_option(&mut args, "--records"),
         take_option(&mut args, "--record-start"),
+        take_option(&mut args, "--reference-time"),
     ) else {
         return usage_error();
     };
-    let options = threads.is_some() || records.is_some() || record_start.is_some();
+    let options = threads.is_some()
+        || records.is_some()
+        || record_start.is_some()
+        || reference_time.is_some();
     match args.as_slice() {
         [command, config] if command == "check" && !options => check::run(Path::new(config)),
         [command, config, input @ ..] if input.len() <= 1 => {
@@ -73,12 +82,17 @@ fn main() -> ExitCode {
                 Ok(framer) => framer,
                 Err(code) => return code,
             };
+            let context = match context(reference_time) {
+                Ok(context) => context,
+                Err(code) => return code,
+            };
             run::run(
                 Path::new(config),
                 input.first().map(Path::new),
                 framer,
                 mode,
                 threads,
+                context,
             )
         }
         [flag] if flag == "--help" || flag == "-h" => {
@@ -134,6 +148,18 @@ fn framer(records: Option<String>, record_start: Option<String>) -> Result<Frame
             ExitCode::from(USAGE_ERROR)
         }),
         _ => Err(usage_error()),
+    }
+}
+
+fn context(reference_time: Option<String>) -> Result<Context, ExitCode> {
+    match reference_time {
+        None => Ok(Context::default()),
+        Some(text) => moldette_spec::rfc3339::parse(&text)
+            .map(Context::with_reference)
+            .ok_or_else(|| {
+                eprintln!("error: --reference-time: `{text}` is not an RFC 3339 time");
+                ExitCode::from(USAGE_ERROR)
+            }),
     }
 }
 
