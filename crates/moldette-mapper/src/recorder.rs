@@ -16,6 +16,10 @@ pub(crate) trait Recorder<'a> {
 
     fn constant(&mut self, value: &'a str);
 
+    /// Names the source of a list read from a record list; the item reads
+    /// that follow come from it (#150).
+    fn items(&mut self, field: &'a str);
+
     /// Starts the read of the item at `index` of a list field (#150).
     #[allow(clippy::ptr_arg)]
     fn element(&mut self, index: usize, text: &Cow<'a, str>);
@@ -40,6 +44,8 @@ impl<'a> Recorder<'a> for Discard {
     fn read(&mut self, _field: &'a str, _text: Option<&Cow<'a, str>>) {}
 
     fn constant(&mut self, _value: &'a str) {}
+
+    fn items(&mut self, _field: &'a str) {}
 
     fn element(&mut self, _index: usize, _text: &Cow<'a, str>) {}
 
@@ -109,6 +115,11 @@ impl<'a> Recorder<'a> for ExplainRecorder<'a> {
             ExplainSource::Constant,
             Some(Cow::Borrowed(value)),
         ));
+    }
+
+    fn items(&mut self, field: &'a str) {
+        self.close_read();
+        self.source = Some(ExplainSource::Field(Cow::Borrowed(field)));
     }
 
     fn element(&mut self, index: usize, text: &Cow<'a, str>) {

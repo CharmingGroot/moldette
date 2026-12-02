@@ -98,6 +98,25 @@ struct Body {
     spec: ParserSpec,
 }
 
+enum Emitted<'t> {
+    Text(Cow<'t, str>),
+    List(Vec<Cow<'t, str>>),
+}
+
+impl Emitted<'_> {
+    fn into_owned(self) -> Emitted<'static> {
+        match self {
+            Self::Text(text) => Emitted::Text(Cow::Owned(text.into_owned())),
+            Self::List(items) => Emitted::List(
+                items
+                    .into_iter()
+                    .map(|item| Cow::Owned(item.into_owned()))
+                    .collect(),
+            ),
+        }
+    }
+}
+
 impl ParserSpec {
     pub fn builder(format: Format) -> ParserSpecBuilder {
         ParserSpecBuilder {
@@ -110,11 +129,15 @@ impl ParserSpec {
     }
 
     /// Parses one raw record. Values borrow from `raw` where possible, and a
-    /// missing or null value is left absent.
+    /// missing or null value is left absent. A JSON path that reads every
+    /// element of an array gives a list (#150).
     pub fn parse<'a>(&'a self, raw: &'a str) -> Result<FieldRecord<'a>, Malformed> {
         telemetry::parse_span(|| self.format.name()).in_scope(|| {
             let mut record = FieldRecord::with_capacity(self.field_count);
-            self.read(raw, &mut |name, value| record.insert(name, value))?;
+            self.read(raw, &mut |name, value| match value {
+                Emitted::Text(text) => record.insert(name, text),
+                Emitted::List(items) => record.insert_list(name, items),
+            })?;
             Ok(record)
         })
     }
@@ -122,27 +145,34 @@ impl ParserSpec {
     fn read<'s, 't>(
         &'s self,
         raw: &'t str,
-        sink: &mut dyn FnMut(&'s str, Cow<'t, str>),
+        sink: &mut dyn FnMut(&'s str, Emitted<'t>),
     ) -> Result<(), Malformed> {
+        let mut items = vec![None; self.paths.list_count()];
         with_slots(self.fields.len() + self.bodies.len(), |values| {
             self.paths
-                .find(raw, values)
+                .find(raw, values, &mut items)
                 .inspect_err(|_| telemetry::malformed(|| self.format.name()))?;
-            self.emit(values, sink)
+            self.emit(values, &mut items, sink)
         })
     }
 
     fn emit<'s, 't>(
         &'s self,
         values: &mut [Option<Cow<'t, str>>],
-        sink: &mut dyn FnMut(&'s str, Cow<'t, str>),
+        items: &mut [Option<Vec<Cow<'t, str>>>],
+        sink: &mut dyn FnMut(&'s str, Emitted<'t>),
     ) -> Result<(), Malformed> {
         let mut values = values
             .iter_mut()
             .map(|value| value.take().filter(|value| !self.is_none(value)));
-        for ((name, _), value) in self.fields.iter().zip(values.by_ref()) {
-            if let Some(value) = value {
-                sink(name, value);
+        for (i, ((name, _), value)) in self.fields.iter().zip(values.by_ref()).enumerate() {
+            match (items.get_mut(i).and_then(Option::take), value) {
+                (Some(mut list), _) => {
+                    list.retain(|item| !self.is_none(item));
+                    sink(name, Emitted::List(list));
+                }
+                (None, Some(value)) => sink(name, Emitted::Text(value)),
+                (None, None) => {}
             }
         }
         for (body, text) in self.bodies.iter().zip(values) {
@@ -151,7 +181,7 @@ impl ParserSpec {
                 .in_scope(|| match text {
                     Cow::Borrowed(text) => body.spec.read(text, sink),
                     Cow::Owned(text) => body.spec.read(&text, &mut |name, value| {
-                        sink(name, Cow::Owned(value.into_owned()));
+                        sink(name, value.into_owned());
                     }),
                 })
                 .map_err(|err| Malformed::new(format!("body `{}`: {err}", body.path)))?;
@@ -200,9 +230,21 @@ impl Paths {
         })
     }
 
-    fn find<'t>(&self, raw: &'t str, values: &mut [Option<Cow<'t, str>>]) -> Result<(), Malformed> {
+    fn list_count(&self) -> usize {
         match self {
-            Self::Json(paths) => paths.find(raw, values),
+            Self::Json(paths) if paths.lists().contains(&true) => paths.lists().len(),
+            _ => 0,
+        }
+    }
+
+    fn find<'t>(
+        &self,
+        raw: &'t str,
+        values: &mut [Option<Cow<'t, str>>],
+        items: &mut [Option<Vec<Cow<'t, str>>>],
+    ) -> Result<(), Malformed> {
+        match self {
+            Self::Json(paths) => paths.find(raw, values, items),
             Self::Delimited(columns) => columns.find(raw, values),
             Self::Regex(groups) => groups.find(raw, values),
             Self::Kv(keys) => keys.find(raw, values),
@@ -270,9 +312,16 @@ impl ParserSpecBuilder {
             .chain(self.bodies.iter().map(|(path, _)| path))
             .cloned()
             .collect();
+        let paths_spec = Paths::new(self.format.clone(), &paths)?;
+        if let Paths::Json(json) = &paths_spec
+            && let Some(i) =
+                (self.fields.len()..paths.len()).find(|&i| json.lists().get(i) == Some(&true))
+        {
+            return Err(SpecError::InvalidPath(paths[i].clone()));
+        }
         Ok(ParserSpec {
             fields: self.fields,
-            paths: Paths::new(self.format.clone(), &paths)?,
+            paths: paths_spec,
             format: self.format,
             bodies: self
                 .bodies
@@ -445,6 +494,57 @@ mod tests {
             Some(r#"{"sku": "B-7", "qty": 2}"#)
         );
         assert_eq!(record.get("whole"), Some(ORDER.trim()));
+    }
+
+    #[test]
+    fn every_element_token_reads_a_list_from_an_array() {
+        let spec = ParserSpec::builder(Format::Json)
+            .field("skus", "/items/-/sku")
+            .field("second_sku", "/items/1/sku")
+            .field("tags", "/tags/-")
+            .field("notes", "/notes/-")
+            .field("dash", "/order/-")
+            .none_values(["-"])
+            .build()
+            .expect("valid spec");
+        let record = spec
+            .parse(
+                r#"{"items": [{"sku": "B-7"}, {"qty": 1}, {"sku": "C\u002d3"}, {"sku": null}],
+                    "tags": ["gift", "-", "rush"], "notes": [], "order": {"-": "x"}}"#,
+            )
+            .expect("valid record");
+        let list = |name| {
+            record
+                .get_list(name)
+                .map(|items| items.iter().map(AsRef::as_ref).collect::<Vec<&str>>())
+        };
+        assert_eq!(list("skus"), Some(vec!["B-7", "C-3"]));
+        assert_eq!(record.get("second_sku"), None);
+        assert_eq!(list("tags"), Some(vec!["gift", "rush"]));
+        assert_eq!(list("notes"), Some(vec![]));
+        assert_eq!(record.get("dash"), Some("x"));
+        assert_eq!(list("dash"), None);
+
+        let record = spec.parse(r#"{"order": {}}"#).expect("valid record");
+        assert_eq!(record.get_list("skus"), None);
+    }
+
+    #[test]
+    fn rejects_two_every_element_tokens_and_list_body_paths() {
+        let two = ParserSpec::builder(Format::Json)
+            .field("ids", "/a/-/b/-")
+            .build();
+        assert_eq!(
+            two.map(|_| ()),
+            Err(SpecError::InvalidPath("/a/-/b/-".into()))
+        );
+        let body = ParserSpec::builder(Format::Json)
+            .body("/lines/-", spec(Format::Json, &[("id", "/id")]))
+            .build();
+        assert_eq!(
+            body.map(|_| ()),
+            Err(SpecError::InvalidPath("/lines/-".into()))
+        );
     }
 
     #[test]

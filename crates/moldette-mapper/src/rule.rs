@@ -251,17 +251,18 @@ impl CompiledRule {
         recorder: &mut R,
     ) {
         recorder.field(field.name());
-        let primary = self.read(record, recorder);
+        let list = field.is_list();
+        let primary = self.read(record, list, recorder);
         let mut found = primary.is_some();
-        let mut value = primary.and_then(|text| self.convert(text, field, context, recorder));
+        let mut value = primary.and_then(|read| self.convert(read, field, context, recorder));
         if value.is_none() {
             let fallback = self
                 .declared
                 .fallback
                 .as_deref()
-                .and_then(|name| read_field(name, record, recorder));
+                .and_then(|name| read_field(name, record, list, recorder));
             found |= fallback.is_some();
-            value = fallback.and_then(|text| self.convert(text, field, context, recorder));
+            value = fallback.and_then(|read| self.convert(read, field, context, recorder));
         }
         if let (false, Some(default)) = (found, &self.declared.default) {
             recorder.constant(default);
@@ -288,37 +289,46 @@ impl CompiledRule {
     fn read<'a, R: Recorder<'a>>(
         &'a self,
         record: &FieldRecord<'a>,
+        list: bool,
         recorder: &mut R,
-    ) -> Option<Cow<'a, str>> {
+    ) -> Option<Read<'a>> {
         match &self.declared.source {
-            Source::Field(name) => read_field(name, record, recorder),
+            Source::Field(name) => read_field(name, record, list, recorder),
             Source::Coalesce(names) => names
                 .iter()
-                .find_map(|name| read_field(name, record, recorder)),
+                .find_map(|name| read_field(name, record, list, recorder)),
             Source::Const(value) => {
                 recorder.constant(value);
-                Some(Cow::Borrowed(value.as_str()))
+                Some(Read::Text(Cow::Borrowed(value.as_str())))
             }
         }
     }
 
     fn convert<'a, R: Recorder<'a>>(
         &'a self,
-        text: Cow<'a, str>,
+        read: Read<'a>,
         field: &Field,
         context: &Context,
         recorder: &mut R,
     ) -> Option<(Value<'a>, Vec<usize>)> {
         let Some(limit) = field.item_limit() else {
+            let Read::Text(text) = read else {
+                return None;
+            };
             return convert_text(&self.via, text, field.ty(), context, recorder)
                 .map(|value| (value, Vec::new()));
         };
-        let (leading, list_op, per_item) = match self.list_op {
-            Some(i) => (&self.via[..i], self.via.get(i), &self.via[i + 1..]),
-            None => (&[][..], None, &self.via[..]),
+        let (items, per_item) = match read {
+            Read::Items(items) => (items, &self.via[..]),
+            Read::Text(text) => {
+                let (leading, list_op, per_item) = match self.list_op {
+                    Some(i) => (&self.via[..i], self.via.get(i), &self.via[i + 1..]),
+                    None => (&[][..], None, &self.via[..]),
+                };
+                let text = apply_ops(leading, text, context, recorder)?;
+                (op::items(text, list_op), per_item)
+            }
         };
-        let text = apply_ops(leading, text, context, recorder)?;
-        let items = op::items(text, list_op);
         if items.len() > limit {
             return None;
         }
@@ -368,12 +378,22 @@ fn apply_ops<'a, R: Recorder<'a>>(
     })
 }
 
+enum Read<'a> {
+    Text(Cow<'a, str>),
+    Items(Vec<Cow<'a, str>>),
+}
+
 fn read_field<'a, R: Recorder<'a>>(
     name: &'a str,
     record: &FieldRecord<'a>,
+    list: bool,
     recorder: &mut R,
-) -> Option<Cow<'a, str>> {
+) -> Option<Read<'a>> {
+    if list && let Some(items) = record.get_list(name) {
+        recorder.items(name);
+        return Some(Read::Items(items.to_vec()));
+    }
     let text = record.get_cow(name).cloned();
     recorder.read(name, text.as_ref());
-    text
+    text.map(Read::Text)
 }

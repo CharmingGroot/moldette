@@ -94,7 +94,8 @@ version is unknown.
   `moldette-reference-time` header in the sidecar. `year` wins when both are
   given, so a long-running sidecar leaves `year` out.
 - **Several values in one field** need moldette 0.9: `list: true` on the
-  schema field and a `split` without `index` in its rule. Ops after that
+  schema field, and either a JSON path with `-` at the array
+  (`/items/-/sku`) or a `split` without `index` in its rule. Ops after that
   `split` run on each item, an item that fails is left out and reported in
   `emptied` as `name[index]`, and a field name cannot contain `[` or `]`.
 - **`fallback` versus `coalesce`.** `fallback` is read when the source gives no

@@ -4,10 +4,12 @@ use std::borrow::Cow;
 /// where possible.
 ///
 /// Absent fields are not stored. When a name is inserted more than once,
-/// [`FieldRecord::get`] returns the first value.
+/// [`FieldRecord::get`] returns the first value. A field read from every
+/// element of an array holds a list of texts instead (#150).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FieldRecord<'a> {
     fields: Vec<(Cow<'a, str>, Cow<'a, str>)>,
+    lists: Vec<(Cow<'a, str>, Vec<Cow<'a, str>>)>,
 }
 
 impl<'a> FieldRecord<'a> {
@@ -18,7 +20,22 @@ impl<'a> FieldRecord<'a> {
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             fields: Vec::with_capacity(capacity),
+            lists: Vec::new(),
         }
+    }
+
+    /// Stores the texts of a field read from every element of an array; an
+    /// empty array gives an empty list, which is present.
+    pub fn insert_list(&mut self, name: impl Into<Cow<'a, str>>, items: Vec<Cow<'a, str>>) {
+        self.lists.push((name.into(), items));
+    }
+
+    /// The texts of a field stored with [`FieldRecord::insert_list`].
+    pub fn get_list(&self, name: &str) -> Option<&[Cow<'a, str>]> {
+        self.lists
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, items)| items.as_slice())
     }
 
     pub fn insert(&mut self, name: impl Into<Cow<'a, str>>, value: impl Into<Cow<'a, str>>) {
@@ -42,12 +59,13 @@ impl<'a> FieldRecord<'a> {
         self.fields.iter().map(|(n, v)| (n.as_ref(), v.as_ref()))
     }
 
+    /// The number of texts and lists stored.
     pub fn len(&self) -> usize {
-        self.fields.len()
+        self.fields.len() + self.lists.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.fields.is_empty()
+        self.fields.is_empty() && self.lists.is_empty()
     }
 
     pub fn into_owned(self) -> FieldRecord<'static> {
@@ -56,6 +74,19 @@ impl<'a> FieldRecord<'a> {
                 .fields
                 .into_iter()
                 .map(|(n, v)| (Cow::Owned(n.into_owned()), Cow::Owned(v.into_owned())))
+                .collect(),
+            lists: self
+                .lists
+                .into_iter()
+                .map(|(n, items)| {
+                    (
+                        Cow::Owned(n.into_owned()),
+                        items
+                            .into_iter()
+                            .map(|item| Cow::Owned(item.into_owned()))
+                            .collect(),
+                    )
+                })
                 .collect(),
         }
     }
@@ -71,6 +102,20 @@ mod tests {
         record.insert("memo", "");
         assert_eq!(record.get("memo"), Some(""));
         assert_eq!(record.get("status"), None);
+    }
+
+    #[test]
+    fn lists_are_kept_apart_from_texts() {
+        let mut record = FieldRecord::new();
+        record.insert("host", "web-1");
+        record.insert_list("ports", vec!["80".into(), "443".into()]);
+        record.insert_list("tags", Vec::new());
+        assert_eq!(record.get("ports"), None);
+        assert_eq!(record.get_list("ports").map(<[_]>::len), Some(2));
+        assert_eq!(record.get_list("tags"), Some(&[][..]));
+        assert_eq!(record.get_list("host"), None);
+        assert_eq!(record.clone().into_owned(), record);
+        assert_eq!(record.len(), 3);
     }
 
     #[test]
