@@ -6,7 +6,7 @@ use std::panic::RefUnwindSafe;
 use std::sync::Arc;
 
 use moldette_core::{Context, SpecError, Timestamp};
-use regex::Regex;
+use regex::{Regex, RegexSet};
 use time::error::TryFromParsed;
 use time::format_description::well_known::Rfc3339;
 use time::format_description::{self, OwnedFormatItem};
@@ -86,6 +86,10 @@ pub(crate) enum DeclaredOp {
     Timestamp {
         formats: Vec<String>,
         defaults: TimestampDefaults,
+    },
+    Classify {
+        rules: Vec<(String, String)>,
+        default: Option<String>,
     },
     EmptyAsNone,
     Custom(CustomOp),
@@ -177,6 +181,11 @@ pub(crate) enum CompiledOp {
         unmatched: Unmatched,
     },
     Timestamp(TimeReader),
+    Classify {
+        patterns: RegexSet,
+        values: Vec<String>,
+        default: Option<String>,
+    },
     EmptyAsNone,
     Custom(CustomOp),
 }
@@ -223,6 +232,21 @@ impl DeclaredOp {
                     offset,
                 })
             }
+            Self::Classify { rules, .. } if rules.is_empty() => {
+                return Err(invalid_argument("classify.rules", ""));
+            }
+            Self::Classify { rules, default } => {
+                for (pattern, _) in rules {
+                    Regex::new(pattern)
+                        .map_err(|_| invalid_argument("classify.pattern", pattern))?;
+                }
+                CompiledOp::Classify {
+                    patterns: RegexSet::new(rules.iter().map(|(pattern, _)| pattern))
+                        .map_err(|_| invalid_argument("classify.rules", ""))?,
+                    values: rules.iter().map(|(_, value)| value.clone()).collect(),
+                    default: default.clone(),
+                }
+            }
             Self::EmptyAsNone => CompiledOp::EmptyAsNone,
             Self::Custom(op) => CompiledOp::Custom(op.clone()),
         })
@@ -244,6 +268,7 @@ impl CompiledOp {
             Self::Extract(_) => "extract",
             Self::Lookup { .. } => "lookup",
             Self::Timestamp(_) => "timestamp",
+            Self::Classify { .. } => "classify",
             Self::EmptyAsNone => "empty_as_none",
             Self::Custom(op) => op.name(),
         }
@@ -274,6 +299,17 @@ impl CompiledOp {
                 .read(&text, context.reference())
                 .and_then(|time| time.format(&Rfc3339).ok())
                 .map(Cow::Owned),
+            Self::Classify {
+                patterns,
+                values,
+                default,
+            } => patterns
+                .matches(&text)
+                .iter()
+                .next()
+                .and_then(|index| values.get(index))
+                .or(default.as_ref())
+                .map(|value| Cow::Borrowed(value.as_str())),
             Self::EmptyAsNone => (!text.is_empty()).then_some(text),
             Self::Custom(op) => op.apply(text),
         }

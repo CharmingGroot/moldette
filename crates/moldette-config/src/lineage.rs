@@ -247,6 +247,7 @@ fn op_name(op: &OpEntry) -> &str {
         OpEntry::Extract { .. } => "extract",
         OpEntry::Lookup { .. } => "lookup",
         OpEntry::Timestamp { .. } => "timestamp",
+        OpEntry::Classify { .. } => "classify",
         OpEntry::EmptyAsNone => "empty_as_none",
         OpEntry::Custom { name, .. } => name,
     }

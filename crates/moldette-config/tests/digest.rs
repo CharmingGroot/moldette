@@ -106,6 +106,19 @@ fn digests_configurations_that_differ_differently() {
             "via: [trim]",
             "via: [{lookup: {table: {a: b}, keep_unmatched: true}}]",
         ),
+        CSV_ORDERS.replace("via: [trim]", "via: [{classify: {rules: [{pattern: a, value: b}]}}]"),
+        CSV_ORDERS.replace(
+            "via: [trim]",
+            "via: [{classify: {rules: [{pattern: a, value: b}], default: c}}]",
+        ),
+        CSV_ORDERS.replace(
+            "via: [trim]",
+            "via: [{classify: {rules: [{pattern: a, value: b}, {pattern: c, value: d}]}}]",
+        ),
+        CSV_ORDERS.replace(
+            "via: [trim]",
+            "via: [{classify: {rules: [{pattern: c, value: d}, {pattern: a, value: b}]}}]",
+        ),
         CSV_ORDERS.replace("via: [trim]", "via: [trim], default: '0'"),
         CSV_ORDERS.replace(
             r#"delimiter: ",""#,

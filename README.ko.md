@@ -81,8 +81,8 @@ JSON이 아니다. `moldette explain order.yaml orders.ndjson`은 필드마다 �
   텍스트를 담은 필드, 예를 들어 구분자 헤더 뒤의 JSON 본문은 한 번 더 파싱할
   수 있다.
 - **mapper**는 그 필드들로 출력 스키마의 필드를 채운다. fallback, 기본값,
-  상수, 작은 op 집합(trim, split, extract, lookup, timestamp 파싱)을 쓸 수
-  있고, 텍스트를 string, int, float, bool, timestamp, IP 주소로 변환한다.
+  상수, 작은 op 집합(trim, split, extract, lookup, timestamp 파싱, 패턴에
+  따른 분류)을 쓸 수 있고, 텍스트를 string, int, float, bool, timestamp, IP 주소로 변환한다.
 - **resp**는 결과를 스키마와 대조해 레코드에 상태 하나를 붙인다. `ok`,
   `malformed`, `missing_required`, strict 모드에서는 `emptied`다.
 

@@ -459,6 +459,7 @@ map from one op name to its arguments.
 | `extract` | `pattern`: a regular expression with exactly one capture group | the text of the group in the first match; no value without a match |
 | `lookup` | `table`: a map from text to text; `default`: a text, or `keep_unmatched`: `true` | the value of the text in `table`, where the first entry wins when a key repeats; for a text not in the table, `default`, the text itself with `keep_unmatched`, or else no value |
 | `timestamp` | `formats`: a list of formats; `year`: an integer; `offset`: `+HH:MM` or `-HH:MM` | the text read with the first format that matches it, written as RFC 3339; no value when none matches |
+| `classify` | `rules`: a list of `{pattern, value}`, with `pattern` a regular expression; `default`: a text | the `value` of the first rule whose pattern matches anywhere in the text; for a text no pattern matches, `default`, or else no value |
 | `empty_as_none` | none | no value for an empty text |
 
 `timestamp` formats use the format description syntax, version 2, of the Rust
@@ -471,7 +472,9 @@ library. Without either, it gives no value. A long-running process therefore
 leaves `year` out. A format that reads no offset takes `offset`, or UTC without
 it, and a format that reads no time of day reads the start of the day, such as
 `[year]-[month]-[day]` for `2026-11-18`. `default` and `keep_unmatched` of
-`lookup` cannot be given together.
+`lookup` cannot be given together. `classify` gives a field a value from what a
+free text says, such as a kind or a flag; a rule may share its value with
+another rule, and a pattern needs no capture group.
 
 ```yaml
 schemas:
@@ -484,6 +487,7 @@ schemas:
       - {name: status, type: string}
       - {name: placed_at, type: timestamp}
       - {name: note, type: string}
+      - {name: wrapped, type: bool}
 
 parser:
   format: kv
@@ -520,6 +524,13 @@ mapper:
             formats: ["[day]/[month]/[year] [hour]:[minute]"]
             offset: "+09:00"
     - {target: note, from: note, via: [trim, empty_as_none]}
+    - target: wrapped
+      from: note
+      via:
+        - classify:
+            rules:
+              - {pattern: '(?i)gift|present', value: "true"}
+            default: "false"
 
 resp:
   schema: {name: order, version: 1}
@@ -531,8 +542,8 @@ id=US-1002 status=X placed=yesterday note="   "
 ```
 
 ```json output
-{"status":"ok","fields":{"id":"EU-1001","region":"EU","number":1001,"status":"paid","placed_at":"2026-11-18T09:30:00+09:00","note":"gift"},"emptied":[]}
-{"status":"ok","fields":{"id":"US-1002","region":"US","number":1002,"status":"unknown"},"emptied":["placed_at","note"]}
+{"status":"ok","fields":{"id":"EU-1001","region":"EU","number":1001,"status":"paid","placed_at":"2026-11-18T09:30:00+09:00","note":"gift","wrapped":true},"emptied":[]}
+{"status":"ok","fields":{"id":"US-1002","region":"US","number":1002,"status":"unknown","wrapped":false},"emptied":["placed_at","note"]}
 ```
 
 ## resp
