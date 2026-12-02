@@ -1,4 +1,4 @@
-use moldette_core::{Explain, FieldRecord, Mapped, OutputSchema, SpecError};
+use moldette_core::{Context, Explain, FieldRecord, Mapped, OutputSchema, SpecError};
 
 use crate::Rule;
 use crate::recorder::{Discard, ExplainRecorder, Recorder};
@@ -28,30 +28,48 @@ impl MapperSpec {
         &self.schema
     }
 
-    /// Maps one record. Output field names, lookup values and constants
-    /// borrow from the spec, and other text values borrow from the record.
+    /// Maps one record with an empty [`Context`]. Output field names, lookup
+    /// values and constants borrow from the spec, and other text values borrow
+    /// from the record.
     pub fn map<'a>(&'a self, record: &FieldRecord<'a>) -> Mapped<'a> {
-        self.run(record, &mut Discard)
+        self.map_with(record, &Context::default())
+    }
+
+    /// Maps one record like [`MapperSpec::map`] with what `context` tells
+    /// about it.
+    pub fn map_with<'a>(&'a self, record: &FieldRecord<'a>, context: &Context) -> Mapped<'a> {
+        self.run(record, context, &mut Discard)
     }
 
     /// Maps one record like [`MapperSpec::map`] and records, for each field,
     /// the sources read, the output of each op and the converted value.
     pub fn explain<'a>(&'a self, record: &FieldRecord<'a>) -> (Mapped<'a>, Explain<'a>) {
+        self.explain_with(record, &Context::default())
+    }
+
+    /// Explains one record like [`MapperSpec::explain`] with what `context`
+    /// tells about it.
+    pub fn explain_with<'a>(
+        &'a self,
+        record: &FieldRecord<'a>,
+        context: &Context,
+    ) -> (Mapped<'a>, Explain<'a>) {
         let mut recorder = ExplainRecorder::new(&self.schema);
-        let mapped = self.run(record, &mut recorder);
+        let mapped = self.run(record, context, &mut recorder);
         (mapped, recorder.finish())
     }
 
     fn run<'a, R: Recorder<'a>>(
         &'a self,
         record: &FieldRecord<'a>,
+        context: &Context,
         recorder: &mut R,
     ) -> Mapped<'a> {
         telemetry::map_span(&self.schema).in_scope(|| {
             let mut mapped = Mapped::with_capacity(self.schema.fields().len());
             for (field, rule) in self.schema.fields().iter().zip(&self.rules) {
                 match rule {
-                    Some(rule) => rule.run(field, record, &mut mapped, recorder),
+                    Some(rule) => rule.run(field, record, context, &mut mapped, recorder),
                     None => recorder.field(field.name()),
                 }
             }
@@ -465,6 +483,82 @@ mod tests {
     }
 
     #[test]
+    fn reference_time_gives_the_nearest_year_to_a_format_without_one() {
+        const SYSLOG_TIME: &str = "[month repr:short] [day padding:space] [hour]:[minute]:[second]";
+        let spec = |defaults: TimestampDefaults| {
+            MapperSpec::builder(order_schema())
+                .rule(
+                    Rule::new("ordered_at", "at")
+                        .timestamp_with([SYSLOG_TIME, LOG_TIME], defaults.clone()),
+                )
+                .rule(Rule::new("order_id", "at").timestamp_with([SYSLOG_TIME], defaults))
+                .build()
+                .expect("valid rules")
+        };
+        let new_year = 1_704_067_200;
+        let timestamp = |seconds, offset| Timestamp::new(seconds, 0, offset);
+        let cases = [
+            (
+                TimestampDefaults::new(),
+                new_year + 30,
+                "Dec 31 23:59:50",
+                timestamp(new_year - 10, 0),
+            ),
+            (
+                TimestampDefaults::new(),
+                new_year + 30,
+                "Jan  1 00:00:20",
+                timestamp(new_year + 20, 0),
+            ),
+            (
+                TimestampDefaults::new(),
+                new_year - 10,
+                "Jan  1 00:00:10",
+                timestamp(new_year + 10, 0),
+            ),
+            (
+                TimestampDefaults::new().offset("+09:00"),
+                new_year + 30,
+                "Jan  1 09:00:20",
+                timestamp(new_year + 20, 9 * 60 * 60),
+            ),
+            (
+                TimestampDefaults::new().year(2023),
+                new_year + 30,
+                "Jan  1 00:00:20",
+                timestamp(1_672_531_220, 0),
+            ),
+            (
+                TimestampDefaults::new(),
+                1_740_787_200,
+                "Feb 29 00:00:00",
+                timestamp(1_709_164_800, 0),
+            ),
+            (
+                TimestampDefaults::new(),
+                1_900_000_000,
+                "14/Nov/2023:22:13:20 +0900",
+                timestamp(1_699_967_600, 9 * 60 * 60),
+            ),
+        ];
+        for (defaults, reference, text, expected) in cases {
+            let spec = spec(defaults.clone());
+            let record = record(&[("at", text)]);
+            let context = Context::with_reference(Timestamp::new(reference, 0, 0).expect("valid"));
+            let mapped = spec.map_with(&record, &context);
+            assert_eq!(
+                mapped.get("ordered_at"),
+                expected.map(Value::Timestamp).as_ref(),
+                "{defaults:?} {text:?}"
+            );
+            if text.starts_with(char::is_alphabetic) {
+                assert!(mapped.get("order_id").is_some(), "{defaults:?} {text:?}");
+            }
+            assert_eq!(spec.explain_with(&record, &context).0, mapped);
+        }
+    }
+
+    #[test]
     fn timestamp_defaults_fill_the_year_and_offset_a_format_does_not_read() {
         const SYSLOG_TIME: &str = "[month repr:short] [day padding:space] [hour]:[minute]:[second]";
         let at = |defaults: TimestampDefaults, text: &str| {
@@ -794,7 +888,7 @@ mod tests {
         let record = record(&[("count", " x pcs"), ("n", "4")]);
 
         let mut events = Events::default();
-        let mapped = spec.run(&record, &mut events);
+        let mapped = spec.run(&record, &Context::default(), &mut events);
 
         assert_eq!(mapped, spec.map(&record));
         assert_eq!(

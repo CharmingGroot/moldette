@@ -77,7 +77,7 @@ serialization dependency (#84).
 | Layer | Components |
 |---|---|
 | parser | `json`, `delimited`, `regex`, `kv`, header + body composition; `empty_as_none`, `none_values` (#95) |
-| mapper | rule keys `target`, `from`, `coalesce`, `constant`, `via`, `fallback` (#14), `default` (#95); ops `trim`, `split`, `extract`, `lookup` (`default`, `keep_unmatched`), `timestamp` (`year`, `offset`), `empty_as_none`; implicit coercion to string, int, float, bool, timestamp, ip; `explain` (#6, #39) |
+| mapper | rule keys `target`, `from`, `coalesce`, `constant`, `via`, `fallback` (#14), `default` (#95); ops `trim`, `split`, `extract`, `lookup` (`default`, `keep_unmatched`), `timestamp` (`year`, `offset`, the caller's reference time #149), `empty_as_none`; implicit coercion to string, int, float, bool, timestamp, ip; `explain` (#6, #39) |
 | resp | statuses `Ok`, `Malformed`, `MissingRequired`, `Emptied` (strict mode, #5); strict mode |
 
 Custom parsers and ops are registered as Rust types. Configuration has no
@@ -224,13 +224,20 @@ user guide release `v0.8.0`.
 5. sidecar configurations read from an `http` URL at an interval, `POST /v1/check` (#135, #142)
 6. `CHANGELOG.md` and the plugin version updated; release 0.8.0, confirmed by the maintainer first
 
-## After v0.8
+### v0.9 reference time, classification and lists
+
+1. a reference time from the caller gives the year of a `timestamp` format that reads none: `Context` in the library, `--reference-time` in the CLI, the arrival time or a `moldette-reference-time` header in the sidecar (#149)
+2. a `classify` op: the value of the first matching pattern, with a `default` (#151)
+3. lists of one scalar type as output fields (#150)
+4. `CHANGELOG.md` and the plugin version updated; release 0.9.0, confirmed by the maintainer first
+
+## After v0.9
 
 | Item | Content |
 |---|---|
 | Parallel batch | library API, decided from the CLI measurements (#95) |
 | Ports | gRPC for the sidecar, JVM (#116), Python (#115), sandboxed WASM user ops |
-| Input | CSV column names as field paths and skipping the header row (#125) |
+| Input | CSV column names as field paths and skipping the header row (#125); records split from an array inside an object (#151) |
 | Sidecar | `https` configuration source (#140) |
 | Distribution | the plugin in Anthropic's plugin directory (#141) |
 

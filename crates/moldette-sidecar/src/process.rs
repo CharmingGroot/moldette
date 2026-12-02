@@ -48,6 +48,7 @@ pub(crate) fn start(
     target: Arc<Target>,
     body: Incoming,
     request: OwnedSemaphorePermit,
+    context: moldette::Context,
 ) -> Output {
     let (sender, receiver) = mpsc::unbounded_channel();
     let started = Instant::now();
@@ -59,7 +60,14 @@ pub(crate) fn start(
     tokio::spawn(async move {
         state.metrics.in_progress().inc();
         let sink = Sink { sender, budget };
-        run(Arc::clone(&state), Arc::clone(&target), body, &sink).await;
+        run(
+            Arc::clone(&state),
+            Arc::clone(&target),
+            body,
+            context,
+            &sink,
+        )
+        .await;
         // Recorded before the response ends, so a client that has read it
         // sees the request counted.
         target
@@ -94,13 +102,20 @@ impl Sink {
     }
 }
 
-async fn run(state: Arc<State>, target: Arc<Target>, body: Incoming, sink: &Sink) {
+async fn run(
+    state: Arc<State>,
+    target: Arc<Target>,
+    body: Incoming,
+    context: moldette::Context,
+    sink: &Sink,
+) {
     let deadline = Instant::now() + state.limits.timeout;
     let (results, mut received) = mpsc::unbounded_channel();
     let reader = tokio::spawn(read(
         Arc::clone(&state),
         target,
         body,
+        context,
         Arc::clone(&sink.budget),
         results,
     ));
@@ -121,6 +136,7 @@ async fn read(
     state: Arc<State>,
     target: Arc<Target>,
     mut body: Incoming,
+    context: moldette::Context,
     budget: Arc<Budget>,
     results: UnboundedSender<Message>,
 ) {
@@ -157,7 +173,11 @@ async fn read(
         // A client may stream records slowly; what arrived is processed now.
         batcher.close();
         for batch in batcher.take_full() {
-            if !submit(&state, &target, &permits, &budget, &results, batch).await {
+            if !submit(
+                &state, &target, &context, &permits, &budget, &results, batch,
+            )
+            .await
+            {
                 return;
             }
         }
@@ -171,7 +191,11 @@ async fn read(
     });
     batcher.close();
     for batch in batcher.take_full() {
-        if !submit(&state, &target, &permits, &budget, &results, batch).await {
+        if !submit(
+            &state, &target, &context, &permits, &budget, &results, batch,
+        )
+        .await
+        {
             return;
         }
     }
@@ -184,6 +208,7 @@ async fn read(
 async fn submit(
     state: &State,
     target: &Arc<Target>,
+    context: &moldette::Context,
     permits: &Arc<Semaphore>,
     budget: &Arc<Budget>,
     results: &UnboundedSender<Message>,
@@ -195,6 +220,7 @@ async fn submit(
     budget.hold(batch.len());
     state.pool.submit(Job {
         target: Arc::clone(target),
+        context: *context,
         batch,
         permit,
         budget: Arc::clone(budget),

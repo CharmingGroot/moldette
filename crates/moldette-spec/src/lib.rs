@@ -10,6 +10,10 @@
 //!
 //! - `json` (default): [`json::JsonResponse`] and the other types implement
 //!   `serde::Serialize` with the JSON representation of responses.
+//! - `rfc3339`: [`rfc3339::parse`] reads a reference time that such programs
+//!   take from their callers (#149).
 
 #[cfg(feature = "json")]
 pub mod json;
+#[cfg(feature = "rfc3339")]
+pub mod rfc3339;

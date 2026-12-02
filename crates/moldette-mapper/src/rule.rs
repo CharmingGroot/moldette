@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use moldette_core::{Field, FieldRecord, Mapped, SpecError, Type, Value};
+use moldette_core::{Context, Field, FieldRecord, Mapped, SpecError, Type, Value};
 
 use crate::coerce::{coerce, to_timestamp};
 use crate::op::{
@@ -197,13 +197,14 @@ impl CompiledRule {
         &'a self,
         field: &'a Field,
         record: &FieldRecord<'a>,
+        context: &Context,
         mapped: &mut Mapped<'a>,
         recorder: &mut R,
     ) {
         recorder.field(field.name());
         let primary = self.read(record, recorder);
         let mut found = primary.is_some();
-        let mut value = primary.and_then(|text| self.convert(text, field.ty(), recorder));
+        let mut value = primary.and_then(|text| self.convert(text, field.ty(), context, recorder));
         if value.is_none() {
             let fallback = self
                 .declared
@@ -211,7 +212,7 @@ impl CompiledRule {
                 .as_deref()
                 .and_then(|name| read_field(name, record, recorder));
             found |= fallback.is_some();
-            value = fallback.and_then(|text| self.convert(text, field.ty(), recorder));
+            value = fallback.and_then(|text| self.convert(text, field.ty(), context, recorder));
         }
         if let (false, Some(default)) = (found, &self.declared.default) {
             recorder.constant(default);
@@ -249,16 +250,17 @@ impl CompiledRule {
         &'a self,
         text: Cow<'a, str>,
         ty: Type,
+        context: &Context,
         recorder: &mut R,
     ) -> Option<Value<'a>> {
         let value = match (self.via.split_last(), ty) {
             (Some((last @ CompiledOp::Timestamp(reader), leading)), Type::Timestamp) => {
-                let text = apply_ops(leading, text, recorder)?;
-                let time = reader.read_rfc3339(&text);
+                let text = apply_ops(leading, text, context, recorder)?;
+                let time = reader.read_rfc3339(&text, context.reference());
                 recorder.step_time(last, time.as_ref());
                 to_timestamp(time?).map(Value::Timestamp)
             }
-            _ => coerce(apply_ops(&self.via, text, recorder)?, ty),
+            _ => coerce(apply_ops(&self.via, text, context, recorder)?, ty),
         };
         recorder.coerced(value.as_ref());
         value
@@ -268,10 +270,11 @@ impl CompiledRule {
 fn apply_ops<'a, R: Recorder<'a>>(
     ops: &'a [CompiledOp],
     text: Cow<'a, str>,
+    context: &Context,
     recorder: &mut R,
 ) -> Option<Cow<'a, str>> {
     ops.iter().try_fold(text, |text, op| {
-        let output = op.apply(text);
+        let output = op.apply(text, context);
         recorder.step(op, output.as_ref());
         output
     })

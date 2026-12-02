@@ -151,3 +151,48 @@ fn stops_reading_once_standard_output_closes() {
     assert!(status.success());
     writer.join().expect("input writer finishes");
 }
+
+#[test]
+fn reference_time_gives_the_year_of_timestamps_without_one() {
+    let config = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/configs/syslog/config.yaml"
+    );
+    let input = b"<30>Dec 31 23:59:50 web-1 orders[4721]: order A-1 saved\n\
+                  <30>Jan  1 00:00:20 web-1 orders[4721]: order A-2 saved\n";
+    let time = |output: &Output| -> Vec<Value> {
+        responses(output)
+            .iter()
+            .map(|response| response["fields"]["time"].clone())
+            .collect()
+    };
+
+    let output = moldette_with_input(
+        &[
+            "run",
+            "--reference-time",
+            "2027-01-01T00:00:30+09:00",
+            config,
+        ],
+        input,
+    );
+    assert!(output.status.success());
+    assert_eq!(
+        time(&output),
+        [
+            json!("2026-12-31T23:59:50+09:00"),
+            json!("2027-01-01T00:00:20+09:00")
+        ]
+    );
+
+    let without = moldette_with_input(&["run", config], input);
+    let missing = json!({ "status": "missing_required", "fields": ["time"] });
+    assert_eq!(responses(&without), [missing.clone(), missing]);
+
+    let invalid = moldette(&["run", "--reference-time", "2027-01-01", config]);
+    assert_eq!(invalid.status.code(), Some(2));
+    assert_eq!(
+        stderr(&invalid),
+        "error: --reference-time: `2027-01-01` is not an RFC 3339 time\n"
+    );
+}

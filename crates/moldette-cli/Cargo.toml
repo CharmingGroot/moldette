@@ -18,5 +18,5 @@ path = "src/main.rs"
 flate2 = "1.1.11"
 mimalloc = "0.1.52"
 moldette = { workspace = true, features = ["framing"] }
-moldette-spec = { workspace = true }
+moldette-spec = { workspace = true, features = ["rfc3339"] }
 serde_json = "1.0.154"

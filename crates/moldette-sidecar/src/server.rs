@@ -4,7 +4,7 @@ use std::net::SocketAddr;
 use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use http_body_util::combinators::BoxBody;
 use http_body_util::{BodyExt, Full, Limited};
@@ -15,6 +15,7 @@ use hyper::service::service_fn;
 use hyper::{Method, Request, Response, StatusCode};
 use hyper_util::rt::{TokioIo, TokioTimer};
 use hyper_util::server::graceful::GracefulShutdown;
+use moldette::{Context, Timestamp};
 use serde_json::json;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::sleep;
@@ -28,6 +29,8 @@ const HEADER_TIMEOUT: Duration = Duration::from_secs(10);
 const OPENMETRICS: &str = "application/openmetrics-text; version=1.0.0; charset=utf-8";
 /// The digest of the configuration that processed a request (#122).
 const CONFIG_DIGEST: HeaderName = HeaderName::from_static("moldette-config-digest");
+/// The reference time of a request's records, in RFC 3339 (#149).
+const REFERENCE_TIME: HeaderName = HeaderName::from_static("moldette-reference-time");
 const ACCEPT_RETRY: Duration = Duration::from_millis(100);
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 
@@ -248,9 +251,16 @@ fn process(
             .insert(RETRY_AFTER, HeaderValue::from_static("1"));
         return response;
     };
+    let Some(context) = context(&request) else {
+        state.metrics.request(&target.metrics, 400);
+        return error(
+            StatusCode::BAD_REQUEST,
+            "the moldette-reference-time header is not an RFC 3339 time",
+        );
+    };
     state.metrics.request(&target.metrics, 200);
     let digest = target.digest.clone();
-    let output = process::start(state, target, request.into_body(), permit);
+    let output = process::start(state, target, request.into_body(), permit, context);
     let mut response = Response::new(output.boxed());
     let headers = response.headers_mut();
     headers.insert(
@@ -259,6 +269,27 @@ fn process(
     );
     headers.insert(CONFIG_DIGEST, digest);
     response
+}
+
+/// The reference time of the request header, or else the time the request
+/// arrived; `None` for a header that is not an RFC 3339 time.
+fn context(request: &Request<Incoming>) -> Option<Context> {
+    match request.headers().get(REFERENCE_TIME) {
+        Some(value) => value
+            .to_str()
+            .ok()
+            .and_then(moldette_spec::rfc3339::parse)
+            .map(Context::with_reference),
+        None => Some(
+            SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .ok()
+                .and_then(|now| {
+                    Timestamp::new(i64::try_from(now.as_secs()).ok()?, now.subsec_nanos(), 0)
+                })
+                .map_or_else(Context::default, Context::with_reference),
+        ),
+    }
 }
 
 fn text(status: StatusCode, body: &'static str) -> Response<ResponseBody> {

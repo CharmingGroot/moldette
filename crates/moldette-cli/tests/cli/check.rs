@@ -126,6 +126,13 @@ fn exits_with_usage_error_on_unknown_arguments() {
         &["run", "--records", "json", "--records", "lines", "a.yaml"],
         &["run", "a.yaml", "--records"],
         &["check", "--records", "json", "a.yaml"],
+        &["run", "a.yaml", "--reference-time"],
+        &[
+            "check",
+            "--reference-time",
+            "2026-01-01T00:00:00Z",
+            "a.yaml",
+        ],
     ] {
         let output = moldette(args);
         assert_eq!(output.status.code(), Some(2), "{args:?}");

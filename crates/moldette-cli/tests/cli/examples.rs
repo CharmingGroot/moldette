@@ -10,7 +10,11 @@ const RUNS: [(&str, &str, &[&str]); 4] = [
     ("access-log", "input.log", &[]),
     ("csv-export", "input.csv", &[]),
     ("json-api", "input.json", &["--records", "json"]),
-    ("syslog", "input.log", &[]),
+    (
+        "syslog",
+        "input.log",
+        &["--reference-time", "2026-11-20T00:00:00+09:00"],
+    ),
 ];
 
 #[test]

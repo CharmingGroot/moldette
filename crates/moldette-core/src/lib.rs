@@ -7,6 +7,7 @@
 //! absent; an empty string is a value. Ops that cannot handle their input and
 //! failed type conversions also yield `None` (#5, #13).
 
+mod context;
 mod error;
 mod explain;
 mod mapped;
@@ -17,6 +18,7 @@ mod schema;
 mod timestamp;
 mod value;
 
+pub use context::Context;
 pub use error::SpecError;
 pub use explain::{Explain, ExplainField, ExplainRead, ExplainSource, ExplainStep};
 pub use mapped::Mapped;
@@ -35,6 +37,7 @@ mod tests {
 
     #[test]
     fn public_types_are_send_and_sync() {
+        assert_send_sync::<Context>();
         assert_send_sync::<Value<'_>>();
         assert_send_sync::<FieldRecord<'_>>();
         assert_send_sync::<Mapped<'_>>();
