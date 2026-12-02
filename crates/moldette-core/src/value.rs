@@ -12,6 +12,8 @@ pub enum Value<'a> {
     Bool(bool),
     Timestamp(Timestamp),
     Ip(IpAddr),
+    /// The items of a list field, each of the field's type (#150).
+    List(Vec<Value<'a>>),
 }
 
 impl Value<'_> {
@@ -23,6 +25,7 @@ impl Value<'_> {
             Self::Bool(v) => Value::Bool(v),
             Self::Timestamp(v) => Value::Timestamp(v),
             Self::Ip(v) => Value::Ip(v),
+            Self::List(items) => Value::List(items.into_iter().map(Value::into_owned).collect()),
         }
     }
 }

@@ -45,6 +45,12 @@ Read it from left to right:
   use `none_values` or `empty_as_none` on the parser, or the `empty_as_none`
   op, so that the field is absent instead of emptied.
 
+For a list field, the read of the source text carries the ops before the
+`split` without `index` and no `value`. One read per item follows, with its
+zero-based `element`, the item text, the ops after the `split` and the item's
+value. An item listed in `emptied` as `name[index]` has the read whose
+`element` is that index.
+
 A `default` applies only when no text is read: a text that is read and then
 rejected leaves the field emptied, not defaulted. A `fallback` is read whenever
 the source gives no value, including when its text is rejected.

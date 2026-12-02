@@ -82,6 +82,40 @@ mod lower {
             }
 
             #[test]
+            fn locates_item_marks_in_names_and_invalid_item_limits() {
+                let cases = [
+                    (
+                        "{name: id, type: string}, {name: 'tags[0]', type: string}",
+                        SpecError::InvalidFieldName("tags[0]".into()),
+                        "schemas[0].fields[1].name",
+                    ),
+                    (
+                        "{name: id, type: string}, {name: tags, type: string, list: true, max_items: 0}",
+                        SpecError::InvalidArgument {
+                            name: "max_items".into(),
+                            value: "0".into(),
+                        },
+                        "schemas[0].fields[1].max_items",
+                    ),
+                    (
+                        "{name: id, type: string, max_items: 4}",
+                        SpecError::InvalidArgument {
+                            name: "max_items".into(),
+                            value: "4".into(),
+                        },
+                        "schemas[0].fields[0].max_items",
+                    ),
+                ];
+                for (fields, kind, path) in cases {
+                    let err = build_error(
+                        &format!("schemas:\n  - {{name: order, version: 1, fields: [{fields}]}}\n"),
+                        &Registry::new(),
+                    );
+                    assert_eq!(location(&err), (&spec(kind), path, None), "{fields}");
+                }
+            }
+
+            #[test]
             fn keeps_required_and_deprecated_flags() {
                 let specs =
                     build_yaml(DEPRECATED_FIELDS, &Registry::new()).expect("specs are built");
@@ -376,6 +410,11 @@ parser:
                         "mapper.rules[0].via[1].classify.rules[1].pattern",
                     ),
                     (
+                        "    - target: id\n      from: id\n      via: [trim, {split: {separator: ','}}]\n",
+                        spec(invalid_argument("split.index", "")),
+                        "mapper.rules[0].via[1].split",
+                    ),
+                    (
                         "    - target: id\n      from: id\n      via: [{classify: {rules: []}}]\n",
                         spec(invalid_argument("classify.rules", "")),
                         "mapper.rules[0].via[0].classify.rules",
@@ -516,6 +555,37 @@ mapper:
                             .lookup_with(no_entries, Unmatched::Value("failure".into())),
                     )
                     .rule(Rule::new("kind", "id").lookup([("1", "create")]))
+                    .build()
+                    .expect("valid spec");
+                assert_eq!(specs.mapper(), Some(&expected));
+            }
+
+            #[test]
+            fn builds_list_fields_and_rules_that_split_into_items() {
+                let specs = build_yaml(
+                    r#"
+schemas:
+  - name: host
+    version: 1
+    fields:
+      - {name: addresses, type: ip, list: true}
+      - {name: ports, type: int, list: true, max_items: 8}
+mapper:
+  schema: {name: host, version: 1}
+  rules:
+    - {target: addresses, from: ips, via: [{split: {separator: ","}}, trim]}
+"#,
+                    &Registry::new(),
+                )
+                .expect("specs are built");
+                let schema = OutputSchema::builder("host", 1)
+                    .field(Field::new("addresses", Type::Ip).list())
+                    .field(Field::new("ports", Type::Int).list().max_items(8))
+                    .build()
+                    .expect("valid schema");
+                assert_eq!(specs.schemas(), std::slice::from_ref(&schema));
+                let expected = MapperSpec::builder(schema)
+                    .rule(Rule::new("addresses", "ips").split_all(',').trim())
                     .build()
                     .expect("valid spec");
                 assert_eq!(specs.mapper(), Some(&expected));

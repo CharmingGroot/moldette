@@ -121,10 +121,10 @@ impl MapperSpecBuilder {
             .iter()
             .map(
                 |field| match declared.iter().position(|r| r.target == field.name()) {
-                    Some(i) => declared.swap_remove(i).compile(field.ty()).map(Some),
+                    Some(i) => declared.swap_remove(i).compile(field).map(Some),
                     None if self.explicit_rules => Ok(None),
                     None => Rule::new(field.name(), field.name())
-                        .compile(field.ty())
+                        .compile(field)
                         .map(Some),
                 },
             )
@@ -269,6 +269,107 @@ mod tests {
             spec.map(&owned).get("order_id"),
             Some(&Value::Str("A-1".into()))
         );
+    }
+
+    fn host_spec() -> MapperSpec {
+        let schema = OutputSchema::builder("host", 1)
+            .field(Field::new("addresses", Type::Ip).list())
+            .field(Field::new("ports", Type::Int).list().max_items(3))
+            .field(Field::new("tags", Type::String).list())
+            .build()
+            .expect("valid schema");
+        MapperSpec::builder(schema)
+            .rule(Rule::new("addresses", "ips").trim().split_all(',').trim())
+            .rule(Rule::new("ports", "ports").split_all(','))
+            .rule(Rule::new("tags", "tag").trim())
+            .build()
+            .expect("valid rules")
+    }
+
+    #[test]
+    fn list_fields_convert_each_item_and_report_the_items_that_fail() {
+        let spec = host_spec();
+        let mapped = spec.map(&record(&[
+            ("ips", " 10.0.0.1, ::1,bad "),
+            ("ports", "80,443,8080,9000"),
+            ("tag", " web "),
+        ]));
+        let ip = |text: &str| Value::Ip(text.parse().expect("valid address"));
+        assert_eq!(
+            mapped.get("addresses"),
+            Some(&Value::List(vec![ip("10.0.0.1"), ip("::1")]))
+        );
+        assert_eq!(mapped.get("ports"), None);
+        assert_eq!(
+            mapped.get("tags"),
+            Some(&Value::List(vec![Value::Str("web".into())]))
+        );
+        assert_eq!(
+            mapped.emptied().collect::<Vec<_>>(),
+            ["addresses[2]", "ports"]
+        );
+
+        let mapped = spec.map(&record(&[("ports", "80,443")]));
+        assert_eq!(
+            mapped.get("ports"),
+            Some(&Value::List(vec![Value::Int(80), Value::Int(443)]))
+        );
+        assert_eq!(mapped.emptied().count(), 0);
+    }
+
+    #[test]
+    fn explain_records_a_read_per_list_item() {
+        let spec = host_spec();
+        let record = record(&[("ips", " 10.0.0.1,bad ")]);
+        let (mapped, explain) = spec.explain(&record);
+        assert_eq!(mapped, spec.map(&record));
+        let reads = explain.field("addresses").expect("addresses").reads();
+        let summary: Vec<_> = reads
+            .iter()
+            .map(|read| {
+                (
+                    read.element(),
+                    read.text(),
+                    read.steps().len(),
+                    read.value().is_some(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                (None, Some(" 10.0.0.1,bad "), 1, false),
+                (Some(0), Some("10.0.0.1"), 1, true),
+                (Some(1), Some("bad"), 1, false),
+            ]
+        );
+    }
+
+    #[test]
+    fn list_ops_and_defaults_fit_the_field() {
+        let schema = OutputSchema::builder("host", 1)
+            .field(Field::new("name", Type::String))
+            .field(Field::new("tags", Type::String).list())
+            .build()
+            .expect("valid schema");
+        let cases = [
+            (Rule::new("name", "name").split_all(','), "split.index", ""),
+            (
+                Rule::new("tags", "tags").split_all(',').split_all(';'),
+                "split.index",
+                "",
+            ),
+            (Rule::new("tags", "tags").default("none"), "default", "none"),
+        ];
+        for (rule, name, value) in cases {
+            assert_eq!(
+                MapperSpec::builder(schema.clone()).rule(rule).build(),
+                Err(SpecError::InvalidArgument {
+                    name: name.into(),
+                    value: value.into(),
+                })
+            );
+        }
     }
 
     #[test]
@@ -900,6 +1001,10 @@ mod tests {
 
         fn constant(&mut self, value: &'a str) {
             self.0.push(format!("constant {value:?}"));
+        }
+
+        fn element(&mut self, index: usize, text: &Cow<'a, str>) {
+            self.0.push(format!("element {index} {text:?}"));
         }
 
         fn step(&mut self, op: &'a CompiledOp, output: Option<&Cow<'a, str>>) {

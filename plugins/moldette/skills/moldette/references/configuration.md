@@ -114,10 +114,12 @@ Each field has these keys:
 
 | Key | Value | Required |
 |---|---|---|
-| `name` | the field name, unique in the schema | yes |
+| `name` | the field name, unique in the schema, without `[` or `]` | yes |
 | `type` | one of the types below | yes |
 | `required` | `true` when a record without the field is reported as `missing_required` | no, `false` |
 | `deprecated` | `true` for a field kept for older readers; it is never reported as missing, and the configuration check warns when it is still mapped | no, `false` |
+| `list` | `true` for a list of values of `type`; see [Lists](#lists) | no, `false` |
+| `max_items` | for a list, the number of items it holds at most | no, `1024` |
 
 The mapper converts the text it reads to the field type. A text that does not
 convert leaves the field without a value:
@@ -455,7 +457,7 @@ map from one op name to its arguments.
 | Op | Arguments | Result |
 |---|---|---|
 | `trim` | none | the text without leading and trailing whitespace |
-| `split` | `separator`: one character; `index`: a zero-based integer | the part at `index` after splitting at `separator`; no value when there are fewer parts |
+| `split` | `separator`: one character; `index`: a zero-based integer, left out for a list field | the part at `index` after splitting at `separator`; no value when there are fewer parts; without `index`, every part as an item of a list field |
 | `extract` | `pattern`: a regular expression with exactly one capture group | the text of the group in the first match; no value without a match |
 | `lookup` | `table`: a map from text to text; `default`: a text, or `keep_unmatched`: `true` | the value of the text in `table`, where the first entry wins when a key repeats; for a text not in the table, `default`, the text itself with `keep_unmatched`, or else no value |
 | `timestamp` | `formats`: a list of formats; `year`: an integer; `offset`: `+HH:MM` or `-HH:MM` | the text read with the first format that matches it, written as RFC 3339; no value when none matches |
@@ -544,6 +546,63 @@ id=US-1002 status=X placed=yesterday note="   "
 ```json output
 {"status":"ok","fields":{"id":"EU-1001","region":"EU","number":1001,"status":"paid","placed_at":"2026-11-18T09:30:00+09:00","note":"gift","wrapped":true},"emptied":[]}
 {"status":"ok","fields":{"id":"US-1002","region":"US","number":1002,"status":"unknown","wrapped":false},"emptied":["placed_at","note"]}
+```
+
+### Lists
+
+A field with `list: true` holds a list of values of its type. Its rule reads
+one source text, like any rule, and a `split` without `index` makes the items
+of the list from the parts of that text. The ops before that `split` run on the
+whole text, and the ops after it run on each item. A rule without such a
+`split` makes a list of one item. A rule has at most one `split` without
+`index`, and only a list field takes one; a list field takes no `default`.
+
+Each item converts to the field type on its own. An item that an op cannot
+handle or that does not convert is left out of the list and listed in
+`emptied` as `name[index]`, with its zero-based position among the parts. A
+text split into more parts than `max_items` leaves the whole field without a
+value and lists the field in `emptied`. An empty list is a value, so it meets
+`required`.
+
+```yaml
+schemas:
+  - name: host
+    version: 1
+    fields:
+      - {name: name, type: string, required: true}
+      - {name: addresses, type: ip, list: true}
+      - {name: ports, type: int, list: true, max_items: 3}
+
+parser:
+  format: delimited
+  delimiter: ";"
+  fields: {name: "0", addresses: "1", ports: "2"}
+
+mapper:
+  schema: {name: host, version: 1}
+  rules:
+    - target: addresses
+      from: addresses
+      via:
+        - split: {separator: ","}
+        - trim
+    - target: ports
+      from: ports
+      via:
+        - split: {separator: ","}
+
+resp:
+  schema: {name: host, version: 1}
+```
+
+```text input
+web-1;10.0.0.1, ::1;80,443
+web-2;10.0.0.2, 10.0.0.300;80,443,8080,9000
+```
+
+```json output
+{"status":"ok","fields":{"name":"web-1","addresses":["10.0.0.1","::1"],"ports":[80,443]},"emptied":[]}
+{"status":"ok","fields":{"name":"web-2","addresses":["10.0.0.2"]},"emptied":["addresses[1]","ports"]}
 ```
 
 ## resp

@@ -93,6 +93,10 @@ version is unknown.
   time: `--reference-time` for `moldette run`, the arrival time or the
   `moldette-reference-time` header in the sidecar. `year` wins when both are
   given, so a long-running sidecar leaves `year` out.
+- **Several values in one field** need moldette 0.9: `list: true` on the
+  schema field and a `split` without `index` in its rule. Ops after that
+  `split` run on each item, an item that fails is left out and reported in
+  `emptied` as `name[index]`, and a field name cannot contain `[` or `]`.
 - **`fallback` versus `coalesce`.** `fallback` is read when the source gives no
   value after its ops and conversion. `coalesce` picks the first source field
   present in the record and does not move on when that value fails to convert.

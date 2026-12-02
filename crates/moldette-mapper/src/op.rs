@@ -78,6 +78,7 @@ pub(crate) enum DeclaredOp {
         separator: char,
         index: usize,
     },
+    SplitAll(char),
     Extract(String),
     Lookup {
         table: Vec<(String, String)>,
@@ -175,6 +176,7 @@ pub(crate) enum CompiledOp {
         separator: char,
         index: usize,
     },
+    SplitAll(char),
     Extract(Regex),
     Lookup {
         table: BTreeMap<String, String>,
@@ -198,6 +200,7 @@ impl DeclaredOp {
                 separator: *separator,
                 index: *index,
             },
+            Self::SplitAll(separator) => CompiledOp::SplitAll(*separator),
             Self::Extract(pattern) => CompiledOp::Extract(
                 Regex::new(pattern)
                     .ok()
@@ -264,7 +267,7 @@ impl CompiledOp {
     pub(crate) fn name(&self) -> &str {
         match self {
             Self::Trim => "trim",
-            Self::Split { .. } => "split",
+            Self::Split { .. } | Self::SplitAll(_) => "split",
             Self::Extract(_) => "extract",
             Self::Lookup { .. } => "lookup",
             Self::Timestamp(_) => "timestamp",
@@ -284,6 +287,7 @@ impl CompiledOp {
             Self::Split { separator, index } => {
                 substring(text, |text| text.split(*separator).nth(*index))
             }
+            Self::SplitAll(_) => Some(text),
             Self::Extract(regex) => {
                 substring(text, |text| Some(regex.captures(text)?.get(1)?.as_str()))
             }
@@ -313,6 +317,19 @@ impl CompiledOp {
             Self::EmptyAsNone => (!text.is_empty()).then_some(text),
             Self::Custom(op) => op.apply(text),
         }
+    }
+}
+
+pub(crate) fn items<'a>(text: Cow<'a, str>, list_op: Option<&CompiledOp>) -> Vec<Cow<'a, str>> {
+    match (list_op, text) {
+        (Some(CompiledOp::SplitAll(separator)), Cow::Borrowed(text)) => {
+            text.split(*separator).map(Cow::Borrowed).collect()
+        }
+        (Some(CompiledOp::SplitAll(separator)), Cow::Owned(text)) => text
+            .split(*separator)
+            .map(|part| Cow::Owned(part.to_owned()))
+            .collect(),
+        (_, text) => vec![text],
     }
 }
 

@@ -16,6 +16,10 @@ pub(crate) trait Recorder<'a> {
 
     fn constant(&mut self, value: &'a str);
 
+    /// Starts the read of the item at `index` of a list field (#150).
+    #[allow(clippy::ptr_arg)]
+    fn element(&mut self, index: usize, text: &Cow<'a, str>);
+
     fn step(&mut self, op: &'a CompiledOp, output: Option<&Cow<'a, str>>);
 
     fn step_time(&mut self, op: &'a CompiledOp, time: Option<&OffsetDateTime>) {
@@ -37,6 +41,8 @@ impl<'a> Recorder<'a> for Discard {
 
     fn constant(&mut self, _value: &'a str) {}
 
+    fn element(&mut self, _index: usize, _text: &Cow<'a, str>) {}
+
     fn step(&mut self, _op: &'a CompiledOp, _output: Option<&Cow<'a, str>>) {}
 
     fn step_time(&mut self, _op: &'a CompiledOp, _time: Option<&OffsetDateTime>) {}
@@ -48,6 +54,7 @@ pub(crate) struct ExplainRecorder<'a> {
     explain: Explain<'a>,
     field: Option<ExplainField<'a>>,
     read: Option<ExplainRead<'a>>,
+    source: Option<ExplainSource<'a>>,
 }
 
 impl<'a> ExplainRecorder<'a> {
@@ -56,6 +63,7 @@ impl<'a> ExplainRecorder<'a> {
             explain: Explain::new(schema.name(), schema.version()),
             field: None,
             read: None,
+            source: None,
         }
     }
 
@@ -90,17 +98,23 @@ impl<'a> Recorder<'a> for ExplainRecorder<'a> {
     }
 
     fn read(&mut self, field: &'a str, text: Option<&Cow<'a, str>>) {
-        self.open_read(ExplainRead::new(
-            ExplainSource::Field(Cow::Borrowed(field)),
-            text.cloned(),
-        ));
+        let source = ExplainSource::Field(Cow::Borrowed(field));
+        self.source = Some(source.clone());
+        self.open_read(ExplainRead::new(source, text.cloned()));
     }
 
     fn constant(&mut self, value: &'a str) {
+        self.source = Some(ExplainSource::Constant);
         self.open_read(ExplainRead::new(
             ExplainSource::Constant,
             Some(Cow::Borrowed(value)),
         ));
+    }
+
+    fn element(&mut self, index: usize, text: &Cow<'a, str>) {
+        if let Some(source) = self.source.clone() {
+            self.open_read(ExplainRead::with_element(source, text.clone(), index));
+        }
     }
 
     fn step(&mut self, op: &'a CompiledOp, output: Option<&Cow<'a, str>>) {

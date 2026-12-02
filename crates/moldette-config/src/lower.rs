@@ -143,7 +143,9 @@ fn output_schemas(entries: &[SchemaEntry]) -> Result<Vec<OutputSchema>, LoadErro
                         key_path(&index_path(&fields_path, k), "name"),
                     )
                 });
-                let located = name_error_path(&err, names).unwrap_or(path);
+                let located = name_error_path(&err, names)
+                    .or_else(|| field_error_path(&err, &entry.fields, &fields_path))
+                    .unwrap_or(path);
                 spec_error(err, located)
             })?;
         schemas.push(schema);
@@ -152,7 +154,13 @@ fn output_schemas(entries: &[SchemaEntry]) -> Result<Vec<OutputSchema>, LoadErro
 }
 
 fn output_field(entry: &FieldEntry) -> Field {
-    let field = Field::new(&entry.name, entry.ty);
+    let mut field = Field::new(&entry.name, entry.ty);
+    if entry.list {
+        field = field.list();
+    }
+    if let Some(max_items) = entry.max_items {
+        field = field.max_items(max_items);
+    }
     let field = if entry.required {
         field.required()
     } else {
@@ -163,6 +171,22 @@ fn output_field(entry: &FieldEntry) -> Field {
     } else {
         field
     }
+}
+
+fn field_error_path(err: &SpecError, fields: &[FieldEntry], fields_path: &str) -> Option<String> {
+    let (k, key) = match err {
+        SpecError::InvalidFieldName(name) => {
+            (fields.iter().position(|field| &field.name == name)?, "name")
+        }
+        SpecError::InvalidArgument { name, value } if name == "max_items" => (
+            fields
+                .iter()
+                .position(|field| field.max_items.map(|n| n.to_string()).as_ref() == Some(value))?,
+            "max_items",
+        ),
+        _ => return None,
+    };
+    Some(key_path(&index_path(fields_path, k), key))
 }
 
 fn name_error_path<'n>(
@@ -304,7 +328,14 @@ fn rule(entry: &RuleEntry, registry: &Registry) -> Result<Rule, LoadError> {
     entry.via.iter().try_fold(rule, |rule, op| {
         Ok(match op {
             OpEntry::Trim => rule.trim(),
-            OpEntry::Split { separator, index } => rule.split(*separator, *index),
+            OpEntry::Split {
+                separator,
+                index: Some(index),
+            } => rule.split(*separator, *index),
+            OpEntry::Split {
+                separator,
+                index: None,
+            } => rule.split_all(*separator),
             OpEntry::Extract { pattern } => rule.extract(pattern),
             OpEntry::Lookup {
                 table,
@@ -393,6 +424,9 @@ fn argument_path(rule: &RuleEntry, name: &str, value: &str) -> Option<String> {
         let op_path = index_path("via", j);
         let argument = key_path(&op_path, name);
         match op {
+            OpEntry::Split { index: None, .. } if name == "split.index" => {
+                Some(key_path(&op_path, "split"))
+            }
             OpEntry::Extract { pattern } if name == "extract.pattern" && pattern == value => {
                 Some(argument)
             }

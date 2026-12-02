@@ -63,7 +63,7 @@ fn reads_yaml_and_json_into_the_same_model() {
         [
             OpEntry::Split {
                 separator: ',',
-                index: 0
+                index: Some(0)
             },
             OpEntry::Trim
         ]
