@@ -11,4 +11,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "moldette"
 
-include(":core", ":parser", ":mapper", ":resp", ":config", ":spec", ":moldette")
+include(":core", ":regex", ":parser", ":mapper", ":resp", ":config", ":spec", ":moldette")

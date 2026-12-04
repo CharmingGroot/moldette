@@ -1,0 +1,2583 @@
+P	"abc"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["abc"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"a.c"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["abc"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"a\\.c"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\x41"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	["A"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\x{1F600}"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["😀"]
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\u00e9"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["é"]
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\U0001D518"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["𝔘"]
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\t"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	["\t"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\n"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	["\n"]
+I	"line1\r\nline2\r\n"	["\n"]
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\a\\f\\v"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\#"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\-"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["-"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	["-"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["-"]
+I	"key=value; other=thing"	null
+P	"\\~"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\&"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\ "	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	[" "]
+I	"foo bar\nbaz qux\n"	[" "]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[" "]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[" "]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[" "]
+I	"snake_case kebab-case CamelCase"	[" "]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[" "]
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[" "]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[" "]
+I	"key=value; other=thing"	[" "]
+P	"\\%"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\<"	ok
+I	""	null
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"\\q"	error
+P	"\\1"	error
+P	"\\0"	error
+P	"\\8"	error
+P	"\\x{110000}"	error
+P	"\\x{D800}"	error
+P	"\\x{}"	error
+P	"\\xG1"	error
+P	"\\u{41}"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	["A"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"^abc"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"abc$"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"^$"	ok
+I	""	[""]
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\Afoo"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	["foo"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"qux\\n\\z"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	["qux\n"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?m)^\\w+$"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a1b22c333"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?m)^"	ok
+I	""	[""]
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"(?m)$"	ok
+I	""	[""]
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"(?s)baz.qux"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	["baz qux"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"baz.qux"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	["baz qux"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?R)(?m)^line"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	["line"]
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?R).+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC abc 123"]
+I	"foo bar\nbaz qux\n"	["foo bar"]
+I	"line1\r\nline2\r\n"	["line1"]
+I	"a1b22c333"	["a1b22c333"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin K and k, sharp ß ẞ, sigma Σσς"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣ arabic-indic and ٤٥ and 0x1F"]
+I	"nbsp here em　ideo"	["nbsp here em　ideo"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café naïve Ωμέγα Привет 日本語 ひらがな"]
+I	"snake_case kebab-case CamelCase"	["snake_case kebab-case CamelCase"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"]
+I	"tab\there\u000bvt\fff"	["tab\there\u000bvt\fff"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets] {braces} (parens) $dollar ^caret .dot"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z GET /index.html 200"]
+I	"key=value; other=thing"	["key=value; other=thing"]
+P	"\\b\\w+\\b"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	["foo"]
+I	"line1\r\nline2\r\n"	["line1"]
+I	"a1b22c333"	["a1b22c333"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣"]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café"]
+I	"snake_case kebab-case CamelCase"	["snake_case"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji"]
+I	"tab\there\u000bvt\fff"	["tab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
+I	"key=value; other=thing"	["key"]
+P	"(?-u:\\b)\\w+(?-u:\\b)"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	["foo"]
+I	"line1\r\nline2\r\n"	["line1"]
+I	"a1b22c333"	["a1b22c333"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["arabic"]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["caf"]
+I	"snake_case kebab-case CamelCase"	["snake_case"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji"]
+I	"tab\there\u000bvt\fff"	["tab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
+I	"key=value; other=thing"	["key"]
+P	"(?-u:\\B)"	ok
+I	""	[""]
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"\\b{start}"	ok
+I	""	null
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"\\<"	ok
+I	""	null
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"[abc]+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["abc"]
+I	"foo bar\nbaz qux\n"	["ba"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a"]
+I	"nbsp here em　ideo"	["b"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["ca"]
+I	"snake_case kebab-case CamelCase"	["a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a"]
+I	"tab\there\u000bvt\fff"	["ab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["b"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["a"]
+P	"[^abc]+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	["ABC "]
+I	"foo bar\nbaz qux\n"	["foo "]
+I	"line1\r\nline2\r\n"	["line1\r\nline2\r\n"]
+I	"a1b22c333"	["1"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin K "]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣ "]
+I	"nbsp here em　ideo"	["n"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["fé n"]
+I	"snake_case kebab-case CamelCase"	["sn"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji 😀 "]
+I	"tab\there\u000bvt\fff"	["t"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z GET /index.html 200"]
+I	"key=value; other=thing"	["key=v"]
+P	"[a-c]+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["abc"]
+I	"foo bar\nbaz qux\n"	["ba"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a"]
+I	"nbsp here em　ideo"	["b"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["ca"]
+I	"snake_case kebab-case CamelCase"	["a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a"]
+I	"tab\there\u000bvt\fff"	["ab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["b"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["a"]
+P	"[z-a]"	error
+P	"[]a]+"	ok
+I	""	null
+I	"abc"	["a"]
+I	"ABC abc 123"	["a"]
+I	"foo bar\nbaz qux\n"	["a"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["a"]
+I	"snake_case kebab-case CamelCase"	["a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a"]
+I	"tab\there\u000bvt\fff"	["a"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["a"]
+P	"[^]a]"	ok
+I	""	null
+I	"abc"	["b"]
+I	"ABC abc 123"	["A"]
+I	"foo bar\nbaz qux\n"	["f"]
+I	"line1\r\nline2\r\n"	["l"]
+I	"a1b22c333"	["1"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["K"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١"]
+I	"nbsp here em　ideo"	["n"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["c"]
+I	"snake_case kebab-case CamelCase"	["s"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["e"]
+I	"tab\there\u000bvt\fff"	["t"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2"]
+I	"key=value; other=thing"	["k"]
+P	"[-a]+"	ok
+I	""	null
+I	"abc"	["a"]
+I	"ABC abc 123"	["a"]
+I	"foo bar\nbaz qux\n"	["a"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["a"]
+I	"snake_case kebab-case CamelCase"	["a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a"]
+I	"tab\there\u000bvt\fff"	["a"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["-"]
+I	"key=value; other=thing"	["a"]
+P	"[a-]+"	ok
+I	""	null
+I	"abc"	["a"]
+I	"ABC abc 123"	["a"]
+I	"foo bar\nbaz qux\n"	["a"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["a"]
+I	"snake_case kebab-case CamelCase"	["a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a"]
+I	"tab\there\u000bvt\fff"	["a"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["-"]
+I	"key=value; other=thing"	["a"]
+P	"[a\\-z]+"	ok
+I	""	null
+I	"abc"	["a"]
+I	"ABC abc 123"	["a"]
+I	"foo bar\nbaz qux\n"	["a"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["a"]
+I	"snake_case kebab-case CamelCase"	["a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a"]
+I	"tab\there\u000bvt\fff"	["a"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["-"]
+I	"key=value; other=thing"	["a"]
+P	"[\\[\\]]+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"[[:alpha:]]+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	["foo"]
+I	"line1\r\nline2\r\n"	["line"]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["arabic"]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["caf"]
+I	"snake_case kebab-case CamelCase"	["snake"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji"]
+I	"tab\there\u000bvt\fff"	["tab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
+I	"key=value; other=thing"	["key"]
+P	"[[:^alpha:]]+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	[" "]
+I	"foo bar\nbaz qux\n"	[" "]
+I	"line1\r\nline2\r\n"	["1\r\n"]
+I	"a1b22c333"	["1"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[" "]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣ "]
+I	"nbsp here em　ideo"	[" "]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["é "]
+I	"snake_case kebab-case CamelCase"	["_"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[" 😀 "]
+I	"tab\there\u000bvt\fff"	["\t"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04"]
+I	"key=value; other=thing"	["="]
+P	"[[:loower:]]+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	["oo"]
+I	"line1\r\nline2\r\n"	["l"]
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["el"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["r"]
+I	"nbsp here em　ideo"	["ere"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["e"]
+I	"snake_case kebab-case CamelCase"	["e"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["e"]
+I	"tab\there\u000bvt\fff"	["ere"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["r"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[":"]
+I	"key=value; other=thing"	["e"]
+P	"[[:word:][:punct:]]+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	["foo"]
+I	"line1\r\nline2\r\n"	["line1"]
+I	"a1b22c333"	["a1b22c333"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["arabic-indic"]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["caf"]
+I	"snake_case kebab-case CamelCase"	["snake_case"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji"]
+I	"tab\there\u000bvt\fff"	["tab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets]"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z"]
+I	"key=value; other=thing"	["key=value;"]
+P	"[\\d.]+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	["123"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	["1"]
+I	"a1b22c333"	["1"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["."]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
+I	"key=value; other=thing"	null
+P	"[^\\W\\d]+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	["foo"]
+I	"line1\r\nline2\r\n"	["line"]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["arabic"]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café"]
+I	"snake_case kebab-case CamelCase"	["snake_case"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji"]
+I	"tab\there\u000bvt\fff"	["tab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
+I	"key=value; other=thing"	["key"]
+P	"[a-z&&[^aeiou]]+"	ok
+I	""	null
+I	"abc"	["bc"]
+I	"ABC abc 123"	["bc"]
+I	"foo bar\nbaz qux\n"	["f"]
+I	"line1\r\nline2\r\n"	["l"]
+I	"a1b22c333"	["b"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["lv"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["r"]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["c"]
+I	"snake_case kebab-case CamelCase"	["sn"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["m"]
+I	"tab\there\u000bvt\fff"	["t"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["br"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["nd"]
+I	"key=value; other=thing"	["k"]
+P	"[\\w--\\d]+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	["foo"]
+I	"line1\r\nline2\r\n"	["line"]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["arabic"]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café"]
+I	"snake_case kebab-case CamelCase"	["snake_case"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji"]
+I	"tab\there\u000bvt\fff"	["tab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
+I	"key=value; other=thing"	["key"]
+P	"[a-c~~b-d]+"	ok
+I	""	null
+I	"abc"	["a"]
+I	"ABC abc 123"	["a"]
+I	"foo bar\nbaz qux\n"	["a"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a"]
+I	"nbsp here em　ideo"	["d"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["a"]
+I	"snake_case kebab-case CamelCase"	["a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a"]
+I	"tab\there\u000bvt\fff"	["a"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["d"]
+I	"key=value; other=thing"	["a"]
+P	"[[a-c][x-z]]+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["abc"]
+I	"foo bar\nbaz qux\n"	["ba"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a"]
+I	"nbsp here em　ideo"	["b"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["ca"]
+I	"snake_case kebab-case CamelCase"	["a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a"]
+I	"tab\there\u000bvt\fff"	["ab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["b"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["x"]
+I	"key=value; other=thing"	["y"]
+P	"[a[^b]]"	ok
+I	""	null
+I	"abc"	["a"]
+I	"ABC abc 123"	["A"]
+I	"foo bar\nbaz qux\n"	["f"]
+I	"line1\r\nline2\r\n"	["l"]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["K"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١"]
+I	"nbsp here em　ideo"	["n"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["c"]
+I	"snake_case kebab-case CamelCase"	["s"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["e"]
+I	"tab\there\u000bvt\fff"	["t"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2"]
+I	"key=value; other=thing"	["k"]
+P	"[&&a]"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"[a&&]"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"[\\b]"	error
+P	"[\\A]"	error
+P	"[a"	error
+P	"a]"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"[\\p{Greek}\\d]+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	["123"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	["1"]
+I	"a1b22c333"	["1"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Σσς"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["Ωμέγα"]
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
+I	"key=value; other=thing"	null
+P	"[^\\x00-\\x{10FFFF}]"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"[\\x00-\\x{10FFFF}]"	ok
+I	""	null
+I	"abc"	["a"]
+I	"ABC abc 123"	["A"]
+I	"foo bar\nbaz qux\n"	["f"]
+I	"line1\r\nline2\r\n"	["l"]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["K"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١"]
+I	"nbsp here em　ideo"	["n"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["c"]
+I	"snake_case kebab-case CamelCase"	["s"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["e"]
+I	"tab\there\u000bvt\fff"	["t"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2"]
+I	"key=value; other=thing"	["k"]
+P	"\\d+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	["123"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	["1"]
+I	"a1b22c333"	["1"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
+I	"key=value; other=thing"	null
+P	"\\D+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC abc "]
+I	"foo bar\nbaz qux\n"	["foo bar\nbaz qux\n"]
+I	"line1\r\nline2\r\n"	["line"]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin K and k, sharp ß ẞ, sigma Σσς"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[" arabic-indic and "]
+I	"nbsp here em　ideo"	["nbsp here em　ideo"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café naïve Ωμέγα Привет 日本語 ひらがな"]
+I	"snake_case kebab-case CamelCase"	["snake_case kebab-case CamelCase"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"]
+I	"tab\there\u000bvt\fff"	["tab\there\u000bvt\fff"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets] {braces} (parens) $dollar ^caret .dot"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["-"]
+I	"key=value; other=thing"	["key=value; other=thing"]
+P	"\\s+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	[" "]
+I	"foo bar\nbaz qux\n"	[" "]
+I	"line1\r\nline2\r\n"	["\r\n"]
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[" "]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[" "]
+I	"nbsp here em　ideo"	[" "]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[" "]
+I	"snake_case kebab-case CamelCase"	[" "]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[" "]
+I	"tab\there\u000bvt\fff"	["\t"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[" "]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[" "]
+I	"key=value; other=thing"	[" "]
+P	"\\S+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	["foo"]
+I	"line1\r\nline2\r\n"	["line1"]
+I	"a1b22c333"	["a1b22c333"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣"]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café"]
+I	"snake_case kebab-case CamelCase"	["snake_case"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji"]
+I	"tab\there\u000bvt\fff"	["tab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets]"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z"]
+I	"key=value; other=thing"	["key=value;"]
+P	"\\w+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	["foo"]
+I	"line1\r\nline2\r\n"	["line1"]
+I	"a1b22c333"	["a1b22c333"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣"]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café"]
+I	"snake_case kebab-case CamelCase"	["snake_case"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji"]
+I	"tab\there\u000bvt\fff"	["tab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
+I	"key=value; other=thing"	["key"]
+P	"\\W+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	[" "]
+I	"foo bar\nbaz qux\n"	[" "]
+I	"line1\r\nline2\r\n"	["\r\n"]
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[" "]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[" "]
+I	"nbsp here em　ideo"	[" "]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[" "]
+I	"snake_case kebab-case CamelCase"	[" "]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[" 😀 "]
+I	"tab\there\u000bvt\fff"	["\t"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["-"]
+I	"key=value; other=thing"	["="]
+P	"(?-u)\\d+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	["123"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	["1"]
+I	"a1b22c333"	["1"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["0"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
+I	"key=value; other=thing"	null
+P	"(?-u)\\w+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	["foo"]
+I	"line1\r\nline2\r\n"	["line1"]
+I	"a1b22c333"	["a1b22c333"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["arabic"]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["caf"]
+I	"snake_case kebab-case CamelCase"	["snake_case"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji"]
+I	"tab\there\u000bvt\fff"	["tab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
+I	"key=value; other=thing"	["key"]
+P	"(?-u)\\s+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	[" "]
+I	"foo bar\nbaz qux\n"	[" "]
+I	"line1\r\nline2\r\n"	["\r\n"]
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[" "]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[" "]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[" "]
+I	"snake_case kebab-case CamelCase"	[" "]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[" "]
+I	"tab\there\u000bvt\fff"	["\t"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[" "]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[" "]
+I	"key=value; other=thing"	[" "]
+P	"(?-u)\\D"	error
+P	"(?-u)[^a]"	error
+P	"(?-u)."	error
+P	"(?-u)\\xFF"	error
+P	"(?-u)\\x41+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	["A"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?-u)é"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["é"]
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?-u)[é]"	error
+P	"(?-u)\\p{L}"	error
+P	"\\p{L}+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	["foo"]
+I	"line1\r\nline2\r\n"	["line"]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["arabic"]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café"]
+I	"snake_case kebab-case CamelCase"	["snake"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji"]
+I	"tab\there\u000bvt\fff"	["tab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
+I	"key=value; other=thing"	["key"]
+P	"\\pL+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	["foo"]
+I	"line1\r\nline2\r\n"	["line"]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["arabic"]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café"]
+I	"snake_case kebab-case CamelCase"	["snake"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji"]
+I	"tab\there\u000bvt\fff"	["tab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
+I	"key=value; other=thing"	["key"]
+P	"\\PL+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	[" "]
+I	"foo bar\nbaz qux\n"	[" "]
+I	"line1\r\nline2\r\n"	["1\r\n"]
+I	"a1b22c333"	["1"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[" "]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣ "]
+I	"nbsp here em　ideo"	[" "]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[" "]
+I	"snake_case kebab-case CamelCase"	["_"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[" 😀 "]
+I	"tab\there\u000bvt\fff"	["\t"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04"]
+I	"key=value; other=thing"	["="]
+P	"\\p{Lu}+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["K"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["F"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["Ω"]
+I	"snake_case kebab-case CamelCase"	["C"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["𝔘"]
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
+I	"key=value; other=thing"	null
+P	"\\p{Greek}+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Σσς"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["Ωμέγα"]
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\p{sc=Cyrillic}+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["Привет"]
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\p{scx=Hira}+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["ひらがな"]
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\p{Script_Extensions=Hiragana}+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["ひらがな"]
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\p{gc=Nd}+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	["123"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	["1"]
+I	"a1b22c333"	["1"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
+I	"key=value; other=thing"	null
+P	"\\p{General_Category=Decimal_Number}+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	["123"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	["1"]
+I	"a1b22c333"	["1"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
+I	"key=value; other=thing"	null
+P	"\\p{Nd}+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	["123"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	["1"]
+I	"a1b22c333"	["1"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
+I	"key=value; other=thing"	null
+P	"\\p{N}+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	["123"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	["1"]
+I	"a1b22c333"	["1"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
+I	"key=value; other=thing"	null
+P	"\\p{Alphabetic}+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	["foo"]
+I	"line1\r\nline2\r\n"	["line"]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["arabic"]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café"]
+I	"snake_case kebab-case CamelCase"	["snake"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji"]
+I	"tab\there\u000bvt\fff"	["tab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
+I	"key=value; other=thing"	["key"]
+P	"\\p{White_Space}+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	[" "]
+I	"foo bar\nbaz qux\n"	[" "]
+I	"line1\r\nline2\r\n"	["\r\n"]
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[" "]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[" "]
+I	"nbsp here em　ideo"	[" "]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[" "]
+I	"snake_case kebab-case CamelCase"	[" "]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[" "]
+I	"tab\there\u000bvt\fff"	["\t"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[" "]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[" "]
+I	"key=value; other=thing"	[" "]
+P	"\\p{Han}+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["日本語"]
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\p{Emoji}+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	["123"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	["1"]
+I	"a1b22c333"	["1"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["0"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["😀"]
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
+I	"key=value; other=thing"	null
+P	"\\p{age=3.0}+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC abc 123"]
+I	"foo bar\nbaz qux\n"	["foo bar\nbaz qux\n"]
+I	"line1\r\nline2\r\n"	["line1\r\nline2\r\n"]
+I	"a1b22c333"	["a1b22c333"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin K and k, sharp ß "]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣ arabic-indic and ٤٥ and 0x1F"]
+I	"nbsp here em　ideo"	["nbsp here em　ideo"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café naïve Ωμέγα Привет 日本語 ひらがな"]
+I	"snake_case kebab-case CamelCase"	["snake_case kebab-case CamelCase"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji "]
+I	"tab\there\u000bvt\fff"	["tab\there\u000bvt\fff"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets] {braces} (parens) $dollar ^caret .dot"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z GET /index.html 200"]
+I	"key=value; other=thing"	["key=value; other=thing"]
+P	"\\p{Age:6.1}"	ok
+I	""	null
+I	"abc"	["a"]
+I	"ABC abc 123"	["A"]
+I	"foo bar\nbaz qux\n"	["f"]
+I	"line1\r\nline2\r\n"	["l"]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["K"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١"]
+I	"nbsp here em　ideo"	["n"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["c"]
+I	"snake_case kebab-case CamelCase"	["s"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["e"]
+I	"tab\there\u000bvt\fff"	["t"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2"]
+I	"key=value; other=thing"	["k"]
+P	"\\p{gcb=CR}"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	["\r"]
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\p{wb=ALetter}+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	["foo"]
+I	"line1\r\nline2\r\n"	["line"]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["arabic"]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café"]
+I	"snake_case kebab-case CamelCase"	["snake"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji"]
+I	"tab\there\u000bvt\fff"	["tab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
+I	"key=value; other=thing"	["key"]
+P	"\\p{sb=Upper}+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["K"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["F"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["Ω"]
+I	"snake_case kebab-case CamelCase"	["C"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["𝔘"]
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
+I	"key=value; other=thing"	null
+P	"\\p{Greek!=Greek}"	error
+P	"\\p{sc!=Latin}+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	[" "]
+I	"foo bar\nbaz qux\n"	[" "]
+I	"line1\r\nline2\r\n"	["1\r\n"]
+I	"a1b22c333"	["1"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[" "]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣ "]
+I	"nbsp here em　ideo"	[" "]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[" "]
+I	"snake_case kebab-case CamelCase"	["_"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[" 😀 "]
+I	"tab\there\u000bvt\fff"	["\t"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04"]
+I	"key=value; other=thing"	["="]
+P	"\\p{ Is_Lu }+"	error
+P	"\\p{isc}"	error
+P	"\\p{any}+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC abc 123"]
+I	"foo bar\nbaz qux\n"	["foo bar\nbaz qux\n"]
+I	"line1\r\nline2\r\n"	["line1\r\nline2\r\n"]
+I	"a1b22c333"	["a1b22c333"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin K and k, sharp ß ẞ, sigma Σσς"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣ arabic-indic and ٤٥ and 0x1F"]
+I	"nbsp here em　ideo"	["nbsp here em　ideo"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café naïve Ωμέγα Привет 日本語 ひらがな"]
+I	"snake_case kebab-case CamelCase"	["snake_case kebab-case CamelCase"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"]
+I	"tab\there\u000bvt\fff"	["tab\there\u000bvt\fff"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets] {braces} (parens) $dollar ^caret .dot"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z GET /index.html 200"]
+I	"key=value; other=thing"	["key=value; other=thing"]
+P	"\\p{assigned}+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC abc 123"]
+I	"foo bar\nbaz qux\n"	["foo bar\nbaz qux\n"]
+I	"line1\r\nline2\r\n"	["line1\r\nline2\r\n"]
+I	"a1b22c333"	["a1b22c333"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin K and k, sharp ß ẞ, sigma Σσς"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣ arabic-indic and ٤٥ and 0x1F"]
+I	"nbsp here em　ideo"	["nbsp here em　ideo"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café naïve Ωμέγα Привет 日本語 ひらがな"]
+I	"snake_case kebab-case CamelCase"	["snake_case kebab-case CamelCase"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"]
+I	"tab\there\u000bvt\fff"	["tab\there\u000bvt\fff"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets] {braces} (parens) $dollar ^caret .dot"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z GET /index.html 200"]
+I	"key=value; other=thing"	["key=value; other=thing"]
+P	"\\p{ascii}+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC abc 123"]
+I	"foo bar\nbaz qux\n"	["foo bar\nbaz qux\n"]
+I	"line1\r\nline2\r\n"	["line1\r\nline2\r\n"]
+I	"a1b22c333"	["a1b22c333"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin K and k, sharp "]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[" arabic-indic and "]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["caf"]
+I	"snake_case kebab-case CamelCase"	["snake_case kebab-case CamelCase"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji "]
+I	"tab\there\u000bvt\fff"	["tab\there\u000bvt\fff"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets] {braces} (parens) $dollar ^caret .dot"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z GET /index.html 200"]
+I	"key=value; other=thing"	["key=value; other=thing"]
+P	"\\p{Cn}"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\p{LC}+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	["foo"]
+I	"line1\r\nline2\r\n"	["line"]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["arabic"]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café"]
+I	"snake_case kebab-case CamelCase"	["snake"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji"]
+I	"tab\there\u000bvt\fff"	["tab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
+I	"key=value; other=thing"	["key"]
+P	"\\p{cf}"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\p{sc}+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["$"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"\\p{Foo}"	error
+P	"\\p{sc=Foo}"	error
+P	"\\p{Script}"	error
+P	"\\p{Bidi_Class=L}"	error
+P	"\\p\\d"	error
+P	"(?i)abc"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?i)k"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["K"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	["k"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["k"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["k"]
+P	"(?i)K"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["K"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	["k"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["k"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["k"]
+P	"(?i)ß"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["ß"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?i)σ"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Σ"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?i)[a-c]+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	["ba"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a"]
+I	"nbsp here em　ideo"	["b"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["ca"]
+I	"snake_case kebab-case CamelCase"	["a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a"]
+I	"tab\there\u000bvt\fff"	["ab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["b"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["a"]
+P	"(?i)[^a-z]+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	[" "]
+I	"foo bar\nbaz qux\n"	[" "]
+I	"line1\r\nline2\r\n"	["1\r\n"]
+I	"a1b22c333"	["1"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[" "]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣ "]
+I	"nbsp here em　ideo"	[" "]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["é "]
+I	"snake_case kebab-case CamelCase"	["_"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[" 😀 "]
+I	"tab\there\u000bvt\fff"	["\t"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04"]
+I	"key=value; other=thing"	["="]
+P	"(?i)\\p{Lu}+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	["foo"]
+I	"line1\r\nline2\r\n"	["line"]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["arabic"]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café"]
+I	"snake_case kebab-case CamelCase"	["snake"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji"]
+I	"tab\there\u000bvt\fff"	["tab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
+I	"key=value; other=thing"	["key"]
+P	"(?i:a)bc"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["abc"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"a(?i)bc"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["abc"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?i)a(?-i)bc"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["abc"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?i-u)k+"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["K"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	["k"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["k"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["k"]
+P	"(?-u)(?i)k"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["K"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	["k"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["k"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["k"]
+P	"(?i)[k&&K]"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["K"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	["k"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["k"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["k"]
+P	"(?i)\\w+"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC"]
+I	"foo bar\nbaz qux\n"	["foo"]
+I	"line1\r\nline2\r\n"	["line1"]
+I	"a1b22c333"	["a1b22c333"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣"]
+I	"nbsp here em　ideo"	["nbsp"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café"]
+I	"snake_case kebab-case CamelCase"	["snake_case"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji"]
+I	"tab\there\u000bvt\fff"	["tab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
+I	"key=value; other=thing"	["key"]
+P	"(a)(b)?(c)"	ok
+I	""	null
+I	"abc"	["abc","a","b","c"]
+I	"ABC abc 123"	["abc","a","b","c"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["ac","a",null,"c"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?:ab)+"	ok
+I	""	null
+I	"abc"	["ab"]
+I	"ABC abc 123"	["ab"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["ab"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	["ab"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	["ab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?P<year>\\d{4})-(?P<rest>.*)"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z GET /index.html 200","2026","12-04T05:58:46Z GET /index.html 200"]
+I	"key=value; other=thing"	null
+P	"(?<k>\\w+)=(?<v>\\w+)"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["key=value","key","value"]
+P	"(?P<a.b[0]>x)"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	["x","x"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["x","x"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["x","x"]
+I	"key=value; other=thing"	null
+P	"(?P<1a>x)"	error
+P	"(?P<>x)"	error
+P	"(?P<a>x)(?P<a>y)"	error
+P	"(?P<a"	error
+P	"()"	ok
+I	""	["",""]
+I	"abc"	["",""]
+I	"ABC abc 123"	["",""]
+I	"foo bar\nbaz qux\n"	["",""]
+I	"line1\r\nline2\r\n"	["",""]
+I	"a1b22c333"	["",""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["",""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["",""]
+I	"nbsp here em　ideo"	["",""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["",""]
+I	"snake_case kebab-case CamelCase"	["",""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["",""]
+I	"tab\there\u000bvt\fff"	["",""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["",""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["",""]
+I	"key=value; other=thing"	["",""]
+P	"(|a)"	ok
+I	""	["",""]
+I	"abc"	["",""]
+I	"ABC abc 123"	["",""]
+I	"foo bar\nbaz qux\n"	["",""]
+I	"line1\r\nline2\r\n"	["",""]
+I	"a1b22c333"	["",""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["",""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["",""]
+I	"nbsp here em　ideo"	["",""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["",""]
+I	"snake_case kebab-case CamelCase"	["",""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["",""]
+I	"tab\there\u000bvt\fff"	["",""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["",""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["",""]
+I	"key=value; other=thing"	["",""]
+P	"(a|)"	ok
+I	""	["",""]
+I	"abc"	["a","a"]
+I	"ABC abc 123"	["",""]
+I	"foo bar\nbaz qux\n"	["",""]
+I	"line1\r\nline2\r\n"	["",""]
+I	"a1b22c333"	["a","a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["",""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["",""]
+I	"nbsp here em　ideo"	["",""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["",""]
+I	"snake_case kebab-case CamelCase"	["",""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["",""]
+I	"tab\there\u000bvt\fff"	["",""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["",""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["",""]
+I	"key=value; other=thing"	["",""]
+P	"a|b|"	ok
+I	""	[""]
+I	"abc"	["a"]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"|"	ok
+I	""	[""]
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"((a))"	ok
+I	""	null
+I	"abc"	["a","a","a"]
+I	"ABC abc 123"	["a","a","a"]
+I	"foo bar\nbaz qux\n"	["a","a","a"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a","a","a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a","a","a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a","a","a"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["a","a","a"]
+I	"snake_case kebab-case CamelCase"	["a","a","a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a","a","a"]
+I	"tab\there\u000bvt\fff"	["a","a","a"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a","a","a"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["a","a","a"]
+P	"(?=a)"	error
+P	"(?!a)"	error
+P	"(?<=a)"	error
+P	"(?<!a)"	error
+P	"(?P=a)"	error
+P	"(a"	error
+P	"a)"	error
+P	"(?"	error
+P	"(?)"	error
+P	"(?:)"	ok
+I	""	[""]
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"(?i)"	ok
+I	""	[""]
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"(?i-)"	error
+P	"(?--i)"	error
+P	"(?ii)"	error
+P	"(?z)"	error
+P	"(?x) a b c # comment\n"	ok
+I	""	null
+I	"abc"	["abc"]
+I	"ABC abc 123"	["abc"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?x)[ a b ]+"	ok
+I	""	null
+I	"abc"	["ab"]
+I	"ABC abc 123"	["ab"]
+I	"foo bar\nbaz qux\n"	["ba"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a"]
+I	"nbsp here em　ideo"	["b"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["a"]
+I	"snake_case kebab-case CamelCase"	["a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a"]
+I	"tab\there\u000bvt\fff"	["ab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["b"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["a"]
+P	"(?x)a{ 2 , 3 }"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?x)\\x 4 1"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	["A"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"a*"	ok
+I	""	[""]
+I	"abc"	["a"]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"a+?"	ok
+I	""	null
+I	"abc"	["a"]
+I	"ABC abc 123"	["a"]
+I	"foo bar\nbaz qux\n"	["a"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["a"]
+I	"snake_case kebab-case CamelCase"	["a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a"]
+I	"tab\there\u000bvt\fff"	["a"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["a"]
+P	"a{2}"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"a{2,}"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"a{2,3}"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"a{3,2}"	error
+P	"a{,3}"	error
+P	"a{"	error
+P	"{"	error
+P	"a{1001}"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"a{1000}"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"*"	error
+P	"a**"	ok
+I	""	[""]
+I	"abc"	["a"]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"a{ 2 }"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?U)a+"	ok
+I	""	null
+I	"abc"	["a"]
+I	"ABC abc 123"	["a"]
+I	"foo bar\nbaz qux\n"	["a"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["a"]
+I	"snake_case kebab-case CamelCase"	["a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a"]
+I	"tab\there\u000bvt\fff"	["a"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["a"]
+P	"(?U)a+?"	ok
+I	""	null
+I	"abc"	["a"]
+I	"ABC abc 123"	["a"]
+I	"foo bar\nbaz qux\n"	["a"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["a"]
+I	"snake_case kebab-case CamelCase"	["a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a"]
+I	"tab\there\u000bvt\fff"	["a"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["a"]
+P	"\\d{2,3}?"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	["12"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["22"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["20"]
+I	"key=value; other=thing"	null
+P	"a{4294967296}"	error
+P	"(?:(?:(?:a{10}){10}){10})"	ok
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((a))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"	ok
+I	""	null
+I	"abc"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]
+I	"ABC abc 123"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]
+I	"foo bar\nbaz qux\n"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]
+I	"snake_case kebab-case CamelCase"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]
+I	"tab\there\u000bvt\fff"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]
+P	"(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((a)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"	error
+P	"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[a]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"	ok
+I	""	null
+I	"abc"	["a"]
+I	"ABC abc 123"	["a"]
+I	"foo bar\nbaz qux\n"	["a"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["a"]
+I	"snake_case kebab-case CamelCase"	["a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a"]
+I	"tab\there\u000bvt\fff"	["a"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["a"]
+P	"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[a]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"	ok
+I	""	null
+I	"abc"	["a"]
+I	"ABC abc 123"	["a"]
+I	"foo bar\nbaz qux\n"	["a"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["a"]
+I	"snake_case kebab-case CamelCase"	["a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a"]
+I	"tab\there\u000bvt\fff"	["a"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["a"]

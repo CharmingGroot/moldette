@@ -6,6 +6,7 @@ each other in the same direction:
 
     moldette -> config -> parser, mapper, resp -> core
     spec -> core
+    parser, mapper -> regex
 
 The Rust implementation is the reference, and both run the cases in
 `../conformance` (#158). The modules are ported one at a time, starting with
@@ -15,4 +16,46 @@ The build uses JDK 21 and produces Java 17 bytecode:
 
 ```bash
 ./gradlew build
+```
+
+## Regular expressions
+
+Configurations write regular expressions in the syntax of the Rust `regex`
+crate. The `regex` module, which has no Rust counterpart, parses that syntax
+as `regex-syntax` does and writes an RE2/J pattern with the same meaning.
+Classes and case-insensitive matching use the Unicode tables of the
+`regex-syntax` version locked in `../rust/Cargo.lock`, kept in
+`regex/src/main/resources`.
+
+RE2/J cannot express some constructs the Rust crate accepts, and the Kotlin
+implementation rejects them:
+
+- a Unicode word boundary, `\b` or `\B`; write `(?-u:\b)` for an ASCII one
+- the word boundaries `\b{start}`, `\b{end}`, `\b{start-half}`,
+  `\b{end-half}`, `\<` and `\>`
+- `^` and `$` with both the `m` and `R` flags
+- a repetition count above 1000
+
+`regex/src/test/resources/rust-regex-cases.tsv` holds the matches of the Rust
+crate that the tests compare with. After a change of the locked
+`regex-syntax` version, write the tables and the cases again from `../rust`:
+
+```bash
+python3 ../kotlin/regex/generate_unicode_tables.py ~/.cargo/registry/src/*/regex-syntax-<version>/src ../kotlin/regex/src/main/resources/io/github/charminggroot/moldette/regex/unicode.bin
+```
+
+```bash
+cargo run -p moldette-regex-cases > ../kotlin/regex/src/test/resources/rust-regex-cases.tsv
+```
+
+## Dependencies
+
+Runtime dependencies are listed with their licenses in the convention plugin
+under `build-logic`, and `check` fails on any other. Every artifact the build
+resolves is pinned by checksum in `gradle/verification-metadata.xml`. After a
+dependency change, write it again from an empty Gradle home, so that it lists
+every file a build without a cache downloads:
+
+```bash
+./gradlew -g "$(mktemp -d)" --no-configuration-cache --write-verification-metadata sha256 build
 ```

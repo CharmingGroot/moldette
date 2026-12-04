@@ -1,0 +1,271 @@
+//! Writes, for each pattern, whether the `regex` crate accepts it and the
+//! capture groups of the first match in each input. The Kotlin regex module
+//! translates the same patterns and compares its matches with this output.
+//!
+//! cargo run -p moldette-regex-cases > ../kotlin/regex/src/test/resources/rust-regex-cases.tsv
+
+use regex::Regex;
+
+const INPUTS: &[&str] = &[
+    "",
+    "abc",
+    "ABC abc 123",
+    "foo bar\nbaz qux\n",
+    "line1\r\nline2\r\n",
+    "a1b22c333",
+    "Kelvin K and k, sharp ß ẞ, sigma Σσς",
+    "١٢٣ arabic-indic and ٤٥ and 0x1F",
+    "nbsp\u{a0}here\u{2003}em\u{3000}ideo",
+    "café naïve Ωμέγα Привет 日本語 ひらがな",
+    "snake_case kebab-case CamelCase",
+    "emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢",
+    "tab\there\u{b}vt\u{c}ff",
+    "[brackets] {braces} (parens) $dollar ^caret .dot",
+    "2026-12-04T05:58:46Z GET /index.html 200",
+    "key=value; other=thing",
+];
+
+const PATTERNS: &[&str] = &[
+    // literals and escapes
+    "abc",
+    "a.c",
+    "a\\.c",
+    "\\x41",
+    "\\x{1F600}",
+    "\\u00e9",
+    "\\U0001D518",
+    "\\t",
+    "\\n",
+    "\\a\\f\\v",
+    "\\#",
+    "\\-",
+    "\\~",
+    "\\&",
+    "\\ ",
+    "\\%",
+    "\\<",
+    "\\q",
+    "\\1",
+    "\\0",
+    "\\8",
+    "\\x{110000}",
+    "\\x{D800}",
+    "\\x{}",
+    "\\xG1",
+    "\\u{41}",
+    // anchors
+    "^abc",
+    "abc$",
+    "^$",
+    "\\Afoo",
+    "qux\\n\\z",
+    "(?m)^\\w+$",
+    "(?m)^",
+    "(?m)$",
+    "(?s)baz.qux",
+    "baz.qux",
+    "(?R)(?m)^line",
+    "(?R).+",
+    "\\b\\w+\\b",
+    "(?-u:\\b)\\w+(?-u:\\b)",
+    "(?-u:\\B)",
+    "\\b{start}",
+    "\\<",
+    // classes
+    "[abc]+",
+    "[^abc]+",
+    "[a-c]+",
+    "[z-a]",
+    "[]a]+",
+    "[^]a]",
+    "[-a]+",
+    "[a-]+",
+    "[a\\-z]+",
+    "[\\[\\]]+",
+    "[[:alpha:]]+",
+    "[[:^alpha:]]+",
+    "[[:loower:]]+",
+    "[[:word:][:punct:]]+",
+    "[\\d.]+",
+    "[^\\W\\d]+",
+    "[a-z&&[^aeiou]]+",
+    "[\\w--\\d]+",
+    "[a-c~~b-d]+",
+    "[[a-c][x-z]]+",
+    "[a[^b]]",
+    "[&&a]",
+    "[a&&]",
+    "[\\b]",
+    "[\\A]",
+    "[a",
+    "a]",
+    "[\\p{Greek}\\d]+",
+    "[^\\x00-\\x{10FFFF}]",
+    "[\\x00-\\x{10FFFF}]",
+    // perl classes
+    "\\d+",
+    "\\D+",
+    "\\s+",
+    "\\S+",
+    "\\w+",
+    "\\W+",
+    "(?-u)\\d+",
+    "(?-u)\\w+",
+    "(?-u)\\s+",
+    "(?-u)\\D",
+    "(?-u)[^a]",
+    "(?-u).",
+    "(?-u)\\xFF",
+    "(?-u)\\x41+",
+    "(?-u)é",
+    "(?-u)[é]",
+    "(?-u)\\p{L}",
+    // Unicode classes
+    "\\p{L}+",
+    "\\pL+",
+    "\\PL+",
+    "\\p{Lu}+",
+    "\\p{Greek}+",
+    "\\p{sc=Cyrillic}+",
+    "\\p{scx=Hira}+",
+    "\\p{Script_Extensions=Hiragana}+",
+    "\\p{gc=Nd}+",
+    "\\p{General_Category=Decimal_Number}+",
+    "\\p{Nd}+",
+    "\\p{N}+",
+    "\\p{Alphabetic}+",
+    "\\p{White_Space}+",
+    "\\p{Han}+",
+    "\\p{Emoji}+",
+    "\\p{age=3.0}+",
+    "\\p{Age:6.1}",
+    "\\p{gcb=CR}",
+    "\\p{wb=ALetter}+",
+    "\\p{sb=Upper}+",
+    "\\p{Greek!=Greek}",
+    "\\p{sc!=Latin}+",
+    "\\p{ Is_Lu }+",
+    "\\p{isc}",
+    "\\p{any}+",
+    "\\p{assigned}+",
+    "\\p{ascii}+",
+    "\\p{Cn}",
+    "\\p{LC}+",
+    "\\p{cf}",
+    "\\p{sc}+",
+    "\\p{Foo}",
+    "\\p{sc=Foo}",
+    "\\p{Script}",
+    "\\p{Bidi_Class=L}",
+    "\\p\\d",
+    // case insensitivity
+    "(?i)abc",
+    "(?i)k",
+    "(?i)K",
+    "(?i)ß",
+    "(?i)σ",
+    "(?i)[a-c]+",
+    "(?i)[^a-z]+",
+    "(?i)\\p{Lu}+",
+    "(?i:a)bc",
+    "a(?i)bc",
+    "(?i)a(?-i)bc",
+    "(?i-u)k+",
+    "(?-u)(?i)k",
+    "(?i)[k&&K]",
+    "(?i)\\w+",
+    // groups and captures
+    "(a)(b)?(c)",
+    "(?:ab)+",
+    "(?P<year>\\d{4})-(?P<rest>.*)",
+    "(?<k>\\w+)=(?<v>\\w+)",
+    "(?P<a.b[0]>x)",
+    "(?P<1a>x)",
+    "(?P<>x)",
+    "(?P<a>x)(?P<a>y)",
+    "(?P<a",
+    "()",
+    "(|a)",
+    "(a|)",
+    "a|b|",
+    "|",
+    "((a))",
+    "(?=a)",
+    "(?!a)",
+    "(?<=a)",
+    "(?<!a)",
+    "(?P=a)",
+    "(a",
+    "a)",
+    "(?",
+    "(?)",
+    "(?:)",
+    "(?i)",
+    "(?i-)",
+    "(?--i)",
+    "(?ii)",
+    "(?z)",
+    "(?x) a b c # comment\n",
+    "(?x)[ a b ]+",
+    "(?x)a{ 2 , 3 }",
+    "(?x)\\x 4 1",
+    // repetition
+    "a*",
+    "a+?",
+    "a{2}",
+    "a{2,}",
+    "a{2,3}",
+    "a{3,2}",
+    "a{,3}",
+    "a{",
+    "{",
+    "a{1001}",
+    "a{1000}",
+    "*",
+    "a**",
+    "a{ 2 }",
+    "(?U)a+",
+    "(?U)a+?",
+    "\\d{2,3}?",
+    "a{4294967296}",
+    "(?:(?:(?:a{10}){10}){10})",
+];
+
+/// Patterns at and past the nest limit of the parser, 250.
+fn nested() -> Vec<String> {
+    let groups = |n: usize| format!("{}a{}", "(".repeat(n), ")".repeat(n));
+    let classes = |n: usize| format!("{}a{}", "[".repeat(n), "]".repeat(n));
+    vec![groups(250), groups(251), classes(124), classes(125)]
+}
+
+fn main() {
+    let nested = nested();
+    for pattern in PATTERNS
+        .iter()
+        .copied()
+        .chain(nested.iter().map(String::as_str))
+    {
+        match Regex::new(pattern) {
+            Err(_) => println!("P\t{}\terror", json(pattern)),
+            Ok(regex) => {
+                println!("P\t{}\tok", json(pattern));
+                for input in INPUTS {
+                    let captures = regex.captures(input).map(|caps| {
+                        caps.iter()
+                            .map(|m| m.map(|m| m.as_str().to_owned()))
+                            .collect::<Vec<_>>()
+                    });
+                    println!(
+                        "I\t{}\t{}",
+                        json(input),
+                        serde_json::to_string(&captures).expect("captures as JSON")
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn json(text: &str) -> String {
+    serde_json::to_string(text).expect("text as JSON")
+}

@@ -1,0 +1,143 @@
+package io.github.charminggroot.moldette.regex
+
+import kotlin.test.Test
+import kotlin.test.assertTrue
+import kotlin.test.fail
+
+/**
+ * Compares the translation with the Rust `regex` crate: whether a pattern is
+ * accepted and the capture groups of the first match in each input, as
+ * written by `rust/tools/regex-cases`.
+ */
+class RustCasesTest {
+    private class Case(
+        val pattern: String,
+        val accepted: Boolean,
+        val inputs: MutableList<Pair<String, List<String?>?>> = ArrayList(),
+    )
+
+    /** Patterns the Rust crate accepts that RE2/J cannot express. */
+    private val untranslatable =
+        setOf(
+            "\\b\\w+\\b",
+            "(?R)(?m)^line",
+            "\\b{start}",
+            "\\<",
+            "a{1001}",
+        )
+
+    private fun cases(): List<Case> {
+        val text = javaClass.getResource("/rust-regex-cases.tsv")?.readText() ?: error("cases")
+        val cases = ArrayList<Case>()
+        for (line in text.lines().filter { it.isNotEmpty() }) {
+            val fields = line.split('\t')
+            when (fields[0]) {
+                "P" -> cases.add(Case(JsonText(fields[1]).string(), fields[2] == "ok"))
+                "I" -> cases.last().inputs.add(JsonText(fields[1]).string() to JsonText(fields[2]).captures())
+                else -> error("line `$line`")
+            }
+        }
+        return cases
+    }
+
+    @Test
+    fun matchesTheRustRegexCrate() {
+        val cases = cases()
+        assertTrue(cases.size > 150, "cases were read")
+        val failures = ArrayList<String>()
+        for (case in cases) {
+            val compiled =
+                try {
+                    RustRegex.compile(case.pattern)
+                } catch (e: RegexSyntaxException) {
+                    when {
+                        !case.accepted -> {}
+                        case.pattern in untranslatable && "no equivalent in RE2/J" in (e.message ?: "") -> {}
+                        else -> failures.add("${show(case.pattern)}: rejected (${e.message})")
+                    }
+                    continue
+                }
+            if (!case.accepted) {
+                failures.add("${show(case.pattern)}: accepted, Rust rejects it")
+                continue
+            }
+            if (case.pattern in untranslatable) failures.add("${show(case.pattern)}: expected to be rejected")
+            for ((input, expected) in case.inputs) {
+                val matcher = compiled.compiled.matcher(input)
+                val actual = if (matcher.find()) (0..matcher.groupCount()).map { matcher.group(it) } else null
+                if (actual != expected) {
+                    failures.add("${show(case.pattern)} on ${show(input)}: $actual, Rust $expected")
+                }
+            }
+        }
+        if (failures.isNotEmpty()) fail("${failures.size} differences:\n" + failures.joinToString("\n"))
+    }
+
+    private fun show(text: String): String = "`" + text.replace("\n", "\\n") + "`"
+}
+
+/** Reads the JSON strings, `null` and arrays of them that serde_json writes. */
+private class JsonText(
+    private val text: String,
+) {
+    private var pos = 0
+
+    fun string(): String {
+        check(text[pos] == '"')
+        pos++
+        val out = StringBuilder()
+        while (text[pos] != '"') {
+            val c = text[pos++]
+            if (c != '\\') {
+                out.append(c)
+                continue
+            }
+            when (val e = text[pos++]) {
+                '"', '\\', '/' -> out.append(e)
+                'b' -> out.append('\b')
+                'f' -> out.append('\u000C')
+                'n' -> out.append('\n')
+                'r' -> out.append('\r')
+                't' -> out.append('\t')
+                'u' -> {
+                    out.append(text.substring(pos, pos + 4).toInt(16).toChar())
+                    pos += 4
+                }
+                else -> error("escape `$e`")
+            }
+        }
+        pos++
+        return out.toString()
+    }
+
+    fun captures(): List<String?>? {
+        if (text.startsWith("null", pos)) return null
+        check(text[pos++] == '[')
+        val out = ArrayList<String?>()
+        while (text[pos] != ']') {
+            if (text.startsWith("null", pos)) {
+                out.add(null)
+                pos += 4
+            } else {
+                out.add(string())
+            }
+            if (text[pos] == ',') pos++
+        }
+        return out
+    }
+}
+
+class TablesVersionTest {
+    @Test
+    fun tablesComeFromTheLockedRegexSyntax() {
+        val tables =
+            UnicodeTables::class.java.getResource("regex-syntax.version")?.readText()?.trim() ?: error("version")
+        val lock = java.io.File("../../rust/Cargo.lock").readText()
+        val locked = Regex("name = \"regex-syntax\"\\nversion = \"([^\"]+)\"").find(lock)?.groupValues?.get(1)
+        kotlin.test.assertEquals(
+            locked,
+            tables,
+            "write the tables and the cases again for regex-syntax $locked; see kotlin/README.md",
+        )
+    }
+}

@@ -51,7 +51,7 @@ FACADE_CRATE = "moldette"
 FORMAT_CRATE = "moldette-parser"
 TEST_TRACING_CRATE = "moldette-test-tracing"
 HOST_ONLY_DIRS = (
-    "rust/examples/", "rust/benches/", "rust/crates/moldette-cli/", "rust/crates/moldette-sidecar/",
+    "rust/examples/", "rust/benches/", "rust/tools/", "rust/crates/moldette-cli/", "rust/crates/moldette-sidecar/",
 )
 LOWERING_TESTS = "--test lowering"
 # Files outside the crates whose examples a test target runs, with its name

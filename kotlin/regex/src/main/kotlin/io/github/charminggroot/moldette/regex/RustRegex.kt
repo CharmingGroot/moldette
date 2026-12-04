@@ -1,0 +1,43 @@
+package io.github.charminggroot.moldette.regex
+
+import com.google.re2j.Pattern
+import com.google.re2j.PatternSyntaxException
+
+/**
+ * A pattern in the syntax of the Rust `regex` crate, compiled to an RE2/J
+ * [Pattern] that matches what the Rust crate matches (#158).
+ *
+ * `\d`, `\s`, `\w`, Unicode classes and case-insensitive matching use the
+ * Unicode tables of the Rust crate. A Unicode word boundary (`\b`, `\B`),
+ * the special word boundaries, multi-line anchors with the `R` flag and
+ * repetition counts above 1000 have no RE2/J equivalent and fail to compile.
+ */
+public class RustRegex private constructor(
+    /** The pattern as written. */
+    public val pattern: String,
+    /** The RE2/J pattern with the same meaning. */
+    public val compiled: Pattern,
+    /** The name of each capture group by index; index 0, the whole match, has none. */
+    public val captureNames: List<String?>,
+) {
+    /** The number of capture groups, including the whole match at index 0. */
+    public val captureCount: Int get() = captureNames.size
+
+    override fun toString(): String = pattern
+
+    public companion object {
+        /** @throws RegexSyntaxException when the Rust crate rejects `pattern` or RE2/J cannot express it. */
+        @JvmStatic
+        public fun compile(pattern: String): RustRegex {
+            val translation = Translator(pattern).translate(Parser(pattern).parse())
+            val compiled =
+                try {
+                    Pattern.compile(translation.re2j)
+                } catch (e: PatternSyntaxException) {
+                    throw RegexSyntaxException(pattern, "RE2/J cannot compile the pattern: ${e.description}")
+                }
+            check(compiled.groupCount() + 1 == translation.captureNames.size) { "capture groups of `$pattern`" }
+            return RustRegex(pattern, compiled, translation.captureNames)
+        }
+    }
+}

@@ -1,7 +1,9 @@
 [versions]
 junit = "6.1.3"
 kotlin = "2.4.21"
+re2j = "1.9"
 
 [libraries]
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+re2j = { module = "com.google.re2j:re2j", version.ref = "re2j" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
