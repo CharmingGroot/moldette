@@ -52,9 +52,10 @@ cargo run -p moldette-regex-cases > ../kotlin/regex/src/test/resources/rust-rege
 
 Runtime dependencies are listed with their licenses in the convention plugin
 under `build-logic`, and `check` fails on any other. Every artifact the build
-resolves is pinned by checksum in `gradle/verification-metadata.xml`; after a
-dependency change, write it again with:
+resolves is pinned by checksum in `gradle/verification-metadata.xml`. After a
+dependency change, write it again from an empty Gradle home, so that it lists
+every file a build without a cache downloads:
 
 ```bash
-./gradlew --write-verification-metadata sha256 build
+./gradlew -g "$(mktemp -d)" --no-configuration-cache --write-verification-metadata sha256 build
 ```
