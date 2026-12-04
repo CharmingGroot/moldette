@@ -1,0 +1,33 @@
+schemas:
+  - name: orders
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: quantity, type: int}
+      - {name: channel, type: string}
+      - {name: attempts, type: int}
+      - {name: currency, type: string}
+
+parser:
+  format: json
+  fields: {order_id: /id, legacy_id: /orderId, qty: /qty, count: /count, tries: /tries, currency: /currency}
+
+mapper:
+  schema: {name: orders, version: 1}
+  rules:
+    - {target: id, coalesce: [order_id, legacy_id], via: [trim, empty_as_none]}
+    - {target: quantity, from: qty, fallback: count, via: [trim]}
+    - target: channel
+      constant: w
+      via:
+        - lookup:
+            table: {w: web}
+    - target: attempts
+      from: tries
+      default: "0"
+      via:
+        - extract: {pattern: '^(\d+)$'}
+    - {target: currency, from: currency, default: EUR, via: [trim, empty_as_none]}
+
+resp:
+  schema: {name: orders, version: 1}

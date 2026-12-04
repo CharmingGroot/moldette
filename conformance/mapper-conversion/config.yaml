@@ -1,0 +1,20 @@
+schemas:
+  - name: values
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: number, type: int}
+      - {name: amount, type: float}
+      - {name: flag, type: bool}
+      - {name: at, type: timestamp}
+      - {name: address, type: ip}
+
+parser:
+  format: json
+  fields: {id: /id, number: /number, amount: /amount, flag: /flag, at: /at, address: /address}
+
+mapper:
+  schema: {name: values, version: 1}
+
+resp:
+  schema: {name: values, version: 1}

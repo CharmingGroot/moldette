@@ -1,10 +1,10 @@
-//! Writes, for each pattern, whether the `regex` crate accepts it and the
-//! capture groups of the first match in each input. The Kotlin regex module
+//! For each pattern, whether the `regex` crate accepts it and the capture
+//! groups of the first match in each input. The Kotlin regex module
 //! translates the same patterns and compares its matches with this output.
-//!
-//! cargo run -p moldette-regex-cases > ../kotlin/regex/src/test/resources/rust-regex-cases.tsv
 
 use regex::Regex;
+
+use crate::json;
 
 const INPUTS: &[&str] = &[
     "",
@@ -238,7 +238,7 @@ fn nested() -> Vec<String> {
     vec![groups(250), groups(251), classes(124), classes(125)]
 }
 
-fn main() {
+pub(crate) fn write() {
     let nested = nested();
     for pattern in PATTERNS
         .iter()
@@ -264,8 +264,4 @@ fn main() {
             }
         }
     }
-}
-
-fn json(text: &str) -> String {
-    serde_json::to_string(text).expect("text as JSON")
 }

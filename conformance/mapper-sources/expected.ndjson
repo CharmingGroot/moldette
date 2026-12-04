@@ -1,0 +1,4 @@
+{"status":"ok","fields":{"id":"A-1","quantity":3,"channel":"web","attempts":2,"currency":"USD"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2","quantity":4,"channel":"web"},"emptied":["attempts","currency"]}
+{"status":"missing_required","fields":["id"]}
+{"status":"ok","fields":{"id":"A-4","channel":"web","attempts":0,"currency":"EUR"},"emptied":[]}

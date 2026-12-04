@@ -1,0 +1,280 @@
+package io.github.charminggroot.moldette.mapper
+
+import io.github.charminggroot.moldette.core.Context
+import io.github.charminggroot.moldette.core.Field
+import io.github.charminggroot.moldette.core.FieldRecord
+import io.github.charminggroot.moldette.core.Mapped
+import io.github.charminggroot.moldette.core.Type
+import io.github.charminggroot.moldette.core.Value
+
+/**
+ * Where one output field takes its value from, and the ops applied to it.
+ *
+ * Ops run on the text of the source in the order they are added, before the
+ * text is converted to the field's schema type. An op that cannot handle its
+ * input leaves the value absent (#5).
+ */
+@ConsistentCopyVisibility
+public data class Rule private constructor(
+    internal val target: String,
+    internal val source: Source,
+    internal val fallback: String?,
+    internal val via: List<DeclaredOp>,
+    internal val default: String?,
+) {
+    internal sealed interface Source {
+        data class Field(val name: String) : Source
+
+        data class Coalesce(val names: List<String>) : Source
+
+        data class Const(val value: String) : Source
+    }
+
+    /** Reads the output field `target` from the source field `from`. */
+    public constructor(target: String, from: String) : this(target, Source.Field(from), null, emptyList(), null)
+
+    /** Reads the source field `from` when the primary source yields no value. The ops of the rule run on it as well. */
+    public fun fallback(from: String): Rule = copy(fallback = from)
+
+    /**
+     * Takes `value` when no source text is read, without running the ops. A
+     * text the ops or the conversion reject still leaves the field emptied
+     * (#95). The build fails when `value` does not convert to the field's
+     * schema type.
+     */
+    public fun default(value: String): Rule = copy(default = value)
+
+    /** Removes leading and trailing whitespace. */
+    public fun trim(): Rule = push(DeclaredOp.Trim)
+
+    /** Splits the text on the code point `separator` and keeps the part at the zero-based `index`. */
+    public fun split(
+        separator: Int,
+        index: Int,
+    ): Rule = push(DeclaredOp.Split(separator, index))
+
+    /** Splits the text on `separator` and keeps the part at the zero-based `index`. */
+    public fun split(
+        separator: Char,
+        index: Int,
+    ): Rule = split(separator.code, index)
+
+    /**
+     * Splits the text on the code point `separator` into the items of a list
+     * field; the ops after it run on each item (#150). The build fails for a
+     * field that is not a list and for a rule with a second `splitAll`.
+     */
+    public fun splitAll(separator: Int): Rule = push(DeclaredOp.SplitAll(separator))
+
+    /** Like [splitAll] with a `Char` separator. */
+    public fun splitAll(separator: Char): Rule = splitAll(separator.code)
+
+    /**
+     * Keeps the text matched by the capture group of `pattern`. The build
+     * fails unless `pattern` is a valid regular expression with exactly one
+     * capture group.
+     */
+    public fun extract(pattern: String): Rule = push(DeclaredOp.Extract(pattern))
+
+    /** Replaces the text with its value in `table`. The first entry wins when a key repeats. A text not in the table yields no value. */
+    public fun lookup(table: List<Pair<String, String>>): Rule = lookupWith(table, Unmatched.Absent)
+
+    /** Like [lookup], writing `unmatched` for a text not in the table. */
+    public fun lookupWith(
+        table: List<Pair<String, String>>,
+        unmatched: Unmatched,
+    ): Rule = push(DeclaredOp.Lookup(table.toList(), unmatched))
+
+    /**
+     * Replaces the text with the value of the first `(pattern, value)` rule
+     * whose pattern matches anywhere in it. A text no pattern matches yields
+     * no value. The build fails when `rules` is empty or a pattern is not
+     * valid.
+     */
+    public fun classify(rules: List<Pair<String, String>>): Rule = push(DeclaredOp.Classify(rules.toList(), null))
+
+    /** Like [classify], writing `default` for a text no pattern matches (#151). */
+    public fun classifyWith(
+        rules: List<Pair<String, String>>,
+        default: String,
+    ): Rule = push(DeclaredOp.Classify(rules.toList(), default))
+
+    /** Treats an empty text as absent. */
+    public fun emptyAsNone(): Rule = push(DeclaredOp.EmptyAsNone)
+
+    /** Applies a caller-defined op. Rules with custom ops are equal only when one is a copy of the other. */
+    public fun via(op: Op): Rule = push(DeclaredOp.Custom(op))
+
+    private fun push(op: DeclaredOp): Rule = copy(via = via + op)
+
+    internal fun compile(field: Field): CompiledRule {
+        if (source is Source.Coalesce && source.names.isEmpty()) throw invalidArgument("coalesce.from", "")
+        if (default != null && (field.isList || coerce(default, field.type) == null)) {
+            throw invalidArgument("default", default)
+        }
+        val listOps = via.indices.filter { via[it] is DeclaredOp.SplitAll }
+        if (listOps.size > (if (field.isList) 1 else 0)) throw invalidArgument("split.index", "")
+        return CompiledRule(this, via.map(DeclaredOp::compile), listOps.firstOrNull())
+    }
+
+    public companion object {
+        /** Reads the first of the source fields `from` that is present in the record. The build fails when `from` is empty. */
+        @JvmStatic
+        public fun coalesce(
+            target: String,
+            from: List<String>,
+        ): Rule = Rule(target, Source.Coalesce(from.toList()), null, emptyList(), null)
+
+        /** Takes `value` without reading the record. */
+        @JvmStatic
+        public fun constant(
+            target: String,
+            value: String,
+        ): Rule = Rule(target, Source.Const(value), null, emptyList(), null)
+    }
+}
+
+internal class CompiledRule(
+    private val declared: Rule,
+    private val via: List<CompiledOp>,
+    private val listOp: Int?,
+) {
+    override fun equals(other: Any?): Boolean = other is CompiledRule && declared == other.declared
+
+    override fun hashCode(): Int = declared.hashCode()
+
+    private sealed interface Read {
+        class Text(val text: String) : Read
+
+        class Items(val items: List<String>) : Read
+    }
+
+    fun run(
+        field: Field,
+        record: FieldRecord,
+        context: Context,
+        mapped: Mapped,
+        recorder: Recorder,
+    ) {
+        recorder.field(field.name)
+        val list = field.isList
+        val primary = read(record, list, recorder)
+        var found = primary != null
+        var value = primary?.let { convert(it, field, context, recorder) }
+        if (value == null) {
+            val fallback = declared.fallback?.let { readField(it, record, list, recorder) }
+            found = found || fallback != null
+            value = fallback?.let { convert(it, field, context, recorder) }
+        }
+        val default = declared.default
+        if (!found && default != null) {
+            recorder.constant(default)
+            val converted = coerce(default, field.type)
+            recorder.coerced(converted)
+            value = converted?.let { it to emptyList() }
+        }
+        when {
+            value != null -> {
+                for (index in value.second) mapped.markEmptied("${field.name}[$index]")
+                mapped.insert(field.name, value.first)
+            }
+            found -> mapped.markEmptied(field.name)
+        }
+    }
+
+    private fun read(
+        record: FieldRecord,
+        list: Boolean,
+        recorder: Recorder,
+    ): Read? =
+        when (val source = declared.source) {
+            is Rule.Source.Field -> readField(source.name, record, list, recorder)
+            is Rule.Source.Coalesce -> source.names.firstNotNullOfOrNull { readField(it, record, list, recorder) }
+            is Rule.Source.Const -> {
+                recorder.constant(source.value)
+                Read.Text(source.value)
+            }
+        }
+
+    private fun readField(
+        name: String,
+        record: FieldRecord,
+        list: Boolean,
+        recorder: Recorder,
+    ): Read? {
+        if (list) {
+            val items = record.getList(name)
+            if (items != null) {
+                recorder.items(name)
+                return Read.Items(items)
+            }
+        }
+        val text = record.get(name)
+        recorder.read(name, text)
+        return text?.let { Read.Text(it) }
+    }
+
+    private fun convert(
+        read: Read,
+        field: Field,
+        context: Context,
+        recorder: Recorder,
+    ): Pair<Value, List<Int>>? {
+        val limit = field.itemLimit
+        if (limit == null) {
+            if (read !is Read.Text) return null
+            return convertText(via, read.text, field.type, context, recorder)?.let { it to emptyList() }
+        }
+        val items: List<String>
+        val perItem: List<CompiledOp>
+        when (read) {
+            is Read.Items -> {
+                items = read.items
+                perItem = via
+            }
+            is Read.Text -> {
+                val leading = if (listOp != null) via.subList(0, listOp) else emptyList()
+                val op = listOp?.let { via[it] }
+                perItem = if (listOp != null) via.subList(listOp + 1, via.size) else via
+                val text = applyOps(leading, read.text, context, recorder) ?: return null
+                items = items(text, op)
+            }
+        }
+        if (items.size > limit) return null
+        val values = ArrayList<Value>(items.size)
+        val failed = ArrayList<Int>()
+        for ((index, item) in items.withIndex()) {
+            recorder.element(index, item)
+            val value = convertText(perItem, item, field.type, context, recorder)
+            if (value != null) values.add(value) else failed.add(index)
+        }
+        return Value.List(values) to failed
+    }
+
+    private fun convertText(
+        ops: List<CompiledOp>,
+        text: String,
+        type: Type,
+        context: Context,
+        recorder: Recorder,
+    ): Value? {
+        val value = coerce(applyOps(ops, text, context, recorder) ?: return null, type)
+        recorder.coerced(value)
+        return value
+    }
+
+    private fun applyOps(
+        ops: List<CompiledOp>,
+        text: String,
+        context: Context,
+        recorder: Recorder,
+    ): String? {
+        var current = text
+        for (op in ops) {
+            val output = op.apply(current, context)
+            recorder.step(op, output)
+            current = output ?: return null
+        }
+        return current
+    }
+}

@@ -10,7 +10,8 @@ each other in the same direction:
 
 The Rust implementation is the reference, and both run the cases in
 `../conformance` (#158). The modules are ported one at a time, starting with
-`core`; the others hold no code yet.
+`core`; `resp`, `regex` and most of `mapper` are ported, and the others hold
+no code yet.
 
 The build uses JDK 21 and produces Java 17 bytecode:
 
@@ -45,7 +46,22 @@ python3 ../kotlin/regex/generate_unicode_tables.py ~/.cargo/registry/src/*/regex
 ```
 
 ```bash
-cargo run -p moldette-regex-cases > ../kotlin/regex/src/test/resources/rust-regex-cases.tsv
+cargo run -p moldette-kotlin-cases -- regex > ../kotlin/regex/src/test/resources/rust-regex-cases.tsv
+```
+
+## Conversions
+
+The mapper converts text to schema types as the Rust implementation does:
+integers and floats in the grammar of Rust `str::parse`, IP addresses as
+`IpAddr::from_str` reads them, and timestamps as RFC 3339 is read by the
+`time` crate, with offsets up to 23:59. `trim` removes the Unicode White_Space
+characters, as Rust `str::trim` does. The JVM parsers accept other text, such
+as non-ASCII digits and host names, so they are not used directly.
+`mapper/src/test/resources/rust-mapper-cases.tsv` holds the conversions of the
+Rust mapper that the tests compare with; write it again from `../rust` with:
+
+```bash
+cargo run -p moldette-kotlin-cases -- mapper > ../kotlin/mapper/src/test/resources/rust-mapper-cases.tsv
 ```
 
 ## Dependencies

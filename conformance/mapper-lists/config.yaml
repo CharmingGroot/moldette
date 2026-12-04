@@ -1,0 +1,32 @@
+schemas:
+  - name: hosts
+    version: 1
+    fields:
+      - {name: name, type: string, required: true}
+      - {name: addresses, type: ip, list: true}
+      - {name: ports, type: int, list: true, max_items: 3}
+      - {name: tags, type: string, list: true}
+      - {name: skus, type: string, list: true}
+
+parser:
+  format: json
+  fields: {name: /name, addresses: /addresses, ports: /ports, tag: /tag, skus: /items/-/sku}
+
+mapper:
+  schema: {name: hosts, version: 1}
+  rules:
+    - target: addresses
+      from: addresses
+      via:
+        - trim
+        - split: {separator: ","}
+        - trim
+    - target: ports
+      from: ports
+      via:
+        - split: {separator: ","}
+    - {target: tags, from: tag, via: [trim]}
+    - {target: skus, from: skus, via: [trim, empty_as_none]}
+
+resp:
+  schema: {name: hosts, version: 1}

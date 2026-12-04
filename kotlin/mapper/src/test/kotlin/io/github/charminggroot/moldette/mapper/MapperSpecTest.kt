@@ -1,0 +1,568 @@
+package io.github.charminggroot.moldette.mapper
+
+import io.github.charminggroot.moldette.core.Context
+import io.github.charminggroot.moldette.core.ExplainField
+import io.github.charminggroot.moldette.core.ExplainRead
+import io.github.charminggroot.moldette.core.ExplainSource
+import io.github.charminggroot.moldette.core.ExplainStep
+import io.github.charminggroot.moldette.core.Field
+import io.github.charminggroot.moldette.core.FieldRecord
+import io.github.charminggroot.moldette.core.Mapped
+import io.github.charminggroot.moldette.core.OutputSchema
+import io.github.charminggroot.moldette.core.SpecException
+import io.github.charminggroot.moldette.core.Type
+import io.github.charminggroot.moldette.core.Value
+import java.net.InetAddress
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class MapperSpecTest {
+    private class StripPrefix(
+        private val prefix: Char,
+    ) : Op {
+        override val name: String get() = "strip_prefix"
+
+        override fun apply(text: String): String = text.removePrefix(prefix.toString())
+    }
+
+    private object Cents : Op {
+        override val name: String get() = "cents"
+
+        override fun apply(text: String): String? {
+            if (text.isEmpty() || !text.all { it in '0'..'9' }) return null
+            val cents = text.toULongOrNull() ?: return null
+            return "${cents / 100u}.${(cents % 100u).toString().padStart(2, '0')}"
+        }
+    }
+
+    private object ThrowsOnEmpty : Op {
+        override val name: String get() = "throws_on_empty"
+
+        override fun apply(text: String): String {
+            check(text.isNotEmpty()) { "empty order id" }
+            return text
+        }
+    }
+
+    private fun orderSchema(): OutputSchema =
+        OutputSchema
+            .builder("order", 1)
+            .field(Field("order_id", Type.STRING).required())
+            .field(Field("quantity", Type.INT))
+            .field(Field("amount", Type.FLOAT))
+            .field(Field("paid", Type.BOOL))
+            .field(Field("ordered_at", Type.TIMESTAMP))
+            .build()
+
+    private fun orderSpec(): MapperSpec =
+        MapperSpec
+            .builder(orderSchema())
+            .rule(Rule("order_id", "id").fallback("order_no"))
+            .rule(Rule("quantity", "qty").trim().fallback("count"))
+            .rule(Rule("amount", "total").via(StripPrefix('$')))
+            .build()
+
+    private fun mapWith(
+        rule: Rule,
+        vararg fields: Pair<String, String>,
+    ): Mapped = MapperSpec.builder(orderSchema()).rule(rule).build().map(record(*fields))
+
+    private fun record(vararg fields: Pair<String, String>): FieldRecord =
+        FieldRecord().apply { for ((name, value) in fields) insert(name, value) }
+
+    private fun str(text: String): Value = Value.Str(text)
+
+    @Test
+    fun opsRewriteTheRecordText() {
+        val spec = MapperSpec.builder(orderSchema()).rule(Rule("order_id", "raw").trim().split('/', 1)).build()
+        assertEquals(str("A-1"), spec.map(record("raw" to " shop/A-1 ")).get("order_id"))
+        val custom = MapperSpec.builder(orderSchema()).rule(Rule("order_id", "raw").trim().via(StripPrefix('#'))).build()
+        assertEquals(str("A-1"), custom.map(record("raw" to " #A-1 ")).get("order_id"))
+    }
+
+    private fun hostSpec(): MapperSpec {
+        val schema =
+            OutputSchema
+                .builder("host", 1)
+                .field(Field("addresses", Type.IP).list())
+                .field(Field("ports", Type.INT).list().maxItems(3))
+                .field(Field("tags", Type.STRING).list())
+                .build()
+        return MapperSpec
+            .builder(schema)
+            .rule(Rule("addresses", "ips").trim().splitAll(',').trim())
+            .rule(Rule("ports", "ports").splitAll(','))
+            .rule(Rule("tags", "tag").trim())
+            .build()
+    }
+
+    private fun ip(text: String): Value = Value.Ip(IpAddress.parse(text) ?: error("valid address"))
+
+    @Test
+    fun listFieldsConvertEachItemAndReportTheItemsThatFail() {
+        val spec = hostSpec()
+        val mapped = spec.map(record("ips" to " 10.0.0.1, ::1,bad ", "ports" to "80,443,8080,9000", "tag" to " web "))
+        assertEquals(Value.List(listOf(ip("10.0.0.1"), ip("::1"))), mapped.get("addresses"))
+        assertNull(mapped.get("ports"))
+        assertEquals(Value.List(listOf(str("web"))), mapped.get("tags"))
+        assertEquals(listOf("addresses[2]", "ports"), mapped.emptied)
+
+        val few = spec.map(record("ports" to "80,443"))
+        assertEquals(Value.List(listOf(Value.Int(80), Value.Int(443))), few.get("ports"))
+        assertTrue(few.emptied.isEmpty())
+    }
+
+    @Test
+    fun explainRecordsAReadPerListItem() {
+        val spec = hostSpec()
+        val record = record("ips" to " 10.0.0.1,bad ")
+        val (mapped, explain) = spec.explain(record)
+        assertEquals(spec.map(record), mapped)
+        val summary =
+            explain.field("addresses")!!.reads.map { listOf(it.element, it.text, it.steps.size, it.value != null) }
+        assertEquals(
+            listOf(listOf(null, " 10.0.0.1,bad ", 1, false), listOf(0, "10.0.0.1", 1, true), listOf(1, "bad", 1, false)),
+            summary,
+        )
+    }
+
+    @Test
+    fun listFieldsTakeRecordListsAsItems() {
+        val schema =
+            OutputSchema
+                .builder("host", 1)
+                .field(Field("ports", Type.INT).list().maxItems(3))
+                .field(Field("tags", Type.STRING).list().required())
+                .field(Field("name", Type.STRING))
+                .build()
+        val spec = MapperSpec.builder(schema).rule(Rule("ports", "ports").trim()).rule(Rule("name", "ports")).build()
+        val record =
+            FieldRecord().apply {
+                insertList("ports", listOf(" 80", "x", "443"))
+                insertList("tags", emptyList())
+            }
+        val mapped = spec.map(record)
+        assertEquals(Value.List(listOf(Value.Int(80), Value.Int(443))), mapped.get("ports"))
+        assertEquals(Value.List(emptyList()), mapped.get("tags"))
+        assertNull(mapped.get("name"))
+        assertEquals(listOf("ports[1]"), mapped.emptied)
+
+        val reads = spec.explain(record).second.field("ports")!!.reads
+        assertEquals(listOf(0 to " 80", 1 to "x", 2 to "443"), reads.map { it.element to it.text })
+        assertTrue(reads.all { it.source == ExplainSource.Field("ports") })
+
+        val over = FieldRecord().apply { insertList("ports", listOf("1", "2", "3", "4")) }
+        val overMapped = spec.map(over)
+        assertNull(overMapped.get("ports"))
+        assertEquals(listOf("ports"), overMapped.emptied)
+    }
+
+    @Test
+    fun listOpsAndDefaultsFitTheField() {
+        val schema = OutputSchema.builder("host", 1).field(Field("name", Type.STRING)).field(Field("tags", Type.STRING).list()).build()
+        val cases =
+            listOf(
+                Triple(Rule("name", "name").splitAll(','), "split.index", ""),
+                Triple(Rule("tags", "tags").splitAll(',').splitAll(';'), "split.index", ""),
+                Triple(Rule("tags", "tags").default("none"), "default", "none"),
+            )
+        for ((rule, name, value) in cases) {
+            val err = assertFailsWith<SpecException.InvalidArgument> { MapperSpec.builder(schema).rule(rule).build() }
+            assertEquals(name to value, err.name to err.value)
+        }
+    }
+
+    @Test
+    fun classifyWritesTheValueOfTheFirstMatchingPattern() {
+        val rules = listOf("timed out|timeout" to "timeout", "failed" to "failure", "time" to "time")
+        val spec =
+            MapperSpec
+                .builder(orderSchema())
+                .rule(Rule("order_id", "message").classify(rules))
+                .rule(Rule("paid", "message").classifyWith(listOf("^payment (accepted|captured)" to "true"), "false"))
+                .build()
+        val cases =
+            listOf(
+                Triple("payment timed out after 3000 ms", "timeout", false),
+                Triple("upload failed at the first time", "failure", false),
+                Triple("payment captured", null, true),
+            )
+        for ((message, kind, paid) in cases) {
+            val mapped = spec.map(record("message" to message))
+            if (kind != null) {
+                assertEquals(str(kind), mapped.get("order_id"), message)
+            } else {
+                assertEquals(listOf("order_id"), mapped.emptied, message)
+            }
+            assertEquals(Value.Bool(paid), mapped.get("paid"), message)
+        }
+    }
+
+    @Test
+    fun lookupValuesAndConstants() {
+        val spec =
+            MapperSpec
+                .builder(orderSchema())
+                .rule(Rule("order_id", "channel").lookup(listOf("w" to "WEB", "s" to "STORE")))
+                .rule(Rule.constant("quantity", "1"))
+                .build()
+        val mapped = spec.map(record("channel" to "s"))
+        assertEquals(str("STORE"), mapped.get("order_id"))
+        assertEquals(Value.Int(1), mapped.get("quantity"))
+        val other =
+            MapperSpec.builder(orderSchema()).rule(Rule("order_id", "channel").lookupWith(listOf("w" to "WEB"), Unmatched.Value("OTHER"))).build()
+        assertEquals(str("OTHER"), other.map(record("channel" to "x")).get("order_id"))
+        val constant = MapperSpec.builder(orderSchema()).rule(Rule.constant("order_id", "WEB")).build()
+        assertEquals(str("WEB"), constant.map(FieldRecord()).get("order_id"))
+    }
+
+    @Test
+    fun eachOpRewritesTextOrYieldsNoValue() {
+        val cases =
+            listOf(
+                Triple(Rule("order_id", "raw").trim(), " A-1\t", "A-1"),
+                Triple(Rule("order_id", "raw").split('/', 1), "shop/A-1/x", "A-1"),
+                Triple(Rule("order_id", "raw").split('/', 3), "shop/A-1/x", null),
+                Triple(Rule("order_id", "raw").extract("id=(\\w+)"), "?id=A1&x=2", "A1"),
+                Triple(Rule("order_id", "raw").extract("id=(\\w+)"), "?x=2", null),
+                Triple(Rule("order_id", "raw").extract("id=(\\d+)?"), "id=x", null),
+                Triple(Rule("order_id", "raw").lookup(listOf("1" to "paid", "1" to "refunded")), "1", "paid"),
+                Triple(Rule("order_id", "raw").lookup(listOf("1" to "paid")), "2", null),
+                Triple(Rule("order_id", "raw").lookupWith(listOf("1" to "paid"), Unmatched.Value("other")), "2", "other"),
+                Triple(Rule("order_id", "raw").lookupWith(listOf("1" to "paid"), Unmatched.Value("other")), "1", "paid"),
+                Triple(Rule("order_id", "raw").lookupWith(listOf("1" to "paid"), Unmatched.Keep), "2", "2"),
+                Triple(Rule("order_id", "raw").trim().lookupWith(listOf("1" to "paid"), Unmatched.Keep), " 4625 ", "4625"),
+                Triple(Rule("order_id", "raw").lookupWith(listOf("1" to "paid"), Unmatched.Absent), "2", null),
+                Triple(Rule("order_id", "raw").emptyAsNone(), "", null),
+                Triple(Rule("order_id", "raw").emptyAsNone(), " ", " "),
+                Triple(Rule("order_id", "raw").via(Cents), "1250", "12.50"),
+                Triple(Rule("order_id", "raw").via(Cents), "12.50", null),
+                Triple(Rule("order_id", "raw").via(Cents).split('.', 0), "1250", "12"),
+                Triple(Rule("order_id", "raw").split(0x1F600, 1), "a😀b", "b"),
+            )
+        for ((rule, text, expected) in cases) {
+            val mapped = mapWith(rule, "raw" to text)
+            assertEquals(expected?.let(::str), mapped.get("order_id"), "$rule on $text")
+            assertEquals(if (expected == null) 1 else 0, mapped.emptied.size, "$rule on $text")
+        }
+    }
+
+    @Test
+    fun opsRunInOrderBeforeConversion() {
+        val trimmedFirst = mapWith(Rule("quantity", "qty").trim().split(' ', 0), "qty" to " 3 pcs")
+        assertEquals(Value.Int(3), trimmedFirst.get("quantity"))
+        val splitFirst = mapWith(Rule("quantity", "qty").split(' ', 0).trim(), "qty" to " 3 pcs")
+        assertNull(splitFirst.get("quantity"))
+        assertEquals(listOf("quantity"), splitFirst.emptied)
+    }
+
+    @Test
+    fun rulesAreEqualOnlyWhenTheyShareCustomOps() {
+        val rule = Rule("amount", "total").via(Cents)
+        assertEquals(rule.fallback("x"), rule.fallback("x"))
+        assertNotEquals(Rule("amount", "total").via(Cents), rule)
+    }
+
+    @Test
+    fun customOpExceptionReachesTheCallerAndLeavesTheSpecUsable() {
+        val spec = MapperSpec.builder(orderSchema()).rule(Rule("order_id", "id").via(ThrowsOnEmpty)).build()
+        assertFailsWith<IllegalStateException> { spec.map(record("id" to "")) }
+        assertEquals(str("A-1"), spec.map(record("id" to "A-1")).get("order_id"))
+    }
+
+    @Test
+    fun coalesceTakesTheFirstPresentSourceBeforeOps() {
+        val rule = Rule.coalesce("quantity", listOf("qty", "count", "n")).trim()
+        assertEquals(Value.Int(3), mapWith(rule, "n" to "4", "count" to " 3").get("quantity"))
+        val unconvertible = mapWith(rule, "count" to "x", "n" to "4")
+        assertNull(unconvertible.get("quantity"))
+        assertEquals(listOf("quantity"), unconvertible.emptied)
+        assertEquals(Value.Int(4), mapWith(rule.fallback("n"), "count" to "x", "n" to "4").get("quantity"))
+        val missing = mapWith(Rule.coalesce("quantity", listOf("qty")))
+        assertTrue(missing.values.isEmpty() && missing.emptied.isEmpty())
+    }
+
+    @Test
+    fun absentOpResultFallsBackAndIsEmptiedWhenNothingRemains() {
+        val rule = Rule("order_id", "id").emptyAsNone().fallback("order_no")
+        val fallback = mapWith(rule, "id" to "", "order_no" to "B-2")
+        assertEquals(str("B-2"), fallback.get("order_id"))
+        assertTrue(fallback.emptied.isEmpty())
+        val none = mapWith(rule, "id" to "", "order_no" to "")
+        assertNull(none.get("order_id"))
+        assertEquals(listOf("order_id"), none.emptied)
+    }
+
+    @Test
+    fun fallbackIsReadWhenThePrimarySourceYieldsNoValue() {
+        val spec = orderSpec()
+        val missing = spec.map(record("order_no" to "B-2", "count" to "3"))
+        assertEquals(str("B-2"), missing.get("order_id"))
+        assertEquals(Value.Int(3), missing.get("quantity"))
+        val unconvertible = spec.map(record("qty" to "three", "count" to "3"))
+        assertEquals(Value.Int(3), unconvertible.get("quantity"))
+        assertTrue(unconvertible.emptied.isEmpty())
+        assertEquals(str(""), spec.map(record("id" to "", "order_no" to "B-2")).get("order_id"))
+        val both = spec.map(record("qty" to "three", "count" to "3.0"))
+        assertNull(both.get("quantity"))
+        assertEquals(listOf("quantity"), both.emptied)
+    }
+
+    @Test
+    fun explicitRulesLeaveFieldsWithoutARuleAbsent() {
+        val fields = arrayOf("order_id" to "A-1", "quantity" to "3", "paid" to "true")
+        fun builder() = MapperSpec.builder(orderSchema()).rule(Rule("quantity", "quantity").trim())
+        val implicit = builder().build().map(record(*fields))
+        assertEquals(str("A-1"), implicit.get("order_id"))
+        assertEquals(Value.Bool(true), implicit.get("paid"))
+
+        val explicit = builder().explicitRules().build()
+        val (mapped, explain) = explicit.explain(record(*fields))
+        assertEquals(explicit.map(record(*fields)), mapped)
+        assertEquals(listOf("quantity" to Value.Int(3)), mapped.values)
+        assertTrue(mapped.emptied.isEmpty())
+        assertEquals(
+            listOf("order_id" to 0, "quantity" to 1, "amount" to 0, "paid" to 0, "ordered_at" to 0),
+            explain.fields.map { it.name to it.reads.size },
+        )
+    }
+
+    @Test
+    fun rejectsInvalidOrEmptyOpArguments() {
+        val cases =
+            listOf(
+                Triple(Rule("order_id", "raw").extract("(A-"), "extract.pattern", "(A-"),
+                Triple(Rule("order_id", "raw").extract("A-1"), "extract.pattern", "A-1"),
+                Triple(Rule("order_id", "raw").extract("(A)-(1)"), "extract.pattern", "(A)-(1)"),
+                Triple(Rule.coalesce("quantity", emptyList()), "coalesce.from", ""),
+                Triple(Rule("order_id", "raw").classify(listOf("timeout" to "t", "(A-" to "a")), "classify.pattern", "(A-"),
+                Triple(Rule("order_id", "raw").classify(emptyList()), "classify.rules", ""),
+                Triple(Rule("order_id", "raw").split('/', -1), "split.index", "-1"),
+            )
+        for ((rule, name, value) in cases) {
+            val err = assertFailsWith<SpecException.InvalidArgument> { MapperSpec.builder(orderSchema()).rule(rule).build() }
+            assertEquals(name to value, err.name to err.value)
+        }
+    }
+
+    @Test
+    fun sharedSpecMapsAndExplainsTheSameFromSeveralThreads() {
+        val spec = orderSpec()
+        val records =
+            (0..<64).map { i ->
+                FieldRecord().apply {
+                    insert("id", "A-$i")
+                    insert("qty", if (i % 3 == 0) "x" else " $i ")
+                    insert("total", "$$i.5")
+                    insert("paid", if (i % 2 == 0) "true" else "false")
+                }
+            }
+        val run = { records.map { spec.map(it) to spec.explain(it) } }
+        val expected = run()
+        for ((mapped, explained) in expected) assertEquals(mapped, explained.first)
+        val pool = Executors.newFixedThreadPool(4)
+        try {
+            for (result in pool.invokeAll((0..<4).map { Callable(run) })) assertEquals(expected, result.get())
+        } finally {
+            pool.shutdown()
+        }
+    }
+
+    private class Events : Recorder {
+        val events = ArrayList<String>()
+
+        override fun field(name: String) {
+            events.add("field $name")
+        }
+
+        override fun read(
+            field: String,
+            text: String?,
+        ) {
+            events.add("read $field $text")
+        }
+
+        override fun constant(value: String) {
+            events.add("constant \"$value\"")
+        }
+
+        override fun items(field: String) {
+            events.add("items $field")
+        }
+
+        override fun element(
+            index: Int,
+            text: String,
+        ) {
+            events.add("element $index $text")
+        }
+
+        override fun step(
+            op: CompiledOp,
+            output: String?,
+        ) {
+            events.add("step ${op.name} $output")
+        }
+
+        override fun coerced(value: Value?) {
+            events.add("coerced $value")
+        }
+    }
+
+    @Test
+    fun recorderReceivesReadsOpsAndConversionsInOrder() {
+        val schema = OutputSchema.builder("order", 1).field(Field("quantity", Type.INT)).field(Field("order_id", Type.STRING)).build()
+        val spec =
+            MapperSpec
+                .builder(schema)
+                .rule(Rule.coalesce("quantity", listOf("qty", "count")).trim().split(' ', 0).fallback("n"))
+                .rule(Rule.constant("order_id", "").emptyAsNone())
+                .build()
+        val record = record("count" to " x pcs", "n" to "4")
+        val events = Events()
+        val mapped = spec.run(record, Context(), events)
+        assertEquals(spec.map(record), mapped)
+        assertEquals(
+            listOf(
+                "field quantity",
+                "read qty null",
+                "read count  x pcs",
+                "step trim x pcs",
+                "step split x",
+                "coerced null",
+                "read n 4",
+                "step trim 4",
+                "step split 4",
+                "coerced ${Value.Int(4)}",
+                "field order_id",
+                "constant \"\"",
+                "step empty_as_none null",
+            ),
+            events.events,
+        )
+    }
+
+    private fun explained(
+        source: ExplainSource,
+        text: String?,
+        steps: List<Pair<String, String?>>,
+        value: Value?,
+    ): ExplainRead =
+        ExplainRead(source, text).apply {
+            for ((op, output) in steps) push(ExplainStep(op, output))
+            if (value != null) setValue(value)
+        }
+
+    private fun explainedField(
+        name: String,
+        vararg reads: ExplainRead,
+    ): ExplainField = ExplainField(name).apply { reads.forEach(::push) }
+
+    @Test
+    fun explainRecordsReadsOpOutputsAndConversions() {
+        val schema =
+            OutputSchema
+                .builder("order", 3)
+                .field(Field("quantity", Type.INT))
+                .field(Field("amount", Type.FLOAT))
+                .field(Field("currency", Type.STRING))
+                .field(Field("paid", Type.BOOL))
+                .build()
+        val spec =
+            MapperSpec
+                .builder(schema)
+                .rule(Rule.coalesce("quantity", listOf("qty", "count")).trim().split(' ', 0).fallback("n"))
+                .rule(Rule("amount", "total").via(Cents).fallback("subtotal"))
+                .rule(Rule.constant("currency", "usd").lookup(listOf("usd" to "USD")))
+                .build()
+        val record = record("count" to " x pcs", "n" to "4", "total" to "12.50", "paid" to "yes")
+        val (mapped, explain) = spec.explain(record)
+        assertEquals(spec.map(record), mapped)
+        assertEquals("order" to 3L, explain.schema to explain.version)
+        fun field(name: String) = ExplainSource.Field(name)
+        assertEquals(
+            listOf(
+                explainedField(
+                    "quantity",
+                    explained(field("qty"), null, emptyList(), null),
+                    explained(field("count"), " x pcs", listOf("trim" to "x pcs", "split" to "x"), null),
+                    explained(field("n"), "4", listOf("trim" to "4", "split" to "4"), Value.Int(4)),
+                ),
+                explainedField(
+                    "amount",
+                    explained(field("total"), "12.50", listOf("cents" to null), null),
+                    explained(field("subtotal"), null, emptyList(), null),
+                ),
+                explainedField("currency", explained(ExplainSource.Constant, "usd", listOf("lookup" to "USD"), str("USD"))),
+                explainedField("paid", explained(field("paid"), "yes", emptyList(), null)),
+            ),
+            explain.fields,
+        )
+    }
+
+    @Test
+    fun defaultAppliesOnlyWhenNoSourceTextIsRead() {
+        val schema = OutputSchema.builder("event", 1).field(Field("outcome", Type.STRING)).field(Field("attempts", Type.INT)).build()
+        val spec =
+            MapperSpec
+                .builder(schema)
+                .rule(Rule("outcome", "error").lookupWith(listOf("" to "unused"), Unmatched.Value("failure")).default("success"))
+                .rule(Rule("attempts", "tries").fallback("retries").extract("^(\\d+)$").default("0"))
+                .build()
+        data class Case(
+            val fields: Array<Pair<String, String>>,
+            val outcome: String?,
+            val attempts: Long?,
+            val emptied: List<String>,
+        )
+        val cases =
+            listOf(
+                Case(arrayOf(), "success", 0, emptyList()),
+                Case(arrayOf("error" to "AccessDenied", "retries" to "3"), "failure", 3, emptyList()),
+                Case(arrayOf("tries" to "x"), "success", null, listOf("attempts")),
+            )
+        for (case in cases) {
+            val mapped = spec.map(record(*case.fields))
+            assertEquals(case.outcome?.let(::str), mapped.get("outcome"))
+            assertEquals(case.attempts?.let(Value::Int), mapped.get("attempts"))
+            assertEquals(case.emptied, mapped.emptied)
+        }
+    }
+
+    @Test
+    fun rejectsADefaultThatDoesNotConvertToTheFieldType() {
+        val err =
+            assertFailsWith<SpecException.InvalidArgument> {
+                MapperSpec.builder(orderSchema()).rule(Rule("quantity", "qty").default("one")).build()
+            }
+        assertEquals("default" to "one", err.name to err.value)
+    }
+
+    @Test
+    fun explainRecordsADefaultAsAConstantRead() {
+        val spec = MapperSpec.builder(orderSchema()).rule(Rule("quantity", "qty").trim().default("1")).explicitRules().build()
+        val (mapped, explain) = spec.explain(FieldRecord())
+        assertEquals(spec.map(FieldRecord()), mapped)
+        assertEquals(
+            explainedField(
+                "quantity",
+                explained(ExplainSource.Field("qty"), null, emptyList(), null),
+                explained(ExplainSource.Constant, "1", emptyList(), Value.Int(1)),
+            ),
+            explain.field("quantity"),
+        )
+    }
+
+    @Test
+    fun ipAddressesKeepTheirVersion() {
+        val v6 = IpAddress.parse("::ffff:1.2.3.4")!!
+        assertTrue(v6 is java.net.Inet6Address)
+        assertEquals(InetAddress.getByName("1.2.3.4"), IpAddress.parse("1.2.3.4"))
+    }
+}

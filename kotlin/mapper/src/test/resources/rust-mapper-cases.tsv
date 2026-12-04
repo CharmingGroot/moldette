@@ -1,0 +1,208 @@
+int	"0"	int:0
+int	"-0"	int:0
+int	"+0"	int:0
+int	"42"	int:42
+int	"+42"	int:42
+int	"-42"	int:-42
+int	" 1"	none
+int	"1 "	none
+int	"1.0"	none
+int	"1_000"	none
+int	"٣"	none
+int	"１"	none
+int	"0x10"	none
+int	""	none
+int	"-"	none
+int	"+"	none
+int	"9223372036854775807"	int:9223372036854775807
+int	"9223372036854775808"	none
+int	"-9223372036854775808"	int:-9223372036854775808
+int	"-9223372036854775809"	none
+int	"007"	int:7
+int	"1."	none
+int	".5"	none
+int	"."	none
+int	"1e3"	none
+int	"1E+3"	none
+int	"1e-3"	none
+int	"1e"	none
+int	"e3"	none
+int	"1.5e308"	none
+int	"1e309"	none
+int	"-1e309"	none
+int	"1e-400"	none
+int	"NaN"	none
+int	"nan"	none
+int	"inf"	none
+int	"-inf"	none
+int	"infinity"	none
+int	"Infinity"	none
+int	"1d"	none
+int	"1f"	none
+int	"0x1p3"	none
+int	"1,5"	none
+int	"12.50"	none
+int	"0.1"	none
+int	"0.30000000000000004"	none
+int	"123456789012345678901234567890"	none
+int	"2.2250738585072011e-308"	none
+int	"4.9e-324"	none
+int	"2e-324"	none
+int	"1.7976931348623157e308"	none
+int	"1.7976931348623158e308"	none
+float	"0"	float:0000000000000000
+float	"-0"	float:8000000000000000
+float	"+0"	float:0000000000000000
+float	"42"	float:4045000000000000
+float	"+42"	float:4045000000000000
+float	"-42"	float:c045000000000000
+float	" 1"	none
+float	"1 "	none
+float	"1.0"	float:3ff0000000000000
+float	"1_000"	none
+float	"٣"	none
+float	"１"	none
+float	"0x10"	none
+float	""	none
+float	"-"	none
+float	"+"	none
+float	"9223372036854775807"	float:43e0000000000000
+float	"9223372036854775808"	float:43e0000000000000
+float	"-9223372036854775808"	float:c3e0000000000000
+float	"-9223372036854775809"	float:c3e0000000000000
+float	"007"	float:401c000000000000
+float	"1."	float:3ff0000000000000
+float	".5"	float:3fe0000000000000
+float	"."	none
+float	"1e3"	float:408f400000000000
+float	"1E+3"	float:408f400000000000
+float	"1e-3"	float:3f50624dd2f1a9fc
+float	"1e"	none
+float	"e3"	none
+float	"1.5e308"	float:7feab36d48e1acf0
+float	"1e309"	none
+float	"-1e309"	none
+float	"1e-400"	float:0000000000000000
+float	"NaN"	none
+float	"nan"	none
+float	"inf"	none
+float	"-inf"	none
+float	"infinity"	none
+float	"Infinity"	none
+float	"1d"	none
+float	"1f"	none
+float	"0x1p3"	none
+float	"1,5"	none
+float	"12.50"	float:4029000000000000
+float	"0.1"	float:3fb999999999999a
+float	"0.30000000000000004"	float:3fd3333333333334
+float	"123456789012345678901234567890"	float:45f8ee90ff6c373e
+float	"2.2250738585072011e-308"	float:000fffffffffffff
+float	"4.9e-324"	float:0000000000000001
+float	"2e-324"	float:0000000000000000
+float	"1.7976931348623157e308"	float:7fefffffffffffff
+float	"1.7976931348623158e308"	float:7fefffffffffffff
+bool	"true"	bool:true
+bool	"false"	bool:false
+bool	"True"	none
+bool	"FALSE"	none
+bool	"1"	none
+bool	"0"	none
+bool	"yes"	none
+bool	" true"	none
+bool	""	none
+timestamp	"2023-11-14T22:13:20Z"	ts:1700000000,0,0
+timestamp	"2023-11-14t22:13:20z"	ts:1700000000,0,0
+timestamp	"2023-11-14 22:13:20Z"	ts:1700000000,0,0
+timestamp	"2023-11-14_22:13:20Z"	ts:1700000000,0,0
+timestamp	"2023-11-1422:13:20Z"	none
+timestamp	"2023-11-14é22:13:20Z"	none
+timestamp	"2023-11-14T22:13:20.25+09:00"	ts:1699967600,250000000,32400
+timestamp	"2023-11-14T22:13:20.123456789123-05:30"	ts:1700019800,123456789,-19800
+timestamp	"2023-11-14T22:13:20.Z"	none
+timestamp	"2023-11-14T22:13:20+00:00"	ts:1700000000,0,0
+timestamp	"2023-11-14T22:13:20-00:00"	ts:1700000000,0,0
+timestamp	"2023-11-14T22:13:20+23:59"	ts:1699913660,0,86340
+timestamp	"2023-11-14T22:13:20+24:00"	none
+timestamp	"2023-11-14T22:13:20+09:60"	none
+timestamp	"2023-11-14T22:13:20+0900"	none
+timestamp	"2023-11-14T22:13:20"	none
+timestamp	"2023-02-29T00:00:00Z"	none
+timestamp	"2024-02-29T00:00:00Z"	ts:1709164800,0,0
+timestamp	"2023-13-01T00:00:00Z"	none
+timestamp	"2023-00-01T00:00:00Z"	none
+timestamp	"2023-01-00T00:00:00Z"	none
+timestamp	"2023-01-01T24:00:00Z"	none
+timestamp	"2023-01-01T23:60:00Z"	none
+timestamp	"2016-12-31T23:59:60Z"	ts:1483228799,999999999,0
+timestamp	"2016-12-31T23:59:60.5Z"	ts:1483228799,999999999,0
+timestamp	"2016-12-30T23:59:60Z"	none
+timestamp	"2017-01-01T08:59:60+09:00"	ts:1483228799,999999999,32400
+timestamp	"0000-01-01T00:00:00Z"	ts:-62167219200,0,0
+timestamp	"9999-12-31T23:59:59-23:59"	ts:253402387139,0,-86340
+timestamp	"2023-11-14T22:13:20Z "	none
+timestamp	" 2023-11-14T22:13:20Z"	none
+timestamp	"+2023-11-14T22:13:20Z"	none
+timestamp	"20231114T221320Z"	none
+timestamp	"2023-11-14"	none
+timestamp	"1700000000"	none
+ip	"10.0.0.1"	ip:v4:0a000001
+ip	"0.0.0.0"	ip:v4:00000000
+ip	"255.255.255.255"	ip:v4:ffffffff
+ip	"256.0.0.1"	none
+ip	"01.0.0.1"	none
+ip	"1.0.0.01"	none
+ip	"0.0.0.00"	none
+ip	"1.2.3"	none
+ip	"1.2.3.4.5"	none
+ip	"1.2.3.4 "	none
+ip	" 1.2.3.4"	none
+ip	"1.2.3.4/24"	none
+ip	"localhost"	none
+ip	""	none
+ip	"::"	ip:v6:00000000000000000000000000000000
+ip	"::1"	ip:v6:00000000000000000000000000000001
+ip	"1::"	ip:v6:00010000000000000000000000000000
+ip	"::ffff:1.2.3.4"	ip:v6:00000000000000000000ffff01020304
+ip	"::ffff:102:304"	ip:v6:00000000000000000000ffff01020304
+ip	"2001:db8::1"	ip:v6:20010db8000000000000000000000001
+ip	"2001:DB8::1"	ip:v6:20010db8000000000000000000000001
+ip	"2001:db8:0:0:0:0:0:1"	ip:v6:20010db8000000000000000000000001
+ip	"2001:db8::1:2:3:4:5:6"	none
+ip	"2001:db8::1:2:3:4:5:6:7"	none
+ip	"1:2:3:4:5:6:7:8"	ip:v6:00010002000300040005000600070008
+ip	"1:2:3:4:5:6:7:8:9"	none
+ip	"1:2:3:4:5:6:1.2.3.4"	ip:v6:00010002000300040005000601020304
+ip	"1:2:3:4:5:6:7:1.2.3.4"	none
+ip	"::1.2.3.4"	ip:v6:00000000000000000000000001020304
+ip	"1::2::3"	none
+ip	":::"	none
+ip	"12345::"	none
+ip	"0001::"	ip:v6:00010000000000000000000000000000
+ip	"00001::"	none
+ip	"fe80::1%1"	none
+ip	"[::1]"	none
+ip	"::ffff:001.2.3.4"	none
+ip	"1.2.3.4::"	none
+string	"true"	str:"true"
+string	"false"	str:"false"
+string	"True"	str:"True"
+string	"FALSE"	str:"FALSE"
+string	"1"	str:"1"
+string	"0"	str:"0"
+string	"yes"	str:"yes"
+string	" true"	str:" true"
+string	""	str:""
+trim	" a "	str:"a"
+trim	"\t\n\u000b\f\r a \r\n"	str:"a"
+trim	"a"	str:"a"
+trim	" a "	str:"a"
+trim	" a "	str:"a"
+trim	" a "	str:"a"
+trim	" a "	str:"a"
+trim	" a　"	str:"a"
+trim	"​a​"	str:"​a​"
+trim	"\u001ca\u001f"	str:"\u001ca\u001f"
+trim	"﻿a"	str:"﻿a"
+trim	"a b"	str:"a b"
+trim	"   "	str:""
