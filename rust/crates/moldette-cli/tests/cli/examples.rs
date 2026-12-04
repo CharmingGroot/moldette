@@ -2,7 +2,7 @@ use std::fs;
 
 use super::moldette;
 
-const EXAMPLES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/configs");
+const EXAMPLES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../examples/configs");
 
 /// Each directory of `examples/configs`, its input and the options of
 /// `moldette run`, as listed in its README.

@@ -149,10 +149,10 @@ feature를 끄고 레이어 feature를 고른다.
   Kubernetes.
 - `examples/configs`: nginx access log, syslog, JSON API 응답, CSV 내보내기의
   설정과 입력, 출력.
-- `examples/otlp`: 파이프라인의 span을 OpenTelemetry collector로 보내는 예시.
+- `rust/examples/otlp`: 파이프라인의 span을 OpenTelemetry collector로 보내는 예시.
 - `plugins/moldette`: 설정 작성, 검사, 배포를 돕는 Claude Code skill. 위 문서를
   바탕으로 한다.
-- `CHANGELOG.md`: 릴리스별 변경과 호환성 규칙.
+- `rust/CHANGELOG.md`: 릴리스별 변경과 호환성 규칙.
 
 ## Crates
 
@@ -166,6 +166,8 @@ feature를 끄고 레이어 feature를 고른다.
 | `moldette-sidecar` | HTTP 사이드카 |
 | `moldette-spec` | `serde`를 이용한 응답 출력 형식 |
 
+crate는 `rust/crates`에 있다.
+
 레이어 crate는 `moldette-core`에만 의존한다. 라이브러리 crate는 I/O를 하지
 않고 전역 상태를 두지 않으며, 모두 `wasm32-unknown-unknown`으로 빌드된다.
 `tracing` feature를 켜면 레이어가 `tracing` span과 event를 내보내고, 내보낸
@@ -175,7 +177,7 @@ feature를 끄고 레이어 feature를 고른다.
 
 moldette는 0.x 버전이고 Rust 1.88 이상이 필요하다. minor 릴리스는 공개 API,
 설정 형식, 명령과 사이드카의 출력을 바꿀 수 있고, patch 릴리스는 바꾸지 않는다.
-변경은 `CHANGELOG.md`에, 범위와 레이어, 마일스톤은 `docs/PLAN.md`에 있다.
+변경은 `rust/CHANGELOG.md`에, 범위와 레이어, 마일스톤은 `docs/PLAN.md`에 있다.
 
 ## 기여
 

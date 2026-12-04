@@ -156,7 +156,7 @@ fn stops_reading_once_standard_output_closes() {
 fn reference_time_gives_the_year_of_timestamps_without_one() {
     let config = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/configs/syslog/config.yaml"
+        "/../../../examples/configs/syslog/config.yaml"
     );
     let input = b"<30>Dec 31 23:59:50 web-1 orders[4721]: order A-1 saved\n\
                   <30>Jan  1 00:00:20 web-1 orders[4721]: order A-2 saved\n";

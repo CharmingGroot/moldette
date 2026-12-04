@@ -181,7 +181,7 @@ configuration removed from the source are removed.
 
 ## Kubernetes
 
-`deploy/sidecar/kubernetes.yaml` runs the sidecar as a native sidecar container
+`rust/deploy/sidecar/kubernetes.yaml` runs the sidecar as a native sidecar container
 (Kubernetes 1.29 or later) next to an application, with a restricted security
 context: non-root, read-only root file system, no capabilities. Records go to
 `127.0.0.1:8095`, which is not reachable from outside the pod; the probes use

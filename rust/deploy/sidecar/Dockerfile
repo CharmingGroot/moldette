@@ -1,5 +1,5 @@
-# Builds the moldette-sidecar image from the repository root:
-#   docker build -f deploy/sidecar/Dockerfile .
+# Builds the moldette-sidecar image from the Rust workspace:
+#   docker build -f rust/deploy/sidecar/Dockerfile rust
 
 FROM rust:1.99.0-alpine3.24@sha256:0cce0a5e0e8ba67b455257a3a02a1d99005f382748789d6464460028810f1627 AS build
 RUN apk add --no-cache musl-dev

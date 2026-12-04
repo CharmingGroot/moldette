@@ -18,6 +18,9 @@ moldette is at version 0.x.
 
 ## Unreleased
 
+The Rust workspace moved to `rust/`, and this file to `rust/CHANGELOG.md`
+(#158).
+
 ## 0.9.0 (2026-12-03)
 
 ### Added

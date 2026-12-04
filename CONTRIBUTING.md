@@ -50,7 +50,8 @@ not depend on any of them. Library crates perform no I/O, keep no global state
 and build for `wasm32-unknown-unknown`. The minimum supported Rust version is
 1.88.
 
-Before opening a pull request, run for each crate you changed:
+Before opening a pull request, run in the `rust` directory for each crate you
+changed:
 
     cargo fmt --all
     cargo clippy -p <crate> --all-targets --all-features
@@ -58,7 +59,7 @@ Before opening a pull request, run for each crate you changed:
     cargo build -p <crate> --target wasm32-unknown-unknown
 
 Changes to the parser, mapper or resp layers can change the number of
-allocations per record, which is checked by the tests in `benches/*/tests`.
+allocations per record, which is checked by the tests in `rust/benches/*/tests`.
 
 ## License
 
