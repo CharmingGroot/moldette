@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: cargo
-    directory: /
+    directory: /rust
     schedule:
       interval: weekly
     labels:
@@ -17,7 +17,7 @@ updates:
     commit-message:
       prefix: ci
   - package-ecosystem: cargo
-    directory: /fuzz
+    directory: /rust/fuzz
     schedule:
       interval: weekly
     labels:

@@ -153,11 +153,11 @@ feature.
   configurations read from a URL, limits, metrics and Kubernetes.
 - `examples/configs`: configurations for an nginx access log, syslog, a JSON
   API response and a CSV export, each with an input and its output.
-- `examples/otlp`: sending the spans of a pipeline to an OpenTelemetry
+- `rust/examples/otlp`: sending the spans of a pipeline to an OpenTelemetry
   collector.
 - `plugins/moldette`: a Claude Code skill that helps write, check and deploy
   configurations, built on the documents above.
-- `CHANGELOG.md`: changes per release, and the compatibility rule.
+- `rust/CHANGELOG.md`: changes per release, and the compatibility rule.
 
 ## Crates
 
@@ -171,6 +171,8 @@ feature.
 | `moldette-sidecar` | the HTTP sidecar |
 | `moldette-spec` | output formats of responses, through `serde` |
 
+The crates are in `rust/crates`.
+
 Each layer crate depends only on `moldette-core`. No library crate performs
 I/O or keeps global state, and each builds for `wasm32-unknown-unknown`. With
 the `tracing` feature, the layers emit `tracing` spans and events; exporting
@@ -181,7 +183,7 @@ them is left to the caller.
 moldette is at version 0.x and requires Rust 1.88 or later. A minor release
 may change the public API, the configuration format and the output of the
 command and the sidecar; a patch release does not. Changes are listed in
-`CHANGELOG.md`, and the scope, layers and milestones are described in
+`rust/CHANGELOG.md`, and the scope, layers and milestones are described in
 `docs/PLAN.md`.
 
 ## Contributing

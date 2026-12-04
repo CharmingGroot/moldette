@@ -1050,7 +1050,7 @@ fn the_configuration_source_options_are_checked_before_listening() {
 fn the_reference_time_header_or_the_arrival_time_gives_the_year() {
     let config = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/configs/syslog/config.yaml"
+        "/../../../examples/configs/syslog/config.yaml"
     );
     let sidecar = Sidecar::start_with(&[config]);
     let body = "<30>Dec 31 23:59:50 web-1 orders[4721]: order A-1 saved\n\

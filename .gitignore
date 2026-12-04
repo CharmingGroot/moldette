@@ -1,5 +1,5 @@
 # Rust
-/target/
+/rust/target/
 **/*.rs.bk
 
 # Local agent instructions

@@ -7,7 +7,7 @@
 # the probes use the separate health address. A changed ConfigMap takes
 # effect when the pod restarts.
 #
-#   kubectl apply -f deploy/sidecar/kubernetes.yaml
+#   kubectl apply -f rust/deploy/sidecar/kubernetes.yaml
 #   kubectl logs orders -c app
 apiVersion: v1
 kind: ConfigMap

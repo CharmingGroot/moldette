@@ -6,7 +6,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/cli-binaries.yml
-      - crates/moldette-cli/Cargo.toml
+      - rust/crates/moldette-cli/Cargo.toml
 
 permissions:
   contents: read
@@ -56,7 +56,7 @@ jobs:
       - name: Tag matches the workspace version
         if: github.event_name == 'push'
         run: |
-          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' rust/Cargo.toml | head -n 1)
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "tag $GITHUB_REF_NAME does not match workspace version $version"
             exit 1
@@ -64,7 +64,7 @@ jobs:
       - name: Build in the Rust Alpine image
         if: runner.os == 'Linux'
         run: |
-          docker run --rm -v "$PWD":/src -w /src "$RUST_ALPINE" sh -c \
+          docker run --rm -v "$PWD":/src -w /src/rust "$RUST_ALPINE" sh -c \
             "apk add --no-cache musl-dev && cargo build --release --locked -p moldette-cli --target $TARGET"
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
         if: runner.os != 'Linux'
@@ -74,10 +74,11 @@ jobs:
       - name: Build
         if: runner.os != 'Linux'
         run: cargo build --release --locked -p moldette-cli --target "$TARGET"
+        working-directory: rust
       - name: Run an example
         if: matrix.runs
         run: |
-          binary="target/$TARGET/release/moldette"
+          binary="rust/target/$TARGET/release/moldette"
           "$binary" --version
           "$binary" run examples/configs/access-log/config.yaml examples/configs/access-log/input.log \
             | diff --strip-trailing-cr - examples/configs/access-log/expected.ndjson
@@ -87,12 +88,12 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" != push ]; then version=dev; fi
           name="moldette-cli-$version-$TARGET"
           mkdir -p "dist/$name"
-          cp LICENSE README.md CHANGELOG.md "dist/$name/"
+          cp LICENSE README.md rust/CHANGELOG.md "dist/$name/"
           if [ "$RUNNER_OS" = Windows ]; then
-            cp "target/$TARGET/release/moldette.exe" "dist/$name/"
+            cp "rust/target/$TARGET/release/moldette.exe" "dist/$name/"
             (cd dist && 7z a -tzip "$name.zip" "$name" > /dev/null)
           else
-            cp "target/$TARGET/release/moldette" "dist/$name/"
+            cp "rust/target/$TARGET/release/moldette" "dist/$name/"
             tar -C dist -czf "dist/$name.tar.gz" "$name"
           fi
           rm -r "dist/$name"

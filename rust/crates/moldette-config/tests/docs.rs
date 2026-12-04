@@ -9,34 +9,37 @@ use moldette_spec::json::JsonResponse;
 const DOCUMENTS: [(&str, &str); 6] = [
     (
         "docs/CONFIGURATION.md",
-        include_str!("../../../docs/CONFIGURATION.md"),
+        include_str!("../../../../docs/CONFIGURATION.md"),
     ),
-    ("README.md", include_str!("../../../README.md")),
-    ("README.ko.md", include_str!("../../../README.ko.md")),
+    ("README.md", include_str!("../../../../README.md")),
+    ("README.ko.md", include_str!("../../../../README.ko.md")),
     (
         "docs/TROUBLESHOOTING.md",
-        include_str!("../../../docs/TROUBLESHOOTING.md"),
+        include_str!("../../../../docs/TROUBLESHOOTING.md"),
     ),
-    ("docs/SIDECAR.md", include_str!("../../../docs/SIDECAR.md")),
+    (
+        "docs/SIDECAR.md",
+        include_str!("../../../../docs/SIDECAR.md"),
+    ),
     (
         "plugins/moldette/skills/moldette/SKILL.md",
-        include_str!("../../../plugins/moldette/skills/moldette/SKILL.md"),
+        include_str!("../../../../plugins/moldette/skills/moldette/SKILL.md"),
     ),
 ];
 
 /// The references of the skill, copies of the documents they name.
 const SKILL_REFERENCES: [(&str, &str); 3] = [
     (
-        include_str!("../../../docs/CONFIGURATION.md"),
-        include_str!("../../../plugins/moldette/skills/moldette/references/configuration.md"),
+        include_str!("../../../../docs/CONFIGURATION.md"),
+        include_str!("../../../../plugins/moldette/skills/moldette/references/configuration.md"),
     ),
     (
-        include_str!("../../../docs/TROUBLESHOOTING.md"),
-        include_str!("../../../plugins/moldette/skills/moldette/references/troubleshooting.md"),
+        include_str!("../../../../docs/TROUBLESHOOTING.md"),
+        include_str!("../../../../plugins/moldette/skills/moldette/references/troubleshooting.md"),
     ),
     (
-        include_str!("../../../docs/SIDECAR.md"),
-        include_str!("../../../plugins/moldette/skills/moldette/references/sidecar.md"),
+        include_str!("../../../../docs/SIDECAR.md"),
+        include_str!("../../../../plugins/moldette/skills/moldette/references/sidecar.md"),
     ),
 ];
 

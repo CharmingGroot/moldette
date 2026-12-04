@@ -29,9 +29,13 @@ from typing import Optional
 
 from module_graph import Graph, crate_graphs, file_module, strip_comments_and_literals
 
-FULL_PATHS = ("Cargo.toml", "deny.toml", "rust-toolchain.toml", ".github/", "scripts/")
+WORKSPACE_DIR = Path(__file__).resolve().parent.parent
+REPOSITORY_DIR = WORKSPACE_DIR.parent
+# Paths are relative to the repository root; the workspace is `rust/` (#158).
+FULL_PATHS = ("rust/Cargo.toml", "rust/deny.toml", "rust/rust-toolchain.toml", ".github/", "rust/scripts/")
 DENY_FILES = ("Cargo.toml", "Cargo.lock", "deny.toml")
-FUZZ_DIR = "fuzz/"
+FUZZ_DIR = "rust/fuzz/"
+LOCK_FILE = "rust/Cargo.lock"
 SHARED_KERNEL_CRATES = ("moldette-core",)
 SHARED_KERNEL_MODULES = {
     "moldette-config": {"diagnostic", "error", "node", "position"},
@@ -47,7 +51,7 @@ FACADE_CRATE = "moldette"
 FORMAT_CRATE = "moldette-parser"
 TEST_TRACING_CRATE = "moldette-test-tracing"
 HOST_ONLY_DIRS = (
-    "examples/", "benches/", "crates/moldette-cli/", "crates/moldette-sidecar/",
+    "rust/examples/", "rust/benches/", "rust/crates/moldette-cli/", "rust/crates/moldette-sidecar/",
 )
 LOWERING_TESTS = "--test lowering"
 # Files outside the crates whose examples a test target runs, with its name
@@ -82,7 +86,7 @@ Filters = Optional[set[str]]
 @dataclass
 class Workspace:
     dirs: dict[str, str]
-    """Crate directory relative to the workspace root, by package name."""
+    """Crate directory relative to the repository root, by package name."""
     dependencies: dict[str, dict[str, bool]]
     """Workspace dependencies of each package, True unless dev-only."""
 
@@ -295,7 +299,7 @@ def shared_module_warnings(graphs: dict[str, Graph]) -> list[str]:
             users = sorted(user for user, used in graph.items() if module in used)
             if module not in known and len(users) >= SHARED_USE_WARNING:
                 warnings.append(f"{crate}: module `{module}` is used by {', '.join(users)} "
-                                "and is neither a shared kernel nor a reviewed hub in scripts/affected.py")
+                                "and is neither a shared kernel nor a reviewed hub in rust/scripts/affected.py")
     return warnings
 
 
@@ -310,15 +314,21 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
 
+def lock_at(ref: str) -> Optional[str]:
+    """Return the lock file at `ref`, or None when it has none there."""
+    found = subprocess.run(["git", "show", f"{ref}:{LOCK_FILE}"], capture_output=True, text=True)
+    return found.stdout if found.returncode == 0 else None
+
+
 def load_workspace() -> Workspace:
     meta = json.loads(subprocess.run(
-        ["cargo", "metadata", "--format-version", "1", "--no-deps"],
+        ["cargo", "metadata", "--format-version", "1", "--no-deps",
+         "--manifest-path", str(WORKSPACE_DIR / "Cargo.toml")],
         check=True, capture_output=True, text=True).stdout)
-    root = Path(meta["workspace_root"])
     names = {pkg["name"] for pkg in meta["packages"]}
     dirs, dependencies = {}, {}
     for pkg in meta["packages"]:
-        dirs[pkg["name"]] = Path(pkg["manifest_path"]).parent.relative_to(root).as_posix()
+        dirs[pkg["name"]] = Path(pkg["manifest_path"]).parent.relative_to(REPOSITORY_DIR).as_posix()
         deps: dict[str, bool] = {}
         for dep in pkg["dependencies"]:
             if dep["name"] in names:
@@ -333,15 +343,15 @@ def main() -> None:
         entries, deny, fuzz = full_plan(workspace), True, True
     else:
         base, head = sys.argv[1], sys.argv[2]
-        root = Path(__file__).resolve().parent.parent
         files = [line for line in git("diff", "--name-only", f"{base}...{head}").splitlines() if line]
-        graphs = crate_graphs(root)
+        graphs = crate_graphs(WORKSPACE_DIR)
         lock_changed: set[str] = set()
-        if "Cargo.lock" in files:
+        if LOCK_FILE in files:
             merge_base = git("merge-base", base, head).strip()
-            lock_changed = lock_changes(git("show", f"{merge_base}:Cargo.lock"),
-                                        git("show", f"{head}:Cargo.lock"), set(workspace.dirs))
-        facade_e2e = root / workspace.dirs.get(FACADE_CRATE, "") / "tests" / "e2e.rs"
+            before = lock_at(merge_base)
+            lock_changed = (set(workspace.dirs) if before is None else
+                            lock_changes(before, git("show", f"{head}:{LOCK_FILE}"), set(workspace.dirs)))
+        facade_e2e = REPOSITORY_DIR / workspace.dirs.get(FACADE_CRATE, "") / "tests" / "e2e.rs"
         entries = plan(files, workspace, graphs, e2e_modules(facade_e2e), lock_changed)
         deny = runs_deny(files)
         fuzz = runs_fuzz(files, workspace)

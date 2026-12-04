@@ -5,10 +5,10 @@ on:
     tags: ["v*.*.*"]
   pull_request:
     paths:
-      - .dockerignore
+      - rust/.dockerignore
       - .github/workflows/sidecar-image.yml
-      - crates/moldette-sidecar/Cargo.toml
-      - deploy/sidecar/Dockerfile
+      - rust/crates/moldette-sidecar/Cargo.toml
+      - rust/deploy/sidecar/Dockerfile
 
 permissions:
   contents: read
@@ -42,7 +42,7 @@ jobs:
       - name: Tag matches the workspace version
         if: github.event_name == 'push'
         run: |
-          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' rust/Cargo.toml | head -n 1)
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "tag $GITHUB_REF_NAME does not match workspace version $version"
             exit 1
@@ -57,8 +57,8 @@ jobs:
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: .
-          file: deploy/sidecar/Dockerfile
+          context: rust
+          file: rust/deploy/sidecar/Dockerfile
           platforms: ${{ matrix.platform }}
           provenance: false
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=${{ github.event_name == 'push' }}
