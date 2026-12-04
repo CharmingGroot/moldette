@@ -131,6 +131,7 @@ class PlanTest(unittest.TestCase):
 
     def test_docs_only_change_runs_no_crate(self):
         self.assertEqual(scoped("docs/PLAN.md", "CONTRIBUTING.md"), [])
+        self.assertEqual(scoped("kotlin/settings.gradle.kts"), [])
         self.assertFalse(runs_deny(["docs/PLAN.md"]))
 
     def test_configuration_document_runs_its_examples(self):

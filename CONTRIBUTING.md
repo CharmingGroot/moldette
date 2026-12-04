@@ -63,6 +63,9 @@ allocations per record, which is checked by the tests in `rust/benches/*/tests`.
 A change in behavior adds or changes a case in `conformance/`, as described in
 `conformance/README.md`.
 
+The Kotlin implementation in `kotlin/` is built with `./gradlew build` and
+JDK 21; it is described in `kotlin/README.md`.
+
 ## License
 
 By contributing, you agree that your contributions are licensed under the

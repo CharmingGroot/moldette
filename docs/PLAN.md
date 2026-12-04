@@ -22,8 +22,9 @@ Out of scope:
 
 moldette is a Rust library. A command-line tool runs a configuration over
 files or standard input (#84), and a sidecar processes records over HTTP from
-a container in the application's pod (#103). Language bindings follow later
-(#2).
+a container in the application's pod (#103). A Kotlin implementation for the
+JVM is built in `kotlin/` alongside the Rust one in `rust/` (#158). Other
+language bindings follow later (#2).
 
 ## Layers
 
@@ -237,10 +238,21 @@ release `v0.9.0`.
 | Item | Content |
 |---|---|
 | Parallel batch | library API, decided from the CLI measurements (#95) |
-| Ports | gRPC for the sidecar, JVM (#116), Python (#115), sandboxed WASM user ops |
+| Ports | gRPC for the sidecar, Python (#115), sandboxed WASM user ops |
 | Input | CSV column names as field paths and skipping the header row (#125); records split from an array inside an object (#151) |
 | Sidecar | `https` configuration source (#140) |
 | Distribution | the plugin in Anthropic's plugin directory (#141) |
+
+## Kotlin implementation
+
+The Kotlin modules match the library crates one to one, with the same
+dependency direction; the CLI and the sidecar stay Rust only. Rust is the
+reference, and both implementations run the cases of `conformance/` (#158).
+
+1. the Rust workspace moved to `rust/` (#159)
+2. conformance cases and the Rust runner (#168)
+3. the Gradle build in `kotlin/`: empty modules, CI and Dependabot
+4. the first scope, Maven coordinates and Kotlin coding rules, decided in #158
 
 ## Workflow
 

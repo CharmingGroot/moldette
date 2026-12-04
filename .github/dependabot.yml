@@ -24,3 +24,12 @@ updates:
       - area:supply-chain
     commit-message:
       prefix: chore
+  - package-ecosystem: gradle
+    directory: /kotlin
+    schedule:
+      interval: weekly
+    labels:
+      - area:supply-chain
+      - area:kotlin
+    commit-message:
+      prefix: chore
