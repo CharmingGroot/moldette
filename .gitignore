@@ -12,3 +12,8 @@ AGENTS.md
 .idea/
 .vscode/
 .DS_Store
+
+# Gradle
+/kotlin/**/.gradle/
+/kotlin/**/.kotlin/
+/kotlin/**/build/

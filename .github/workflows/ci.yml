@@ -30,20 +30,30 @@ jobs:
       matrix: ${{ steps.affected.outputs.matrix }}
       deny: ${{ steps.affected.outputs.deny }}
       fuzz: ${{ steps.affected.outputs.fuzz }}
+      kotlin: ${{ steps.kotlin.outputs.kotlin }}
+    env:
+      BASE_REF: ${{ github.base_ref }}
+      # Main pushes, the weekly schedule and the ci:full label run every crate in full; see #56.
+      FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - id: affected
-        env:
-          BASE_REF: ${{ github.base_ref }}
-          # Main pushes, the weekly schedule and the ci:full label run every crate in full; see #56.
-          FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
         run: |
           if [ "$FULL" = true ]; then
             python3 scripts/affected.py --full >> "$GITHUB_OUTPUT"
           else
             python3 scripts/affected.py "origin/$BASE_REF" HEAD >> "$GITHUB_OUTPUT"
+          fi
+      # Kotlin builds when it changes or when what it shares with Rust changes; see #158.
+      - id: kotlin
+        run: |
+          shared='^(kotlin/|conformance/|docs/CONFIGURATION\.md$|\.github/)'
+          if [ "$FULL" = true ] || git diff --name-only "origin/$BASE_REF...HEAD" | grep -qE "$shared"; then
+            echo "kotlin=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "kotlin=false" >> "$GITHUB_OUTPUT"
           fi
 
   fmt:
@@ -165,9 +175,28 @@ jobs:
     if: needs.changes.outputs.fuzz == 'true'
     uses: ./.github/workflows/fuzz.yml
 
+  kotlin:
+    needs: changes
+    if: needs.changes.outputs.kotlin == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kotlin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      # Also checks the wrapper jar against the published Gradle checksums.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: ./gradlew build
+
   # Single required check; see #9.
   ci-ok:
-    needs: [changes, fmt, scripts, crate, msrv, deny, fuzz]
+    needs: [changes, fmt, scripts, crate, msrv, deny, fuzz, kotlin]
     if: always()
     runs-on: ubuntu-latest
     # Runs without a checkout, so without the `rust` directory.
