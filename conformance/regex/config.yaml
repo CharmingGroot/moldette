@@ -1,0 +1,28 @@
+schemas:
+  - name: access
+    version: 1
+    fields:
+      - {name: client, type: ip, required: true}
+      - {name: user, type: string}
+      - {name: method, type: string}
+      - {name: path, type: string}
+      - {name: status, type: int, required: true}
+      - {name: bytes, type: int}
+
+parser:
+  format: regex
+  pattern: '^(?P<client>\S+) - (?P<user>\S+) "(?P<method>\S+) (?P<path>\S+)[^"]*" (?P<status>\d+) (?P<bytes>\S+)$'
+  fields:
+    client: client
+    user: user
+    method: method
+    path: path
+    status: status
+    bytes: bytes
+  none_values: ["-"]
+
+mapper:
+  schema: {name: access, version: 1}
+
+resp:
+  schema: {name: access, version: 1}

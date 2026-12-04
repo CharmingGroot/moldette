@@ -1,0 +1,28 @@
+schemas:
+  - name: host
+    version: 1
+    fields:
+      - {name: name, type: string, required: true}
+      - {name: addresses, type: ip, list: true}
+      - {name: ports, type: int, list: true, max_items: 3}
+
+parser:
+  format: delimited
+  delimiter: ";"
+  fields: {name: "0", addresses: "1", ports: "2"}
+
+mapper:
+  schema: {name: host, version: 1}
+  rules:
+    - target: addresses
+      from: addresses
+      via:
+        - split: {separator: ","}
+        - trim
+    - target: ports
+      from: ports
+      via:
+        - split: {separator: ","}
+
+resp:
+  schema: {name: host, version: 1}

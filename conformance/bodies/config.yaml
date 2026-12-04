@@ -1,0 +1,27 @@
+schemas:
+  - name: delivery
+    version: 1
+    fields:
+      - {name: received_at, type: timestamp, required: true}
+      - {name: topic, type: string, required: true}
+      - {name: order_id, type: string, required: true}
+      - {name: total, type: float}
+
+parser:
+  format: delimited
+  delimiter: "|"
+  fields:
+    received_at: "0"
+    topic: "1"
+  bodies:
+    - path: "2"
+      format: json
+      fields:
+        order_id: /id
+        total: /total
+
+mapper:
+  schema: {name: delivery, version: 1}
+
+resp:
+  schema: {name: delivery, version: 1}

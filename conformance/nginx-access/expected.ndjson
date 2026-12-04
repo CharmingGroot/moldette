@@ -1,0 +1,9 @@
+{"status":"malformed","reason":"record does not match the pattern"}
+{"status":"ok","fields":{"client":"198.51.100.2","time":"2026-11-18T10:15:32Z","method":"GET","path":"/orders","http_version":"1.1","status":200,"status_class":"success","bytes":512,"user_agent":"curl/8.5.0","referer":"-","site":"web-01"},"emptied":[]}
+{"status":"ok","fields":{"client":"203.0.113.8","time":"2026-11-18T10:15:40Z","method":"POST","path":"/orders","http_version":"2.0","status":404,"status_class":"client_error","bytes":0,"user_agent":"Mozilla/5.0","referer":"https://shop.example/cart","site":"web-01"},"emptied":[]}
+{"status":"ok","fields":{"client":"203.0.113.9","time":"2026-11-18T19:16:05+09:00","method":"GET","path":"/search","http_version":"1.0","status":304,"status_class":"redirection","user_agent":"Mozilla/5.0","site":"web-01"},"emptied":["bytes"]}
+{"status":"ok","fields":{"client":"2001:db8::1","time":"2026-11-18T10:16:10Z","method":"DELETE","path":"/orders/A-3","http_version":"1.1","status":503,"status_class":"server_error","bytes":0,"user_agent":"curl/8.5.0","referer":"-","site":"web-01"},"emptied":[]}
+{"status":"missing_required","fields":["client"]}
+{"status":"missing_required","fields":["time"]}
+{"status":"malformed","reason":"record does not match the pattern"}
+{"status":"ok","fields":{"client":"203.0.113.13","time":"2026-11-18T10:16:40Z","method":"GET","path":"/health","http_version":"3","status":200,"status_class":"success","bytes":2,"user_agent":"curl/8.5.0","referer":"-","site":"web-01"},"emptied":[]}

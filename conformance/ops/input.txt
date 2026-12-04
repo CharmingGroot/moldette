@@ -1,0 +1,2 @@
+id=EU-1001 status=P placed="18/11/2026 09:30" note="  gift  "
+id=US-1002 status=X placed=yesterday note="   "

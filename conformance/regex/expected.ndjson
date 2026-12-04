@@ -1,0 +1,3 @@
+{"status":"ok","fields":{"client":"10.0.0.1","user":"alice","method":"GET","path":"/orders","status":200,"bytes":512},"emptied":[]}
+{"status":"ok","fields":{"client":"10.0.0.2","method":"POST","path":"/orders","status":201},"emptied":[]}
+{"status":"malformed","reason":"record does not match the pattern"}

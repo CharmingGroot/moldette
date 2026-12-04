@@ -1,0 +1,22 @@
+schemas:
+  - name: event
+    version: 1
+    fields:
+      - {name: level, type: string, required: true}
+      - {name: message, type: string}
+      - {name: duration_ms, type: int}
+
+parser:
+  format: kv
+  pair_delimiter: " "
+  key_value_delimiter: "="
+  fields:
+    level: level
+    message: msg
+    duration_ms: duration_ms
+
+mapper:
+  schema: {name: event, version: 1}
+
+resp:
+  schema: {name: event, version: 1}

@@ -1,0 +1,2 @@
+{"status":"ok","fields":{"received_at":"2026-11-18T09:30:00Z","topic":"orders","order_id":"A-1","total":25.5},"emptied":[]}
+{"status":"malformed","reason":"body `2`: expected ident at line 1 column 2"}
