@@ -1,0 +1,6 @@
+{"status":"ok","fields":{"id":"A-1","note":"gift \"box\" é","sku":"S-1","qty":"2"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2","note":"plain","flag":"on","sku":"S-2","qty":"3\"x"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-3"},"emptied":[]}
+{"status":"malformed","reason":"body `1`: quoted value is not closed"}
+{"status":"malformed","reason":"body `1`: pair has no key"}
+{"status":"malformed","reason":"text follows a closing quote"}

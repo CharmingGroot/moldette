@@ -51,7 +51,13 @@ fn run_case(case: &Path) {
     let expected = fs::read_to_string(case.join("expected.ndjson")).expect("expected.ndjson");
     let expected: Vec<&str> = expected.lines().collect();
     for (index, (actual, expected)) in actual.iter().zip(&expected).enumerate() {
-        assert_eq!(actual, expected, "{name}: record {}", index + 1);
+        let record = index + 1;
+        // The reason of a malformed record is not compared; see #158.
+        if is_malformed(expected) {
+            assert!(is_malformed(actual), "{name}: record {record}: {actual}");
+        } else {
+            assert_eq!(actual, expected, "{name}: record {record}");
+        }
     }
     assert_eq!(actual.len(), expected.len(), "{name}: number of responses");
 }
@@ -126,4 +132,9 @@ fn file(case: &Path, stem: &str, name: &str) -> PathBuf {
         Ok([path]) => path,
         Err(found) => panic!("{name}: {} `{stem}` files instead of one", found.len()),
     }
+}
+
+fn is_malformed(response: &str) -> bool {
+    let value: Value = serde_json::from_str(response).expect("response JSON");
+    value.get("status").and_then(Value::as_str) == Some("malformed")
 }

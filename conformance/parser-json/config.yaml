@@ -1,0 +1,29 @@
+schemas:
+  - name: docs
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: name, type: string}
+      - {name: amount, type: string}
+      - {name: meta, type: string}
+      - {name: second, type: string}
+      - {name: skus, type: string, list: true}
+      - {name: slashed, type: string}
+
+parser:
+  format: json
+  none_values: ["-"]
+  fields:
+    id: /id
+    name: /name
+    amount: /amount
+    meta: /meta
+    second: /tags/1
+    skus: /items/-/sku
+    slashed: /a~1b
+
+mapper:
+  schema: {name: docs, version: 1}
+
+resp:
+  schema: {name: docs, version: 1}

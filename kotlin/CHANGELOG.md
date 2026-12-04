@@ -7,6 +7,10 @@ the Rust crates, which are listed in `../rust/CHANGELOG.md`.
 
 ### Added
 
+- `parser`: `ParserSpec`, `Format`, `Parser` and `ParseResult`, ported from
+  `moldette-parser` without the `tracing` feature: the `json`, `delimited`,
+  `regex` and `kv` formats, custom formats, bodies, `emptyAsNone` and
+  `noneValues`. JSON records are read with jackson-core (#158).
 - `mapper`: `MapperSpec`, `Rule`, `Op`, `Unmatched` and `TimestampDefaults`,
   ported from `moldette-mapper` without the `tracing` feature: the
   `timestamp` op with the version 2 format descriptions of the `time` crate,

@@ -1,0 +1,7 @@
+{"id":"A-1","name":"café 😀","amount":1.50,"meta":{ "k" : [1, 2] },"tags":["x","y"],"items":[{"sku":"S-1"},{"sku":null},{},{"sku":2}],"a/b":"slash"}
+{"id":"A-2","id":"dup","name":null,"amount":"-","items":[]}
+{"id":"A-3","name":"\ud800"}
+{"id":"A-4","skip":{"deep":[[[["\ud800"]]]]},"meta":true}
+[{"id":"A-5"}]
+{"id":"A-6"} {"id":"A-7"}
+{"id":"A-8",}

@@ -1,0 +1,6 @@
+A-1|note="gift \"box\" é" flag|S-1;2
+A-2|  note=plain   flag=on  |S-2;"3""x"
+A-3||
+A-4|note="open|S-1
+A-5|=bad|S-1
+A-6|note=x|"S"x;1

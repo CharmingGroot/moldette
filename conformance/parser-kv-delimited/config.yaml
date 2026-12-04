@@ -1,0 +1,31 @@
+schemas:
+  - name: lines
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: note, type: string}
+      - {name: flag, type: string}
+      - {name: sku, type: string}
+      - {name: qty, type: string}
+
+parser:
+  format: delimited
+  delimiter: "|"
+  empty_as_none: true
+  fields: {id: "0", payload: "2"}
+  bodies:
+    - path: "1"
+      format: kv
+      pair_delimiter: " "
+      key_value_delimiter: "="
+      fields: {note: note, flag: flag}
+    - path: "2"
+      format: delimited
+      delimiter: ";"
+      fields: {sku: "0", qty: "1"}
+
+mapper:
+  schema: {name: lines, version: 1}
+
+resp:
+  schema: {name: lines, version: 1}

@@ -1,0 +1,7 @@
+{"status":"ok","fields":{"id":"A-1","name":"café 😀","amount":"1.50","meta":"{ \"k\" : [1, 2] }","second":"y","skus":["S-1","2"],"slashed":"slash"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2","skus":[]},"emptied":[]}
+{"status":"malformed","reason":"unexpected end of hex escape at line 1 column 8"}
+{"status":"ok","fields":{"id":"A-4","meta":"true"},"emptied":[]}
+{"status":"malformed","reason":"invalid type: sequence, expected a JSON object at line 1 column 0"}
+{"status":"malformed","reason":"trailing characters at line 1 column 14"}
+{"status":"malformed","reason":"trailing comma at line 1 column 13"}

@@ -10,8 +10,8 @@ each other in the same direction:
 
 The Rust implementation is the reference, and both run the cases in
 `../conformance` (#158). The modules are ported one at a time, starting with
-`core`; `resp`, `regex` and `mapper` are ported, and the others hold no code
-yet.
+`core`; `resp`, `regex`, `mapper` and `parser` are ported, and the others
+hold no code yet.
 
 The build uses JDK 21 and produces Java 17 bytecode:
 
@@ -77,6 +77,24 @@ with:
 
 ```bash
 cargo run -p moldette-kotlin-cases -- timestamp > ../kotlin/mapper/src/test/resources/rust-timestamp-cases.tsv
+```
+
+## JSON records
+
+The parser reads JSON records with jackson-core and takes in the records
+serde_json takes in for the Rust implementation: one object per record, no
+limit on nesting or on the length of numbers and strings, and no lone
+surrogate escape in a key it reads or a string it returns. One difference
+remains: jackson-core rejects a lone surrogate escape in any object key,
+while serde_json checks only the keys it reads, so a record with such a key
+inside a value no path reads is malformed in Kotlin only. The reason of a
+malformed record differs between the two parsers and is not compared by the
+conformance cases.
+`parser/src/test/resources/rust-parser-cases.tsv` holds the records of the
+Rust parser that the tests compare with; write it again from `../rust` with:
+
+```bash
+cargo run -p moldette-kotlin-cases -- parser > ../kotlin/parser/src/test/resources/rust-parser-cases.tsv
 ```
 
 ## Dependencies
