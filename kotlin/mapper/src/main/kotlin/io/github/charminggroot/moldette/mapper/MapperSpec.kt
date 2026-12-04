@@ -1,0 +1,105 @@
+package io.github.charminggroot.moldette.mapper
+
+import io.github.charminggroot.moldette.core.Context
+import io.github.charminggroot.moldette.core.Explain
+import io.github.charminggroot.moldette.core.FieldRecord
+import io.github.charminggroot.moldette.core.Mapped
+import io.github.charminggroot.moldette.core.OutputSchema
+import io.github.charminggroot.moldette.core.SpecException
+
+/**
+ * Rules for every field of an output schema, validated and immutable.
+ *
+ * A schema field without a rule reads the source field of the same name,
+ * unless the spec was built with [Builder.explicitRules].
+ */
+@ConsistentCopyVisibility
+public data class MapperSpec private constructor(
+    public val schema: OutputSchema,
+    private val rules: List<CompiledRule?>,
+) {
+    /** Maps one record with an empty [Context]. */
+    public fun map(record: FieldRecord): Mapped = mapWith(record, Context())
+
+    /** Maps one record like [map] with what `context` tells about it. */
+    public fun mapWith(
+        record: FieldRecord,
+        context: Context,
+    ): Mapped = run(record, context, Discard)
+
+    /**
+     * Maps one record like [map] and records, for each field, the sources
+     * read, the output of each op and the converted value.
+     */
+    public fun explain(record: FieldRecord): Pair<Mapped, Explain> = explainWith(record, Context())
+
+    /** Explains one record like [explain] with what `context` tells about it. */
+    public fun explainWith(
+        record: FieldRecord,
+        context: Context,
+    ): Pair<Mapped, Explain> {
+        val recorder = ExplainRecorder(schema)
+        val mapped = run(record, context, recorder)
+        return mapped to recorder.finish()
+    }
+
+    internal fun run(
+        record: FieldRecord,
+        context: Context,
+        recorder: Recorder,
+    ): Mapped {
+        val mapped = Mapped()
+        for ((field, rule) in schema.fields.zip(rules)) {
+            if (rule != null) {
+                rule.run(field, record, context, mapped, recorder)
+            } else {
+                recorder.field(field.name)
+            }
+        }
+        return mapped
+    }
+
+    public class Builder internal constructor(
+        private val schema: OutputSchema,
+    ) {
+        private val rules = ArrayList<Rule>()
+        private var explicitRules = false
+
+        public fun rule(rule: Rule): Builder = apply { rules.add(rule) }
+
+        /**
+         * Leaves a schema field without a rule absent instead of reading the
+         * source field of the same name. The field is not reported as
+         * emptied, and [MapperSpec.explain] records it with no reads.
+         */
+        public fun explicitRules(): Builder = apply { explicitRules = true }
+
+        /**
+         * Fails when a rule targets a field missing from the schema or a field
+         * that already has a rule, or when an op argument is not valid.
+         *
+         * @throws SpecException
+         */
+        public fun build(): MapperSpec {
+            for ((i, rule) in rules.withIndex()) {
+                if (schema.field(rule.target) == null) throw SpecException.UnknownField(rule.target)
+                if (rules.subList(0, i).any { it.target == rule.target }) throw SpecException.DuplicateRule(rule.target)
+            }
+            val compiled =
+                schema.fields.map { field ->
+                    val rule = rules.find { it.target == field.name }
+                    when {
+                        rule != null -> rule.compile(field)
+                        explicitRules -> null
+                        else -> Rule(field.name, field.name).compile(field)
+                    }
+                }
+            return MapperSpec(schema, compiled)
+        }
+    }
+
+    public companion object {
+        @JvmStatic
+        public fun builder(schema: OutputSchema): Builder = Builder(schema)
+    }
+}

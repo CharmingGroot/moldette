@@ -1,0 +1,53 @@
+schemas:
+  - name: events
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: status, type: string}
+      - {name: kept, type: string}
+      - {name: known, type: string}
+      - {name: kind, type: string}
+      - {name: severe, type: bool}
+
+parser:
+  format: json
+  fields: {id: /id, code: /code, message: /message}
+
+mapper:
+  schema: {name: events, version: 1}
+  rules:
+    - target: status
+      from: code
+      via:
+        - lookup:
+            table: {P: paid, H: on hold}
+            default: other
+    - target: kept
+      from: code
+      via:
+        - lookup:
+            table: {P: paid}
+            keep_unmatched: true
+    - target: known
+      from: code
+      via:
+        - lookup:
+            table: {P: paid}
+    - target: kind
+      from: message
+      via:
+        - classify:
+            rules:
+              - {pattern: 'time(d)? ?out', value: timeout}
+              - {pattern: '(?i)FAIL', value: failure}
+              - {pattern: 'out', value: other}
+    - target: severe
+      from: message
+      via:
+        - classify:
+            rules:
+              - {pattern: '(?-u:\b)fatal(?-u:\b)', value: "true"}
+            default: "false"
+
+resp:
+  schema: {name: events, version: 1}

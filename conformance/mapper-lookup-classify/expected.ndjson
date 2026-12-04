@@ -1,0 +1,4 @@
+{"status":"ok","fields":{"id":"1","status":"paid","kept":"paid","known":"paid","kind":"timeout","severe":false},"emptied":[]}
+{"status":"ok","fields":{"id":"2","status":"other","kept":"X","kind":"failure","severe":true},"emptied":["known"]}
+{"status":"ok","fields":{"id":"3","status":"other","kept":"","kind":"other","severe":false},"emptied":["known"]}
+{"status":"ok","fields":{"id":"4","status":"on hold","kept":"H","severe":false},"emptied":["known","kind"]}

@@ -1,0 +1,7 @@
+{"status":"ok","fields":{"id":"1","number":42,"amount":1.0,"flag":true,"at":"2023-11-14T22:13:20.25Z","address":"::ffff:1.2.3.4"},"emptied":[]}
+{"status":"ok","fields":{"id":"2","number":0,"amount":5.0,"flag":false,"at":"2016-12-31T23:59:59.999999999Z","address":"2001:db8::1"},"emptied":[]}
+{"status":"ok","fields":{"id":"3"},"emptied":["number","amount","flag","at","address"]}
+{"status":"ok","fields":{"id":"4"},"emptied":["number","amount","flag","at","address"]}
+{"status":"ok","fields":{"id":"5","amount":-0.0,"at":"2023-11-14T22:13:20-23:59","address":"::102:304"},"emptied":["number","flag"]}
+{"status":"ok","fields":{"id":"6","number":7,"amount":0.1,"flag":false,"at":"2023-11-14T22:13:20.123456789+05:30","address":"1:2:3:4:5:6:7:8"},"emptied":[]}
+{"status":"ok","fields":{"id":"7","number":-9223372036854775808,"amount":1.7976931348623157e+308,"flag":false,"at":"0000-01-01T00:00:00Z","address":"0.0.0.0"},"emptied":[]}

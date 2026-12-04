@@ -1,0 +1,3 @@
+{"status":"ok","fields":{"name":"a","addresses":["10.0.0.1","::1"],"ports":[80,443],"tags":["web"],"skus":["S-1"]},"emptied":["addresses[2]","skus[1]"]}
+{"status":"ok","fields":{"name":"b","addresses":[],"tags":[""],"skus":[]},"emptied":["addresses[0]","ports"]}
+{"status":"ok","fields":{"name":"c","ports":[80],"skus":["S-2"]},"emptied":["ports[1]","ports[2]"]}

@@ -1,0 +1,3 @@
+{"status":"ok","fields":{"id":"1","trimmed":"a b","third":"c","after_dot":"y","digits":"١٢٣","note":"gift"},"emptied":["optional"]}
+{"status":"ok","fields":{"id":"2","trimmed":"\u001fa\u001f","optional":"42"},"emptied":["third","after_dot","digits","note"]}
+{"status":"ok","fields":{"id":"3","trimmed":"","third":"","after_dot":"","digits":"7"},"emptied":["optional","note"]}

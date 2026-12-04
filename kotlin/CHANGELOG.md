@@ -7,6 +7,11 @@ the Rust crates, which are listed in `../rust/CHANGELOG.md`.
 
 ### Added
 
+- `mapper`: `MapperSpec`, `Rule`, `Op` and `Unmatched`, ported from
+  `moldette-mapper` without the `timestamp` op and the `tracing` feature:
+  sources, fallbacks and defaults, the ops `trim`, `split`, `splitAll`,
+  `extract`, `lookup`, `classify` and `emptyAsNone`, custom ops, list fields
+  and explain (#158).
 - `regex` (no Rust counterpart): patterns in the syntax of the Rust `regex`
   crate, parsed as `regex-syntax` 0.8.11 parses them and compiled to RE2/J
   patterns that match the same text, with the Unicode 16.0 tables of

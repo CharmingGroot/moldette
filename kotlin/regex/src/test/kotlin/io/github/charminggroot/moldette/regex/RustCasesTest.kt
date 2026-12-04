@@ -7,7 +7,7 @@ import kotlin.test.fail
 /**
  * Compares the translation with the Rust `regex` crate: whether a pattern is
  * accepted and the capture groups of the first match in each input, as
- * written by `rust/tools/regex-cases`.
+ * written by `rust/tools/kotlin-cases`.
  */
 class RustCasesTest {
     private class Case(

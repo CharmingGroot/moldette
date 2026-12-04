@@ -1,0 +1,135 @@
+package io.github.charminggroot.moldette.mapper
+
+import io.github.charminggroot.moldette.core.Explain
+import io.github.charminggroot.moldette.core.ExplainField
+import io.github.charminggroot.moldette.core.ExplainRead
+import io.github.charminggroot.moldette.core.ExplainSource
+import io.github.charminggroot.moldette.core.ExplainStep
+import io.github.charminggroot.moldette.core.OutputSchema
+import io.github.charminggroot.moldette.core.Value
+
+// One execution path for map and explain; see #39.
+internal interface Recorder {
+    fun field(name: String)
+
+    fun read(
+        field: String,
+        text: String?,
+    )
+
+    fun constant(value: String)
+
+    /** Names the source of a list read from a record list; the item reads that follow come from it (#150). */
+    fun items(field: String)
+
+    /** Starts the read of the item at `index` of a list field (#150). */
+    fun element(
+        index: Int,
+        text: String,
+    )
+
+    fun step(
+        op: CompiledOp,
+        output: String?,
+    )
+
+    fun coerced(value: Value?)
+}
+
+internal object Discard : Recorder {
+    override fun field(name: String) {}
+
+    override fun read(
+        field: String,
+        text: String?,
+    ) {}
+
+    override fun constant(value: String) {}
+
+    override fun items(field: String) {}
+
+    override fun element(
+        index: Int,
+        text: String,
+    ) {}
+
+    override fun step(
+        op: CompiledOp,
+        output: String?,
+    ) {}
+
+    override fun coerced(value: Value?) {}
+}
+
+internal class ExplainRecorder(
+    schema: OutputSchema,
+) : Recorder {
+    private val explain = Explain(schema.name, schema.version)
+    private var field: ExplainField? = null
+    private var read: ExplainRead? = null
+    private var source: ExplainSource? = null
+
+    fun finish(): Explain {
+        closeField()
+        return explain
+    }
+
+    private fun openRead(read: ExplainRead) {
+        closeRead()
+        this.read = read
+    }
+
+    private fun closeRead() {
+        val current = read ?: return
+        field?.push(current)
+        read = null
+    }
+
+    private fun closeField() {
+        closeRead()
+        field?.let(explain::push)
+        field = null
+    }
+
+    override fun field(name: String) {
+        closeField()
+        field = ExplainField(name)
+    }
+
+    override fun read(
+        field: String,
+        text: String?,
+    ) {
+        val source = ExplainSource.Field(field)
+        this.source = source
+        openRead(ExplainRead(source, text))
+    }
+
+    override fun constant(value: String) {
+        source = ExplainSource.Constant
+        openRead(ExplainRead(ExplainSource.Constant, value))
+    }
+
+    override fun items(field: String) {
+        closeRead()
+        source = ExplainSource.Field(field)
+    }
+
+    override fun element(
+        index: Int,
+        text: String,
+    ) {
+        source?.let { openRead(ExplainRead.withElement(it, text, index)) }
+    }
+
+    override fun step(
+        op: CompiledOp,
+        output: String?,
+    ) {
+        read?.push(ExplainStep(op.name, output))
+    }
+
+    override fun coerced(value: Value?) {
+        if (value != null) read?.setValue(value)
+    }
+}

@@ -1,0 +1,40 @@
+schemas:
+  - name: texts
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: trimmed, type: string}
+      - {name: third, type: string}
+      - {name: after_dot, type: string}
+      - {name: digits, type: string}
+      - {name: optional, type: string}
+      - {name: note, type: string}
+
+parser:
+  format: json
+  fields: {id: /id, text: /text, path: /path, dotted: /dotted, code: /code, query: /query, note: /note}
+
+mapper:
+  schema: {name: texts, version: 1}
+  rules:
+    - {target: trimmed, from: text, via: [trim]}
+    - target: third
+      from: path
+      via:
+        - split: {separator: "|", index: 2}
+    - target: after_dot
+      from: dotted
+      via:
+        - split: {separator: "·", index: 1}
+    - target: digits
+      from: code
+      via:
+        - extract: {pattern: '(\d+)'}
+    - target: optional
+      from: query
+      via:
+        - extract: {pattern: 'id=(\d+)?'}
+    - {target: note, from: note, via: [trim, empty_as_none]}
+
+resp:
+  schema: {name: texts, version: 1}

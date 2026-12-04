@@ -1,0 +1,3 @@
+{"name":"a","addresses":" 10.0.0.1, ::1,bad ","ports":"80,443","tag":" web ","items":[{"sku":" S-1 "},{"sku":null},{},{"sku":"  "}]}
+{"name":"b","addresses":"","ports":"1,2,3,4","tag":"","items":[]}
+{"name":"c","ports":"80,,x","items":[{"sku":"S-2"}]}
