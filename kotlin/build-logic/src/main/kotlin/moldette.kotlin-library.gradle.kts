@@ -51,6 +51,9 @@ val allowedRuntimeDependencies =
         "org.jetbrains.kotlin:kotlin-stdlib" to "Apache-2.0",
         "org.jetbrains:annotations" to "Apache-2.0",
         "com.google.re2j:re2j" to "BSD-3-Clause",
+        "com.fasterxml.jackson.core:jackson-core" to "Apache-2.0",
+        // The version platform jackson-core declares; it holds no code.
+        "com.fasterxml.jackson:jackson-bom" to "Apache-2.0",
         "org.jspecify:jspecify" to "Apache-2.0",
     )
 

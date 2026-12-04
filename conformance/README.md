@@ -36,6 +36,10 @@ The keys of `case.json` are:
    an integer in both or in neither. The number of responses must be the
    number of lines.
 
+A `malformed` response is compared by its status only. Its `reason` describes
+the error for people and differs between implementations, such as the messages
+of the JSON parsers (#158).
+
 The lines of `expected.ndjson` are the compact JSON that the Rust
 implementation writes, so the Rust runner,
 `rust/crates/moldette/tests/conformance.rs`, compares them as text.
