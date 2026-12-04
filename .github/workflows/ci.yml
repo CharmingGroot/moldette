@@ -49,7 +49,7 @@ jobs:
       # Kotlin builds when it changes or when what it shares with Rust changes; see #158.
       - id: kotlin
         run: |
-          shared='^(kotlin/|conformance/|docs/CONFIGURATION\.md$|rust/Cargo\.lock$|\.github/)'
+          shared='^(kotlin/|conformance/|docs/|README(\.ko)?\.md$|plugins/moldette/skills/|rust/crates/moldette-config/tests/fixtures/|rust/Cargo\.lock$|\.github/)'
           if [ "$FULL" = true ] || git diff --name-only "origin/$BASE_REF...HEAD" | grep -qE "$shared"; then
             echo "kotlin=true" >> "$GITHUB_OUTPUT"
           else

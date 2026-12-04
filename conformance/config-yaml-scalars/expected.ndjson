@@ -1,0 +1,5 @@
+{"status":"ok","fields":{"id":"A-1","code":"one","price":"one fifty","flag":"yes","tier":"007","note":"folded text","tab":"a\tb 'q' é"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2","code":"1","price":"one and a half","flag":"no","tier":"007","note":"folded text","tab":"a\tb 'q' é"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-3","code":"two","flag":"none","tier":"007","note":"folded text","tab":"a\tb 'q' é"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-4","tier":"007","note":"folded text","tab":"a\tb 'q' é"},"emptied":["price","flag"]}
+{"status":"missing_required","fields":["id"]}

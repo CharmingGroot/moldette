@@ -1,0 +1,138 @@
+package io.github.charminggroot.moldette.config
+
+/**
+ * The diagnostics of [Config.check], in the order of the sections `schemas`,
+ * `parser`, `mapper` and `resp`.
+ */
+public class Report internal constructor(
+    public val diagnostics: List<Diagnostic>,
+) {
+    public fun hasErrors(): Boolean = firstError() != null
+
+    internal fun firstError(): Diagnostic? = diagnostics.find { it.severity == Severity.ERROR }
+
+    override fun equals(other: Any?): Boolean = other is Report && diagnostics == other.diagnostics
+
+    override fun hashCode(): Int = diagnostics.hashCode()
+
+    override fun toString(): String = "Report(diagnostics=$diagnostics)"
+}
+
+/**
+ * A problem between sections, with the key path and, for YAML, the position
+ * of the node it concerns.
+ */
+@ConsistentCopyVisibility
+public data class Diagnostic internal constructor(
+    public val kind: DiagnosticKind,
+    /** The key path of the node, such as `mapper.rules[0].coalesce[1]`. */
+    public val path: String,
+    public val position: Position?,
+) {
+    public val severity: Severity
+        get() =
+            when (kind) {
+                is DiagnosticKind.UnknownSourceField,
+                is DiagnosticKind.AbsentRequiredField,
+                is DiagnosticKind.SchemaMismatch,
+                is DiagnosticKind.ListSourceOfScalarField,
+                is DiagnosticKind.SplitOfListSource,
+                -> Severity.ERROR
+                is DiagnosticKind.AbsentField,
+                is DiagnosticKind.UnreadField,
+                is DiagnosticKind.DeprecatedField,
+                -> Severity.WARNING
+            }
+
+    /** The key path, the problem and the position, such as `resp.schema: ... at line 9, column 11`. */
+    public val message: String get() = located(path, kind.message, position)
+}
+
+/** Whether a diagnostic fails [Config.build]. */
+public enum class Severity {
+    ERROR,
+    WARNING,
+}
+
+/** What is wrong between sections. */
+public sealed interface DiagnosticKind {
+    public val message: String
+
+    /** A `from`, `coalesce` or `fallback` names a field the parser never outputs. An error. */
+    public data class UnknownSourceField(
+        public val name: String,
+    ) : DiagnosticKind {
+        override val message: String get() = "the parser outputs no field `$name`"
+    }
+
+    /**
+     * A required schema field has no rule and no parser field of the same
+     * name to read, so every record misses it. An error.
+     */
+    public data class AbsentRequiredField(
+        public val name: String,
+    ) : DiagnosticKind {
+        override val message: String get() = "required field `$name` has no source in any record"
+    }
+
+    /**
+     * An optional schema field has no rule and no parser field of the same
+     * name to read. A warning. Deprecated fields are reported as neither
+     * absent nor required.
+     */
+    public data class AbsentField(
+        public val name: String,
+    ) : DiagnosticKind {
+        override val message: String get() = "field `$name` has no source in any record"
+    }
+
+    /** No rule reads the parser field. A warning. */
+    public data class UnreadField(
+        public val name: String,
+    ) : DiagnosticKind {
+        override val message: String get() = "no rule reads field `$name`"
+    }
+
+    /**
+     * A deprecated schema field is the target of a rule, or is mapped from
+     * the parser field of the same name. A warning.
+     */
+    public data class DeprecatedField(
+        public val name: String,
+    ) : DiagnosticKind {
+        override val message: String get() = "deprecated field `$name` is mapped"
+    }
+
+    /**
+     * The resp section references another schema than the one the mapper
+     * section maps to, given here. An error.
+     */
+    public data class SchemaMismatch(
+        public val name: String,
+        public val version: Long,
+    ) : DiagnosticKind {
+        override val message: String get() = "the mapper maps to schema `$name` version $version"
+    }
+
+    /**
+     * A field that is not a list reads a parser field whose JSON path reads
+     * every element of an array (#150). An error.
+     */
+    public data class ListSourceOfScalarField(
+        public val field: String,
+        public val source: String,
+    ) : DiagnosticKind {
+        override val message: String get() = "field `${this.field}` is not a list but reads the list of parser field `$source`"
+    }
+
+    /**
+     * A rule splits into items with a `split` without `index` while it reads
+     * a parser field that already gives the items (#150). An error.
+     */
+    public data class SplitOfListSource(
+        public val field: String,
+        public val source: String,
+    ) : DiagnosticKind {
+        override val message: String get() = "field `${this.field}` splits parser field `$source`, which already gives the items"
+    }
+}
