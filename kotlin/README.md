@@ -10,8 +10,8 @@ each other in the same direction:
 
 The Rust implementation is the reference, and both run the cases in
 `../conformance` (#158). The modules are ported one at a time, starting with
-`core`; `resp`, `regex` and most of `mapper` are ported, and the others hold
-no code yet.
+`core`; `resp`, `regex` and `mapper` are ported, and the others hold no code
+yet.
 
 The build uses JDK 21 and produces Java 17 bytecode:
 
@@ -62,6 +62,21 @@ Rust mapper that the tests compare with; write it again from `../rust` with:
 
 ```bash
 cargo run -p moldette-kotlin-cases -- mapper > ../kotlin/mapper/src/test/resources/rust-mapper-cases.tsv
+```
+
+## Timestamp formats
+
+`timestamp` formats use the version 2 format description syntax of the Rust
+`time` crate. The mapper parses that syntax, reads the text and puts the date
+together as `time` 0.3.55 does without its `large-dates` feature: over the
+UTF-8 bytes of the text, with years from -9999 to 9999 and offsets up to
+25:59:59, written as RFC 3339 only up to 23:59.
+`mapper/src/test/resources/rust-timestamp-cases.tsv` holds the formats the
+Rust mapper accepts and the times it reads; write it again from `../rust`
+with:
+
+```bash
+cargo run -p moldette-kotlin-cases -- timestamp > ../kotlin/mapper/src/test/resources/rust-timestamp-cases.tsv
 ```
 
 ## Dependencies

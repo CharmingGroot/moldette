@@ -1,0 +1,5 @@
+{"status":"ok","fields":{"id":"1","logged":"2023-11-14T22:13:20+09:00","logged_text":"2023-11-14T22:13:20+09:00","syslog":"2026-12-31T23:59:50+09:00","fixed_year":"2024-12-31T23:59:50Z","calendar":"2024-12-31T00:00:00Z"},"emptied":[]}
+{"status":"ok","fields":{"id":"2","logged":"2023-11-14T22:13:20.123Z","logged_text":"2023-11-14T22:13:20.123Z","syslog":"2027-01-01T00:00:20+09:00","fixed_year":"2024-01-01T00:00:20Z","calendar":"2021-01-03T00:00:00Z"},"emptied":[]}
+{"status":"ok","fields":{"id":"3","logged":"2023-11-14T00:00:00Z","syslog":"2028-02-29T12:00:00+09:00","fixed_year":"2024-02-29T12:00:00Z","calendar":"2023-11-14T00:30:00Z"},"emptied":["logged_text"]}
+{"status":"ok","fields":{"id":"4","logged":"2023-11-14T22:13:00Z","syslog":"2026-11-18T09:30:00+09:00","fixed_year":"2024-11-18T09:30:00Z"},"emptied":["logged_text","calendar"]}
+{"status":"ok","fields":{"id":"5"},"emptied":["logged","logged_text","syslog","fixed_year","calendar"]}

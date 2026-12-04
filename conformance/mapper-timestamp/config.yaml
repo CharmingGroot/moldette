@@ -1,0 +1,54 @@
+schemas:
+  - name: times
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: logged, type: timestamp}
+      - {name: logged_text, type: string}
+      - {name: syslog, type: timestamp}
+      - {name: fixed_year, type: timestamp}
+      - {name: calendar, type: timestamp}
+
+parser:
+  format: json
+  fields: {id: /id, logged: /logged, syslog: /syslog, calendar: /calendar}
+
+mapper:
+  schema: {name: times, version: 1}
+  rules:
+    - target: logged
+      from: logged
+      via:
+        - timestamp:
+            formats:
+              - "[day]/[month repr:short]/[year]:[hour]:[minute]:[second] [offset_hour][offset_minute]"
+              - "[unix_timestamp precision:millisecond]"
+              - "[year]-[month]-[day][optional [T[hour]:[minute]]]"
+    - target: logged_text
+      from: logged
+      via:
+        - timestamp:
+            formats: ["[day]/[month repr:short]/[year]:[hour]:[minute]:[second] [offset_hour][offset_minute]", "[unix_timestamp precision:millisecond]"]
+    - target: syslog
+      from: syslog
+      via:
+        - timestamp:
+            formats: ["[month repr:short] [day padding:space] [hour]:[minute]:[second]"]
+            offset: "+09:00"
+    - target: fixed_year
+      from: syslog
+      via:
+        - timestamp:
+            formats: ["[month repr:short] [day padding:space] [hour]:[minute]:[second]"]
+            year: 2024
+    - target: calendar
+      from: calendar
+      via:
+        - timestamp:
+            formats:
+              - "[year]-[ordinal]"
+              - "[year base:iso_week]-W[week_number]-[weekday repr:monday]"
+              - "[hour repr:12]:[minute] [period] [first [[year]-[month]-[day]] [[day].[month].[year]]]"
+
+resp:
+  schema: {name: times, version: 1}

@@ -7,8 +7,9 @@ the Rust crates, which are listed in `../rust/CHANGELOG.md`.
 
 ### Added
 
-- `mapper`: `MapperSpec`, `Rule`, `Op` and `Unmatched`, ported from
-  `moldette-mapper` without the `timestamp` op and the `tracing` feature:
+- `mapper`: `MapperSpec`, `Rule`, `Op`, `Unmatched` and `TimestampDefaults`,
+  ported from `moldette-mapper` without the `tracing` feature: the
+  `timestamp` op with the version 2 format descriptions of the `time` crate,
   sources, fallbacks and defaults, the ops `trim`, `split`, `splitAll`,
   `extract`, `lookup`, `classify` and `emptyAsNone`, custom ops, list fields
   and explain (#158).

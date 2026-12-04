@@ -44,6 +44,8 @@ internal sealed interface DeclaredOp {
 
     data class Lookup(val table: List<Pair<String, String>>, val unmatched: Unmatched) : DeclaredOp
 
+    data class Timestamp(val formats: List<String>, val defaults: TimestampDefaults) : DeclaredOp
+
     data class Classify(val rules: List<Pair<String, String>>, val default: String?) : DeclaredOp
 
     data object EmptyAsNone : DeclaredOp
@@ -67,6 +69,19 @@ internal sealed interface DeclaredOp {
                 val compiled = LinkedHashMap<String, String>()
                 for ((key, value) in table) compiled.putIfAbsent(key, value)
                 CompiledOp.Lookup(compiled, unmatched)
+            }
+            is Timestamp -> {
+                if (formats.isEmpty()) throw invalidArgument("timestamp.formats", "")
+                val compiled =
+                    formats.map {
+                        try {
+                            parseTimeFormat(it)
+                        } catch (e: FormatException) {
+                            throw invalidArgument("timestamp.formats", it)
+                        }
+                    }
+                val (year, offset) = defaults.compile()
+                CompiledOp.Timestamp(TimeReader(compiled, year, offset))
             }
             is Classify -> {
                 if (rules.isEmpty()) throw invalidArgument("classify.rules", "")
@@ -170,6 +185,17 @@ internal sealed interface CompiledOp {
                 is Unmatched.Value -> unmatched.value
                 Unmatched.Keep -> text
             }
+    }
+
+    class Timestamp(
+        val reader: TimeReader,
+    ) : CompiledOp {
+        override val name: String get() = "timestamp"
+
+        override fun apply(
+            text: String,
+            context: Context,
+        ): String? = reader.read(text, context.reference)?.rfc3339()
     }
 
     class Classify(
