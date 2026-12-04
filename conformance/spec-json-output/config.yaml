@@ -1,0 +1,32 @@
+schemas:
+  - name: output
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: text, type: string}
+      - {name: amount, type: float}
+      - {name: amounts, type: float, list: true}
+      - {name: at, type: timestamp}
+      - {name: address, type: ip}
+
+parser:
+  format: json
+  fields: {id: /id, text: /text, amount: /amount, amounts: /amounts, at: /at, address: /address}
+
+mapper:
+  schema: {name: output, version: 1}
+  rules:
+    - target: amounts
+      from: amounts
+      via:
+        - split: {separator: " "}
+    - target: at
+      from: at
+      via:
+        - timestamp:
+            formats:
+              - "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond][offset_hour sign:mandatory]:[offset_minute]"
+              - "[year]-[month]-[day]T[hour]:[minute]:[second][offset_hour sign:mandatory]:[offset_minute]"
+
+resp:
+  schema: {name: output, version: 1}

@@ -10,8 +10,8 @@ each other in the same direction:
 
 The Rust implementation is the reference, and both run the cases in
 `../conformance` (#158). The modules are ported one at a time, starting with
-`core`; `resp`, `regex`, `mapper` and `parser` are ported, and the others
-hold no code yet.
+`core`; `resp`, `regex`, `mapper`, `parser` and `spec` are ported, and the
+others hold no code yet.
 
 The build uses JDK 21 and produces Java 17 bytecode:
 
@@ -95,6 +95,22 @@ Rust parser that the tests compare with; write it again from `../rust` with:
 
 ```bash
 cargo run -p moldette-kotlin-cases -- parser > ../kotlin/parser/src/test/resources/rust-parser-cases.tsv
+```
+
+## JSON responses
+
+`spec` writes responses, values and explain output as `moldette-spec` writes
+them with serde_json: `JsonResponse`, `JsonValue` and `JsonExplain` give the
+same JSON text, including the shortest digits of floats in the notation of
+ryu (`1e+16`, `0.00001`, `1e-6`), Rust's text of IPv6 addresses and RFC 3339
+text only for timestamps Rust can write that way. A lone surrogate, which a
+Rust string cannot hold, is written as a `\u` escape. `parse` of the Rust
+`rfc3339` module is `Timestamp.parseRfc3339` in `core`, which the mapper also
+uses. `spec/src/test/resources/rust-spec-cases.tsv` holds the JSON text of the
+Rust crate that the tests compare with; write it again from `../rust` with:
+
+```bash
+cargo run -p moldette-kotlin-cases -- spec > ../kotlin/spec/src/test/resources/rust-spec-cases.tsv
 ```
 
 ## Dependencies

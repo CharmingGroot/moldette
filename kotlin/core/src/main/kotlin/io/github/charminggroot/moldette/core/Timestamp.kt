@@ -22,5 +22,13 @@ public data class Timestamp private constructor(
             } else {
                 null
             }
+
+        /**
+         * Reads an RFC 3339 timestamp, such as `2024-01-01T09:00:00+09:00`,
+         * with the offset it is written in, or returns `null` for any other
+         * text. The mapper converts `timestamp` fields with it.
+         */
+        @JvmStatic
+        public fun parseRfc3339(text: String): Timestamp? = Rfc3339.parse(text)
     }
 }
