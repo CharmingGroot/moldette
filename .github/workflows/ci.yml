@@ -170,5 +170,9 @@ jobs:
     needs: [changes, fmt, scripts, crate, msrv, deny, fuzz]
     if: always()
     runs-on: ubuntu-latest
+    # Runs without a checkout, so without the `rust` directory.
+    defaults:
+      run:
+        working-directory: .
     steps:
       - run: exit ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) && 1 || 0 }}
