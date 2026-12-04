@@ -99,6 +99,21 @@ public data class Rule private constructor(
         default: String,
     ): Rule = push(DeclaredOp.Classify(rules.toList(), default))
 
+    /**
+     * Reads the text with the first of `formats` that matches it and writes it
+     * as RFC 3339. Formats use the version 2 format description syntax of the
+     * Rust `time` crate; a format without an offset reads the text as UTC, and
+     * one without a time of day reads the start of the day. The build fails
+     * when `formats` is empty or a format is not valid.
+     */
+    public fun timestamp(formats: List<String>): Rule = timestampWith(formats, TimestampDefaults())
+
+    /** Like [timestamp], taking the year and offset a format does not read from `defaults` (#95). */
+    public fun timestampWith(
+        formats: List<String>,
+        defaults: TimestampDefaults,
+    ): Rule = push(DeclaredOp.Timestamp(formats.toList(), defaults))
+
     /** Treats an empty text as absent. */
     public fun emptyAsNone(): Rule = push(DeclaredOp.EmptyAsNone)
 
@@ -258,7 +273,16 @@ internal class CompiledRule(
         context: Context,
         recorder: Recorder,
     ): Value? {
-        val value = coerce(applyOps(ops, text, context, recorder) ?: return null, type)
+        val last = ops.lastOrNull()
+        val value =
+            if (last is CompiledOp.Timestamp && type == Type.TIMESTAMP) {
+                val leading = applyOps(ops.subList(0, ops.size - 1), text, context, recorder) ?: return null
+                val time = last.reader.readRfc3339(leading, context.reference)
+                recorder.step(last, time?.rfc3339())
+                (time ?: return null).toTimestamp()?.let(Value::Timestamp)
+            } else {
+                coerce(applyOps(ops, text, context, recorder) ?: return null, type)
+            }
         recorder.coerced(value)
         return value
     }
