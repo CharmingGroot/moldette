@@ -1,0 +1,57 @@
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: region, type: string}
+      - {name: number, type: int}
+      - {name: status, type: string}
+      - {name: placed_at, type: timestamp}
+      - {name: note, type: string}
+      - {name: wrapped, type: bool}
+
+parser:
+  format: kv
+  pair_delimiter: " "
+  key_value_delimiter: "="
+  fields:
+    id: id
+    status: status
+    placed: placed
+    note: note
+
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - {target: id, from: id, via: [trim]}
+    - target: region
+      from: id
+      via:
+        - split: {separator: "-", index: 0}
+    - target: number
+      from: id
+      via:
+        - extract: {pattern: '-(\d+)$'}
+    - target: status
+      from: status
+      via:
+        - lookup:
+            table: {P: paid, H: on hold}
+            default: unknown
+    - target: placed_at
+      from: placed
+      via:
+        - timestamp:
+            formats: ["[day]/[month]/[year] [hour]:[minute]"]
+            offset: "+09:00"
+    - {target: note, from: note, via: [trim, empty_as_none]}
+    - target: wrapped
+      from: note
+      via:
+        - classify:
+            rules:
+              - {pattern: '(?i)gift|present', value: "true"}
+            default: "false"
+
+resp:
+  schema: {name: order, version: 1}

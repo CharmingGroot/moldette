@@ -155,6 +155,8 @@ feature.
   API response and a CSV export, each with an input and its output.
 - `rust/examples/otlp`: sending the spans of a pipeline to an OpenTelemetry
   collector.
+- `conformance`: configurations, inputs and the responses that an
+  implementation of moldette must give for them.
 - `plugins/moldette`: a Claude Code skill that helps write, check and deploy
   configurations, built on the documents above.
 - `rust/CHANGELOG.md`: changes per release, and the compatibility rule.

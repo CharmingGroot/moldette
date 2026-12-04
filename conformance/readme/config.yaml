@@ -1,0 +1,22 @@
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: status, type: string}
+      - {name: total, type: float, required: true}
+      - {name: created_at, type: timestamp, required: true}
+
+parser:
+  format: json
+  fields:
+    id: /id
+    status: /status
+    total: /total
+    created_at: /created_at
+
+mapper:
+  schema: {name: order, version: 1}
+
+resp:
+  schema: {name: order, version: 1}

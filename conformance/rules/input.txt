@@ -1,0 +1,2 @@
+{"id":"A-1","customer":{"id":"C-100"},"currency":"USD","total":25.5}
+{"orderId":"A-2","customer":{"email":"b@example.com"},"total":40}

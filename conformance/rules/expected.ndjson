@@ -1,0 +1,2 @@
+{"status":"ok","fields":{"id":"A-1","customer":"C-100","channel":"web","currency":"USD","total":25.5},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2","customer":"b@example.com","channel":"web","currency":"EUR","total":40.0},"emptied":[]}

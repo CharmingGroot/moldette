@@ -145,6 +145,10 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(scoped("examples/configs/syslog/input.log"),
                          [entry(CLI, "edge", "--test cli -- examples::")])
 
+    def test_conformance_cases_run_the_conformance_test(self):
+        self.assertEqual(scoped("conformance/resp/expected.ndjson"),
+                         [entry(FACADE, "edge", "--test conformance --features framing")])
+
     def test_parser_shared_kernel_counts_as_change_to_every_parser_module(self):
         self.assertEqual(scoped("rust/crates/moldette-parser/src/text.rs"), [
             entry(FACADE, "edge", "--test e2e"),

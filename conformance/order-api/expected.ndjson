@@ -1,0 +1,9 @@
+{"status":"ok","fields":{"id":"A-1001","status":"paid","customer":"C-100","city":"Springfield","first_sku":"S-1","first_quantity":2,"total":25.5,"paid":true,"created_at":"2026-11-18T09:30:00Z","coupon":"WELCOME"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-1002","status":"on hold","customer":"C-101","first_sku":"S-3","first_quantity":1,"total":40.0,"paid":false,"created_at":"2026-11-18T18:45:10+09:00"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-1003","status":"pending","customer":"C-102","total":12.5,"paid":false,"created_at":"2026-11-18T10:00:00.25Z","coupon":""},"emptied":[]}
+{"status":"ok","fields":{"id":"A-1004","status":"paid","customer":"C-103","first_sku":"S-4","total":9.99,"created_at":"2026-11-18T11:00:00Z"},"emptied":["first_quantity","paid"]}
+{"status":"missing_required","fields":["total"]}
+{"status":"missing_required","fields":["id","created_at"]}
+{"status":"malformed","reason":"EOF while parsing a value at line 1 column 23"}
+{"status":"malformed","reason":"invalid type: sequence, expected a JSON object at line 1 column 0"}
+{"status":"malformed","reason":"trailing characters at line 1 column 17"}

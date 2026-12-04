@@ -1,0 +1,12 @@
+{"status":"missing_required","fields":["placed_at","quantity"]}
+{"status":"ok","fields":{"id":"A-2001","placed_at":"2026-11-18T09:30:00Z","customer":"C-100","product":"Notebook","quantity":3,"unit_price":4.5,"gift":false},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2002","placed_at":"2026-11-18T09:31:15Z","customer":"C-101","product":"Desk lamp, brass","quantity":1,"unit_price":39.9,"gift":true,"note":"Leave at the \"side\" door"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2003","placed_at":"2026-11-18T09:32:00Z","product":"Pencil","quantity":12,"gift":false},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2004","placed_at":"2026-11-18T09:33:00Z","customer":"C-102","product":"Marker","quantity":2},"emptied":["unit_price","gift"]}
+{"status":"missing_required","fields":["quantity"]}
+{"status":"missing_required","fields":["id"]}
+{"status":"missing_required","fields":["placed_at"]}
+{"status":"missing_required","fields":["quantity"]}
+{"status":"ok","fields":{"id":"A-2009","placed_at":"2026-11-18T09:38:00Z","customer":"C-107","product":"Folder","quantity":5,"unit_price":0.95,"gift":true},"emptied":[]}
+{"status":"malformed","reason":"quoted field is not closed"}
+{"status":"malformed","reason":"text follows a closing quote"}

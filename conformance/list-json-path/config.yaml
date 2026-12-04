@@ -1,0 +1,22 @@
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: skus, type: string, list: true}
+      - {name: quantities, type: int, list: true}
+
+parser:
+  format: json
+  fields:
+    id: /id
+    skus: /items/-/sku
+    quantities: /items/-/qty
+
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - {target: skus, from: skus, via: [trim]}
+
+resp:
+  schema: {name: order, version: 1}

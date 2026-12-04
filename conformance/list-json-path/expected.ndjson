@@ -1,0 +1,2 @@
+{"status":"ok","fields":{"id":"A-1","skus":["B-7","C-3"],"quantities":[2]},"emptied":["quantities[1]"]}
+{"status":"ok","fields":{"id":"A-2","skus":[],"quantities":[]},"emptied":[]}

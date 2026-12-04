@@ -1,0 +1,2 @@
+{"status":"ok","fields":{"name":"web-1","addresses":["10.0.0.1","::1"],"ports":[80,443]},"emptied":[]}
+{"status":"ok","fields":{"name":"web-2","addresses":["10.0.0.2"]},"emptied":["addresses[1]","ports"]}

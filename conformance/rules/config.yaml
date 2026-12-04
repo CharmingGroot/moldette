@@ -1,0 +1,30 @@
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: customer, type: string}
+      - {name: channel, type: string}
+      - {name: currency, type: string}
+      - {name: total, type: float, required: true}
+
+parser:
+  format: json
+  fields:
+    order_id: /id
+    legacy_id: /orderId
+    customer_id: /customer/id
+    email: /customer/email
+    currency: /currency
+    total: /total
+
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - {target: id, coalesce: [order_id, legacy_id]}
+    - {target: customer, from: customer_id, fallback: email}
+    - {target: channel, constant: web}
+    - {target: currency, from: currency, default: EUR}
+
+resp:
+  schema: {name: order, version: 1}

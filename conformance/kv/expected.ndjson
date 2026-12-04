@@ -1,0 +1,2 @@
+{"status":"ok","fields":{"level":"info","message":"order saved","duration_ms":12},"emptied":[]}
+{"status":"ok","fields":{"level":"warn","message":"retry \"A-2\""},"emptied":["duration_ms"]}

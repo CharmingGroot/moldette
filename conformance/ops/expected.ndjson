@@ -1,0 +1,2 @@
+{"status":"ok","fields":{"id":"EU-1001","region":"EU","number":1001,"status":"paid","placed_at":"2026-11-18T09:30:00+09:00","note":"gift","wrapped":true},"emptied":[]}
+{"status":"ok","fields":{"id":"US-1002","region":"US","number":1002,"status":"unknown","wrapped":false},"emptied":["placed_at","note"]}

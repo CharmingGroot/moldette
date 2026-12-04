@@ -63,6 +63,7 @@ EXAMPLE_TESTS = {
     "docs/SIDECAR.md": ("moldette-config", "--test docs", None),
     "docs/TROUBLESHOOTING.md": ("moldette-config", "--test docs", None),
     "examples/configs/": ("moldette-cli", "--test cli", {"examples::"}),
+    "conformance/": ("moldette", "--test conformance --features framing", None),
     "plugins/moldette/": ("moldette-config", "--test docs", None),
 }
 E2E_TESTS = "--test e2e"

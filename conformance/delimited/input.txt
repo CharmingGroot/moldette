@@ -1,0 +1,3 @@
+S-1,Desk lamp,3
+S-2,"Chair, oak",12
+S-3,"The ""Big"" box",
