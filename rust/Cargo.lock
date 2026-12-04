@@ -876,6 +876,7 @@ dependencies = [
  "moldette-core",
  "moldette-mapper",
  "moldette-parser",
+ "moldette-spec",
  "regex",
  "serde_json",
 ]

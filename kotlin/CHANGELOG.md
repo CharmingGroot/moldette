@@ -7,6 +7,11 @@ the Rust crates, which are listed in `../rust/CHANGELOG.md`.
 
 ### Added
 
+- `spec`: `JsonResponse`, `JsonValue` and `JsonExplain`, ported from the
+  `json` module of `moldette-spec`, which write the same JSON text as serde_json
+  (#158).
+- `core`: `Timestamp.parseRfc3339`, the `parse` function of the `rfc3339`
+  module of `moldette-spec`, shared with the mapper (#158).
 - `parser`: `ParserSpec`, `Format`, `Parser` and `ParseResult`, ported from
   `moldette-parser` without the `tracing` feature: the `json`, `delimited`,
   `regex` and `kv` formats, custom formats, bodies, `emptyAsNone` and
