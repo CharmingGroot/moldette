@@ -1,0 +1,4 @@
+{"status":"ok","fields":{"id":"A-1","second":"a","skus":["S-1","S-2"],"placed_at":"2024-02-29T09:30:00+09:00","size":"large"},"emptied":[]}
+{"status":"emptied","fields":["second","skus","placed_at"]}
+{"status":"emptied","fields":["size"]}
+{"status":"ok","fields":{"id":"A-4","size":"unknown"},"emptied":[]}

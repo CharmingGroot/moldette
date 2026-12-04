@@ -8,6 +8,7 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+moldette-config = { path = "../../crates/moldette-config" }
 moldette-core = { path = "../../crates/moldette-core" }
 moldette-mapper = { path = "../../crates/moldette-mapper" }
 moldette-parser = { path = "../../crates/moldette-parser" }

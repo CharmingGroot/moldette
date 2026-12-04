@@ -1,0 +1,31 @@
+{
+  "schemas": [
+    {
+      "name": "order",
+      "version": 2,
+      "fields": [
+        {"name": "id", "type": "string", "required": true},
+        {"name": "second", "type": "string"},
+        {"name": "skus", "type": "string", "list": true, "max_items": 2},
+        {"name": "placed_at", "type": "timestamp"},
+        {"name": "size", "type": "string"}
+      ]
+    }
+  ],
+  "parser": {
+    "format": "kv",
+    "pair_delimiter": " ",
+    "key_value_delimiter": "=",
+    "fields": {"id": "id", "path": "path", "skus": "skus", "at": "at", "size": "size"}
+  },
+  "mapper": {
+    "schema": {"name": "order", "version": 2},
+    "rules": [
+      {"target": "second", "from": "path", "via": [{"split": {"separator": "/", "index": 1}}]},
+      {"target": "skus", "from": "skus", "via": [{"split": {"separator": ","}}, "trim"]},
+      {"target": "placed_at", "from": "at", "via": [{"timestamp": {"formats": ["[month repr:short]-[day]T[hour]:[minute]"], "year": 2024, "offset": "+09:00"}}]},
+      {"target": "size", "from": "size", "via": [{"classify": {"rules": [{"pattern": "^\\d{3,}$", "value": "large"}, {"pattern": "^\\d+$", "value": "small"}]}}], "default": "unknown"}
+    ]
+  },
+  "resp": {"schema": {"name": "order", "version": 2}, "strict": true}
+}

@@ -1,0 +1,48 @@
+# Scalars keep the text they are written with: 01 stays "01", 1.50 stays
+# "1.50", and true as a key is the text "true".
+schemas:
+  - name: order
+    version: 0001
+    fields:
+      - {name: id, type: string, required: TRUE}
+      - {name: code, type: string}
+      - {name: price, type: string}
+      - {name: flag, type: string}
+      - {name: tier, type: string}
+      - {name: note, type: string}
+      - {name: tab, type: string}
+parser:
+  format: delimited
+  delimiter: ","
+  fields: {id: 0, code: 1, price: 2, flag: 3}
+  none_values: ["-", '']
+  empty_as_none: True
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - target: code
+      from: code
+      via:
+        - lookup: {table: {01: one, "02": two, 1.50: price}, keep_unmatched: true}
+    - target: price
+      from: price
+      via:
+        - lookup:
+            table:
+              1.50: one fifty
+              1.5: one and a half
+    - target: flag
+      from: flag
+      via:
+        - lookup: {table: {true: "yes", 'false': 'no', null: none}}
+    - target: tier
+      constant: 007
+    - target: note
+      constant: >-
+        folded
+        text
+    - target: tab
+      constant: "a\tb 'q' é"
+resp:
+  schema: {name: order, version: 1}
+  strict: false

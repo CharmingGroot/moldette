@@ -1,0 +1,308 @@
+package io.github.charminggroot.moldette.config
+
+import io.github.charminggroot.moldette.core.Field
+import io.github.charminggroot.moldette.core.OutputSchema
+import io.github.charminggroot.moldette.core.SpecException
+import io.github.charminggroot.moldette.mapper.MapperSpec
+import io.github.charminggroot.moldette.mapper.Rule
+import io.github.charminggroot.moldette.mapper.TimestampDefaults
+import io.github.charminggroot.moldette.mapper.Unmatched
+import io.github.charminggroot.moldette.parser.Format
+import io.github.charminggroot.moldette.parser.ParserSpec
+import io.github.charminggroot.moldette.resp.RespSpec
+
+/**
+ * The specs built from a [Config]: every schema of `schemas`, and the spec
+ * of each layer section present. Immutable once built; callers share it and
+ * replace the reference to apply a new configuration (#8).
+ */
+public class Specs internal constructor(
+    /**
+     * Identifies the configuration: equal [Config] values, read from YAML or
+     * JSON, give the same `sha256:` digest as the Rust implementation, and
+     * different values give different digests.
+     */
+    public val digest: String,
+    public val schemas: List<OutputSchema>,
+    public val parser: ParserSpec?,
+    public val mapper: MapperSpec?,
+    public val resp: RespSpec?,
+    /** The report of [Config.check], which holds warnings only because [Config.build] fails on an error. */
+    public val report: Report,
+    /** The lineage of the mapper's output schema, or `null` without a mapper section. */
+    public val lineage: Lineage?,
+) {
+    override fun toString(): String = "Specs(digest=$digest)"
+}
+
+internal fun buildSpecs(
+    config: Config,
+    registry: Registry,
+): Specs {
+    val schemas = outputSchemas(config.schemas)
+    val parser = config.parser?.let { parserSpec(it, "parser", registry) }
+    val mapper = config.mapper?.let { mapperSpec(it, schemas, registry) }
+    val resp = config.resp?.let { respSpec(it, schemas) }
+    val report = config.check()
+    report.firstError()?.let { throw LoadException.fromDiagnostic(it) }
+    return Specs(digest(config), schemas, parser, mapper, resp, report, config.lineage())
+}
+
+private fun specError(
+    error: SpecException,
+    path: String,
+): LoadException = LoadException(LoadErrorKind.Spec(error), path, null)
+
+private fun outputSchemas(entries: List<SchemaEntry>): List<OutputSchema> {
+    val schemas = ArrayList<OutputSchema>(entries.size)
+    entries.forEachIndexed { i, entry ->
+        val path = indexPath("schemas", i)
+        if (schemas.any { it.name == entry.name && it.version == entry.version }) {
+            throw LoadException(LoadErrorKind.DuplicateSchema(entry.name, entry.version), path, entry.position)
+        }
+        val builder = OutputSchema.builder(entry.name, entry.version)
+        entry.fields.forEach { builder.field(outputField(it)) }
+        val schema =
+            try {
+                builder.build()
+            } catch (err: SpecException) {
+                val fieldsPath = keyPath(path, "fields")
+                val names = entry.fields.mapIndexed { k, field -> field.name to keyPath(indexPath(fieldsPath, k), "name") }
+                val located = nameErrorPath(err, names) ?: fieldErrorPath(err, entry.fields, fieldsPath) ?: path
+                throw specError(err, located)
+            }
+        schemas.add(schema)
+    }
+    return schemas
+}
+
+private fun outputField(entry: FieldEntry): Field {
+    var field = Field(entry.name, entry.type)
+    if (entry.isList) field = field.list()
+    entry.maxItems?.let { field = field.maxItems(it) }
+    if (entry.isRequired) field = field.required()
+    if (entry.isDeprecated) field = field.deprecated()
+    return field
+}
+
+private fun fieldErrorPath(
+    err: SpecException,
+    fields: List<FieldEntry>,
+    fieldsPath: String,
+): String? {
+    val (k, key) =
+        when {
+            err is SpecException.InvalidFieldName -> fields.indexOfFirst { it.name == err.name } to "name"
+            err is SpecException.InvalidArgument && err.name == "max_items" ->
+                fields.indexOfFirst { it.maxItems?.toString() == err.value } to "max_items"
+            else -> return null
+        }
+    if (k < 0) return null
+    return keyPath(indexPath(fieldsPath, k), key)
+}
+
+private fun nameErrorPath(
+    err: SpecException,
+    names: List<Pair<String, String>>,
+): String? {
+    val (target, occurrence) =
+        when (err) {
+            is SpecException.EmptyFieldName -> "" to 0
+            is SpecException.DuplicateField -> err.name to 1
+            else -> return null
+        }
+    return names.filter { it.first == target }.getOrNull(occurrence)?.second
+}
+
+private fun resolve(
+    reference: SchemaRef,
+    path: String,
+    schemas: List<OutputSchema>,
+): OutputSchema =
+    schemas.find { it.name == reference.name && it.version == reference.version }
+        ?: throw LoadException(LoadErrorKind.UnknownSchema(reference.name, reference.version), path, reference.position)
+
+private fun parserSpec(
+    section: ParserSection,
+    path: String,
+    registry: Registry,
+): ParserSpec {
+    val format =
+        when (val entry = section.format) {
+            FormatEntry.Json -> Format.Json
+            is FormatEntry.Delimited -> Format.Delimited(entry.delimiter)
+            is FormatEntry.Regex -> Format.Regex(entry.pattern)
+            is FormatEntry.Kv -> Format.Kv(entry.pairDelimiter, entry.keyValueDelimiter)
+            is FormatEntry.Custom -> registry.buildFormat(entry.name, entry.arguments)
+        }
+    val builder = ParserSpec.builder(format)
+    for ((name, fieldPath) in section.fields) builder.field(name, fieldPath)
+    section.bodies.forEachIndexed { i, body -> builder.body(body.path, parserSpec(body.parser, bodyPath(path, i), registry)) }
+    if (section.isEmptyAsNone) builder.emptyAsNone()
+    if (section.noneValues.isNotEmpty()) builder.noneValues(section.noneValues)
+    return try {
+        builder.build()
+    } catch (err: SpecException) {
+        throw specError(err, parserErrorPath(section, path, err))
+    }
+}
+
+private fun parserErrorPath(
+    section: ParserSection,
+    path: String,
+    err: SpecException,
+): String {
+    val located =
+        when (err) {
+            is SpecException.InvalidPath ->
+                section.fields.find { it.second == err.path }?.let { keyPath(keyPath(path, "fields"), it.first) }
+                    ?: section.bodies
+                        .indexOfFirst { it.path == err.path }
+                        .takeIf { it >= 0 }
+                        ?.let { keyPath(bodyPath(path, it), "path") }
+            is SpecException.InvalidArgument -> keyPath(path, err.name)
+            else -> nameErrorPath(err, parserFieldNames(section, path).map { it.name to it.path })
+        }
+    return located ?: path
+}
+
+private fun mapperSpec(
+    section: MapperSection,
+    schemas: List<OutputSchema>,
+    registry: Registry,
+): MapperSpec {
+    val schema = resolve(section.schema, "mapper.schema", schemas)
+    val builder = MapperSpec.builder(schema)
+    for (entry in section.rules) builder.rule(rule(entry, registry))
+    if (section.isExplicitRules) builder.explicitRules()
+    return try {
+        builder.build()
+    } catch (err: SpecException) {
+        throw specError(err, ruleErrorPath(section.rules, schema, err))
+    }
+}
+
+private fun rule(
+    entry: RuleEntry,
+    registry: Registry,
+): Rule {
+    var rule =
+        when (val source = entry.source) {
+            is SourceEntry.From -> Rule(entry.target, source.name)
+            is SourceEntry.Coalesce -> Rule.coalesce(entry.target, source.names)
+            is SourceEntry.Constant -> Rule.constant(entry.target, source.value)
+        }
+    entry.fallback?.let { rule = rule.fallback(it) }
+    entry.default?.let { rule = rule.default(it) }
+    for (op in entry.via) {
+        rule =
+            when (op) {
+                OpEntry.Trim -> rule.trim()
+                is OpEntry.Split -> if (op.index != null) rule.split(op.separator, op.index) else rule.splitAll(op.separator)
+                is OpEntry.Extract -> rule.extract(op.pattern)
+                is OpEntry.Lookup -> {
+                    val unmatched =
+                        when {
+                            op.default != null -> Unmatched.Value(op.default)
+                            op.isKeepUnmatched -> Unmatched.Keep
+                            else -> Unmatched.Absent
+                        }
+                    rule.lookupWith(op.table, unmatched)
+                }
+                is OpEntry.Timestamp -> {
+                    var defaults = TimestampDefaults()
+                    op.year?.let { defaults = defaults.year(it) }
+                    op.offset?.let { defaults = defaults.offset(it) }
+                    rule.timestampWith(op.formats, defaults)
+                }
+                is OpEntry.Classify -> if (op.default == null) rule.classify(op.rules) else rule.classifyWith(op.rules, op.default)
+                OpEntry.EmptyAsNone -> rule.emptyAsNone()
+                is OpEntry.Custom -> rule.via(registry.buildOp(op.name, op.arguments))
+            }
+    }
+    return rule
+}
+
+private fun ruleErrorPath(
+    rules: List<RuleEntry>,
+    schema: OutputSchema,
+    err: SpecException,
+): String {
+    fun rulePath(
+        i: Int,
+        suffix: String,
+    ): String = keyPath(indexPath("mapper.rules", i), suffix)
+
+    fun targetPath(
+        target: String,
+        occurrence: Int,
+    ): String? =
+        rules.indices
+            .filter { rules[it].target == target }
+            .getOrNull(occurrence)
+            ?.let { rulePath(it, "target") }
+
+    val located =
+        when (err) {
+            is SpecException.UnknownField -> targetPath(err.name, 0)
+            is SpecException.DuplicateRule -> targetPath(err.name, 1)
+            is SpecException.InvalidArgument ->
+                rulesInSchemaOrder(rules, schema).firstNotNullOfOrNull { i ->
+                    argumentPath(rules[i], err.name, err.value)?.let { rulePath(i, it) }
+                }
+            else -> null
+        }
+    return located ?: "mapper"
+}
+
+private fun rulesInSchemaOrder(
+    rules: List<RuleEntry>,
+    schema: OutputSchema,
+): List<Int> = schema.fields.map { field -> rules.indexOfFirst { it.target == field.name } }.filter { it >= 0 }
+
+private fun argumentPath(
+    rule: RuleEntry,
+    name: String,
+    value: String,
+): String? {
+    if (name == "default") return if (rule.default == value) "default" else null
+    if (name == "coalesce.from") {
+        val source = rule.source
+        return if (source is SourceEntry.Coalesce && source.names.isEmpty()) "coalesce" else null
+    }
+    rule.via.forEachIndexed { j, op ->
+        val opPath = indexPath("via", j)
+        val argument = keyPath(opPath, name)
+        val found =
+            when {
+                op is OpEntry.Split && op.index == null && name == "split.index" -> keyPath(opPath, "split")
+                op is OpEntry.Extract && name == "extract.pattern" && op.pattern == value -> argument
+                op is OpEntry.Timestamp && op.year != null && name == "timestamp.year" && op.year.toString() == value -> argument
+                op is OpEntry.Timestamp && op.offset != null && name == "timestamp.offset" && op.offset == value -> argument
+                op is OpEntry.Classify && name == "classify.rules" && op.rules.isEmpty() -> keyPath(opPath, "classify.rules")
+                op is OpEntry.Classify && name == "classify.pattern" ->
+                    op.rules
+                        .indexOfFirst { it.first == value }
+                        .takeIf { it >= 0 }
+                        ?.let { keyPath(indexPath(keyPath(opPath, "classify.rules"), it), "pattern") }
+                op is OpEntry.Timestamp && name == "timestamp.formats" ->
+                    if (op.formats.isEmpty()) {
+                        argument
+                    } else {
+                        op.formats.indexOf(value).takeIf { it >= 0 }?.let { indexPath(argument, it) }
+                    }
+                else -> null
+            }
+        if (found != null) return found
+    }
+    return null
+}
+
+private fun respSpec(
+    section: RespSection,
+    schemas: List<OutputSchema>,
+): RespSpec {
+    val builder = RespSpec.builder(resolve(section.schema, "resp.schema", schemas))
+    if (section.isStrict) builder.strict()
+    return builder.build()
+}

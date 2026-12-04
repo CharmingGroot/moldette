@@ -10,8 +10,8 @@ each other in the same direction:
 
 The Rust implementation is the reference, and both run the cases in
 `../conformance` (#158). The modules are ported one at a time, starting with
-`core`; `resp`, `regex`, `mapper`, `parser` and `spec` are ported, and the
-others hold no code yet.
+`core`; `resp`, `regex`, `mapper`, `parser`, `spec` and `config` are ported,
+and `moldette` holds no code yet.
 
 The build uses JDK 21 and produces Java 17 bytecode:
 
@@ -111,6 +111,37 @@ Rust crate that the tests compare with; write it again from `../rust` with:
 
 ```bash
 cargo run -p moldette-kotlin-cases -- spec > ../kotlin/spec/src/test/resources/rust-spec-cases.tsv
+```
+
+## Configurations
+
+`config` reads YAML with snakeyaml-engine and JSON with jackson-core into the
+model the Rust implementation reads with yaml-rust2 and serde_json, and gives
+the same specs, check report, lineage and `sha256:` digest. Load errors have
+the same kind, key path and position. snakeyaml-engine places some nodes
+elsewhere than yaml-rust2, so the reader moves the positions to where
+yaml-rust2 reports them: after an anchor or a tag, at the next token for an
+empty node, at the `:` after the first key of a block mapping and at the
+first content line of a block scalar. It also follows yaml-rust2 where the
+two readers accept different text: a byte order mark is part of the first
+key, and a syntax error one token after a node in a flow collection is
+reported before an anchor or a tag on that node. The message and position of
+a syntax error come from each reader and differ. A JSON number that is not a
+64-bit integer keeps the text Rust writes for an `f64` with `{:?}`.
+
+Two differences follow from the JVM types. `max_items` and the `index` of
+`split` hold an `Int`, so values above 2147483647, which the Rust
+implementation takes as `usize`, are out of range. The generic `integer` of
+the Rust `Arguments` is `integer` for an `Int` and `long` for a `Long`.
+A `Registry` is immutable: `op` and `format` return a new registry.
+
+`config/src/test/resources/rust-config-cases.tsv` holds the outcomes of the
+Rust implementation for the configurations of the documentation, the examples
+and the conformance cases, and for changes to their lines, that the tests
+compare with; write it again from `../rust` with:
+
+```bash
+cargo run -p moldette-kotlin-cases -- config > ../kotlin/config/src/test/resources/rust-config-cases.tsv
 ```
 
 ## Dependencies

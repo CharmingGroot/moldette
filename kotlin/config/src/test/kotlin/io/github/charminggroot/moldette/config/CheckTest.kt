@@ -1,0 +1,276 @@
+package io.github.charminggroot.moldette.config
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class CheckTest {
+    private data class Located(
+        val kind: DiagnosticKind,
+        val severity: Severity,
+        val path: String,
+        val position: Pair<Int, Int>?,
+    )
+
+    private fun diagnostics(report: Report): List<Located> =
+        report.diagnostics.map { Located(it.kind, it.severity, it.path, it.position?.let { p -> p.line to p.column }) }
+
+    private fun checkYaml(text: String): Report = Config.fromYaml(text).check()
+
+    private val empty = Report(emptyList())
+
+    @Test
+    fun accessLogFixturesReportOnlyTheDeprecatedFieldTheyMap() {
+        for ((config, position) in listOf(
+            Config.fromYaml(fixture("nginx_access.yaml")) to (14 to 9),
+            Config.fromJson(fixture("nginx_access.json")) to null,
+        )) {
+            val expected =
+                listOf(Located(DiagnosticKind.DeprecatedField("referer"), Severity.WARNING, "schemas[0].fields[9]", position))
+            assertEquals(expected, diagnostics(config.check()))
+            assertEquals(expected, diagnostics(config.build(Registry()).report))
+        }
+    }
+
+    @Test
+    fun reportsDeprecatedFieldsARuleOrTheParserStillFills() {
+        val deprecated = { name: String, path: String, position: Pair<Int, Int> ->
+            Located(DiagnosticKind.DeprecatedField(name), Severity.WARNING, path, position)
+        }
+        val note = deprecated("note", "schemas[0].fields[2]", 7 to 9)
+        val channel = deprecated("channel", "mapper.rules[1].target", 19 to 16)
+        val specs = buildYaml(DEPRECATED_FIELDS, Registry())
+        assertEquals(listOf(note, channel), diagnostics(specs.report))
+        assertEquals(
+            "mapper.rules[1].target: deprecated field `channel` is mapped at line 19, column 16",
+            specs.report.diagnostics[1].message,
+        )
+        val explicit = DEPRECATED_FIELDS.replace("  rules:\n", "  explicit_rules: true\n  rules:\n    - {target: id, from: id}\n")
+        assertEquals(
+            listOf(
+                Located(DiagnosticKind.UnreadField("note"), Severity.WARNING, "parser.fields.note", 14 to 26),
+                deprecated("channel", "mapper.rules[2].target", 21 to 16),
+            ),
+            diagnostics(checkYaml(explicit)),
+        )
+
+        val withoutParser =
+            DEPRECATED_FIELDS.replace(
+                "parser:\n  format: kv\n  pair_delimiter: \" \"\n  key_value_delimiter: \"=\"\n  fields: {id: id, note: note, total: total}\n",
+                "",
+            )
+        assertEquals(listOf(deprecated("channel", "mapper.rules[1].target", 14 to 16)), diagnostics(checkYaml(withoutParser)))
+
+        val unfilled = DEPRECATED_FIELDS.replace("note: note, ", "").replace("    - {target: channel, constant: web}\n", "")
+        assertEquals(empty, checkYaml(unfilled))
+    }
+
+    @Test
+    fun rejectsSourcesTheParserNeverOutputs() {
+        val unknown = { name: String -> DiagnosticKind.UnknownSourceField(name) }
+        assertEquals(
+            listOf(
+                Located(unknown("order_no"), Severity.ERROR, "mapper.rules[0].from", 15 to 26),
+                Located(unknown("sum"), Severity.ERROR, "mapper.rules[1].coalesce[1]", 16 to 42),
+                Located(unknown("amont"), Severity.ERROR, "mapper.rules[1].fallback", 16 to 58),
+            ),
+            diagnostics(checkYaml(UNKNOWN_SOURCES)),
+        )
+
+        val err = buildError(UNKNOWN_SOURCES, Registry())
+        assertEquals(Triple(LoadErrorKind.Diagnostic(unknown("order_no")), "mapper.rules[0].from", 15 to 26), location(err))
+        assertEquals("mapper.rules[0].from: the parser outputs no field `order_no` at line 15, column 26", err.message)
+
+        val fixed =
+            UNKNOWN_SOURCES
+                .replace("from: order_no", "from: order_id")
+                .replace(", sum]", "]")
+                .replace("fallback: amont", "fallback: total")
+        assertTrue(buildYaml(fixed, Registry()).report.diagnostics.isEmpty())
+    }
+
+    @Test
+    fun reportsSchemaFieldsWithoutASource() {
+        val absentId = Located(DiagnosticKind.AbsentRequiredField("id"), Severity.ERROR, "schemas[0].fields[0]", 5 to 9)
+        val absentNote = Located(DiagnosticKind.AbsentField("note"), Severity.WARNING, "schemas[0].fields[1]", 6 to 9)
+        val report = checkYaml(NO_RULES)
+        assertTrue(report.hasErrors())
+        assertEquals(listOf(absentId, absentNote), diagnostics(report))
+        assertEquals(
+            Triple(LoadErrorKind.Diagnostic(DiagnosticKind.AbsentRequiredField("id")), "schemas[0].fields[0]", 5 to 9),
+            location(buildError(NO_RULES, Registry())),
+        )
+
+        val optional = NO_RULES.replace(", required: true", "")
+        val specs = buildYaml(optional, Registry())
+        assertTrue(!specs.report.hasErrors())
+        assertEquals(
+            listOf(Located(DiagnosticKind.AbsentField("id"), Severity.WARNING, "schemas[0].fields[0]", 5 to 9), absentNote),
+            diagnostics(specs.report),
+        )
+
+        val explicit = "${NO_RULES}  explicit_rules: true\n  rules: [{target: amount, from: amount}]\n"
+        assertEquals(listOf(absentId), diagnostics(checkYaml(explicit)))
+
+        val declared = NO_RULES.replace("{amount: amount}", "{id: id, note: note, amount: amount}")
+        assertEquals(empty, checkYaml(declared))
+    }
+
+    @Test
+    fun reportsParserFieldsNoRuleReadsAcrossBodies() {
+        val specs = buildYaml(fixture("order_bodies.yaml"), Registry())
+        assertEquals(
+            listOf(
+                Located(DiagnosticKind.UnreadField("channel"), Severity.WARNING, "parser.fields.channel", 10 to 30),
+                Located(DiagnosticKind.UnreadField("note"), Severity.WARNING, "parser.bodies[0].fields.note", 14 to 33),
+            ),
+            diagnostics(specs.report),
+        )
+    }
+
+    @Test
+    fun rejectsRespSchemasOtherThanTheMapperSchema() {
+        val config = """schemas:
+  - {name: order, version: 1, fields: [{name: id, type: string}]}
+  - {name: order, version: 2, fields: [{name: id, type: string}]}
+mapper:
+  schema: {name: order, version: 1}
+resp:
+  schema: {name: order, version: 2}
+"""
+        val mismatch = { version: Long -> DiagnosticKind.SchemaMismatch("order", version) }
+        val report = checkYaml(config)
+        assertEquals(listOf(Located(mismatch(1), Severity.ERROR, "resp.schema", 7 to 11)), diagnostics(report))
+        val message = "resp.schema: the mapper maps to schema `order` version 1 at line 7, column 11"
+        assertEquals(message, report.diagnostics[0].message)
+        assertEquals(message, buildError(config, Registry()).message)
+
+        val json =
+            Config.fromJson(
+                """{"schemas": [{"name": "order", "version": 1, "fields": []}, {"name": "order", "version": 2, "fields": []}],
+           "mapper": {"schema": {"name": "order", "version": 2}},
+           "resp": {"schema": {"name": "order", "version": 1}}}""",
+            )
+        assertEquals(listOf(Located(mismatch(2), Severity.ERROR, "resp.schema", null)), diagnostics(json.check()))
+
+        val same = config.replace("{name: order, version: 2}", "{name: order, version: 1}")
+        assertEquals(empty, checkYaml(same))
+    }
+
+    @Test
+    fun checksOnlyTheSectionsPresent() {
+        val withoutParser =
+            "${ORDER_SCHEMA}mapper:\n  schema: {name: order, version: 1}\n  rules:\n    - {target: id, from: order_no, fallback: number}\n"
+        assertEquals(empty, checkYaml(withoutParser))
+
+        val withoutMapper = "${ORDER_SCHEMA}parser: {format: json, fields: {id: /id, total: /total}}\nresp: {schema: {name: order, version: 1}}\n"
+        assertEquals(empty, checkYaml(withoutMapper))
+
+        val explicitWithoutParser = """schemas:
+  - {name: order, version: 1, fields: [{name: id, type: string, required: true}]}
+mapper: {schema: {name: order, version: 1}, explicit_rules: true}
+"""
+        assertEquals(
+            listOf(Located(DiagnosticKind.AbsentRequiredField("id"), Severity.ERROR, "schemas[0].fields[0]", 2 to 40)),
+            diagnostics(checkYaml(explicitWithoutParser)),
+        )
+
+        val undefinedSchema = UNKNOWN_SOURCES.replace("schema: {name: order, version: 1}", "schema: {name: order, version: 3}")
+        assertEquals(empty, checkYaml(undefinedSchema))
+        assertIs<LoadErrorKind.UnknownSchema>(buildError(undefinedSchema, Registry()).kind)
+    }
+
+    @Test
+    fun checksCallerDefinedParsersByTheirDeclaredFields() {
+        assertEquals(empty, checkYaml(FIXED_ORDERS))
+
+        val renamed = FIXED_ORDERS.replace("from: status", "from: state")
+        assertEquals(
+            listOf(
+                Located(DiagnosticKind.UnreadField("status"), Severity.WARNING, "parser.fields.status", 13 to 35),
+                Located(DiagnosticKind.UnknownSourceField("state"), Severity.ERROR, "mapper.rules[1].from", 22 to 13),
+            ),
+            diagnostics(checkYaml(renamed)),
+        )
+    }
+
+    @Test
+    fun rejectsReferencesToUndefinedSchemas() {
+        val err =
+            buildError("schemas:\n  - {name: order, version: 1, fields: []}\nresp:\n  schema: {name: order, version: 2}\n", Registry())
+        assertEquals(Triple(LoadErrorKind.UnknownSchema("order", 2), "resp.schema", 4 to 11), location(err))
+        assertEquals("resp.schema: schema `order` version 2 is not defined at line 4, column 11", err.message)
+
+        val json =
+            kotlin.test.assertFailsWith<LoadException> {
+                Config.fromJson("""{"mapper": {"schema": {"name": "order", "version": 1}}}""").build(Registry())
+            }
+        assertEquals(Triple(LoadErrorKind.UnknownSchema("order", 1), "mapper.schema", null), location(json))
+    }
+
+    @Test
+    fun rejectsSchemasDefinedTwice() {
+        val err =
+            buildError(
+                "schemas:\n  - {name: order, version: 1, fields: []}\n  - {name: order, version: 1, fields: []}\n",
+                Registry(),
+            )
+        assertEquals(Triple(LoadErrorKind.DuplicateSchema("order", 1), "schemas[1]", 3 to 5), location(err))
+    }
+
+    @Test
+    fun rejectsListSourcesOfScalarFieldsAndTheirSplits() {
+        val config = """schemas:
+  - name: host
+    version: 1
+    fields:
+      - {name: name, type: string}
+      - {name: ports, type: int, list: true}
+      - {name: tags, type: string, list: true}
+      - {name: skus, type: string, list: true}
+parser:
+  format: json
+  fields: {ports: /ports/-, tags: /tags/-, skus: /items/-/sku, first: /items/0/sku}
+mapper:
+  schema: {name: host, version: 1}
+  rules:
+    - {target: name, from: skus, fallback: first}
+    - {target: tags, from: tags, via: [{split: {separator: ","}}]}
+    - {target: skus, coalesce: [first, skus]}
+"""
+        assertEquals(
+            listOf(
+                Triple(DiagnosticKind.ListSourceOfScalarField("name", "skus"), Severity.ERROR, "mapper.rules[0].from"),
+                Triple(DiagnosticKind.SplitOfListSource("tags", "tags"), Severity.ERROR, "mapper.rules[1].from"),
+            ),
+            diagnostics(checkYaml(config)).map { Triple(it.kind, it.severity, it.path) },
+        )
+        assertTrue(
+            buildError(config, Registry()).message.orEmpty().contains(
+                "field `name` is not a list but reads the list of parser field `skus`",
+            ),
+        )
+    }
+
+    private companion object {
+        const val UNKNOWN_SOURCES = """schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: amount, type: float}
+      - {name: status, type: string}
+parser:
+  format: delimited
+  delimiter: ","
+  fields: {order_id: "0", total: "1", state: "2"}
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - {target: id, from: order_no, fallback: order_id}
+    - {target: amount, coalesce: [total, sum], fallback: amont}
+    - {target: status, from: state}
+"""
+    }
+}

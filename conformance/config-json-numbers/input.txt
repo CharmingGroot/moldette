@@ -1,0 +1,4 @@
+id=A-1 path=/a/b skus=S-1,S-2 at=Feb-29T09:30 size=1200
+id=A-2 path=x skus=S-1,S-2,S-3 at=Feb-30T09:30 size=12
+id=A-3 path=a/b/c skus= size=x
+id=A-4

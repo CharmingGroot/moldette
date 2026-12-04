@@ -7,6 +7,11 @@ the Rust crates, which are listed in `../rust/CHANGELOG.md`.
 
 ### Added
 
+- `config`: `Config`, `Specs`, `Registry`, `Arguments`, `Report`, `Lineage`
+  and the configuration model, ported from `moldette-config`: YAML read with
+  snakeyaml-engine and JSON with jackson-core into the same model, the same
+  load errors with key paths and positions, the check, the lineage and the
+  same `sha256:` digest (#158).
 - `spec`: `JsonResponse`, `JsonValue` and `JsonExplain`, ported from the
   `json` module of `moldette-spec`, which write the same JSON text as serde_json
   (#158).

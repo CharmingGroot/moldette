@@ -6,7 +6,9 @@
 //! cargo run -p moldette-kotlin-cases -- timestamp > ../kotlin/mapper/src/test/resources/rust-timestamp-cases.tsv
 //! cargo run -p moldette-kotlin-cases -- parser > ../kotlin/parser/src/test/resources/rust-parser-cases.tsv
 //! cargo run -p moldette-kotlin-cases -- spec > ../kotlin/spec/src/test/resources/rust-spec-cases.tsv
+//! cargo run -p moldette-kotlin-cases -- config > ../kotlin/config/src/test/resources/rust-config-cases.tsv
 
+mod config;
 mod mapper;
 mod parser;
 mod regex;
@@ -20,8 +22,9 @@ fn main() {
         Some("timestamp") => timestamp::write(),
         Some("parser") => parser::write(),
         Some("spec") => spec::write(),
+        Some("config") => config::write(),
         _ => {
-            eprintln!("usage: moldette-kotlin-cases <regex|mapper|timestamp|parser|spec>");
+            eprintln!("usage: moldette-kotlin-cases <regex|mapper|timestamp|parser|spec|config>");
             std::process::exit(2);
         }
     }
