@@ -7,6 +7,11 @@ the Rust crates, which are listed in `../rust/CHANGELOG.md`.
 
 ### Added
 
+- `regex` (no Rust counterpart): patterns in the syntax of the Rust `regex`
+  crate, parsed as `regex-syntax` 0.8.11 parses them and compiled to RE2/J
+  patterns that match the same text, with the Unicode 16.0 tables of
+  `regex-syntax`. Constructs RE2/J cannot express, such as a Unicode word
+  boundary, are rejected (#158).
 - `core`: the contract types of the layers, ported from `moldette-core`:
   `Value`, `Timestamp`, `Context`, `FieldRecord`, `Mapped`, `Response`,
   `Malformed`, `StatusCounts`, `OutputSchema`, `Field`, `Type`, the `Explain`
