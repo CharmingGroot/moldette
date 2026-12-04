@@ -251,8 +251,11 @@ reference, and both implementations run the cases of `conformance/` (#158).
 
 1. the Rust workspace moved to `rust/` (#159)
 2. conformance cases and the Rust runner (#168)
-3. the Gradle build in `kotlin/`: empty modules, CI and Dependabot
-4. the first scope, Maven coordinates and Kotlin coding rules, decided in #158
+3. the Gradle build in `kotlin/`: empty modules, CI and Dependabot (#169)
+4. `core`, the contract types, with the Kotlin coding rules recorded in #158
+5. the parser, mapper and resp layers, the configuration and the facade, one
+   module at a time, until the conformance cases run
+6. Maven Central publishing, decided in #158
 
 ## Workflow
 

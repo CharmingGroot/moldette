@@ -25,6 +25,18 @@ tasks.withType<JavaCompile>().configureEach {
     options.release = 17
 }
 
+val libs = versionCatalogs.named("libs")
+
+dependencies {
+    "testImplementation"(platform(libs.findLibrary("junit-bom").get()))
+    "testImplementation"(kotlin("test"))
+    "testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+}
+
 base {
     archivesName = if (project.name == "moldette") "moldette" else "moldette-${project.name}"
 }
