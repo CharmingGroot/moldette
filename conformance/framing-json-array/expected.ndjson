@@ -1,0 +1,5 @@
+{"status":"ok","fields":{"id":"B-1","note":"a ] inside"},"emptied":[]}
+{"status":"ok","fields":{"id":"B-2","note":"comma, and \"quote\""},"emptied":[]}
+{"status":"ok","fields":{"id":"B-3"},"emptied":[]}
+{"status":"malformed","reason":"invalid type: integer `7`, expected a JSON object at line 1 column 1"}
+{"status":"ok","fields":{"id":"B-4"},"emptied":[]}

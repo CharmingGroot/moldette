@@ -1,0 +1,21 @@
+# Lines ended by \r\n or \n, empty lines and a last line without a line break.
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: status, type: string}
+
+parser:
+  format: kv
+  pair_delimiter: " "
+  key_value_delimiter: "="
+  fields:
+    id: id
+    status: status
+
+mapper:
+  schema: {name: order, version: 1}
+
+resp:
+  schema: {name: order, version: 1}

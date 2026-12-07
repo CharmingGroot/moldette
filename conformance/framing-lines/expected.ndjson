@@ -1,0 +1,6 @@
+{"status":"ok","fields":{"id":"1","status":"paid"},"emptied":[]}
+{"status":"ok","fields":{"id":"2","status":"open"},"emptied":[]}
+{"status":"missing_required","fields":["id"]}
+{"status":"ok","fields":{"id":"3","status":"paid\r"},"emptied":[]}
+{"status":"missing_required","fields":["id"]}
+{"status":"ok","fields":{"id":"4","status":"void"},"emptied":[]}

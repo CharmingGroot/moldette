@@ -1,0 +1,7 @@
+{"status":"ok","fields":{"id":"A-1","note":"brace } and bracket ]"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2","note":"quote \" and backslash \\"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-3"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-4","note":"line\nbreak"},"emptied":[]}
+{"status":"malformed","reason":"invalid type: integer `5`, expected a JSON object at line 1 column 1"}
+{"status":"malformed","reason":"invalid type: string \"text\", expected a JSON object at line 1 column 6"}
+{"status":"malformed","reason":"invalid type: sequence, expected a JSON object at line 1 column 0"}

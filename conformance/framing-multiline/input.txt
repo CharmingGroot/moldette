@@ -1,0 +1,8 @@
+starting up
+workers: 4
+2026-11-20T09:00:00Z ERROR payment failed
+  at charge (billing.rs:42)
+  at submit (order.rs:7)
+2026-11-20T09:00:01Z INFO order saved
+
+2026-11-20T09:00:02Z WARN retry scheduled
