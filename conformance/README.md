@@ -42,7 +42,9 @@ of the JSON parsers (#158).
 
 The lines of `expected.ndjson` are the compact JSON that the Rust
 implementation writes, so the Rust runner,
-`rust/crates/moldette/tests/conformance.rs`, compares them as text.
+`rust/crates/moldette/tests/conformance.rs`, and the Kotlin runner,
+`kotlin/moldette/src/test/kotlin/io/github/charminggroot/moldette/ConformanceTest.kt`,
+compare them as text.
 
 The cases do not cover the output of `explain`, lineage or the diagnostics of
 the configuration check.
