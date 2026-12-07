@@ -266,7 +266,7 @@ reference, and both implementations run the cases of `conformance/` (#158).
 | commit messages | Conventional Commits, imperative mood, signed off (`-s`) |
 | pull request body | becomes the squash commit message: background, then changes |
 | pull request scope | one milestone item per pull request |
-| releases | `vX.Y.Z` tags on `main`; `0.x` until the core contracts are stable; a tag publishes the library crates through trusted publishing after the maintainer approves the `crates-io` environment (#10) |
+| releases | `vX.Y.Z` tags on `main`; `0.x` until the core contracts are stable; a tag publishes the library crates through trusted publishing after the maintainer approves the `crates-io` environment (#10); `kotlin-vX.Y.Z` tags publish the Kotlin modules to Maven Central after the maintainer approves the `maven-central` environment (#158) |
 
 ## Contributing
 

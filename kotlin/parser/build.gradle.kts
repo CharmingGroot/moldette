@@ -1,6 +1,8 @@
 plugins {
-    id("moldette.kotlin-library")
+    id("moldette.published-library")
 }
+
+description = "Parses one raw record into named text fields"
 
 dependencies {
     api(project(":core"))

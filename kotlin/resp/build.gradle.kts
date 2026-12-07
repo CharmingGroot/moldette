@@ -1,6 +1,8 @@
 plugins {
-    id("moldette.kotlin-library")
+    id("moldette.published-library")
 }
+
+description = "Turns mapped records into moldette responses"
 
 dependencies {
     api(project(":core"))

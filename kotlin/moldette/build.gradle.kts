@@ -1,6 +1,8 @@
 plugins {
-    id("moldette.kotlin-library")
+    id("moldette.published-library")
 }
+
+description = "Turns one raw record into one record of a declared output schema"
 
 dependencies {
     api(project(":config"))
