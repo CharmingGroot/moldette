@@ -10,7 +10,8 @@ an input are the ones `moldette run` prints for it.
 ## File format
 
 A configuration is written in YAML or JSON. The command and the sidecar read a
-file whose name ends in `.json` as JSON and any other file as YAML.
+file whose name ends in `.json` as JSON and any other file as YAML. A byte
+order mark at the start of the file is skipped.
 
 The file is checked when it is loaded. An unknown key, a repeated key, a
 missing required key or a value of the wrong kind fails with the key path of

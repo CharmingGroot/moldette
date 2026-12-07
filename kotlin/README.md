@@ -121,8 +121,8 @@ elsewhere than yaml-rust2, so the reader moves the positions to where
 yaml-rust2 reports them: after an anchor or a tag, at the next token for an
 empty node, at the `:` after the first key of a block mapping and at the
 first content line of a block scalar. It also follows yaml-rust2 where the
-two readers accept different text: a byte order mark is part of the first
-key, and a syntax error one token after a node in a flow collection is
+two readers accept different text: a byte order mark after the one skipped
+at the start is part of the first key, and a syntax error one token after a node in a flow collection is
 reported before an anchor or a tag on that node. The message and position of
 a syntax error come from each reader and differ. A JSON number that is not a
 64-bit integer keeps the text Rust writes for an `f64` with `{:?}`.

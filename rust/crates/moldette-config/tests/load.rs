@@ -283,6 +283,32 @@ fn rejects_keys_of_another_format() {
 }
 
 #[test]
+fn skips_a_byte_order_mark_at_the_start() {
+    let yaml = "parser: {format: json}\n";
+    assert_eq!(
+        Config::from_yaml(&format!("\u{feff}{yaml}")),
+        Config::from_yaml(yaml)
+    );
+    assert_eq!(Config::from_json("\u{feff}{}"), Config::from_json("{}"));
+    assert_eq!(
+        location(&yaml_error("\u{feff}schemas: 1\n")),
+        (
+            &LoadErrorKind::TypeMismatch(ValueKind::Sequence),
+            "schemas",
+            Some((1, 10))
+        )
+    );
+    assert_eq!(
+        location(&yaml_error(&format!("\u{feff}\u{feff}{yaml}"))),
+        (
+            &LoadErrorKind::UnknownKey("\u{feff}parser".into()),
+            "",
+            Some((1, 1))
+        )
+    );
+}
+
+#[test]
 fn rejects_value_of_wrong_kind_at_its_path() {
     let err = yaml_error(&UNKNOWN_ARGUMENT.replace("indx: 0", "index: first"));
     assert_eq!(

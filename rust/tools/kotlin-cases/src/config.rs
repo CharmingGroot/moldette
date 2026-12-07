@@ -373,7 +373,7 @@ resp:
   strict: true
 "#;
 
-const YAML: [&str; 79] = [
+const YAML: [&str; 82] = [
     "schemas: &a [x, {y\n",
     "schemas: !!seq [x, y\n  z: 1\n",
     "schemas: &a [x]\nparser: {format: json}\n",
@@ -397,6 +397,9 @@ const YAML: [&str; 79] = [
     "parser: {format: \"json\\x41\"}\n",
     "parser: {format: \"a\\\n  b\"}\n",
     "\u{feff}parser: {format: json}\n",
+    "\u{feff}\u{feff}parser: {format: json}\n",
+    "\u{feff}schemas: 1\n",
+    "\u{feff}parser:\n  format: nope\n",
     "parser: {format: json}\n...\n---\n",
     "parser:\n  - format: json\n",
     "   parser: {format: json}\n",
@@ -455,7 +458,7 @@ const YAML: [&str; 79] = [
     "mapper:\n  schema: {name: order, version: 1}\n  rules:\n    - target: id\n      from: id\n      via:\n        - split: {separator: '-', index: 0}\n          trim:\n",
 ];
 
-const JSON: [&str; 24] = [
+const JSON: [&str; 26] = [
     "",
     "   ",
     "{}",
@@ -465,6 +468,8 @@ const JSON: [&str; 24] = [
     "{}]",
     "{\"parser\": }",
     "\u{feff}{}",
+    "\u{feff}{\"schemas\": 1}",
+    "\u{feff}\u{feff}{}",
     r#"{"parser": {"format": "json", "fields": {"id": "/id", "id": "/key"}}}"#,
     r#"{"resp": {"schema": {"name": "order", "version": "1"}}}"#,
     r#"{"resp": {"schema": {"name": "order", "version": 1.0}}}"#,
