@@ -9,6 +9,7 @@ import io.github.charminggroot.moldette.mapper.MapperSpec
 import io.github.charminggroot.moldette.parser.ParseResult
 import io.github.charminggroot.moldette.parser.ParserSpec
 import io.github.charminggroot.moldette.resp.RespSpec
+import java.util.Collections
 
 /**
  * A parser, mapper and resp spec run in turn on each raw record (#2).
@@ -95,5 +96,5 @@ public class Pipeline(
 public class MissingSectionException internal constructor(
     sections: List<String>,
 ) : IllegalArgumentException("configuration has no ${sections.joinToString(", ")} section") {
-    public val sections: List<String> = sections.toList()
+    public val sections: List<String> = Collections.unmodifiableList(sections.toList())
 }

@@ -23,7 +23,7 @@ public class Specs internal constructor(
      * different values give different digests.
      */
     public val digest: String,
-    public val schemas: List<OutputSchema>,
+    schemas: List<OutputSchema>,
     public val parser: ParserSpec?,
     public val mapper: MapperSpec?,
     public val resp: RespSpec?,
@@ -32,6 +32,8 @@ public class Specs internal constructor(
     /** The lineage of the mapper's output schema, or `null` without a mapper section. */
     public val lineage: Lineage?,
 ) {
+    public val schemas: List<OutputSchema> = schemas.readOnly()
+
     override fun toString(): String = "Specs(digest=$digest)"
 }
 

@@ -5,8 +5,10 @@ package io.github.charminggroot.moldette.config
  * `parser`, `mapper` and `resp`.
  */
 public class Report internal constructor(
-    public val diagnostics: List<Diagnostic>,
+    diagnostics: List<Diagnostic>,
 ) {
+    public val diagnostics: List<Diagnostic> = diagnostics.readOnly()
+
     public fun hasErrors(): Boolean = firstError() != null
 
     internal fun firstError(): Diagnostic? = diagnostics.find { it.severity == Severity.ERROR }

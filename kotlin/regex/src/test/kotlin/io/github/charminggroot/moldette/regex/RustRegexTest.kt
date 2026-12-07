@@ -12,6 +12,9 @@ class RustRegexTest {
         val regex = RustRegex.compile("(?P<year>\\d{4})-(\\d{2})-(?<day>\\d{2})")
         assertEquals(listOf(null, "year", null, "day"), regex.captureNames)
         assertEquals(4, regex.captureCount)
+        @Suppress("UNCHECKED_CAST")
+        val names = regex.captureNames as MutableList<String?>
+        assertFailsWith<UnsupportedOperationException> { names[1] = "month" }
         val matcher = regex.compiled.matcher("on 2026-12-04")
         assertTrue(matcher.find())
         assertEquals("2026", matcher.group(1))

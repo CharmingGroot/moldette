@@ -90,7 +90,7 @@ internal fun lineageOf(config: Config): Lineage? {
                 else -> LineageField(field.name, LineageSource.SameName, listOf(read(field.name, false, origins)), emptyList(), null)
             }
         }
-    return Lineage(schema.name, schema.version, fields)
+    return Lineage(schema.name, schema.version, fields.readOnly())
 }
 
 private fun parserOrigins(
@@ -115,14 +115,14 @@ private fun ruleLineage(
             is SourceEntry.Constant -> LineageSource.Constant(entry.value) to emptyList()
         }
     val reads = primary.map { read(it, false, origins) } + listOfNotNull(rule.fallback).map { read(it, true, origins) }
-    return LineageField(rule.target, source, reads, rule.via.map(::opName), rule.default)
+    return LineageField(rule.target, source, reads.readOnly(), rule.via.map(::opName).readOnly(), rule.default)
 }
 
 private fun read(
     field: String,
     fallback: Boolean,
     origins: List<Pair<String, List<LineagePath>>>,
-): LineageRead = LineageRead(field, fallback, origins.find { it.first == field }?.second ?: emptyList())
+): LineageRead = LineageRead(field, fallback, origins.find { it.first == field }?.second?.readOnly() ?: emptyList())
 
 private fun formatName(format: FormatEntry): String =
     when (format) {

@@ -227,10 +227,10 @@ class E2eTest {
         assertEquals("configuration has no resp section", missing.message)
 
         val parserOnly = "parser: {format: kv, pair_delimiter: ' ', key_value_delimiter: '=', fields: {id: id}}"
-        assertEquals(
-            listOf("mapper", "resp"),
-            assertFailsWith<MissingSectionException> { Pipeline.fromSpecs(specs(parserOnly)) }.sections,
-        )
+        val sections = assertFailsWith<MissingSectionException> { Pipeline.fromSpecs(specs(parserOnly)) }.sections
+        assertEquals(listOf("mapper", "resp"), sections)
+        @Suppress("UNCHECKED_CAST")
+        assertFailsWith<UnsupportedOperationException> { (sections as MutableList<String>).clear() }
     }
 
     @Test

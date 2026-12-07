@@ -1,5 +1,7 @@
 package io.github.charminggroot.moldette.core
 
+import java.util.Collections
+
 /** Types an output field can have. */
 public enum class Type {
     STRING,
@@ -81,7 +83,7 @@ public data class OutputSchema private constructor(
                 }
                 field.checkItemLimit()
             }
-            return OutputSchema(name, version, fields.toList())
+            return OutputSchema(name, version, Collections.unmodifiableList(fields.toList()))
         }
     }
 

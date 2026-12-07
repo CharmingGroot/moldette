@@ -1,6 +1,7 @@
 package io.github.charminggroot.moldette.config
 
 import io.github.charminggroot.moldette.core.Type
+import java.util.Collections
 
 private const val U32_MAX = 4_294_967_295L
 
@@ -309,7 +310,7 @@ private fun decode(root: Node): Config {
     val map = Cursor(root, "").map()
     map.allow(listOf("schemas", "parser", "mapper", "resp"))
     return Config(
-        schemas = map.get("schemas")?.list(::schema) ?: emptyList(),
+        schemas = map.get("schemas")?.list(::schema).orEmpty().readOnly(),
         parser = map.get("parser")?.let { parser(it.map(), emptyList()) },
         mapper = map.get("mapper")?.let(::mapper),
         resp = map.get("resp")?.let(::resp),
@@ -323,7 +324,7 @@ private fun schema(cursor: Cursor): SchemaEntry {
     return SchemaEntry(
         name = map.require("name").string(),
         version = map.require("version").integer(U32_MAX),
-        fields = map.require("fields").list(::field),
+        fields = map.require("fields").list(::field).readOnly(),
         position = position,
     )
 }
@@ -395,11 +396,11 @@ private fun parserSection(
     val fields = map.get("fields")?.let(::locatedStringMap) ?: emptyList()
     return ParserSection(
         format = format,
-        fields = fields.map { it.first },
+        fields = fields.map { it.first }.readOnly(),
         fieldPositions = fields.map { it.second },
-        bodies = map.get("bodies")?.list(::body) ?: emptyList(),
+        bodies = map.get("bodies")?.list(::body).orEmpty().readOnly(),
         isEmptyAsNone = map.flag("empty_as_none"),
-        noneValues = map.get("none_values")?.list(Cursor::string) ?: emptyList(),
+        noneValues = map.get("none_values")?.list(Cursor::string).orEmpty().readOnly(),
     )
 }
 
@@ -416,7 +417,7 @@ private fun mapper(cursor: Cursor): MapperSection {
     map.allow(listOf("schema", "rules", "explicit_rules"))
     return MapperSection(
         schema = schemaRef(map.require("schema")),
-        rules = map.get("rules")?.list(::rule) ?: emptyList(),
+        rules = map.get("rules")?.list(::rule).orEmpty().readOnly(),
         isExplicitRules = map.flag("explicit_rules"),
     )
 }
@@ -454,7 +455,7 @@ private fun rule(cursor: Cursor): RuleEntry {
         }
         "coalesce" -> {
             val names = sourceCursor.list(::locatedString)
-            source = SourceEntry.Coalesce(names.map { it.first })
+            source = SourceEntry.Coalesce(names.map { it.first }.readOnly())
             sourcePositions = names.map { it.second }
         }
         else -> {
@@ -472,7 +473,7 @@ private fun rule(cursor: Cursor): RuleEntry {
         fallback = fallback,
         sourcePositions = sourcePositions,
         fallbackPosition = fallbackCursor?.node?.position,
-        via = map.get("via")?.list(::op) ?: emptyList(),
+        via = map.get("via")?.list(::op).orEmpty().readOnly(),
         default = map.get("default")?.string(),
     )
 }
@@ -517,14 +518,14 @@ private fun opWithArguments(
         "lookup" -> {
             val unmatched = map.atMostOneOf(listOf("default", "keep_unmatched"))
             OpEntry.Lookup(
-                table = stringMap(map.require("table")),
+                table = stringMap(map.require("table")).readOnly(),
                 default = if (unmatched?.first == "default") unmatched.second.string() else null,
                 isKeepUnmatched = if (unmatched?.first == "keep_unmatched") unmatched.second.bool() else false,
             )
         }
         "timestamp" ->
             OpEntry.Timestamp(
-                formats = map.require("formats").list(Cursor::string),
+                formats = map.require("formats").list(Cursor::string).readOnly(),
                 year = map.get("year")?.integer(Int.MAX_VALUE.toLong())?.toInt(),
                 offset = map.get("offset")?.string(),
             )
@@ -535,7 +536,7 @@ private fun opWithArguments(
                         val rule = item.map()
                         rule.allow(listOf("pattern", "value"))
                         rule.require("pattern").string() to rule.require("value").string()
-                    },
+                    }.readOnly(),
                 default = map.get("default")?.string(),
             )
         "trim" -> OpEntry.Trim
@@ -549,3 +550,5 @@ private fun locatedStringMap(cursor: Cursor): List<Pair<Pair<String, String>, Po
     cursor.map().entries().map { (key, value) -> (key to value.string()) to value.node.position }
 
 private fun locatedString(cursor: Cursor): Pair<String, Position?> = cursor.string() to cursor.node.position
+
+internal fun <T> List<T>.readOnly(): List<T> = Collections.unmodifiableList(toList())

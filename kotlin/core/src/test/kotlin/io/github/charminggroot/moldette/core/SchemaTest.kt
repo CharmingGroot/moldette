@@ -67,4 +67,15 @@ class SchemaTest {
         assertFailsWith<IllegalArgumentException> { OutputSchema.builder("order", -1) }
         assertFailsWith<IllegalArgumentException> { OutputSchema.builder("order", 4_294_967_296) }
     }
+
+    @Test
+    fun fieldsCannotBeChangedAfterBuild() {
+        val builder = OutputSchema.builder("order", 1).field(Field("id", Type.STRING)).field(Field("amount", Type.FLOAT))
+        val schema = builder.build()
+        builder.field(Field("placed_at", Type.TIMESTAMP))
+        @Suppress("UNCHECKED_CAST")
+        val fields = schema.fields as MutableList<Field>
+        assertFailsWith<UnsupportedOperationException> { fields.add(Field("note", Type.STRING)) }
+        assertEquals(listOf("id", "amount"), schema.fields.map(Field::name))
+    }
 }
