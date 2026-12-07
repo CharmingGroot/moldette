@@ -7,6 +7,9 @@ the Rust crates, which are listed in `../rust/CHANGELOG.md`.
 
 ### Added
 
+- `moldette`: `Pipeline` and `MissingSectionException`, and the `framing`
+  package with `Framer` for line, multi-line and JSON records, ported from the
+  `moldette` crate. The conformance cases run in Kotlin (#158).
 - `config`: `Config`, `Specs`, `Registry`, `Arguments`, `Report`, `Lineage`
   and the configuration model, ported from `moldette-config`: YAML read with
   snakeyaml-engine and JSON with jackson-core into the same model, the same

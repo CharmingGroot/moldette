@@ -11,3 +11,17 @@ dependencies {
     implementation(libs.snakeyaml.engine)
     testImplementation(project(":spec"))
 }
+
+// Repository files the tests read, so that a change runs them again; see #158.
+tasks.named<Test>("test") {
+    val repository = rootDir.parentFile
+    inputs
+        .files(
+            repository.resolve("docs"),
+            repository.resolve("README.md"),
+            repository.resolve("README.ko.md"),
+            repository.resolve("plugins/moldette/skills/moldette/SKILL.md"),
+            repository.resolve("rust/crates/moldette-config/tests/fixtures"),
+        ).withPropertyName("repositoryFiles")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}

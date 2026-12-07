@@ -9,9 +9,7 @@ each other in the same direction:
     parser, mapper -> regex
 
 The Rust implementation is the reference, and both run the cases in
-`../conformance` (#158). The modules are ported one at a time, starting with
-`core`; `resp`, `regex`, `mapper`, `parser`, `spec` and `config` are ported,
-and `moldette` holds no code yet.
+`../conformance` (#158). Every module is ported.
 
 The build uses JDK 21 and produces Java 17 bytecode:
 
@@ -143,6 +141,28 @@ compare with; write it again from `../rust` with:
 ```bash
 cargo run -p moldette-kotlin-cases -- config > ../kotlin/config/src/test/resources/rust-config-cases.tsv
 ```
+
+## Pipeline and framing
+
+`moldette` holds `Pipeline` and the `framing` package, ported from the
+`moldette` crate. The Rust crate re-exports the layer crates and the types of
+`moldette-core`; Kotlin has no re-exports, so they are used from their own
+packages. A `Framer` keeps the state of one stream and has no copy, and it
+counts records in a `Long`. `ConformanceTest` runs the cases of
+`../conformance`.
+
+`moldette/src/test/resources/rust-framing-cases.tsv` holds how the Rust
+framers split random input, whole and in chunks of three bytes, that the
+tests compare with; write it again from `../rust` with:
+
+```bash
+cargo run -p moldette-kotlin-cases -- framing > ../kotlin/moldette/src/test/resources/rust-framing-cases.tsv
+```
+
+The tests of `config` and `moldette` read files of the repository outside
+`kotlin/`, such as the documentation and the conformance cases. Their test
+tasks declare those files as inputs, so a change to them runs the tests again
+instead of taking the result from the build cache.
 
 ## Dependencies
 
