@@ -270,13 +270,19 @@ pub(crate) fn built_in_keys(
         .map(|(_, keys)| *keys)
 }
 
+fn without_bom(text: &str) -> &str {
+    text.strip_prefix('\u{feff}').unwrap_or(text)
+}
+
 impl Config {
+    /// A byte order mark at the start of `text` is skipped.
     pub fn from_yaml(text: &str) -> Result<Self, LoadError> {
-        Self::decode(&yaml::read(text)?)
+        Self::decode(&yaml::read(without_bom(text))?)
     }
 
+    /// A byte order mark at the start of `text` is skipped.
     pub fn from_json(text: &str) -> Result<Self, LoadError> {
-        Self::decode(&json::read(text)?)
+        Self::decode(&json::read(without_bom(text))?)
     }
 
     fn decode(root: &Node) -> Result<Self, LoadError> {

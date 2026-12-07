@@ -66,7 +66,7 @@ private sealed interface Frame {
     }
 }
 
-// yaml-rust2 reads a byte order mark as part of the first scalar; see #158.
+// snakeyaml-engine skips a byte order mark that yaml-rust2 reads as part of the first scalar; see #158.
 private class YamlBuilder(
     val text: String,
     private val bom: Boolean,

@@ -52,11 +52,11 @@ public data class Config internal constructor(
     public companion object {
         /** @throws LoadException */
         @JvmStatic
-        public fun fromYaml(text: String): Config = decode(readYaml(text))
+        public fun fromYaml(text: String): Config = decode(readYaml(text.removePrefix("\uFEFF")))
 
         /** @throws LoadException */
         @JvmStatic
-        public fun fromJson(text: String): Config = decode(readJson(text))
+        public fun fromJson(text: String): Config = decode(readJson(text.removePrefix("\uFEFF")))
     }
 }
 
