@@ -1,0 +1,6 @@
+{"id": "A-1", "note": "brace } and bracket ]"}
+{"id":"A-2","note":"quote \" and backslash \\"}{"id":"A-3","items":[[1,2],[3]],"note":null}
+	 
+  {"id": "A-4",
+   "note": "line\nbreak"}
+5 "text" [{"id": "A-5"}]

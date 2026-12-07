@@ -1,0 +1,23 @@
+# Log entries whose message continues on the following lines; run with
+# `--records multiline --record-start '^\d{4}-\d{2}-\d{2}T'`.
+schemas:
+  - name: entry
+    version: 1
+    fields:
+      - {name: time, type: string, required: true}
+      - {name: level, type: string}
+      - {name: message, type: string}
+
+parser:
+  format: regex
+  pattern: '^(?P<time>\S+) (?P<level>[A-Z]+) (?s:(?P<message>.*))$'
+  fields:
+    time: time
+    level: level
+    message: message
+
+mapper:
+  schema: {name: entry, version: 1}
+
+resp:
+  schema: {name: entry, version: 1}

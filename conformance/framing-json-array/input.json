@@ -1,0 +1,7 @@
+[
+  {"id": "B-1", "note": "a ] inside"},
+  {"id": "B-2", "note": "comma, and \"quote\""} ,
+  {"id": "B-3", "items": [{"x": [1, [2]]}]},
+  7,
+  {"id": "B-4"}
+]

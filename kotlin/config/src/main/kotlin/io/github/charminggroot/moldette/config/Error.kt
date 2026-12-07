@@ -75,7 +75,7 @@ public sealed interface LoadErrorKind {
     public class MissingOneOf(
         keys: List<String>,
     ) : LoadErrorKind {
-        public val keys: List<String> = keys.toList()
+        public val keys: List<String> = keys.readOnly()
         override val message: String get() = "missing one of `${keys.joinToString("`, `")}`"
 
         override fun equals(other: Any?): Boolean = other is MissingOneOf && keys == other.keys

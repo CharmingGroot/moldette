@@ -1,0 +1,4 @@
+{"status":"malformed","reason":"record does not match the pattern"}
+{"status":"ok","fields":{"time":"2026-11-20T09:00:00Z","level":"ERROR","message":"payment failed\n  at charge (billing.rs:42)\n  at submit (order.rs:7)"},"emptied":[]}
+{"status":"ok","fields":{"time":"2026-11-20T09:00:01Z","level":"INFO","message":"order saved"},"emptied":[]}
+{"status":"ok","fields":{"time":"2026-11-20T09:00:02Z","level":"WARN","message":"retry scheduled"},"emptied":[]}

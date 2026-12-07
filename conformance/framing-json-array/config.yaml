@@ -1,0 +1,19 @@
+# One top-level JSON array, one record per element; run with `--records json`.
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: note, type: string}
+
+parser:
+  format: json
+  fields:
+    id: /id
+    note: /note
+
+mapper:
+  schema: {name: order, version: 1}
+
+resp:
+  schema: {name: order, version: 1}

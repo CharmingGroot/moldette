@@ -6,12 +6,14 @@ import io.github.charminggroot.moldette.core.SpecException
  * The argument map of a caller-defined op or format, read by its [Registry]
  * constructor. Keys the constructor leaves unread are rejected.
  */
-public class Arguments internal constructor(
+public class Arguments private constructor(
     internal val entries: List<Entry>,
     private val path: String,
     private val position: Position?,
+    private val read: BooleanArray?,
 ) {
-    private val read = BooleanArray(entries.size)
+    internal constructor(entries: List<Entry>, path: String, position: Position?) :
+        this(entries.readOnly(), path, position, null)
 
     public fun isEmpty(): Boolean = entries.isEmpty()
 
@@ -64,10 +66,10 @@ public class Arguments internal constructor(
 
     internal fun error(kind: LoadErrorKind): LoadException = LoadException(kind, path, position)
 
-    internal fun unread(): Arguments = Arguments(entries, path, position)
+    internal fun unread(): Arguments = Arguments(entries, path, position, BooleanArray(entries.size))
 
     internal fun rejectUnread() {
-        val index = read.indexOfFirst { !it }
+        val index = read?.indexOfFirst { !it } ?: return
         if (index < 0) return
         val key = entries[index].key
         throw LoadException(LoadErrorKind.UnknownKey(key.text), path, key.position)
@@ -76,7 +78,7 @@ public class Arguments internal constructor(
     private fun read(key: String): Cursor {
         val index = entries.indexOfFirst { it.key.text == key }
         if (index < 0) throw LoadException(LoadErrorKind.MissingKey(key), path, position)
-        read[index] = true
+        read?.set(index, true)
         return Cursor(entries[index].node, keyPath(path, key))
     }
 

@@ -131,7 +131,9 @@ Two differences follow from the JVM types. `max_items` and the `index` of
 `split` hold an `Int`, so values above 2147483647, which the Rust
 implementation takes as `usize`, are out of range. The generic `integer` of
 the Rust `Arguments` is `integer` for an `Int` and `long` for a `Long`.
-A `Registry` is immutable: `op` and `format` return a new registry.
+A `Registry` is immutable: `op` and `format` return a new registry. The
+model, `Specs`, `Report` and `Lineage` hold read-only lists, so a
+configuration and its specs can be shared between threads.
 
 `config/src/test/resources/rust-config-cases.tsv` holds the outcomes of the
 Rust implementation for the configurations of the documentation, the examples
