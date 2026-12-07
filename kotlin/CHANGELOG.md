@@ -3,7 +3,11 @@
 Changes of the Kotlin implementation. Its versions are separate from those of
 the Rust crates, which are listed in `../rust/CHANGELOG.md`.
 
-## Unreleased
+## 0.1.0 (2026-12-07)
+
+The first release. The modules target Java 17 and are published to Maven
+Central as `io.github.charminggroot:moldette-<module>`, the facade as
+`io.github.charminggroot:moldette` (#158).
 
 ### Added
 
