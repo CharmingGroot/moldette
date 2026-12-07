@@ -164,6 +164,22 @@ The tests of `config` and `moldette` read files of the repository outside
 tasks declare those files as inputs, so a change to them runs the tests again
 instead of taking the result from the build cache.
 
+## Benchmarks
+
+`bench` holds JMH benchmarks of the modules on the workloads of
+`../rust/benches`: the same records of the four formats, the same layer specs
+and the same cases, records of 100 B, 10 KiB and 1 MiB, batches of 1 MiB and
+16 MiB, and 1, 2, 4 and 8 threads (#64). Its tests check that the workloads and
+specs give what the next layer expects. `check` compiles the benchmarks, and
+CI does not run them. Run them on an otherwise idle machine, in the same
+session as the Rust benchmarks when comparing the two:
+
+```bash
+./gradlew :bench:jmh
+```
+
+`bench/build/results/jmh/results.json` holds the sampled time of each case.
+
 ## Dependencies
 
 Runtime dependencies are listed with their licenses in the convention plugin
