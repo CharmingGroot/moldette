@@ -1,6 +1,8 @@
 plugins {
-    id("moldette.kotlin-library")
+    id("moldette.published-library")
 }
+
+description = "Builds moldette layer specs from configuration files written in YAML or JSON"
 
 dependencies {
     api(project(":core"))

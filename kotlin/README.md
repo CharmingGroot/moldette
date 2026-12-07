@@ -193,3 +193,14 @@ every file a build without a cache downloads:
 ```bash
 ./gradlew -g "$(mktemp -d)" --no-configuration-cache --write-verification-metadata sha256 build
 ```
+
+## Publishing
+
+The library modules are published to Maven Central as
+`io.github.charminggroot:moldette-<module>`, the facade as
+`io.github.charminggroot:moldette`; `bench` is not published. A
+`kotlin-vX.Y.Z` tag that matches `version` in `gradle.properties` runs
+`.github/workflows/kotlin-release.yml`, which signs and uploads the modules
+once the `maven-central` environment is approved (#158).
+`./gradlew publishToMavenLocal` writes the same files to the local Maven
+repository, unsigned for a snapshot version.
