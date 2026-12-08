@@ -26,6 +26,9 @@ The Rust workspace moved to `rust/`, and this file to `rust/CHANGELOG.md`
 - `moldette-config`: a byte order mark at the start of a YAML or JSON
   configuration is skipped. YAML read it as part of the first key and JSON
   failed (#182).
+- The crates require `serde_json` 1.0.157, which fixes RUSTSEC-2026-0649 and
+  RUSTSEC-2026-0650. `moldette-parser` enables its `raw_value` feature and reads
+  untrusted records.
 
 ## 0.9.0 (2026-12-03)
 
