@@ -12,8 +12,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Signs the Kotlin modules and uploads them to the Central Portal; the
-  # `maven-central` environment waits for the maintainer's approval. See #158.
+  # Signs the Kotlin modules and publishes them through the Central Portal;
+  # the `maven-central` environment waits for the maintainer's approval. See
+  # #158.
   publish:
     runs-on: ubuntu-latest
     environment: maven-central
@@ -39,9 +40,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-disabled: true
-      # Uploads without publishing; the deployment is published from the
-      # Central Portal after its files are reviewed.
-      - run: ./gradlew build publishToMavenCentral
+      - run: ./gradlew build publishAndReleaseToMavenCentral
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}

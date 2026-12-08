@@ -200,7 +200,7 @@ The library modules are published to Maven Central as
 `io.github.charminggroot:moldette-<module>`, the facade as
 `io.github.charminggroot:moldette`; `bench` is not published. A
 `kotlin-vX.Y.Z` tag that matches `version` in `gradle.properties` runs
-`.github/workflows/kotlin-release.yml`, which signs and uploads the modules
+`.github/workflows/kotlin-release.yml`, which signs and publishes the modules
 once the `maven-central` environment is approved (#158).
 `./gradlew publishToMavenLocal` writes the same files to the local Maven
 repository, unsigned for a snapshot version.
