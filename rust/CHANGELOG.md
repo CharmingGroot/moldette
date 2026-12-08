@@ -18,6 +18,8 @@ moldette is at version 0.x.
 
 ## Unreleased
 
+## 0.9.1 (2026-12-08)
+
 The Rust workspace moved to `rust/`, and this file to `rust/CHANGELOG.md`
 (#158).
 
@@ -28,7 +30,7 @@ The Rust workspace moved to `rust/`, and this file to `rust/CHANGELOG.md`
   failed (#182).
 - The crates require `serde_json` 1.0.157, which fixes RUSTSEC-2026-0649 and
   RUSTSEC-2026-0650. `moldette-parser` enables its `raw_value` feature and reads
-  untrusted records.
+  untrusted records (#189).
 
 ## 0.9.0 (2026-12-03)
 

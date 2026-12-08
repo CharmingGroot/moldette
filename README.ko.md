@@ -132,7 +132,7 @@ let response = pipeline.process(raw);
 릴리스 바이너리에는 `SHA256SUMS` 파일이 함께 있고, 바이너리와 이미지에는 빌드
 출처 증명(build provenance attestation)이 있다.
 
-    gh attestation verify moldette-cli-0.9.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
+    gh attestation verify moldette-cli-0.9.1-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
 
 `moldette` crate의 기본 feature인 `config`는 모든 레이어를 켠다. 설정 파일 없이
 레이어 하나만 쓰려면 `moldette-parser`처럼 그 레이어의 crate에 의존하거나, 기본
