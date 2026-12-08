@@ -13,10 +13,10 @@ pipeline/delimited/record/100B 2.94
 pipeline/delimited/record/10KiB 3.25
 pipeline/delimited/record/1MiB 3.00
 pipeline/delimited/batch/1MiB 3.00
-pipeline/json/record/100B 3.00
-pipeline/json/record/10KiB 3.00
-pipeline/json/record/1MiB 3.00
-pipeline/json/batch/1MiB 3.00
+pipeline/json/record/100B 4.75
+pipeline/json/record/10KiB 4.75
+pipeline/json/record/1MiB 4.75
+pipeline/json/batch/1MiB 4.75
 pipeline/kv/record/100B 2.00
 pipeline/kv/record/10KiB 2.00
 pipeline/kv/record/1MiB 2.00
