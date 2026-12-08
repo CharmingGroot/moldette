@@ -204,3 +204,26 @@ The library modules are published to Maven Central as
 once the `maven-central` environment is approved (#158).
 `./gradlew publishToMavenLocal` writes the same files to the local Maven
 repository, unsigned for a snapshot version.
+
+Once a version is on Maven Central, `offline_bundle.py` writes the zip
+attached to its GitHub release:
+
+```bash
+python3 offline_bundle.py <version> moldette-kotlin-<version>-offline.zip
+```
+
+## Offline use
+
+A build without access to Maven Central reads moldette from a repository
+manager, such as Nexus or Artifactory, that proxies Maven Central, or from the
+offline zip attached to each `kotlin-vX.Y.Z` GitHub release. The zip holds a
+Maven repository under `repository/` with the moldette modules, their runtime
+dependencies and the parent POMs and BOMs these declare, each with its `.asc`
+signature where Maven Central has one, and `SHA256SUMS`. Upload `repository/`
+to the repository manager, or read it from a directory:
+
+```kotlin
+repositories {
+    maven { url = uri("file:///opt/moldette/repository") }
+}
+```
