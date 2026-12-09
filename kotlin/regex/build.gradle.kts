@@ -7,3 +7,11 @@ description = "Compiles regular expressions in the syntax of the Rust regex crat
 dependencies {
     api(libs.re2j)
 }
+
+// The lockfile the tables are checked against, so that a change runs the tests again; see #158.
+tasks.named<Test>("test") {
+    inputs
+        .file(rootDir.parentFile.resolve("rust/Cargo.lock"))
+        .withPropertyName("cargoLock")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
