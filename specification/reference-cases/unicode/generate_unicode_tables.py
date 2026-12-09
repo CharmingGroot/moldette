@@ -1,8 +1,9 @@
-"""Writes the Unicode tables of the Rust `regex-syntax` crate as a resource.
+"""Writes the Unicode tables of the Rust `regex-syntax` crate.
 
-The Kotlin regex module translates patterns in the syntax of the Rust `regex`
-crate. Classes such as `\\w` and `\\p{Greek}` and case-insensitive matching
-use these tables, so that both implementations match the same characters.
+An implementation that does not use `regex-syntax`, such as the Kotlin regex
+module, reads these tables for classes such as `\\w` and `\\p{Greek}` and for
+case-insensitive matching, so that it matches the same characters as the
+reference implementation.
 
 Usage: generate_unicode_tables.py REGEX_SYNTAX_SRC OUTPUT
 

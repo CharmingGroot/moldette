@@ -67,9 +67,14 @@ EXAMPLE_TESTS = {
     "specification/README.md": ("moldette-config", "--test docs", None),
     "specification/configuration.md": ("moldette-config", "--test docs", None),
     "specification/core.md": ("moldette-config", "--test docs", None),
+    "specification/framing.md": ("moldette-config", "--test docs", None),
     "specification/parser.md": ("moldette-config", "--test docs", None),
     "specification/mapper.md": ("moldette-config", "--test docs", None),
     "specification/resp.md": ("moldette-config", "--test docs", None),
+    "specification/syntax/regex.md": ("moldette-config", "--test docs", None),
+    "specification/syntax/values.md": ("moldette-config", "--test docs", None),
+    "specification/syntax/timestamps.md": ("moldette-config", "--test docs", None),
+    "specification/syntax/json.md": ("moldette-config", "--test docs", None),
     "plugins/moldette/": ("moldette-config", "--test docs", None),
 }
 E2E_TESTS = "--test e2e"

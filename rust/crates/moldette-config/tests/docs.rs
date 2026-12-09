@@ -28,7 +28,7 @@ const DOCUMENTS: [(&str, &str); 6] = [
 ];
 
 /// The references of the skill, copies of the documents they name.
-const SKILL_REFERENCES: [(&str, &str); 9] = [
+const SKILL_REFERENCES: [(&str, &str); 14] = [
     (
         include_str!("../../../../docs/CONFIGURATION.md"),
         include_str!("../../../../plugins/moldette/skills/moldette/references/configuration.md"),
@@ -60,6 +60,12 @@ const SKILL_REFERENCES: [(&str, &str); 9] = [
         ),
     ),
     (
+        include_str!("../../../../specification/framing.md"),
+        include_str!(
+            "../../../../plugins/moldette/skills/moldette/references/specification/framing.md"
+        ),
+    ),
+    (
         include_str!("../../../../specification/parser.md"),
         include_str!(
             "../../../../plugins/moldette/skills/moldette/references/specification/parser.md"
@@ -75,6 +81,30 @@ const SKILL_REFERENCES: [(&str, &str); 9] = [
         include_str!("../../../../specification/resp.md"),
         include_str!(
             "../../../../plugins/moldette/skills/moldette/references/specification/resp.md"
+        ),
+    ),
+    (
+        include_str!("../../../../specification/syntax/regex.md"),
+        include_str!(
+            "../../../../plugins/moldette/skills/moldette/references/specification/syntax/regex.md"
+        ),
+    ),
+    (
+        include_str!("../../../../specification/syntax/values.md"),
+        include_str!(
+            "../../../../plugins/moldette/skills/moldette/references/specification/syntax/values.md"
+        ),
+    ),
+    (
+        include_str!("../../../../specification/syntax/timestamps.md"),
+        include_str!(
+            "../../../../plugins/moldette/skills/moldette/references/specification/syntax/timestamps.md"
+        ),
+    ),
+    (
+        include_str!("../../../../specification/syntax/json.md"),
+        include_str!(
+            "../../../../plugins/moldette/skills/moldette/references/specification/syntax/json.md"
         ),
     ),
 ];

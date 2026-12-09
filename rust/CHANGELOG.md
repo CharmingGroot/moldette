@@ -21,8 +21,10 @@ moldette is at version 0.x.
 ### Changed
 
 - Documentation: the configuration keys, field types, ops and response
-  statuses are defined in `specification/`, which every implementation follows,
-  and `docs/CONFIGURATION.md` shows them with examples (#197).
+  statuses, the splitting of input into records, and the text of values,
+  regular expressions, timestamps and JSON are defined in `specification/`,
+  which every implementation follows, and `docs/CONFIGURATION.md` shows them
+  with examples (#197).
 
 ## 0.9.1 (2026-12-08)
 

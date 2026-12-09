@@ -2,7 +2,7 @@
 
 Status: Draft\
 Version: 0.9\
-Date: 2026-12-09
+Date: 2026-12-10
 
 This directory defines what every implementation of moldette does: which
 configurations it accepts, how it splits, parses, maps and writes a record,
@@ -18,26 +18,21 @@ is fixed.
 |---|---|
 | `configuration.md` | file format, reading a configuration, configuration errors, checks between sections |
 | `core.md` | schemas, field types, lists, responses |
+| `framing.md` | splitting input into records: lines, multi-line records, JSON values |
 | `parser.md` | the `parser` section and its formats |
 | `mapper.md` | the `mapper` section, rules, ops and lists |
 | `resp.md` | the `resp` section and the status of a response |
-
-These are not written yet; until they are, the behavior is defined where the
-last column says.
-
-| Document | Content | Until written |
-|---|---|---|
-| `framing.md` | splitting input into records (lines, JSON, multi-line), record length limit | the `framing` module of the `moldette` crate |
-| `syntax/` | regular expression syntax, number syntax and floating-point text, timestamp formats, JSON input | the normative references below and `../kotlin/README.md` |
-| `schema/` | JSON Schema of the configuration and of a response | none |
+| `syntax/regex.md` | regular expressions |
+| `syntax/values.md` | the text of integers, floats, flags and IP addresses, read and written |
+| `syntax/timestamps.md` | RFC 3339 text, the formats of the `timestamp` op, timestamps written |
+| `syntax/json.md` | JSON records and the JSON text of a response |
 
 | Directory | Content |
 |---|---|
 | `conformance` | configurations, inputs and the responses every implementation must give for them |
-| `reference-cases` | results of the reference implementation, per layer, that other implementations compare with, and the Unicode tables of the regular expression syntax |
+| `reference-cases` | results of the reference implementation, per layer, that other implementations compare with, and the Unicode tables of the regular expression syntax; `reference-cases/README.md` lists them and how they are written |
 
-`reference-cases` is written by `../rust/tools/reference-cases`;
-`../kotlin/README.md` gives the command for each file.
+A JSON Schema of the configuration and of a response is not written yet.
 
 ## Versions
 

@@ -137,7 +137,7 @@ class TablesVersionTest {
         kotlin.test.assertEquals(
             locked,
             tables,
-            "write the tables and the cases again for regex-syntax $locked; see kotlin/README.md",
+            "write the tables and the cases again for regex-syntax $locked; see specification/reference-cases/README.md",
         )
     }
 }

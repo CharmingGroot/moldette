@@ -2,7 +2,7 @@
 
 Status: Draft\
 Version: 0.9\
-Date: 2026-12-09
+Date: 2026-12-10
 
 ## Scope
 
@@ -12,8 +12,8 @@ filled from the parser fields, by rules and ops, including list fields.
 ## Out of scope
 
 The field types and the text each accepts, defined in `core.md`. The syntax of
-regular expressions and of `timestamp` formats, defined in `syntax/`; until
-then, by the normative references in `README.md`.
+regular expressions, defined in `syntax/regex.md`, and of `timestamp`
+formats, defined in `syntax/timestamps.md`.
 
 ## Terminology
 
@@ -64,7 +64,7 @@ map from one op name to its arguments.
 
 | Op | Arguments | Result |
 |---|---|---|
-| `trim` | none | the text without leading and trailing whitespace |
+| `trim` | none | the text without leading and trailing characters of the Unicode property White_Space |
 | `split` | `separator`: one character; `index`: a zero-based integer, left out for a list field | the part at `index` after splitting at `separator`; no value when there are fewer parts; without `index`, every part as an item of a list field |
 | `extract` | `pattern`: a regular expression with exactly one capture group | the text of the group in the first match; no value without a match |
 | `lookup` | `table`: a map from text to text; `default`: a text, or `keep_unmatched`: `true` | the value of the text in `table`, where the first entry wins when a key repeats; for a text not in the table, `default`, the text itself with `keep_unmatched`, or else no value |

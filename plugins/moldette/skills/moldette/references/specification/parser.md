@@ -2,7 +2,7 @@
 
 Status: Draft\
 Version: 0.9\
-Date: 2026-12-09
+Date: 2026-12-10
 
 ## Scope
 
@@ -13,8 +13,8 @@ named text fields by the built-in formats `json`, `delimited`, `regex` and
 ## Out of scope
 
 How the input is split into records, defined in `framing.md`. The syntax of
-regular expressions, defined in `syntax/`; until then, by the normative
-reference in `README.md`.
+regular expressions, defined in `syntax/regex.md`, and the JSON records
+read, defined in `syntax/json.md`.
 
 ## Terminology
 
