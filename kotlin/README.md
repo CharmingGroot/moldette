@@ -8,8 +8,9 @@ each other in the same direction:
     spec -> core
     parser, mapper -> regex
 
-The Rust implementation is the reference, and both run the cases in
-`../specification/conformance` (#158). Every module is ported.
+Every module is ported. Version 0.1.0 implements the specification 0.9 in
+`../specification`. The Rust implementation is the reference implementation,
+and both run the cases in `../specification/conformance` (#158, #197).
 
 The build uses JDK 21 and produces Java 17 bytecode:
 
