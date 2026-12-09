@@ -145,8 +145,11 @@ feature.
 
 ## Documentation
 
-- `docs/CONFIGURATION.md`: every configuration key, format and operation, with
-  examples that the tests run.
+- `specification`: what every implementation of moldette does, with every
+  configuration key, format and operation, the conformance cases and the
+  results of the reference implementation.
+- `docs/CONFIGURATION.md`: an example of each format and operation, run by
+  the tests.
 - `docs/TROUBLESHOOTING.md`: response statuses, finding why a field is empty,
   and the messages of `moldette check`.
 - `docs/SIDECAR.md`: running the sidecar, several configurations,
@@ -155,10 +158,6 @@ feature.
   API response and a CSV export, each with an input and its output.
 - `rust/examples/otlp`: sending the spans of a pipeline to an OpenTelemetry
   collector.
-- `specification`: what every implementation of moldette shares: the
-  conformance cases, with configurations, inputs and the responses an
-  implementation must give for them, and the results of the reference
-  implementation that other implementations compare with.
 - `plugins/moldette`: a Claude Code skill that helps write, check and deploy
   configurations, built on the documents above.
 - `rust/CHANGELOG.md`: changes per release, and the compatibility rule.

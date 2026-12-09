@@ -2,7 +2,7 @@
 
 Every implementation of moldette runs these cases and must give the expected
 responses. The Rust implementation in `rust/` is the reference: the expected
-responses are the ones it gives, and `docs/CONFIGURATION.md` describes the
+responses are the ones it gives, and the documents of `specification/` describe the
 behavior they follow (#158).
 
 ## Layout

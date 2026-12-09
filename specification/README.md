@@ -14,17 +14,22 @@ is fixed.
 
 ## Documents
 
-The behavior is described in `../docs/CONFIGURATION.md` until it moves to the
-documents below, one layer at a time.
+| Document | Content |
+|---|---|
+| `configuration.md` | file format, reading a configuration, configuration errors, checks between sections |
+| `core.md` | schemas, field types, lists, responses |
+| `parser.md` | the `parser` section and its formats |
+| `mapper.md` | the `mapper` section, rules, ops and lists |
+| `resp.md` | the `resp` section and the status of a response |
 
-| Document | Content | Until moved |
+These are not written yet; until they are, the behavior is defined where the
+last column says.
+
+| Document | Content | Until written |
 |---|---|---|
-| `configuration.md` | file format, reading a configuration, configuration errors, checks between sections | `../docs/CONFIGURATION.md` |
-| `core.md` | value and field types, response statuses, `emptied` | `../docs/CONFIGURATION.md` |
 | `framing.md` | splitting input into records (lines, JSON, multi-line), record length limit | the `framing` module of the `moldette` crate |
-| `parser.md`, `mapper.md`, `resp.md` | the behavior and errors of each layer | `../docs/CONFIGURATION.md` |
-| `syntax/` | regular expression syntax, number syntax and floating-point text, timestamp formats, JSON input | `../kotlin/README.md` |
-| `schema/` | JSON Schema of the configuration and of a response | not written |
+| `syntax/` | regular expression syntax, number syntax and floating-point text, timestamp formats, JSON input | the normative references below and `../kotlin/README.md` |
+| `schema/` | JSON Schema of the configuration and of a response | none |
 
 | Directory | Content |
 |---|---|
