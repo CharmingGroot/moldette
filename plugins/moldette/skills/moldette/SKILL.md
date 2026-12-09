@@ -44,7 +44,8 @@ emptying fields that looked fine on paper.
    small: a schema field with no mapper rule reads the parser field of the same
    name, so name parser fields after schema fields where you can and add rules
    only where a value needs a different source, a fallback, a default or ops.
-   The keys are summarized in `references/configuration.md`.
+   The keys are defined in `references/specification/` and shown with
+   examples in `references/configuration.md`.
 
 4. **Check it**: `moldette check config.yaml`. Errors carry the key path and,
    for YAML, the line and column; fix them one by one. Warnings (a parser field
@@ -163,11 +164,12 @@ no value, and because it is required the record is `missing_required`.
 ## References
 
 The reference files are copies of the project's `docs/CONFIGURATION.md`,
-`docs/TROUBLESHOOTING.md` and `docs/SIDECAR.md`; where they mention those
-paths, read the copy here.
+`docs/TROUBLESHOOTING.md`, `docs/SIDECAR.md` and the documents of
+`specification/`; where they mention those paths, read the copy here.
 
-- `references/configuration.md`: every configuration key, the formats, the ops
-  and their arguments, with examples.
+- `references/specification/`: every configuration key, the formats, the ops
+  and their arguments, the field types and the response statuses.
+- `references/configuration.md`: an example of each format and op.
 - `references/troubleshooting.md`: response statuses, `moldette check`
   messages and how to fix them.
 - `references/sidecar.md`: running `moldette-sidecar`, several configurations,

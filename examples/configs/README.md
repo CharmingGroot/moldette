@@ -1,7 +1,7 @@
 # Configuration examples
 
 Each directory holds a configuration, an input and the output of `moldette
-run` for that input. The keys are described in `docs/CONFIGURATION.md`. CI
+run` for that input. The keys are defined in `specification/`. CI
 runs every example and compares the output.
 
 | Directory | Input | Command |

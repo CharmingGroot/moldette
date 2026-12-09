@@ -2,7 +2,8 @@
 
 This page explains the status of a response, how to find why a field has no
 value, and what the messages of `moldette check` mean. The configuration keys
-are described in `docs/CONFIGURATION.md`.
+are defined in `specification/` and shown with examples in
+`docs/CONFIGURATION.md`.
 
 ## Response statuses
 

@@ -18,6 +18,12 @@ moldette is at version 0.x.
 
 ## Unreleased
 
+### Changed
+
+- Documentation: the configuration keys, field types, ops and response
+  statuses are defined in `specification/`, which every implementation follows,
+  and `docs/CONFIGURATION.md` shows them with examples (#197).
+
 ## 0.9.1 (2026-12-08)
 
 The Rust workspace moved to `rust/`, and this file to `rust/CHANGELOG.md`

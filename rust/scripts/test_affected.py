@@ -146,6 +146,9 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(scoped("examples/configs/syslog/input.log"),
                          [entry(CLI, "edge", "--test cli -- examples::")])
 
+    def test_specification_documents_run_the_docs_test(self):
+        self.assertEqual(scoped("specification/mapper.md"), [entry(CONFIG, "edge", "--test docs")])
+
     def test_conformance_cases_run_the_conformance_test(self):
         self.assertEqual(scoped("specification/conformance/resp/expected.ndjson"),
                          [entry(FACADE, "edge", "--test conformance --features framing")])

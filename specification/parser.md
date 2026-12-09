@@ -1,0 +1,116 @@
+# Parser
+
+Status: Draft\
+Version: 0.9\
+Date: 2026-12-09
+
+## Scope
+
+This document defines the `parser` section: how one raw record is read into
+named text fields by the built-in formats `json`, `delimited`, `regex` and
+`kv`, and by bodies.
+
+## Out of scope
+
+How the input is split into records, defined in `framing.md`. The syntax of
+regular expressions, defined in `syntax/`; until then, by the normative
+reference in `README.md`.
+
+## Terminology
+
+- **parser field**: a named text read from the record.
+- **path**: where a parser field is in the record, in the notation of the
+  format.
+- **body**: the text at one path of the record, read again by a parser of its
+  own.
+
+## Section
+
+| Key | Value | Required |
+|---|---|---|
+| `format` | `json`, `delimited`, `regex`, `kv`, or a format added by a program | yes |
+| format arguments | the keys of the format, listed below | per format |
+| `fields` | a map from field name to its path in the record | no |
+| `bodies` | fields whose text is parsed again, listed below | no |
+| `empty_as_none` | `true` to leave empty texts without a value | no, `false` |
+| `none_values` | texts read as no value, such as `-` | no |
+
+A path that the format cannot read MUST be rejected when the configuration is
+built. A field whose path is missing from a record, or holds a JSON `null`,
+has no value. A record the format cannot read at all gives a `malformed`
+response.
+
+## json
+
+One JSON object per record. A path is a JSON Pointer (RFC 6901) such as
+`/customer/address/city` or `/items/0/sku`, and `""` is the whole record.
+Strings are read without their quotes and escapes; numbers, `true`, `false`,
+arrays and objects keep their JSON text. The format has no arguments.
+
+At an array, the token `-` reads every element, such as `/items/-/sku` for the
+`sku` of each item, and the field holds a list for a list field (`mapper.md`).
+An element without a value at the rest of the path, or with `null`, adds
+nothing, and an empty array gives an empty list. Where the value is an object,
+`-` is the key `-`. A path has at most one `-` of this kind, and a body path
+has none.
+
+## delimited
+
+One line per record, split into columns. A path is a zero-based column index
+such as `"0"`.
+
+| Key | Value | Required |
+|---|---|---|
+| `delimiter` | one character other than `"`, line feed and carriage return | yes |
+
+A column starting with `"` is quoted: it may contain the delimiter, and `""`
+inside it stands for one quote.
+
+## regex
+
+One record searched with a regular expression. A path is the name of a capture
+group.
+
+| Key | Value | Required |
+|---|---|---|
+| `pattern` | the regular expression | yes |
+
+The pattern may match anywhere in the record, so `^` and `$` are needed to
+match all of it. A record without a match is `malformed`, and a group that
+takes no part in the match leaves its field without a value.
+
+## kv
+
+One record of key-value pairs, such as logfmt. A path is a key, and the first
+pair with that key gives the value.
+
+| Key | Value | Required |
+|---|---|---|
+| `pair_delimiter` | the character between pairs | yes |
+| `key_value_delimiter` | the character between a key and its value | yes |
+
+The two delimiters MUST differ, and neither can be `"`, line feed or carriage
+return. Consecutive pair delimiters count as one, and a pair splits at the
+first key-value delimiter. A value starting with `"` is quoted: it may contain
+both delimiters and uses the backslash escapes of JSON strings. A key without
+a key-value delimiter leaves its field without a value, and a pair with an
+empty key makes the record `malformed`.
+
+## Bodies
+
+A body is the text at one path of the record, parsed by a parser of its own
+and adding its fields to the record. Each entry of `bodies` has the key `path`,
+in the notation of the enclosing format, and the keys of a parser section,
+including `bodies` of its own. A body that its parser cannot read makes the
+record `malformed`. Field names MUST be unique across the record and its
+bodies.
+
+`empty_as_none` and `none_values` of a section also apply to the text at its
+body paths, while each body applies its own settings to its fields.
+
+## Errors
+
+| Error | When |
+|---|---|
+| configuration rejected | a path the format cannot read, a missing or invalid format argument, a pattern that does not compile, a repeated field name |
+| `malformed` | the format cannot read the record, a `regex` record does not match, a `kv` pair has an empty key, or a body cannot be read |

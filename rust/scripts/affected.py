@@ -64,6 +64,12 @@ EXAMPLE_TESTS = {
     "docs/TROUBLESHOOTING.md": ("moldette-config", "--test docs", None),
     "examples/configs/": ("moldette-cli", "--test cli", {"examples::"}),
     "specification/conformance/": ("moldette", "--test conformance --features framing", None),
+    "specification/README.md": ("moldette-config", "--test docs", None),
+    "specification/configuration.md": ("moldette-config", "--test docs", None),
+    "specification/core.md": ("moldette-config", "--test docs", None),
+    "specification/parser.md": ("moldette-config", "--test docs", None),
+    "specification/mapper.md": ("moldette-config", "--test docs", None),
+    "specification/resp.md": ("moldette-config", "--test docs", None),
     "plugins/moldette/": ("moldette-config", "--test docs", None),
 }
 E2E_TESTS = "--test e2e"

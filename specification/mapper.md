@@ -1,0 +1,115 @@
+# Mapper
+
+Status: Draft\
+Version: 0.9\
+Date: 2026-12-09
+
+## Scope
+
+This document defines the `mapper` section: how each field of one schema is
+filled from the parser fields, by rules and ops, including list fields.
+
+## Out of scope
+
+The field types and the text each accepts, defined in `core.md`. The syntax of
+regular expressions and of `timestamp` formats, defined in `syntax/`; until
+then, by the normative references in `README.md`.
+
+## Terminology
+
+- **rule**: how one schema field is filled.
+- **source text**: the text a rule reads, from `from`, `coalesce` or
+  `constant`.
+- **op**: a step that changes the text of a rule before it converts to the
+  field type.
+- **reference time**: a time given with the records by the caller, such as
+  when they were received.
+
+## Section
+
+| Key | Value | Required |
+|---|---|---|
+| `schema` | `{name, version}` of an entry of `schemas` | yes |
+| `rules` | rules for some or all schema fields | no |
+| `explicit_rules` | `true` to leave a schema field without a rule empty instead of reading the parser field of the same name | no, `false` |
+
+A field without a rule reads the parser field of the same name, unless
+`explicit_rules` is `true`.
+
+A field has no value when no source text is read for it. When a source text is
+read but the field still ends without a value, because an op cannot handle the
+text or the text does not convert to the field type, the field is emptied
+(`core.md`).
+
+## Rules
+
+Each rule fills one schema field. A field has at most one rule.
+
+| Key | Value | Required |
+|---|---|---|
+| `target` | the schema field | yes |
+| `from` | the parser field to read | one of `from`, `coalesce` and `constant` |
+| `coalesce` | parser fields; the first one present in the record is read | one of `from`, `coalesce` and `constant` |
+| `constant` | a text taken without reading the record | one of `from`, `coalesce` and `constant` |
+| `fallback` | the parser field read when the source gives no value, after ops and conversion | no |
+| `default` | the text taken when no source text is read; it MUST convert to the field type | no |
+| `via` | ops applied in order to the text before conversion | no |
+
+The ops run on the fallback text as well, but not on `default`.
+
+## Ops
+
+An item of `via` is the name of an op without arguments, such as `trim`, or a
+map from one op name to its arguments.
+
+| Op | Arguments | Result |
+|---|---|---|
+| `trim` | none | the text without leading and trailing whitespace |
+| `split` | `separator`: one character; `index`: a zero-based integer, left out for a list field | the part at `index` after splitting at `separator`; no value when there are fewer parts; without `index`, every part as an item of a list field |
+| `extract` | `pattern`: a regular expression with exactly one capture group | the text of the group in the first match; no value without a match |
+| `lookup` | `table`: a map from text to text; `default`: a text, or `keep_unmatched`: `true` | the value of the text in `table`, where the first entry wins when a key repeats; for a text not in the table, `default`, the text itself with `keep_unmatched`, or else no value |
+| `timestamp` | `formats`: a list of formats; `year`: an integer; `offset`: `+HH:MM` or `-HH:MM` | the text read with the first format that matches it, written as RFC 3339; no value when none matches |
+| `classify` | `rules`: a list of `{pattern, value}`, with `pattern` a regular expression; `default`: a text | the `value` of the first rule whose pattern matches anywhere in the text; for a text no pattern matches, `default`, or else no value |
+| `empty_as_none` | none | no value for an empty text |
+
+`default` and `keep_unmatched` of `lookup` MUST NOT be given together. A
+`classify` rule may share its value with another rule, and its pattern needs
+no capture group.
+
+### timestamp
+
+A format uses the format description syntax, version 2, of the Rust `time`
+crate, such as `[day]/[month]/[year] [hour]:[minute]`.
+
+- A format that reads no year takes `year` (up to 9999). Without `year`, it
+  takes the year that puts the time closest to the reference time. Without
+  either, it gives no value.
+- A format that reads no offset takes `offset`, or UTC without it.
+- A format that reads no time of day reads the start of the day, such as
+  `[year]-[month]-[day]` for `2026-11-18`.
+
+## Lists
+
+The rule of a list field reads one source text, like any rule, and a `split`
+without `index` makes the items of the list from the parts of that text. The
+ops before that `split` run on the whole text, and the ops after it run on
+each item. A rule without such a `split` makes a list of one item. A rule has
+at most one `split` without `index`, and only a list field takes one; a list
+field takes no `default`.
+
+Each item converts to the field type on its own. An item that an op cannot
+handle or that does not convert is left out of the list and emptied as
+`name[index]`, with its zero-based position among the parts. A text split into
+more parts than `max_items` leaves the whole field without a value and empties
+the field.
+
+A list field that reads a JSON path with `-` (`parser.md`) takes the values
+found there as its items, and every op of its rule runs on each item; such a
+rule has no `split` without `index`.
+
+## Errors
+
+| Error | When |
+|---|---|
+| configuration rejected | a rule for a field not in the schema, two rules for one field, none or more than one of `from`, `coalesce` and `constant`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
+| emptied | a source text was read and the field or an item ends without a value |

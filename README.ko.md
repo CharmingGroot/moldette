@@ -142,7 +142,9 @@ feature를 끄고 레이어 feature를 고른다.
 
 문서는 영어로 제공한다.
 
-- `docs/CONFIGURATION.md`: 모든 설정 키, 형식, op. 예제는 테스트로 실행한다.
+- `specification`: 모든 moldette 구현이 따르는 동작. 모든 설정 키, 형식, op와
+  적합성 사례, 기준 구현의 결과.
+- `docs/CONFIGURATION.md`: 형식과 op마다 예제. 예제는 테스트로 실행한다.
 - `docs/TROUBLESHOOTING.md`: 응답 상태, 필드에 값이 없는 이유를 찾는 방법,
   `moldette check` 메시지.
 - `docs/SIDECAR.md`: 사이드카 실행, 여러 설정, URL에서 읽는 설정, 상한, 메트릭,
@@ -150,9 +152,6 @@ feature를 끄고 레이어 feature를 고른다.
 - `examples/configs`: nginx access log, syslog, JSON API 응답, CSV 내보내기의
   설정과 입력, 출력.
 - `rust/examples/otlp`: 파이프라인의 span을 OpenTelemetry collector로 보내는 예시.
-- `specification`: moldette 구현이 공통으로 따르는 자료. 설정과 입력, 구현이
-  그에 대해 내야 하는 응답을 담은 적합성 사례와, 다른 구현이 비교하는 기준
-  구현의 결과.
 - `plugins/moldette`: 설정 작성, 검사, 배포를 돕는 Claude Code skill. 위 문서를
   바탕으로 한다.
 - `rust/CHANGELOG.md`: 릴리스별 변경과 호환성 규칙.
