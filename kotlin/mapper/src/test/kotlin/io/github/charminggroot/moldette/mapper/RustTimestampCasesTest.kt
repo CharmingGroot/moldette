@@ -14,14 +14,14 @@ import kotlin.test.fail
 
 /**
  * Compares format descriptions and the `timestamp` op with the Rust mapper,
- * as written by `rust/tools/kotlin-cases`.
+ * as written by `rust/tools/reference-cases`.
  */
 class RustTimestampCasesTest {
     private fun schema(type: Type): OutputSchema = OutputSchema.builder("cases", 1).field(Field("t", type)).build()
 
     @Test
     fun readsTimesAsTheRustMapperDoes() {
-        val lines = javaClass.getResource("/rust-timestamp-cases.tsv")?.readText()?.lines()?.filter { it.isNotEmpty() } ?: error("cases")
+        val lines = javaClass.getResource("/reference-cases/timestamp.tsv")?.readText()?.lines()?.filter { it.isNotEmpty() } ?: error("cases")
         assertTrue(lines.size > 150, "cases were read")
         val failures = ArrayList<String>()
         for (line in lines) {

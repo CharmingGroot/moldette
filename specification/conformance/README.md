@@ -56,7 +56,7 @@ configuration and the input, write the expected responses with the `moldette`
 command from `rust/`, and review them before committing:
 
 ```bash
-cargo run -p moldette-cli -- run ../conformance/<case>/config.yaml ../conformance/<case>/input.txt > ../conformance/<case>/expected.ndjson
+cargo run -p moldette-cli -- run ../specification/conformance/<case>/config.yaml ../specification/conformance/<case>/input.txt > ../specification/conformance/<case>/expected.ndjson
 ```
 
 Give `moldette run` the options of `case.json`: `--records`, `--record-start`

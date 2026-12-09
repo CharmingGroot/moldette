@@ -27,3 +27,11 @@ tasks.named<Test>("test") {
         ).withPropertyName("repositoryFiles")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
+
+// Cases written by the reference implementation; see #197.
+tasks.processTestResources {
+    from(rootDir.parentFile.resolve("specification/reference-cases")) {
+        include("config.tsv")
+        into("reference-cases")
+    }
+}

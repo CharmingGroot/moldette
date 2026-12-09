@@ -10,12 +10,12 @@ import kotlin.test.fail
 
 /**
  * Compares the JSON text of floats, timestamps, addresses and strings with
- * `moldette-spec`, as written by `rust/tools/kotlin-cases`.
+ * `moldette-spec`, as written by `rust/tools/reference-cases`.
  */
 class RustCasesTest {
     @Test
     fun writesValuesAsTheRustSpecDoes() {
-        val lines = javaClass.getResource("/rust-spec-cases.tsv")?.readText()?.lines()?.filter { it.isNotEmpty() } ?: error("cases")
+        val lines = javaClass.getResource("/reference-cases/spec.tsv")?.readText()?.lines()?.filter { it.isNotEmpty() } ?: error("cases")
         assertTrue(lines.size > 10_000, "cases were read")
         val failures = ArrayList<String>()
         for (line in lines) {

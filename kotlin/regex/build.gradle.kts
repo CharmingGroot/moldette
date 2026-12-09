@@ -15,3 +15,19 @@ tasks.named<Test>("test") {
         .withPropertyName("cargoLock")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
+
+// Cases written by the reference implementation; see #197.
+tasks.processTestResources {
+    from(rootDir.parentFile.resolve("specification/reference-cases")) {
+        include("regex.tsv")
+        into("reference-cases")
+    }
+}
+
+// Unicode tables of the regex-syntax version locked in rust/Cargo.lock; see #197.
+tasks.processResources {
+    from(rootDir.parentFile.resolve("specification/reference-cases/unicode")) {
+        include("unicode.bin", "regex-syntax.version", "LICENSE-UNICODE")
+        into("io/github/charminggroot/moldette/regex")
+    }
+}

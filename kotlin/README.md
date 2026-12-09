@@ -9,7 +9,7 @@ each other in the same direction:
     parser, mapper -> regex
 
 The Rust implementation is the reference, and both run the cases in
-`../conformance` (#158). Every module is ported.
+`../specification/conformance` (#158). Every module is ported.
 
 The build uses JDK 21 and produces Java 17 bytecode:
 
@@ -24,7 +24,8 @@ crate. The `regex` module, which has no Rust counterpart, parses that syntax
 as `regex-syntax` does and writes an RE2/J pattern with the same meaning.
 Classes and case-insensitive matching use the Unicode tables of the
 `regex-syntax` version locked in `../rust/Cargo.lock`, kept in
-`regex/src/main/resources`.
+`../specification/reference-cases/unicode` and packaged as resources of the
+`regex` module.
 
 RE2/J cannot express some constructs the Rust crate accepts, and the Kotlin
 implementation rejects them:
@@ -35,16 +36,16 @@ implementation rejects them:
 - `^` and `$` with both the `m` and `R` flags
 - a repetition count above 1000
 
-`regex/src/test/resources/rust-regex-cases.tsv` holds the matches of the Rust
+`../specification/reference-cases/regex.tsv` holds the matches of the Rust
 crate that the tests compare with. After a change of the locked
 `regex-syntax` version, write the tables and the cases again from `../rust`:
 
 ```bash
-python3 ../kotlin/regex/generate_unicode_tables.py ~/.cargo/registry/src/*/regex-syntax-<version>/src ../kotlin/regex/src/main/resources/io/github/charminggroot/moldette/regex/unicode.bin
+python3 ../specification/reference-cases/unicode/generate_unicode_tables.py ~/.cargo/registry/src/*/regex-syntax-<version>/src ../specification/reference-cases/unicode/unicode.bin
 ```
 
 ```bash
-cargo run -p moldette-kotlin-cases -- regex > ../kotlin/regex/src/test/resources/rust-regex-cases.tsv
+cargo run -p moldette-reference-cases -- regex > ../specification/reference-cases/regex.tsv
 ```
 
 ## Conversions
@@ -55,11 +56,11 @@ integers and floats in the grammar of Rust `str::parse`, IP addresses as
 `time` crate, with offsets up to 23:59. `trim` removes the Unicode White_Space
 characters, as Rust `str::trim` does. The JVM parsers accept other text, such
 as non-ASCII digits and host names, so they are not used directly.
-`mapper/src/test/resources/rust-mapper-cases.tsv` holds the conversions of the
+`../specification/reference-cases/mapper.tsv` holds the conversions of the
 Rust mapper that the tests compare with; write it again from `../rust` with:
 
 ```bash
-cargo run -p moldette-kotlin-cases -- mapper > ../kotlin/mapper/src/test/resources/rust-mapper-cases.tsv
+cargo run -p moldette-reference-cases -- mapper > ../specification/reference-cases/mapper.tsv
 ```
 
 ## Timestamp formats
@@ -69,12 +70,12 @@ cargo run -p moldette-kotlin-cases -- mapper > ../kotlin/mapper/src/test/resourc
 together as `time` 0.3.55 does without its `large-dates` feature: over the
 UTF-8 bytes of the text, with years from -9999 to 9999 and offsets up to
 25:59:59, written as RFC 3339 only up to 23:59.
-`mapper/src/test/resources/rust-timestamp-cases.tsv` holds the formats the
+`../specification/reference-cases/timestamp.tsv` holds the formats the
 Rust mapper accepts and the times it reads; write it again from `../rust`
 with:
 
 ```bash
-cargo run -p moldette-kotlin-cases -- timestamp > ../kotlin/mapper/src/test/resources/rust-timestamp-cases.tsv
+cargo run -p moldette-reference-cases -- timestamp > ../specification/reference-cases/timestamp.tsv
 ```
 
 ## JSON records
@@ -88,11 +89,11 @@ while serde_json checks only the keys it reads, so a record with such a key
 inside a value no path reads is malformed in Kotlin only. The reason of a
 malformed record differs between the two parsers and is not compared by the
 conformance cases.
-`parser/src/test/resources/rust-parser-cases.tsv` holds the records of the
+`../specification/reference-cases/parser.tsv` holds the records of the
 Rust parser that the tests compare with; write it again from `../rust` with:
 
 ```bash
-cargo run -p moldette-kotlin-cases -- parser > ../kotlin/parser/src/test/resources/rust-parser-cases.tsv
+cargo run -p moldette-reference-cases -- parser > ../specification/reference-cases/parser.tsv
 ```
 
 ## JSON responses
@@ -104,11 +105,11 @@ ryu (`1e+16`, `0.00001`, `1e-6`), Rust's text of IPv6 addresses and RFC 3339
 text only for timestamps Rust can write that way. A lone surrogate, which a
 Rust string cannot hold, is written as a `\u` escape. `parse` of the Rust
 `rfc3339` module is `Timestamp.parseRfc3339` in `core`, which the mapper also
-uses. `spec/src/test/resources/rust-spec-cases.tsv` holds the JSON text of the
+uses. `../specification/reference-cases/spec.tsv` holds the JSON text of the
 Rust crate that the tests compare with; write it again from `../rust` with:
 
 ```bash
-cargo run -p moldette-kotlin-cases -- spec > ../kotlin/spec/src/test/resources/rust-spec-cases.tsv
+cargo run -p moldette-reference-cases -- spec > ../specification/reference-cases/spec.tsv
 ```
 
 ## Configurations
@@ -135,13 +136,13 @@ A `Registry` is immutable: `op` and `format` return a new registry. The
 model, `Specs`, `Report` and `Lineage` hold read-only lists, so a
 configuration and its specs can be shared between threads.
 
-`config/src/test/resources/rust-config-cases.tsv` holds the outcomes of the
+`../specification/reference-cases/config.tsv` holds the outcomes of the
 Rust implementation for the configurations of the documentation, the examples
 and the conformance cases, and for changes to their lines, that the tests
 compare with; write it again from `../rust` with:
 
 ```bash
-cargo run -p moldette-kotlin-cases -- config > ../kotlin/config/src/test/resources/rust-config-cases.tsv
+cargo run -p moldette-reference-cases -- config > ../specification/reference-cases/config.tsv
 ```
 
 ## Pipeline and framing
@@ -151,19 +152,20 @@ cargo run -p moldette-kotlin-cases -- config > ../kotlin/config/src/test/resourc
 `moldette-core`; Kotlin has no re-exports, so they are used from their own
 packages. A `Framer` keeps the state of one stream and has no copy, and it
 counts records in a `Long`. `ConformanceTest` runs the cases of
-`../conformance`.
+`../specification/conformance`.
 
-`moldette/src/test/resources/rust-framing-cases.tsv` holds how the Rust
+`../specification/reference-cases/framing.tsv` holds how the Rust
 framers split random input, whole and in chunks of three bytes, that the
 tests compare with; write it again from `../rust` with:
 
 ```bash
-cargo run -p moldette-kotlin-cases -- framing > ../kotlin/moldette/src/test/resources/rust-framing-cases.tsv
+cargo run -p moldette-reference-cases -- framing > ../specification/reference-cases/framing.tsv
 ```
 
 The tests of `config` and `moldette` read files of the repository outside
 `kotlin/`, such as the documentation and the conformance cases. Their test
-tasks declare those files as inputs, so a change to them runs the tests again
+tasks declare those files as inputs, and the cases of
+`../specification/reference-cases` are copied into the test resources, so a change to them runs the tests again
 instead of taking the result from the build cache.
 
 ## Benchmarks
