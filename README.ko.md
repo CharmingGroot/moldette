@@ -180,6 +180,8 @@ crate는 `rust/crates`에 있다.
 moldette는 0.x 버전이고 Rust 1.88 이상이 필요하다. minor 릴리스는 공개 API,
 설정 형식, 명령과 사이드카의 출력을 바꿀 수 있고, patch 릴리스는 바꾸지 않는다.
 변경은 `rust/CHANGELOG.md`에, 범위와 레이어, 마일스톤은 `docs/PLAN.md`에 있다.
+동작은 `specification/`의 명세가 정한다. Rust crate 0.9는 명세 0.9를 구현하고
+명세의 기준 구현이다(#197).
 
 ## 기여
 
