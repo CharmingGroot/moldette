@@ -2,7 +2,7 @@
 
 Status: Draft\
 Version: 0.9\
-Date: 2026-12-09
+Date: 2026-12-10
 
 ## Scope
 
@@ -13,9 +13,9 @@ these terms.
 ## Out of scope
 
 How a field gets its text is defined in `mapper.md`, and when each response
-status is given in `resp.md`. How a response is written as JSON is defined by
-the reference implementation and the conformance cases until a document
-defines it.
+status is given in `resp.md`. How a response is written as JSON is defined in
+`syntax/json.md`, and which text each type accepts in `syntax/values.md` and
+`syntax/timestamps.md`.
 
 ## Terminology
 
