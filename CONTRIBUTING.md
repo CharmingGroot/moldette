@@ -60,8 +60,8 @@ changed:
 
 Changes to the parser, mapper or resp layers can change the number of
 allocations per record, which is checked by the tests in `rust/benches/*/tests`.
-A change in behavior adds or changes a case in `conformance/`, as described in
-`conformance/README.md`.
+A change in behavior adds or changes a case in `specification/conformance/`, as
+described in `specification/conformance/README.md`.
 
 The Kotlin implementation in `kotlin/` is built with `./gradlew build` and
 JDK 21; it is described in `kotlin/README.md`.

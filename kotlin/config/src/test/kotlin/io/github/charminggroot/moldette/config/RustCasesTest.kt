@@ -7,14 +7,14 @@ import kotlin.test.fail
 
 /**
  * Compares loading and building configurations, and changes to their lines,
- * with the Rust implementation, as written by `rust/tools/kotlin-cases`.
+ * with the Rust implementation, as written by `rust/tools/reference-cases`.
  */
 class RustCasesTest {
     private val registry = registry()
 
     @Test
     fun loadsAndBuildsAsTheRustImplementationDoes() {
-        val lines = javaClass.getResource("/rust-config-cases.tsv")?.readText()?.split('\n')?.filter { it.isNotEmpty() } ?: error("cases")
+        val lines = javaClass.getResource("/reference-cases/config.tsv")?.readText()?.split('\n')?.filter { it.isNotEmpty() } ?: error("cases")
         assertTrue(lines.size > 10_000, "cases were read")
         val bases = HashMap<String, Pair<String, String>>()
         val failures = ArrayList<String>()

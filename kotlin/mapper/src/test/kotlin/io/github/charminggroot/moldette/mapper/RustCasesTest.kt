@@ -12,7 +12,7 @@ import kotlin.test.fail
 
 /**
  * Compares conversions and `trim` with the Rust mapper, as written by
- * `rust/tools/kotlin-cases`.
+ * `rust/tools/reference-cases`.
  */
 class RustCasesTest {
     private fun spec(
@@ -33,7 +33,7 @@ class RustCasesTest {
 
     @Test
     fun convertsAsTheRustMapperDoes() {
-        val lines = javaClass.getResource("/rust-mapper-cases.tsv")?.readText()?.lines()?.filter { it.isNotEmpty() } ?: error("cases")
+        val lines = javaClass.getResource("/reference-cases/mapper.tsv")?.readText()?.lines()?.filter { it.isNotEmpty() } ?: error("cases")
         assertTrue(lines.size > 150, "cases were read")
         val failures = ArrayList<String>()
         for (line in lines) {

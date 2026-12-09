@@ -150,7 +150,9 @@ feature를 끄고 레이어 feature를 고른다.
 - `examples/configs`: nginx access log, syslog, JSON API 응답, CSV 내보내기의
   설정과 입력, 출력.
 - `rust/examples/otlp`: 파이프라인의 span을 OpenTelemetry collector로 보내는 예시.
-- `conformance`: 설정과 입력, moldette 구현이 그에 대해 내야 하는 응답.
+- `specification`: moldette 구현이 공통으로 따르는 자료. 설정과 입력, 구현이
+  그에 대해 내야 하는 응답을 담은 적합성 사례와, 다른 구현이 비교하는 기준
+  구현의 결과.
 - `plugins/moldette`: 설정 작성, 검사, 배포를 돕는 Claude Code skill. 위 문서를
   바탕으로 한다.
 - `rust/CHANGELOG.md`: 릴리스별 변경과 호환성 규칙.

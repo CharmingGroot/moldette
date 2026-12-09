@@ -16,9 +16,17 @@ tasks.named<Test>("test") {
     val repository = rootDir.parentFile
     inputs
         .files(
-            repository.resolve("conformance"),
+            repository.resolve("specification/conformance"),
             repository.resolve("rust/crates/moldette/tests/data"),
             repository.resolve("rust/crates/moldette-config/tests/fixtures"),
         ).withPropertyName("repositoryFiles")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+// Cases written by the reference implementation; see #197.
+tasks.processTestResources {
+    from(rootDir.parentFile.resolve("specification/reference-cases")) {
+        include("framing.tsv")
+        into("reference-cases")
+    }
 }

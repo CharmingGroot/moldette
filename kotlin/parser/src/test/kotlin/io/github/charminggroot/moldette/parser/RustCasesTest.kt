@@ -6,7 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
-/** Compares specs and records with the Rust parser, as written by `rust/tools/kotlin-cases`. */
+/** Compares specs and records with the Rust parser, as written by `rust/tools/reference-cases`. */
 class RustCasesTest {
     /**
      * Records jackson-core rejects and serde_json reads: jackson checks the
@@ -16,7 +16,7 @@ class RustCasesTest {
 
     @Test
     fun readsRecordsAsTheRustParserDoes() {
-        val lines = javaClass.getResource("/rust-parser-cases.tsv")?.readText()?.lines()?.filter { it.isNotEmpty() } ?: error("cases")
+        val lines = javaClass.getResource("/reference-cases/parser.tsv")?.readText()?.lines()?.filter { it.isNotEmpty() } ?: error("cases")
         assertTrue(lines.size > 100, "cases were read")
         val failures = ArrayList<String>()
         var parser: ParserSpec? = null

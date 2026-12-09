@@ -247,7 +247,8 @@ release `v0.9.0`.
 
 The Kotlin modules match the library crates one to one, with the same
 dependency direction; the CLI and the sidecar stay Rust only. Rust is the
-reference, and both implementations run the cases of `conformance/` (#158).
+reference, and both implementations run the cases of
+`specification/conformance/` (#158, #197).
 
 1. the Rust workspace moved to `rust/` (#159)
 2. conformance cases and the Rust runner (#168)

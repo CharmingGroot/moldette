@@ -1,5 +1,5 @@
-//! Runs the cases of `conformance/`, which every implementation of moldette
-//! runs; the format is described in `conformance/README.md`.
+//! Runs the cases of `specification/conformance/`, which every implementation of moldette
+//! runs; the format is described in `specification/conformance/README.md`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -10,7 +10,10 @@ use moldette::{Context, Pipeline};
 use moldette_spec::json::JsonResponse;
 use serde_json::{Map, Value};
 
-const CASES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../conformance");
+const CASES: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../../specification/conformance"
+);
 const OPTIONS: [&str; 3] = ["records", "record_start", "reference_time"];
 
 #[test]

@@ -85,7 +85,7 @@ fn bases(root: &Path) -> Vec<(&'static str, String, bool)> {
         read("rust/crates/moldette-config/tests/fixtures/nginx_access.json"),
         false,
     ));
-    let mut directories: Vec<_> = fs::read_dir(root.join("conformance"))
+    let mut directories: Vec<_> = fs::read_dir(root.join("specification/conformance"))
         .expect("conformance cases")
         .map(|entry| entry.expect("entry").path())
         .filter(|path| path.is_dir())

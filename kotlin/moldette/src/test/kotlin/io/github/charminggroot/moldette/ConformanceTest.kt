@@ -17,8 +17,8 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * Runs the cases of `conformance/`, which every implementation of moldette
- * runs; the format is described in `conformance/README.md`.
+ * Runs the cases of `specification/conformance/`, which every implementation of moldette
+ * runs; the format is described in `specification/conformance/README.md`.
  */
 class ConformanceTest {
     @Test
@@ -112,7 +112,7 @@ class ConformanceTest {
     private fun isMalformed(response: String): Boolean = response.startsWith("""{"status":"malformed"""")
 
     private companion object {
-        const val CASES = "../../conformance"
+        const val CASES = "../../specification/conformance"
         val OPTIONS = setOf("records", "record_start", "reference_time")
         val FACTORY = JsonFactory()
     }

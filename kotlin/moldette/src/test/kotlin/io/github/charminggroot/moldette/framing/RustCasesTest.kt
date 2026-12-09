@@ -6,14 +6,14 @@ import kotlin.test.fail
 
 /**
  * Compares framing with the Rust implementation, as written by
- * `rust/tools/kotlin-cases`. Each input is framed whole and in chunks of
+ * `rust/tools/reference-cases`. Each input is framed whole and in chunks of
  * three bytes, which differ when a record passes the limit before it ends.
  */
 class RustCasesTest {
     @Test
     fun framesAsTheRustImplementationDoes() {
         val lines =
-            javaClass.getResource("/rust-framing-cases.tsv")?.readText()?.split('\n')?.filter { it.isNotEmpty() } ?: error("cases")
+            javaClass.getResource("/reference-cases/framing.tsv")?.readText()?.split('\n')?.filter { it.isNotEmpty() } ?: error("cases")
         assertTrue(lines.size > 5000, "cases were read")
         val failures = ArrayList<String>()
         for (line in lines) {

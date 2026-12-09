@@ -870,20 +870,6 @@ name = "moldette-core"
 version = "0.9.1"
 
 [[package]]
-name = "moldette-kotlin-cases"
-version = "0.9.1"
-dependencies = [
- "moldette",
- "moldette-config",
- "moldette-core",
- "moldette-mapper",
- "moldette-parser",
- "moldette-spec",
- "regex",
- "serde_json",
-]
-
-[[package]]
 name = "moldette-mapper"
 version = "0.9.1"
 dependencies = [
@@ -916,6 +902,20 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
+]
+
+[[package]]
+name = "moldette-reference-cases"
+version = "0.9.1"
+dependencies = [
+ "moldette",
+ "moldette-config",
+ "moldette-core",
+ "moldette-mapper",
+ "moldette-parser",
+ "moldette-spec",
+ "regex",
+ "serde_json",
 ]
 
 [[package]]

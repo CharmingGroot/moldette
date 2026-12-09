@@ -7,7 +7,7 @@ import kotlin.test.fail
 /**
  * Compares the translation with the Rust `regex` crate: whether a pattern is
  * accepted and the capture groups of the first match in each input, as
- * written by `rust/tools/kotlin-cases`.
+ * written by `rust/tools/reference-cases`.
  */
 class RustCasesTest {
     private class Case(
@@ -27,7 +27,7 @@ class RustCasesTest {
         )
 
     private fun cases(): List<Case> {
-        val text = javaClass.getResource("/rust-regex-cases.tsv")?.readText() ?: error("cases")
+        val text = javaClass.getResource("/reference-cases/regex.tsv")?.readText() ?: error("cases")
         val cases = ArrayList<Case>()
         for (line in text.lines().filter { it.isNotEmpty() }) {
             val fields = line.split('\t')
