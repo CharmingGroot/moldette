@@ -9,8 +9,8 @@ use crate::error::{LoadError, LoadErrorKind};
 use crate::fields::{body_path, parser_field_names};
 use crate::lineage::Lineage;
 use crate::model::{
-    Config, FieldEntry, FormatEntry, MapperSection, OpEntry, ParserSection, RespSection, RuleEntry,
-    SchemaEntry, SchemaRef, SourceEntry,
+    Config, FieldEntry, FormatEntry, LimitsSection, MapperSection, OpEntry, ParserSection,
+    RespSection, RuleEntry, SchemaEntry, SchemaRef, SourceEntry,
 };
 use crate::node::{index_path, key_path};
 use crate::registry::Registry;
@@ -78,12 +78,12 @@ impl Config {
         let parser = self
             .parser
             .as_ref()
-            .map(|section| parser_spec(section, "parser", registry))
+            .map(|section| parser_spec(section, "parser", registry, self.limits.as_ref()))
             .transpose()?;
         let mapper = self
             .mapper
             .as_ref()
-            .map(|section| mapper_spec(section, &schemas, registry))
+            .map(|section| mapper_spec(section, &schemas, registry, self.limits.as_ref()))
             .transpose()?;
         let resp = self
             .resp
@@ -229,6 +229,7 @@ fn parser_spec(
     section: &ParserSection,
     path: &str,
     registry: &Registry,
+    limits: Option<&LimitsSection>,
 ) -> Result<ParserSpec, LoadError> {
     let format = match &section.format {
         FormatEntry::Json => Format::Json,
@@ -252,7 +253,7 @@ fn parser_spec(
         |builder, (name, field_path)| builder.field(name, field_path),
     );
     for (i, body) in section.bodies.iter().enumerate() {
-        let body_spec = parser_spec(&body.parser, &body_path(path, i), registry)?;
+        let body_spec = parser_spec(&body.parser, &body_path(path, i), registry, limits)?;
         builder = builder.body(&body.path, body_spec);
     }
     if section.empty_as_none {
@@ -260,6 +261,12 @@ fn parser_spec(
     }
     if !section.none_values.is_empty() {
         builder = builder.none_values(&section.none_values);
+    }
+    if let Some(mib) = limits.and_then(|limits| limits.regex_size_mib) {
+        builder = builder.regex_size_limit(bytes(mib));
+    }
+    if let Some(mib) = limits.and_then(|limits| limits.regex_cache_mib) {
+        builder = builder.regex_cache_limit(bytes(mib));
     }
     builder.build().map_err(|err| {
         let located = parser_error_path(section, path, &err);
@@ -296,6 +303,7 @@ fn mapper_spec(
     section: &MapperSection,
     schemas: &[OutputSchema],
     registry: &Registry,
+    limits: Option<&LimitsSection>,
 ) -> Result<MapperSpec, LoadError> {
     let schema = resolve(&section.schema, "mapper.schema", schemas)?;
     let mut builder = MapperSpec::builder(schema.clone());
@@ -305,10 +313,25 @@ fn mapper_spec(
     if section.explicit_rules {
         builder = builder.explicit_rules();
     }
+    if let Some(limits) = limits {
+        if let Some(mib) = limits.regex_size_mib {
+            builder = builder.regex_size_limit(bytes(mib));
+        }
+        if let Some(mib) = limits.regex_cache_mib {
+            builder = builder.regex_cache_limit(bytes(mib));
+        }
+        if let Some(mib) = limits.classify_cache_mib {
+            builder = builder.classify_cache_limit(bytes(mib));
+        }
+    }
     builder.build().map_err(|err| {
         let located = rule_error_path(&section.rules, schema, &err);
         spec_error(err, located)
     })
+}
+
+fn bytes(mib: u32) -> usize {
+    usize::try_from(mib).map_or(usize::MAX, |mib| mib.saturating_mul(1 << 20))
 }
 
 fn rule(entry: &RuleEntry, registry: &Registry) -> Result<Rule, LoadError> {

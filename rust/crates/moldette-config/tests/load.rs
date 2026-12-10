@@ -508,3 +508,27 @@ fn reports_syntax_errors_with_position() {
         &LoadErrorKind::TypeMismatch(ValueKind::Map)
     );
 }
+
+#[test]
+fn reads_limits_in_mib() {
+    let config = Config::from_yaml("limits: {regex_size_mib: 20, classify_cache_mib: 64}\n")
+        .expect("valid YAML");
+    let limits = config.limits.expect("limits section");
+    assert_eq!(
+        (
+            limits.regex_size_mib,
+            limits.regex_cache_mib,
+            limits.classify_cache_mib
+        ),
+        (Some(20), None, Some(64))
+    );
+    let err = yaml_error("limits: {regex_cache: 4}\n");
+    assert_eq!(
+        location(&err),
+        (
+            &LoadErrorKind::UnknownKey("regex_cache".into()),
+            "limits",
+            Some((1, 10))
+        )
+    );
+}

@@ -7,6 +7,14 @@ The modules implement the specification in `../specification/`. A release
 that implements another specification version than the release before it
 says so; 0.1.0 implements specification 0.9 (#197).
 
+## Unreleased
+
+### Added
+
+- `config`: the top-level `limits` section is read and kept in the model and
+  the digest. RE2/J has no matching cache, so the limits are not applied
+  (#193).
+
 ## 0.1.0 (2026-12-07)
 
 The first release. The modules target Java 17 and are published to Maven

@@ -39,6 +39,10 @@ Kotlin implementation rejects them:
 - `^` and `$` with both the `m` and `R` flags
 - a repetition count above 1000
 
+The `limits` section of a configuration is read but not applied: RE2/J has
+no matching cache, and its own limits, such as the repetition count above,
+decide which patterns it rejects.
+
 ## Conversions and timestamps
 
 The JVM parsers of numbers, addresses and dates accept other text than

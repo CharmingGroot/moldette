@@ -6,7 +6,7 @@ use std::panic::RefUnwindSafe;
 use std::sync::Arc;
 
 use moldette_core::{Context, SpecError, Timestamp};
-use regex::{Regex, RegexSet};
+use regex::{Regex, RegexBuilder, RegexSet, RegexSetBuilder};
 use time::error::TryFromParsed;
 use time::format_description::well_known::Rfc3339;
 use time::format_description::{self, OwnedFormatItem};
@@ -192,8 +192,25 @@ pub(crate) enum CompiledOp {
     Custom(CustomOp),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct RegexLimits {
+    pub(crate) size: usize,
+    pub(crate) cache: usize,
+    pub(crate) classify_cache: usize,
+}
+
+impl Default for RegexLimits {
+    fn default() -> Self {
+        Self {
+            size: 10 << 20,
+            cache: 2 << 20,
+            classify_cache: 32 << 20,
+        }
+    }
+}
+
 impl DeclaredOp {
-    pub(crate) fn compile(&self) -> Result<CompiledOp, SpecError> {
+    pub(crate) fn compile(&self, limits: &RegexLimits) -> Result<CompiledOp, SpecError> {
         Ok(match self {
             Self::Trim => CompiledOp::Trim,
             Self::Split { separator, index } => CompiledOp::Split {
@@ -202,7 +219,10 @@ impl DeclaredOp {
             },
             Self::SplitAll(separator) => CompiledOp::SplitAll(*separator),
             Self::Extract(pattern) => CompiledOp::Extract(
-                Regex::new(pattern)
+                RegexBuilder::new(pattern)
+                    .size_limit(limits.size)
+                    .dfa_size_limit(limits.cache)
+                    .build()
                     .ok()
                     .filter(|regex| regex.captures_len() == 2)
                     .ok_or_else(|| invalid_argument("extract.pattern", pattern))?,
@@ -240,11 +260,16 @@ impl DeclaredOp {
             }
             Self::Classify { rules, default } => {
                 for (pattern, _) in rules {
-                    Regex::new(pattern)
+                    RegexBuilder::new(pattern)
+                        .size_limit(limits.size)
+                        .build()
                         .map_err(|_| invalid_argument("classify.pattern", pattern))?;
                 }
                 CompiledOp::Classify {
-                    patterns: RegexSet::new(rules.iter().map(|(pattern, _)| pattern))
+                    patterns: RegexSetBuilder::new(rules.iter().map(|(pattern, _)| pattern))
+                        .size_limit(limits.size)
+                        .dfa_size_limit(limits.classify_cache)
+                        .build()
                         .map_err(|_| invalid_argument("classify.rules", ""))?,
                     values: rules.iter().map(|(_, value)| value.clone()).collect(),
                     default: default.clone(),

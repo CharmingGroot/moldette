@@ -69,9 +69,9 @@ impl Format {
 /// A validated description of how to parse raw records. Immutable once
 /// built.
 ///
-/// Two specs are equal when they are built from equal formats, fields, bodies
-/// and `empty_as_none` and `none_values` settings, so a custom format must
-/// share its parser.
+/// Two specs are equal when they are built from equal formats, fields, bodies,
+/// `empty_as_none` and `none_values` settings and regex limits, so a custom
+/// format must share its parser.
 #[derive(Debug, Clone)]
 pub struct ParserSpec {
     format: Format,
@@ -81,6 +81,22 @@ pub struct ParserSpec {
     field_count: usize,
     empty_as_none: bool,
     none_values: Vec<String>,
+    regex_limits: RegexLimits,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct RegexLimits {
+    pub(crate) size: usize,
+    pub(crate) cache: usize,
+}
+
+impl Default for RegexLimits {
+    fn default() -> Self {
+        Self {
+            size: 10 << 20,
+            cache: 2 << 20,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -125,6 +141,7 @@ impl ParserSpec {
             bodies: Vec::new(),
             empty_as_none: false,
             none_values: Vec::new(),
+            regex_limits: RegexLimits::default(),
         }
     }
 
@@ -209,19 +226,20 @@ impl PartialEq for ParserSpec {
             && self.bodies == other.bodies
             && self.empty_as_none == other.empty_as_none
             && self.none_values == other.none_values
+            && self.regex_limits == other.regex_limits
     }
 }
 
 impl Eq for ParserSpec {}
 
 impl Paths {
-    fn new(format: Format, paths: &[String]) -> Result<Self, SpecError> {
+    fn new(format: Format, paths: &[String], limits: RegexLimits) -> Result<Self, SpecError> {
         Ok(match format {
             Format::Json => Self::Json(JsonPaths::new(paths)?),
             Format::Delimited { delimiter } => {
                 Self::Delimited(DelimitedColumns::new(delimiter, paths)?)
             }
-            Format::Regex { pattern } => Self::Regex(RegexGroups::new(&pattern, paths)?),
+            Format::Regex { pattern } => Self::Regex(RegexGroups::new(&pattern, paths, limits)?),
             Format::Kv {
                 pair_delimiter,
                 key_value_delimiter,
@@ -259,6 +277,7 @@ pub struct ParserSpecBuilder {
     bodies: Vec<(String, ParserSpec)>,
     empty_as_none: bool,
     none_values: Vec<String>,
+    regex_limits: RegexLimits,
 }
 
 impl ParserSpecBuilder {
@@ -292,6 +311,20 @@ impl ParserSpecBuilder {
         self
     }
 
+    /// Fails a `regex` pattern whose compiled form is larger than `bytes`;
+    /// 10 MiB by default (#193).
+    pub fn regex_size_limit(mut self, bytes: usize) -> Self {
+        self.regex_limits.size = bytes;
+        self
+    }
+
+    /// Caps the lazy DFA cache of a `regex` pattern, which each thread keeps,
+    /// at `bytes`; 2 MiB by default (#193).
+    pub fn regex_cache_limit(mut self, bytes: usize) -> Self {
+        self.regex_limits.cache = bytes;
+        self
+    }
+
     pub fn build(self) -> Result<ParserSpec, SpecError> {
         let span =
             telemetry::build_span(|| self.format.name(), self.fields.len(), self.bodies.len());
@@ -312,7 +345,7 @@ impl ParserSpecBuilder {
             .chain(self.bodies.iter().map(|(path, _)| path))
             .cloned()
             .collect();
-        let paths_spec = Paths::new(self.format.clone(), &paths)?;
+        let paths_spec = Paths::new(self.format.clone(), &paths, self.regex_limits)?;
         if let Paths::Json(json) = &paths_spec
             && let Some(i) =
                 (self.fields.len()..paths.len()).find(|&i| json.lists().get(i) == Some(&true))
@@ -331,6 +364,7 @@ impl ParserSpecBuilder {
             field_count,
             empty_as_none: self.empty_as_none,
             none_values: self.none_values,
+            regex_limits: self.regex_limits,
         })
     }
 }
@@ -1774,5 +1808,39 @@ mod tests {
         fn assert_unwind_safe<T: UnwindSafe + RefUnwindSafe>() {}
         assert_unwind_safe::<ParserSpec>();
         assert_unwind_safe::<Format>();
+    }
+
+    #[test]
+    fn regex_size_limit_bounds_the_compiled_pattern() {
+        let build = |limit: Option<usize>| {
+            let builder = ParserSpec::builder(Format::Regex {
+                pattern: r"(?P<word>\w{500})".into(),
+            })
+            .field("word", "word");
+            match limit {
+                Some(bytes) => builder.regex_size_limit(bytes),
+                None => builder,
+            }
+            .build()
+        };
+        assert!(matches!(
+            build(None),
+            Err(SpecError::InvalidArgument { .. })
+        ));
+        assert!(build(Some(64 << 20)).is_ok());
+    }
+
+    #[test]
+    fn specs_with_other_regex_limits_differ() {
+        let spec = |builder: ParserSpecBuilder| builder.field("word", "word").build();
+        let regex = || {
+            ParserSpec::builder(Format::Regex {
+                pattern: r"(?P<word>\w+)".into(),
+            })
+        };
+        assert_ne!(
+            spec(regex()).expect("valid spec"),
+            spec(regex().regex_cache_limit(4 << 20)).expect("valid spec")
+        );
     }
 }

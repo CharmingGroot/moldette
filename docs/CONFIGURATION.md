@@ -554,6 +554,68 @@ resp:
 {"status":"ok","fields":{"id":"A-3"},"emptied":[]}
 ```
 
+## limits
+
+`limits` raises or lowers the limits of the regular expressions:
+`regex_size_mib` for the compiled size of each pattern, `regex_cache_mib` for
+the matching cache of the `regex` format and `extract`, and
+`classify_cache_mib` for the matching cache of each `classify`. The defaults
+are 10, 2 and 32 MiB, and the keys are defined in
+[syntax/regex.md](../specification/syntax/regex.md#limits).
+
+```yaml
+schemas:
+  - name: event
+    version: 1
+    fields:
+      - {name: message, type: string}
+      - {name: kind, type: string}
+
+parser:
+  format: kv
+  pair_delimiter: " "
+  key_value_delimiter: "="
+  fields: {message: msg}
+
+mapper:
+  schema: {name: event, version: 1}
+  rules:
+    - target: kind
+      from: message
+      via:
+        - classify:
+            rules:
+              - {pattern: '(?i)timed? ?out', value: timeout}
+              - {pattern: '(?-u:\w)+ refused', value: refused}
+            default: other
+
+resp:
+  schema: {name: event, version: 1}
+
+limits:
+  regex_size_mib: 20
+  classify_cache_mib: 64
+```
+
+```text input
+msg="request timed out"
+msg="connection refused"
+msg="ok"
+```
+
+```json output
+{"status":"ok","fields":{"message":"request timed out","kind":"timeout"},"emptied":[]}
+{"status":"ok","fields":{"message":"connection refused","kind":"refused"},"emptied":[]}
+{"status":"ok","fields":{"message":"ok","kind":"other"},"emptied":[]}
+```
+
+A pattern that fails with a size error usually repeats a Unicode class, such
+as `\w{500}`. The ASCII class `(?-u:\w)` is far smaller, or `regex_size_mib`
+can be raised. A `classify` with many rules that contain `.*` can match slowly
+when its cache is full; fewer `.*` or a larger `classify_cache_mib` helps. Each
+thread keeps its own cache, so a process may use the cache limit once per
+pattern and thread.
+
 ## Checks between sections
 
 After each section is built, the sections are checked against each other.

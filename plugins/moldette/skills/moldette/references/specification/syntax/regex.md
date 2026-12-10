@@ -1,7 +1,7 @@
 # Regular expressions
 
 Status: Draft\
-Version: 0.9\
+Version: 0.10\
 Date: 2026-12-10
 
 ## Scope
@@ -41,6 +41,20 @@ length of the text, for every pattern and text. An implementation MUST NOT
 use a backtracking engine whose time can grow faster.
 
 ## Limits
+
+The top-level `limits` section of a configuration sets the limits of its
+patterns, in MiB (#193). Each key is optional.
+
+| Key | Default | Limits |
+|---|---|---|
+| `regex_size_mib` | 10 | the compiled size of each pattern, and of the patterns of a `classify` op together |
+| `regex_cache_mib` | 2 | the cache of the matching automaton of each pattern of the `regex` format and the `extract` op, kept by each thread |
+| `classify_cache_mib` | 32 | the cache of the matching automaton of the patterns of each `classify` op, kept by each thread |
+
+A pattern larger than `regex_size_mib` is a configuration error. The cache
+limits change how fast a pattern matches, never what it matches. An
+implementation whose engine has no such cache MUST accept the cache keys and
+MAY ignore them.
 
 An implementation MAY reject a pattern that the reference implementation
 accepts, such as one too large to compile within its limits, with a

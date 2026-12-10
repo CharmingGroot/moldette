@@ -1,7 +1,7 @@
 # moldette specification
 
 Status: Draft\
-Version: 0.9\
+Version: 0.10\
 Date: 2026-12-10
 
 This directory defines what every implementation of moldette does: which
@@ -36,9 +36,14 @@ A JSON Schema of the configuration and of a response is not written yet.
 
 ## Versions
 
-The specification has a version `MAJOR.MINOR`. Version 0.9 describes the
-behavior of the Rust crates 0.9. A change that adds or changes behavior
-increments `MINOR`; a change of wording only does not change the version.
+The specification has a version `MAJOR.MINOR`. A change that adds or changes
+behavior increments `MINOR`; a change of wording only does not change the
+version.
+
+| Version | Change |
+|---|---|
+| 0.9 | the behavior of the Rust crates 0.9 |
+| 0.10 | the `limits` section of a configuration (#193) |
 
 Each implementation records the specification version it implements in its
 README and CHANGELOG. A release of an implementation that fixes a difference

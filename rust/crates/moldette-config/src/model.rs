@@ -16,6 +16,16 @@ pub struct Config {
     pub parser: Option<ParserSection>,
     pub mapper: Option<MapperSection>,
     pub resp: Option<RespSection>,
+    pub limits: Option<LimitsSection>,
+}
+
+/// Limits of the regular expressions of the configuration, in MiB (#193).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub struct LimitsSection {
+    pub regex_size_mib: Option<u32>,
+    pub regex_cache_mib: Option<u32>,
+    pub classify_cache_mib: Option<u32>,
 }
 
 #[derive(Debug, Clone, Eq)]
@@ -288,7 +298,7 @@ impl Config {
     fn decode(root: &Node) -> Result<Self, LoadError> {
         reject_duplicate_keys(root, "")?;
         let map = Cursor::new(root, String::new()).map()?;
-        map.allow(&["schemas", "parser", "mapper", "resp"])?;
+        map.allow(&["schemas", "parser", "mapper", "resp", "limits"])?;
         Ok(Self {
             schemas: map
                 .get("schemas")
@@ -301,6 +311,7 @@ impl Config {
                 .transpose()?,
             mapper: map.get("mapper").map(mapper).transpose()?,
             resp: map.get("resp").map(resp).transpose()?,
+            limits: map.get("limits").map(limits).transpose()?,
         })
     }
 }
@@ -432,6 +443,17 @@ fn mapper(cursor: Cursor<'_>) -> Result<MapperSection, LoadError> {
             .transpose()?
             .unwrap_or_default(),
         explicit_rules: map.flag("explicit_rules")?,
+    })
+}
+
+fn limits(cursor: Cursor<'_>) -> Result<LimitsSection, LoadError> {
+    let map = cursor.map()?;
+    map.allow(&["regex_size_mib", "regex_cache_mib", "classify_cache_mib"])?;
+    let mib = |key| map.get(key).map(|cursor| cursor.integer()).transpose();
+    Ok(LimitsSection {
+        regex_size_mib: mib("regex_size_mib")?,
+        regex_cache_mib: mib("regex_cache_mib")?,
+        classify_cache_mib: mib("classify_cache_mib")?,
     })
 }
 

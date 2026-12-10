@@ -1,6 +1,7 @@
 use moldette_core::{Context, Explain, FieldRecord, Mapped, OutputSchema, SpecError};
 
 use crate::Rule;
+use crate::op::RegexLimits;
 use crate::recorder::{Discard, ExplainRecorder, Recorder};
 use crate::rule::CompiledRule;
 use crate::telemetry;
@@ -13,6 +14,7 @@ use crate::telemetry;
 pub struct MapperSpec {
     schema: OutputSchema,
     rules: Vec<Option<CompiledRule>>,
+    regex_limits: RegexLimits,
 }
 
 impl MapperSpec {
@@ -21,6 +23,7 @@ impl MapperSpec {
             schema,
             rules: Vec::new(),
             explicit_rules: false,
+            regex_limits: RegexLimits::default(),
         }
     }
 
@@ -82,6 +85,7 @@ pub struct MapperSpecBuilder {
     schema: OutputSchema,
     rules: Vec<Rule>,
     explicit_rules: bool,
+    regex_limits: RegexLimits,
 }
 
 impl MapperSpecBuilder {
@@ -95,6 +99,27 @@ impl MapperSpecBuilder {
     /// and [`MapperSpec::explain`] records it with no reads.
     pub fn explicit_rules(mut self) -> Self {
         self.explicit_rules = true;
+        self
+    }
+
+    /// Fails an `extract` or `classify` pattern whose compiled form is larger
+    /// than `bytes`; 10 MiB by default (#193).
+    pub fn regex_size_limit(mut self, bytes: usize) -> Self {
+        self.regex_limits.size = bytes;
+        self
+    }
+
+    /// Caps the lazy DFA cache of an `extract` pattern, which each thread
+    /// keeps, at `bytes`; 2 MiB by default (#193).
+    pub fn regex_cache_limit(mut self, bytes: usize) -> Self {
+        self.regex_limits.cache = bytes;
+        self
+    }
+
+    /// Caps the lazy DFA cache of the patterns of a `classify` op, which each
+    /// thread keeps, at `bytes`; 32 MiB by default (#193).
+    pub fn classify_cache_limit(mut self, bytes: usize) -> Self {
+        self.regex_limits.classify_cache = bytes;
         self
     }
 
@@ -121,10 +146,13 @@ impl MapperSpecBuilder {
             .iter()
             .map(
                 |field| match declared.iter().position(|r| r.target == field.name()) {
-                    Some(i) => declared.swap_remove(i).compile(field).map(Some),
+                    Some(i) => declared
+                        .swap_remove(i)
+                        .compile(field, &self.regex_limits)
+                        .map(Some),
                     None if self.explicit_rules => Ok(None),
                     None => Rule::new(field.name(), field.name())
-                        .compile(field)
+                        .compile(field, &self.regex_limits)
                         .map(Some),
                 },
             )
@@ -132,6 +160,7 @@ impl MapperSpecBuilder {
         Ok(MapperSpec {
             schema: self.schema,
             rules,
+            regex_limits: self.regex_limits,
         })
     }
 }
@@ -1357,6 +1386,47 @@ mod tests {
                     ),
                 ],
             )]
+        );
+    }
+
+    #[test]
+    fn regex_size_limit_bounds_extract_and_classify_patterns() {
+        const PATTERN: &str = r"(\w{500})";
+        let build = |rule: Rule, limit: Option<usize>| {
+            let builder = MapperSpec::builder(order_schema()).rule(rule);
+            match limit {
+                Some(bytes) => builder.regex_size_limit(bytes),
+                None => builder,
+            }
+            .build()
+        };
+        let extract = || Rule::new("order_id", "message").extract(PATTERN);
+        let classify = || Rule::new("order_id", "message").classify([(PATTERN, "word")]);
+        for rule in [extract as fn() -> Rule, classify] {
+            assert!(matches!(
+                build(rule(), None),
+                Err(SpecError::InvalidArgument { .. })
+            ));
+            assert!(build(rule(), Some(64 << 20)).is_ok());
+        }
+    }
+
+    #[test]
+    fn specs_with_other_regex_limits_differ() {
+        let build = |builder: MapperSpecBuilder| {
+            builder
+                .rule(Rule::new("order_id", "message").classify([("a", "b")]))
+                .build()
+                .expect("valid rules")
+        };
+        let default = build(MapperSpec::builder(order_schema()));
+        assert_ne!(
+            default,
+            build(MapperSpec::builder(order_schema()).regex_cache_limit(4 << 20))
+        );
+        assert_ne!(
+            default,
+            build(MapperSpec::builder(order_schema()).classify_cache_limit(4 << 20))
         );
     }
 }

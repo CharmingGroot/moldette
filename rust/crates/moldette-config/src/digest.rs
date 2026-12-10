@@ -3,8 +3,8 @@ use sha2::{Digest, Sha256};
 
 use crate::arguments::Arguments;
 use crate::model::{
-    BodyEntry, Config, FieldEntry, FormatEntry, MapperSection, OpEntry, ParserSection, RespSection,
-    RuleEntry, SchemaEntry, SchemaRef, SourceEntry,
+    BodyEntry, Config, FieldEntry, FormatEntry, LimitsSection, MapperSection, OpEntry,
+    ParserSection, RespSection, RuleEntry, SchemaEntry, SchemaRef, SourceEntry,
 };
 use crate::node::{Node, NodeValue, Scalar};
 
@@ -78,11 +78,26 @@ impl Encoder {
             parser,
             mapper,
             resp,
+            limits,
         } = config;
         self.list(schemas, Self::schema);
         self.option(parser.as_ref(), Self::parser);
         self.option(mapper.as_ref(), Self::mapper);
         self.option(resp.as_ref(), Self::resp);
+        if let Some(limits) = limits {
+            self.limits(limits);
+        }
+    }
+
+    fn limits(&mut self, section: &LimitsSection) {
+        let LimitsSection {
+            regex_size_mib,
+            regex_cache_mib,
+            classify_cache_mib,
+        } = section;
+        for mib in [regex_size_mib, regex_cache_mib, classify_cache_mib] {
+            self.option(mib.as_ref(), |encoder, mib| encoder.number(u64::from(*mib)));
+        }
     }
 
     fn schema(&mut self, entry: &SchemaEntry) {

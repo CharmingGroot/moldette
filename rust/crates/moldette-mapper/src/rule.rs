@@ -4,7 +4,8 @@ use moldette_core::{Context, Field, FieldRecord, Mapped, SpecError, Type, Value}
 
 use crate::coerce::{coerce, to_timestamp};
 use crate::op::{
-    self, CompiledOp, CustomOp, DeclaredOp, Op, TimestampDefaults, Unmatched, invalid_argument,
+    self, CompiledOp, CustomOp, DeclaredOp, Op, RegexLimits, TimestampDefaults, Unmatched,
+    invalid_argument,
 };
 use crate::recorder::Recorder;
 use crate::telemetry;
@@ -185,7 +186,11 @@ impl Rule {
         self
     }
 
-    pub(crate) fn compile(self, field: &Field) -> Result<CompiledRule, SpecError> {
+    pub(crate) fn compile(
+        self,
+        field: &Field,
+        limits: &RegexLimits,
+    ) -> Result<CompiledRule, SpecError> {
         if matches!(&self.source, Source::Coalesce(from) if from.is_empty()) {
             return Err(invalid_argument("coalesce.from", ""));
         }
@@ -203,7 +208,7 @@ impl Rule {
         let via = self
             .via
             .iter()
-            .map(DeclaredOp::compile)
+            .map(|op| op.compile(limits))
             .collect::<Result<_, _>>()?;
         Ok(CompiledRule {
             declared: self,

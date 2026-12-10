@@ -1,8 +1,9 @@
 use std::borrow::Cow;
 
 use moldette_core::{Malformed, SpecError};
-use regex::Regex;
+use regex::{Regex, RegexBuilder};
 
+use crate::spec::RegexLimits;
 use crate::text::without_line_break;
 
 #[derive(Debug, Clone)]
@@ -12,11 +13,19 @@ pub(crate) struct RegexGroups {
 }
 
 impl RegexGroups {
-    pub(crate) fn new(pattern: &str, names: &[String]) -> Result<Self, SpecError> {
-        let regex = Regex::new(pattern).map_err(|_| SpecError::InvalidArgument {
-            name: "pattern".into(),
-            value: pattern.into(),
-        })?;
+    pub(crate) fn new(
+        pattern: &str,
+        names: &[String],
+        limits: RegexLimits,
+    ) -> Result<Self, SpecError> {
+        let regex = RegexBuilder::new(pattern)
+            .size_limit(limits.size)
+            .dfa_size_limit(limits.cache)
+            .build()
+            .map_err(|_| SpecError::InvalidArgument {
+                name: "pattern".into(),
+                value: pattern.into(),
+            })?;
         let groups = names
             .iter()
             .map(|name| {

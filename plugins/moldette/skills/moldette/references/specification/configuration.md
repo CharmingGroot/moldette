@@ -1,8 +1,8 @@
 # Configuration
 
 Status: Draft\
-Version: 0.9\
-Date: 2026-12-09
+Version: 0.10\
+Date: 2026-12-10
 
 ## Scope
 
@@ -41,8 +41,9 @@ The top-level keys are:
 | `parser` | how a raw record is read into named fields, defined in `parser.md` |
 | `mapper` | how each field of one schema is filled from those fields, defined in `mapper.md` |
 | `resp` | how the mapped record is checked against one schema, defined in `resp.md` |
+| `limits` | the limits of the regular expressions, defined in `syntax/regex.md` |
 
-Each key is optional. Processing a record needs all four.
+Each key is optional. Processing a record needs the first four.
 
 ## Reading a configuration
 

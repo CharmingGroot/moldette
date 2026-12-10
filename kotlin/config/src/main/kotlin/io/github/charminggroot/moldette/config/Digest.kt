@@ -67,6 +67,13 @@ private class Encoder {
         option(config.parser, ::parser)
         option(config.mapper, ::mapper)
         option(config.resp, ::resp)
+        config.limits?.let(::limits)
+    }
+
+    private fun limits(section: LimitsSection) {
+        for (mib in listOf(section.regexSizeMib, section.regexCacheMib, section.classifyCacheMib)) {
+            option(mib, ::number)
+        }
     }
 
     private fun schema(entry: SchemaEntry) {
