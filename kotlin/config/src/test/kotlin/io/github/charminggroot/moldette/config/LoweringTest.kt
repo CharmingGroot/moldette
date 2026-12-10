@@ -102,7 +102,7 @@ class LoweringTest {
                 ),
                 Triple(
                     "parser: {format: regex, pattern: '(?P<id>', fields: {id: id}}",
-                    invalidArgument("pattern", "(?P<id>"),
+                    invalidPattern("pattern", "(?P<id>"),
                     "parser.pattern",
                 ),
                 Triple("parser: {format: delimited, delimiter: '\"'}", invalidArgument("delimiter", "\""), "parser.delimiter"),
@@ -252,13 +252,13 @@ parser:
                 Triple("    - {target: id, coalesce: []}\n", invalidArgument("coalesce.from", ""), "mapper.rules[0].coalesce"),
                 Triple(
                     "    - target: id\n      from: id\n      via: [trim, {extract: {pattern: '^(\\d)'}}, {extract: {pattern: '('}}]\n",
-                    invalidArgument("extract.pattern", "("),
+                    invalidPattern("extract.pattern", "("),
                     "mapper.rules[0].via[2].extract.pattern",
                 ),
                 Triple(
                     "    - target: amount\n      from: total\n      via: [{extract: {pattern: '('}}]\n" +
                         "    - target: id\n      from: id\n      via: [{extract: {pattern: '('}}]\n",
-                    invalidArgument("extract.pattern", "("),
+                    invalidPattern("extract.pattern", "("),
                     "mapper.rules[1].via[0].extract.pattern",
                 ),
                 Triple(
@@ -291,7 +291,7 @@ parser:
                 Triple(
                     "    - target: id\n      from: id\n" +
                         "      via: [trim, {classify: {rules: [{pattern: a, value: x}, {pattern: '(', value: y}]}}]\n",
-                    invalidArgument("classify.pattern", "("),
+                    invalidPattern("classify.pattern", "("),
                     "mapper.rules[0].via[1].classify.rules[1].pattern",
                 ),
                 Triple(

@@ -6,7 +6,7 @@ each other in the same direction:
 
     moldette -> config -> parser, mapper, resp -> core
     spec -> core
-    parser, mapper -> regex
+    parser, mapper -> regex -> core
 
 Every module is ported. Version 0.1.0 implements the specification 0.9 in
 `../specification`. The Rust implementation is the reference implementation,

@@ -5,14 +5,15 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * Compares the translation with the Rust `regex` crate: whether a pattern is
- * accepted and the capture groups of the first match in each input, as
- * written by `rust/tools/reference-cases`.
+ * Compares the translation with the reference implementation: whether a
+ * pattern is accepted, the kind of the error when it is not (#194), and the
+ * capture groups of the first match in each input, as written by
+ * `rust/tools/reference-cases`.
  */
 class RustCasesTest {
     private class Case(
         val pattern: String,
-        val accepted: Boolean,
+        val error: String?,
         val inputs: MutableList<Pair<String, List<String?>?>> = ArrayList(),
     )
 
@@ -32,7 +33,7 @@ class RustCasesTest {
         for (line in text.lines().filter { it.isNotEmpty() }) {
             val fields = line.split('\t')
             when (fields[0]) {
-                "P" -> cases.add(Case(JsonText(fields[1]).string(), fields[2] == "ok"))
+                "P" -> cases.add(Case(JsonText(fields[1]).string(), fields[2].removePrefix("error ").takeIf { it != "ok" }))
                 "I" -> cases.last().inputs.add(JsonText(fields[1]).string() to JsonText(fields[2]).captures())
                 else -> error("line `$line`")
             }
@@ -50,15 +51,16 @@ class RustCasesTest {
                 try {
                     RustRegex.compile(case.pattern)
                 } catch (e: RegexSyntaxException) {
+                    val kind = e.kind.name.lowercase()
                     when {
-                        !case.accepted -> {}
-                        case.pattern in untranslatable && "no equivalent in RE2/J" in (e.message ?: "") -> {}
-                        else -> failures.add("${show(case.pattern)}: rejected (${e.message})")
+                        case.error == kind -> {}
+                        case.error == null && case.pattern in untranslatable && kind == "limit" -> {}
+                        else -> failures.add("${show(case.pattern)}: rejected as $kind (${e.message}), Rust ${case.error ?: "accepts it"}")
                     }
                     continue
                 }
-            if (!case.accepted) {
-                failures.add("${show(case.pattern)}: accepted, Rust rejects it")
+            if (case.error != null) {
+                failures.add("${show(case.pattern)}: accepted, Rust rejects it as ${case.error}")
                 continue
             }
             if (case.pattern in untranslatable) failures.add("${show(case.pattern)}: expected to be rejected")

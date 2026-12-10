@@ -288,7 +288,9 @@ fn parser_error_path(section: &ParserSection, path: &str, err: &SpecError) -> St
                     .position(|body| &body.path == invalid)
                     .map(|i| key_path(&body_path(path, i), "path"))
             }),
-        SpecError::InvalidArgument { name, .. } => Some(key_path(path, name)),
+        SpecError::InvalidArgument { name, .. } | SpecError::InvalidPattern { name, .. } => {
+            Some(key_path(path, name))
+        }
         _ => name_error_path(
             err,
             parser_field_names(section, path)
@@ -413,13 +415,17 @@ fn rule_error_path(rules: &[RuleEntry], schema: &OutputSchema, err: &SpecError) 
     let located = match err {
         SpecError::UnknownField(target) => target_path(target, 0),
         SpecError::DuplicateRule(target) => target_path(target, 1),
-        SpecError::InvalidArgument { name, value } => rules_in_schema_order(rules, schema)
-            .find_map(|i| {
-                let suffix = rules
-                    .get(i)
-                    .and_then(|rule| argument_path(rule, name, value))?;
-                Some(rule_path(i, &suffix))
-            }),
+        SpecError::InvalidArgument { name, value }
+        | SpecError::InvalidPattern {
+            name,
+            pattern: value,
+            ..
+        } => rules_in_schema_order(rules, schema).find_map(|i| {
+            let suffix = rules
+                .get(i)
+                .and_then(|rule| argument_path(rule, name, value))?;
+            Some(rule_path(i, &suffix))
+        }),
         _ => None,
     };
     located.unwrap_or_else(|| "mapper".to_owned())

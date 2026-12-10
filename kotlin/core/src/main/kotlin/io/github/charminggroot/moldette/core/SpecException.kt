@@ -20,4 +20,11 @@ public sealed class SpecException(message: String) : IllegalArgumentException(me
 
     public class InvalidArgument(public val name: String, public val value: String) :
         SpecException("argument `$name` has invalid value `$value`")
+
+    /** A regular expression was rejected; `name` is the argument it was given as (#194). */
+    public class InvalidPattern(
+        public val name: String,
+        public val pattern: String,
+        public val kind: PatternErrorKind,
+    ) : SpecException("argument `$name` has pattern `$pattern`: $kind")
 }

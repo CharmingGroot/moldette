@@ -1,5 +1,7 @@
 package io.github.charminggroot.moldette.regex
 
+import io.github.charminggroot.moldette.core.PatternErrorKind
+
 // Gives a syntax tree the meaning `regex_syntax::hir::translate` gives it for
 // the `regex` crate (Unicode on, UTF-8 matches only, `\n` as line
 // terminator), and writes it in RE2/J syntax. Classes and case-insensitive
@@ -50,7 +52,8 @@ internal class Translator(
 
     private fun fail(message: String): Nothing = throw RegexSyntaxException(pattern, message)
 
-    private fun untranslatable(what: String): Nothing = fail("$what has no equivalent in RE2/J")
+    private fun untranslatable(what: String): Nothing =
+        throw RegexSyntaxException(pattern, "$what has no equivalent in RE2/J", PatternErrorKind.LIMIT)
 
     private fun emit(ast: Ast): String =
         when (ast) {

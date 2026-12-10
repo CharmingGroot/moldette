@@ -868,6 +868,9 @@ dependencies = [
 [[package]]
 name = "moldette-core"
 version = "0.9.1"
+dependencies = [
+ "regex-syntax",
+]
 
 [[package]]
 name = "moldette-mapper"

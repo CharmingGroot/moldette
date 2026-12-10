@@ -1,11 +1,10 @@
 use std::borrow::Cow;
 
-use moldette_core::{Context, Field, FieldRecord, Mapped, SpecError, Type, Value};
+use moldette_core::{Context, Field, FieldRecord, Mapped, RegexLimits, SpecError, Type, Value};
 
 use crate::coerce::{coerce, to_timestamp};
 use crate::op::{
-    self, CompiledOp, CustomOp, DeclaredOp, Op, RegexLimits, TimestampDefaults, Unmatched,
-    invalid_argument,
+    self, CompiledOp, CustomOp, DeclaredOp, Op, TimestampDefaults, Unmatched, invalid_argument,
 };
 use crate::recorder::Recorder;
 use crate::telemetry;

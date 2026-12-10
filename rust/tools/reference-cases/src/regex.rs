@@ -1,7 +1,8 @@
-//! For each pattern, whether the `regex` crate accepts it and the capture
-//! groups of the first match in each input. The Kotlin regex module
-//! translates the same patterns and compares its matches with this output.
+//! For each pattern, whether moldette accepts it, with the kind of the
+//! error when it does not (#194), and the capture groups of the first match in
+//! each input. Other implementations compare their matches with this output.
 
+use moldette_core::{PatternErrorKind, check_pattern};
 use regex::Regex;
 
 use crate::json;
@@ -223,6 +224,13 @@ const PATTERNS: &[&str] = &[
     "a{1000}",
     "*",
     "a**",
+    "a++a",
+    "a*+",
+    "a?+",
+    "a{2}+",
+    "(a+)+",
+    "x|(b(c++))",
+    "(?>a+)b",
     "a{ 2 }",
     "(?U)a+",
     "(?U)a+?",
@@ -245,8 +253,8 @@ pub(crate) fn write() {
         .copied()
         .chain(nested.iter().map(String::as_str))
     {
-        match Regex::new(pattern) {
-            Err(_) => println!("P\t{}\terror", json(pattern)),
+        match compile(pattern) {
+            Err(kind) => println!("P\t{}\terror {}", json(pattern), kind_name(kind)),
             Ok(regex) => {
                 println!("P\t{}\tok", json(pattern));
                 for input in INPUTS {
@@ -263,5 +271,25 @@ pub(crate) fn write() {
                 }
             }
         }
+    }
+}
+
+fn compile(pattern: &str) -> Result<Regex, PatternErrorKind> {
+    check_pattern(pattern)?;
+    Regex::new(pattern).map_err(|err| match err {
+        regex::Error::CompiledTooBig(_) => PatternErrorKind::Limit,
+        _ => PatternErrorKind::Syntax,
+    })
+}
+
+fn kind_name(kind: PatternErrorKind) -> &'static str {
+    match kind {
+        PatternErrorKind::Syntax => "syntax",
+        PatternErrorKind::LookAround => "look_around",
+        PatternErrorKind::Backreference => "backreference",
+        PatternErrorKind::AtomicGroup => "atomic_group",
+        PatternErrorKind::NestedRepetition => "nested_repetition",
+        PatternErrorKind::Limit => "limit",
+        _ => "other",
     }
 }

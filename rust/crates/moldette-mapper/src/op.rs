@@ -5,7 +5,7 @@ use std::io;
 use std::panic::RefUnwindSafe;
 use std::sync::Arc;
 
-use moldette_core::{Context, SpecError, Timestamp};
+use moldette_core::{Context, PatternErrorKind, RegexLimits, SpecError, Timestamp, check_pattern};
 use regex::{Regex, RegexBuilder, RegexSet, RegexSetBuilder};
 use time::error::TryFromParsed;
 use time::format_description::well_known::Rfc3339;
@@ -192,23 +192,6 @@ pub(crate) enum CompiledOp {
     Custom(CustomOp),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct RegexLimits {
-    pub(crate) size: usize,
-    pub(crate) cache: usize,
-    pub(crate) classify_cache: usize,
-}
-
-impl Default for RegexLimits {
-    fn default() -> Self {
-        Self {
-            size: 10 << 20,
-            cache: 2 << 20,
-            classify_cache: 32 << 20,
-        }
-    }
-}
-
 impl DeclaredOp {
     pub(crate) fn compile(&self, limits: &RegexLimits) -> Result<CompiledOp, SpecError> {
         Ok(match self {
@@ -218,15 +201,13 @@ impl DeclaredOp {
                 index: *index,
             },
             Self::SplitAll(separator) => CompiledOp::SplitAll(*separator),
-            Self::Extract(pattern) => CompiledOp::Extract(
-                RegexBuilder::new(pattern)
-                    .size_limit(limits.size)
-                    .dfa_size_limit(limits.cache)
-                    .build()
-                    .ok()
-                    .filter(|regex| regex.captures_len() == 2)
-                    .ok_or_else(|| invalid_argument("extract.pattern", pattern))?,
-            ),
+            Self::Extract(pattern) => {
+                let regex = compile(pattern, "extract.pattern", limits.size, limits.cache)?;
+                if regex.captures_len() != 2 {
+                    return Err(invalid_argument("extract.pattern", pattern));
+                }
+                CompiledOp::Extract(regex)
+            }
             Self::Lookup { table, unmatched } => {
                 let mut compiled = BTreeMap::new();
                 for (key, value) in table {
@@ -260,17 +241,14 @@ impl DeclaredOp {
             }
             Self::Classify { rules, default } => {
                 for (pattern, _) in rules {
-                    RegexBuilder::new(pattern)
-                        .size_limit(limits.size)
-                        .build()
-                        .map_err(|_| invalid_argument("classify.pattern", pattern))?;
+                    compile(pattern, "classify.pattern", limits.size, limits.cache)?;
                 }
                 CompiledOp::Classify {
                     patterns: RegexSetBuilder::new(rules.iter().map(|(pattern, _)| pattern))
                         .size_limit(limits.size)
                         .dfa_size_limit(limits.classify_cache)
                         .build()
-                        .map_err(|_| invalid_argument("classify.rules", ""))?,
+                        .map_err(|err| invalid_pattern("classify.rules", "", &err))?,
                     values: rules.iter().map(|(_, value)| value.clone()).collect(),
                     default: default.clone(),
                 }
@@ -278,6 +256,30 @@ impl DeclaredOp {
             Self::EmptyAsNone => CompiledOp::EmptyAsNone,
             Self::Custom(op) => CompiledOp::Custom(op.clone()),
         })
+    }
+}
+
+fn compile(pattern: &str, name: &str, size: usize, cache: usize) -> Result<Regex, SpecError> {
+    check_pattern(pattern).map_err(|kind| SpecError::InvalidPattern {
+        name: name.into(),
+        pattern: pattern.into(),
+        kind,
+    })?;
+    RegexBuilder::new(pattern)
+        .size_limit(size)
+        .dfa_size_limit(cache)
+        .build()
+        .map_err(|err| invalid_pattern(name, pattern, &err))
+}
+
+fn invalid_pattern(name: &str, pattern: &str, err: &regex::Error) -> SpecError {
+    SpecError::InvalidPattern {
+        name: name.into(),
+        pattern: pattern.into(),
+        kind: match err {
+            regex::Error::CompiledTooBig(_) => PatternErrorKind::Limit,
+            _ => PatternErrorKind::Syntax,
+        },
     }
 }
 

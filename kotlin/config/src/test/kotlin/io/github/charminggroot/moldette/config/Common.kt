@@ -1,6 +1,7 @@
 package io.github.charminggroot.moldette.config
 
 import io.github.charminggroot.moldette.core.Malformed
+import io.github.charminggroot.moldette.core.PatternErrorKind
 import io.github.charminggroot.moldette.core.SpecException
 import io.github.charminggroot.moldette.core.Value
 import io.github.charminggroot.moldette.mapper.Op
@@ -115,6 +116,11 @@ fun invalidArgument(
     name: String,
     value: String,
 ): SpecException = SpecException.InvalidArgument(name, value)
+
+fun invalidPattern(
+    name: String,
+    pattern: String,
+): SpecException = SpecException.InvalidPattern(name, pattern, PatternErrorKind.SYNTAX)
 
 fun text(value: String): Value = Value.Str(value)
 

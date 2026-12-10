@@ -1,5 +1,7 @@
 use std::fmt;
 
+use crate::PatternErrorKind;
+
 /// An error found while building a spec. Data errors are never reported here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -10,7 +12,17 @@ pub enum SpecError {
     UnknownField(String),
     DuplicateRule(String),
     InvalidPath(String),
-    InvalidArgument { name: String, value: String },
+    InvalidArgument {
+        name: String,
+        value: String,
+    },
+    /// A regular expression was rejected; `name` is the argument it was
+    /// given as (#194).
+    InvalidPattern {
+        name: String,
+        pattern: String,
+        kind: PatternErrorKind,
+    },
 }
 
 impl fmt::Display for SpecError {
@@ -27,6 +39,11 @@ impl fmt::Display for SpecError {
             Self::InvalidArgument { name, value } => {
                 write!(f, "argument `{name}` has invalid value `{value}`")
             }
+            Self::InvalidPattern {
+                name,
+                pattern,
+                kind,
+            } => write!(f, "argument `{name}` has pattern `{pattern}`: {kind}"),
         }
     }
 }
@@ -46,6 +63,19 @@ mod tests {
         assert_eq!(
             err.to_string(),
             "argument `delimiter` has invalid value `\"`"
+        );
+    }
+
+    #[test]
+    fn invalid_pattern_names_the_argument_pattern_and_kind() {
+        let err = SpecError::InvalidPattern {
+            name: "extract.pattern".into(),
+            pattern: "a++".into(),
+            kind: PatternErrorKind::NestedRepetition,
+        };
+        assert_eq!(
+            err.to_string(),
+            "argument `extract.pattern` has pattern `a++`: a repetition of a repetition needs a group"
         );
     }
 }

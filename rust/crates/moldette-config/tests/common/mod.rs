@@ -5,7 +5,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use moldette_config::{Arguments, Config, LoadError, LoadErrorKind, Registry, Specs};
-use moldette_core::{Malformed, SpecError, Value};
+use moldette_core::{Malformed, PatternErrorKind, SpecError, Value};
 use moldette_mapper::Op;
 use moldette_parser::Parser;
 
@@ -111,6 +111,14 @@ pub fn invalid_argument(name: &str, value: &str) -> SpecError {
     SpecError::InvalidArgument {
         name: name.into(),
         value: value.into(),
+    }
+}
+
+pub fn invalid_pattern(name: &str, pattern: &str) -> SpecError {
+    SpecError::InvalidPattern {
+        name: name.into(),
+        pattern: pattern.into(),
+        kind: PatternErrorKind::Syntax,
     }
 }
 

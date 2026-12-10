@@ -287,14 +287,14 @@ I	"tab\there\u000bvt\fff"	[""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
 I	"key=value; other=thing"	[""]
-P	"\\q"	error
-P	"\\1"	error
-P	"\\0"	error
-P	"\\8"	error
-P	"\\x{110000}"	error
-P	"\\x{D800}"	error
-P	"\\x{}"	error
-P	"\\xG1"	error
+P	"\\q"	error syntax
+P	"\\1"	error backreference
+P	"\\0"	error backreference
+P	"\\8"	error backreference
+P	"\\x{110000}"	error syntax
+P	"\\x{D800}"	error syntax
+P	"\\x{}"	error syntax
+P	"\\xG1"	error syntax
 P	"\\u{41}"	ok
 I	""	null
 I	"abc"	null
@@ -652,7 +652,7 @@ I	"tab\there\u000bvt\fff"	["ab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["b"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["a"]
-P	"[z-a]"	error
+P	"[z-a]"	error syntax
 P	"[]a]+"	ok
 I	""	null
 I	"abc"	["a"]
@@ -976,9 +976,9 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"[\\b]"	error
-P	"[\\A]"	error
-P	"[a"	error
+P	"[\\b]"	error syntax
+P	"[\\A]"	error syntax
+P	"[a"	error syntax
 P	"a]"	ok
 I	""	null
 I	"abc"	null
@@ -1200,10 +1200,10 @@ I	"tab\there\u000bvt\fff"	["\t"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[" "]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[" "]
 I	"key=value; other=thing"	[" "]
-P	"(?-u)\\D"	error
-P	"(?-u)[^a]"	error
-P	"(?-u)."	error
-P	"(?-u)\\xFF"	error
+P	"(?-u)\\D"	error syntax
+P	"(?-u)[^a]"	error syntax
+P	"(?-u)."	error syntax
+P	"(?-u)\\xFF"	error syntax
 P	"(?-u)\\x41+"	ok
 I	""	null
 I	"abc"	null
@@ -1238,8 +1238,8 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?-u)[é]"	error
-P	"(?-u)\\p{L}"	error
+P	"(?-u)[é]"	error syntax
+P	"(?-u)\\p{L}"	error syntax
 P	"\\p{L}+"	ok
 I	""	null
 I	"abc"	["abc"]
@@ -1597,7 +1597,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
 I	"key=value; other=thing"	null
-P	"\\p{Greek!=Greek}"	error
+P	"\\p{Greek!=Greek}"	error syntax
 P	"\\p{sc!=Latin}+"	ok
 I	""	null
 I	"abc"	null
@@ -1615,8 +1615,8 @@ I	"tab\there\u000bvt\fff"	["\t"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04"]
 I	"key=value; other=thing"	["="]
-P	"\\p{ Is_Lu }+"	error
-P	"\\p{isc}"	error
+P	"\\p{ Is_Lu }+"	error syntax
+P	"\\p{isc}"	error syntax
 P	"\\p{any}+"	ok
 I	""	null
 I	"abc"	["abc"]
@@ -1736,11 +1736,11 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["$"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\p{Foo}"	error
-P	"\\p{sc=Foo}"	error
-P	"\\p{Script}"	error
-P	"\\p{Bidi_Class=L}"	error
-P	"\\p\\d"	error
+P	"\\p{Foo}"	error syntax
+P	"\\p{sc=Foo}"	error syntax
+P	"\\p{Script}"	error syntax
+P	"\\p{Bidi_Class=L}"	error syntax
+P	"\\p\\d"	error syntax
 P	"(?i)abc"	ok
 I	""	null
 I	"abc"	["abc"]
@@ -2081,10 +2081,10 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["x","x"]
 I	"key=value; other=thing"	null
-P	"(?P<1a>x)"	error
-P	"(?P<>x)"	error
-P	"(?P<a>x)(?P<a>y)"	error
-P	"(?P<a"	error
+P	"(?P<1a>x)"	error syntax
+P	"(?P<>x)"	error syntax
+P	"(?P<a>x)(?P<a>y)"	error syntax
+P	"(?P<a"	error syntax
 P	"()"	ok
 I	""	["",""]
 I	"abc"	["",""]
@@ -2187,15 +2187,15 @@ I	"tab\there\u000bvt\fff"	["a","a","a"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a","a","a"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["a","a","a"]
-P	"(?=a)"	error
-P	"(?!a)"	error
-P	"(?<=a)"	error
-P	"(?<!a)"	error
-P	"(?P=a)"	error
-P	"(a"	error
-P	"a)"	error
-P	"(?"	error
-P	"(?)"	error
+P	"(?=a)"	error look_around
+P	"(?!a)"	error look_around
+P	"(?<=a)"	error look_around
+P	"(?<!a)"	error look_around
+P	"(?P=a)"	error syntax
+P	"(a"	error syntax
+P	"a)"	error syntax
+P	"(?"	error syntax
+P	"(?)"	error syntax
 P	"(?:)"	ok
 I	""	[""]
 I	"abc"	[""]
@@ -2230,10 +2230,10 @@ I	"tab\there\u000bvt\fff"	[""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
 I	"key=value; other=thing"	[""]
-P	"(?i-)"	error
-P	"(?--i)"	error
-P	"(?ii)"	error
-P	"(?z)"	error
+P	"(?i-)"	error syntax
+P	"(?--i)"	error syntax
+P	"(?ii)"	error syntax
+P	"(?z)"	error syntax
 P	"(?x) a b c # comment\n"	ok
 I	""	null
 I	"abc"	["abc"]
@@ -2387,10 +2387,10 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"a{3,2}"	error
-P	"a{,3}"	error
-P	"a{"	error
-P	"{"	error
+P	"a{3,2}"	error syntax
+P	"a{,3}"	error syntax
+P	"a{"	error syntax
+P	"{"	error syntax
 P	"a{1001}"	ok
 I	""	null
 I	"abc"	null
@@ -2425,24 +2425,31 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"*"	error
-P	"a**"	ok
-I	""	[""]
-I	"abc"	["a"]
-I	"ABC abc 123"	[""]
-I	"foo bar\nbaz qux\n"	[""]
-I	"line1\r\nline2\r\n"	[""]
-I	"a1b22c333"	["a"]
-I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
-I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
-I	"nbsp here em　ideo"	[""]
-I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
-I	"snake_case kebab-case CamelCase"	[""]
-I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
-I	"tab\there\u000bvt\fff"	[""]
-I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
-I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
-I	"key=value; other=thing"	[""]
+P	"*"	error syntax
+P	"a**"	error nested_repetition
+P	"a++a"	error nested_repetition
+P	"a*+"	error nested_repetition
+P	"a?+"	error nested_repetition
+P	"a{2}+"	error nested_repetition
+P	"(a+)+"	ok
+I	""	null
+I	"abc"	["a","a"]
+I	"ABC abc 123"	["a","a"]
+I	"foo bar\nbaz qux\n"	["a","a"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a","a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["a","a"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["a","a"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["a","a"]
+I	"snake_case kebab-case CamelCase"	["a","a"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["a","a"]
+I	"tab\there\u000bvt\fff"	["a","a"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a","a"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	["a","a"]
+P	"x|(b(c++))"	error nested_repetition
+P	"(?>a+)b"	error atomic_group
 P	"a{ 2 }"	ok
 I	""	null
 I	"abc"	null
@@ -2511,7 +2518,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["20"]
 I	"key=value; other=thing"	null
-P	"a{4294967296}"	error
+P	"a{4294967296}"	error syntax
 P	"(?:(?:(?:a{10}){10}){10})"	ok
 I	""	null
 I	"abc"	null
@@ -2546,7 +2553,7 @@ I	"tab\there\u000bvt\fff"	["a","a","a","a","a","a","a","a","a","a","a","a","a","
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]
-P	"(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((a)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"	error
+P	"(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((a)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"	error syntax
 P	"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[a]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"	ok
 I	""	null
 I	"abc"	["a"]

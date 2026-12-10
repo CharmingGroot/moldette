@@ -1,12 +1,12 @@
 use std::borrow::Cow;
 
-use moldette_core::{FieldRecord, Malformed, SpecError, validate_field_names};
+use moldette_core::{FieldRecord, Malformed, RegexLimits, SpecError, validate_field_names};
 
 use crate::custom::{CustomFormat, CustomPaths, Parser};
 use crate::delimited::DelimitedColumns;
 use crate::json::JsonPaths;
 use crate::kv::KvKeys;
-use crate::regex::{RegexGroups, RegexLimits};
+use crate::regex::RegexGroups;
 use crate::slots::with_slots;
 use crate::telemetry;
 
@@ -356,6 +356,7 @@ impl ParserSpecBuilder {
 
 #[cfg(test)]
 mod tests {
+    use moldette_core::PatternErrorKind;
     use std::borrow::Cow;
     use std::ops::Range;
     use std::panic::{self, RefUnwindSafe, UnwindSafe};
@@ -1129,9 +1130,10 @@ mod tests {
                 .build();
             assert_eq!(
                 result.map(|_| ()),
-                Err(SpecError::InvalidArgument {
+                Err(SpecError::InvalidPattern {
                     name: "pattern".into(),
-                    value: pattern.into(),
+                    pattern: pattern.into(),
+                    kind: PatternErrorKind::Syntax,
                 }),
                 "{pattern:?}"
             );
@@ -1810,7 +1812,10 @@ mod tests {
         };
         assert!(matches!(
             build(None),
-            Err(SpecError::InvalidArgument { .. })
+            Err(SpecError::InvalidPattern {
+                kind: PatternErrorKind::Limit,
+                ..
+            })
         ));
         assert!(build(Some(64 << 20)).is_ok());
     }

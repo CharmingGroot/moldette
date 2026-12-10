@@ -62,8 +62,9 @@ internal sealed interface DeclaredOp {
             }
             is SplitAll -> CompiledOp.SplitAll(String(Character.toChars(separator)))
             is Extract -> {
-                val regex = compileRegex(pattern)?.takeIf { it.captureCount == 2 }
-                CompiledOp.Extract(regex ?: throw invalidArgument("extract.pattern", pattern))
+                val regex = compileRegex(pattern, "extract.pattern")
+                if (regex.captureCount != 2) throw invalidArgument("extract.pattern", pattern)
+                CompiledOp.Extract(regex)
             }
             is Lookup -> {
                 val compiled = LinkedHashMap<String, String>()
@@ -86,7 +87,7 @@ internal sealed interface DeclaredOp {
             is Classify -> {
                 if (rules.isEmpty()) throw invalidArgument("classify.rules", "")
                 val patterns =
-                    rules.map { (pattern, _) -> compileRegex(pattern) ?: throw invalidArgument("classify.pattern", pattern) }
+                    rules.map { (pattern, _) -> compileRegex(pattern, "classify.pattern") }
                 CompiledOp.Classify(patterns, rules.map { it.second }, default)
             }
             EmptyAsNone -> CompiledOp.EmptyAsNone
@@ -94,11 +95,14 @@ internal sealed interface DeclaredOp {
         }
 }
 
-private fun compileRegex(pattern: String): RustRegex? =
+private fun compileRegex(
+    pattern: String,
+    name: String,
+): RustRegex =
     try {
         RustRegex.compile(pattern)
     } catch (e: RegexSyntaxException) {
-        null
+        throw SpecException.InvalidPattern(name, pattern, e.kind)
     }
 
 internal fun invalidArgument(
