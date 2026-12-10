@@ -35,8 +35,9 @@ says so; 0.9.0 and 0.9.1 implement specification 0.9 (#197).
 ### Changed
 
 - `moldette-mapper`: the matching cache of a `classify` op is 32 MiB by default
-  instead of 2 MiB. With 100 rules that contain `.*`, the default cache was
-  full and matching slowed down by two orders of magnitude (#193).
+  instead of 2 MiB. With 50 or more rules that use Unicode classes such as
+  `\w`, the 2 MiB cache was full and matching slowed down by two orders of
+  magnitude (#193).
 
 - Documentation: the configuration keys, field types, ops and response
   statuses, the splitting of input into records, and the text of values,
