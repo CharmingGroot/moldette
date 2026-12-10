@@ -356,6 +356,7 @@ impl ParserSpecBuilder {
 
 #[cfg(test)]
 mod tests {
+    use moldette_core::PatternErrorKind;
     use std::borrow::Cow;
     use std::ops::Range;
     use std::panic::{self, RefUnwindSafe, UnwindSafe};
@@ -1129,9 +1130,10 @@ mod tests {
                 .build();
             assert_eq!(
                 result.map(|_| ()),
-                Err(SpecError::InvalidArgument {
+                Err(SpecError::InvalidPattern {
                     name: "pattern".into(),
-                    value: pattern.into(),
+                    pattern: pattern.into(),
+                    kind: PatternErrorKind::Syntax,
                 }),
                 "{pattern:?}"
             );
@@ -1810,7 +1812,10 @@ mod tests {
         };
         assert!(matches!(
             build(None),
-            Err(SpecError::InvalidArgument { .. })
+            Err(SpecError::InvalidPattern {
+                kind: PatternErrorKind::Limit,
+                ..
+            })
         ));
         assert!(build(Some(64 << 20)).is_ok());
     }

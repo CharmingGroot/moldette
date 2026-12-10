@@ -166,6 +166,7 @@ impl MapperSpecBuilder {
 
 #[cfg(test)]
 mod tests {
+    use moldette_core::PatternErrorKind;
     use std::borrow::Cow;
     use std::sync::Arc;
     use std::{panic, thread};
@@ -967,11 +968,6 @@ mod tests {
         let empty: [&str; 0] = [];
         let cases = [
             (
-                Rule::new("order_id", "raw").extract("(A-"),
-                "extract.pattern",
-                "(A-",
-            ),
-            (
                 Rule::new("order_id", "raw").extract("A-1"),
                 "extract.pattern",
                 "A-1",
@@ -1010,11 +1006,6 @@ mod tests {
                 "+24:00",
             ),
             (Rule::coalesce("quantity", empty), "coalesce.from", ""),
-            (
-                Rule::new("order_id", "raw").classify([("timeout", "t"), ("(A-", "a")]),
-                "classify.pattern",
-                "(A-",
-            ),
             (
                 Rule::new("order_id", "raw").classify([("", ""); 0]),
                 "classify.rules",
@@ -1404,7 +1395,10 @@ mod tests {
         for rule in [extract as fn() -> Rule, classify] {
             assert!(matches!(
                 build(rule(), None),
-                Err(SpecError::InvalidArgument { .. })
+                Err(SpecError::InvalidPattern {
+                    kind: PatternErrorKind::Limit,
+                    ..
+                })
             ));
             assert!(build(rule(), Some(64 << 20)).is_ok());
         }
@@ -1427,5 +1421,45 @@ mod tests {
             default,
             build(MapperSpec::builder(order_schema()).classify_cache_limit(4 << 20))
         );
+    }
+
+    #[test]
+    fn rejects_invalid_patterns_with_their_kind() {
+        let cases = [
+            (
+                Rule::new("order_id", "raw").extract("(A-"),
+                "extract.pattern",
+                "(A-",
+                PatternErrorKind::Syntax,
+            ),
+            (
+                Rule::new("order_id", "raw").extract("(A++)"),
+                "extract.pattern",
+                "(A++)",
+                PatternErrorKind::NestedRepetition,
+            ),
+            (
+                Rule::new("order_id", "raw").classify([("timeout", "t"), ("(A-", "a")]),
+                "classify.pattern",
+                "(A-",
+                PatternErrorKind::Syntax,
+            ),
+            (
+                Rule::new("order_id", "raw").classify([("t(?=x)", "t")]),
+                "classify.pattern",
+                "t(?=x)",
+                PatternErrorKind::LookAround,
+            ),
+        ];
+        for (rule, name, pattern, kind) in cases {
+            assert_eq!(
+                MapperSpec::builder(order_schema()).rule(rule).build(),
+                Err(SpecError::InvalidPattern {
+                    name: name.into(),
+                    pattern: pattern.into(),
+                    kind,
+                })
+            );
+        }
     }
 }
