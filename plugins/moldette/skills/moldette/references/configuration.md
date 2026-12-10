@@ -609,12 +609,13 @@ msg="ok"
 {"status":"ok","fields":{"message":"ok","kind":"other"},"emptied":[]}
 ```
 
-A pattern that fails with a size error usually repeats a Unicode class, such
-as `\w{500}`. The ASCII class `(?-u:\w)` is far smaller, or `regex_size_mib`
-can be raised. A `classify` with many rules that contain `.*` can match slowly
-when its cache is full; fewer `.*` or a larger `classify_cache_mib` helps. Each
-thread keeps its own cache, so a process may use the cache limit once per
-pattern and thread.
+Unicode classes such as `\w` and `\d` make a pattern large. A pattern that
+fails with a size error usually repeats one, such as `\w{500}`, and a
+`classify` whose rules use them can fill its cache and match slowly when it has
+many rules and a small `classify_cache_mib`. The ASCII classes `(?-u:\w)` and
+`(?-u:\d)` are far smaller and avoid both; otherwise `regex_size_mib` or
+`classify_cache_mib` can be raised. Each thread keeps its own cache, so a
+process may use the cache limit once per pattern and thread.
 
 ## Checks between sections
 
