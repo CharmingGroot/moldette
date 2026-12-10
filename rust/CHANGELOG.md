@@ -22,7 +22,21 @@ says so; 0.9.0 and 0.9.1 implement specification 0.9 (#197).
 
 ## Unreleased
 
+### Added
+
+- `moldette-config`: the top-level `limits` section with `regex_size_mib`,
+  `regex_cache_mib` and `classify_cache_mib`, in MiB (#193).
+- `moldette-parser`: `ParserSpecBuilder::regex_size_limit` and
+  `regex_cache_limit` for the patterns of the `regex` format (#193).
+- `moldette-mapper`: `MapperSpecBuilder::regex_size_limit`,
+  `regex_cache_limit` and `classify_cache_limit` for the patterns of `extract`
+  and `classify` (#193).
+
 ### Changed
+
+- `moldette-mapper`: the matching cache of a `classify` op is 32 MiB by default
+  instead of 2 MiB. With 100 rules that contain `.*`, the default cache was
+  full and matching slowed down by two orders of magnitude (#193).
 
 - Documentation: the configuration keys, field types, ops and response
   statuses, the splitting of input into records, and the text of values,

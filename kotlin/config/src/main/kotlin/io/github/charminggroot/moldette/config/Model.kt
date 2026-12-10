@@ -20,6 +20,7 @@ public data class Config internal constructor(
     public val parser: ParserSection?,
     public val mapper: MapperSection?,
     public val resp: RespSection?,
+    public val limits: LimitsSection?,
 ) {
     /**
      * Calls the layer builders, one builder method per key (#3), with the
@@ -279,6 +280,14 @@ public data class RespSection internal constructor(
     public val isStrict: Boolean,
 )
 
+/** Limits of the regular expressions of the configuration, in MiB (#193). */
+@ConsistentCopyVisibility
+public data class LimitsSection internal constructor(
+    public val regexSizeMib: Long?,
+    public val regexCacheMib: Long?,
+    public val classifyCacheMib: Long?,
+)
+
 private val PARSER_KEYS = listOf("format", "fields", "bodies", "empty_as_none", "none_values")
 
 internal val BUILT_IN_FORMATS: List<Pair<String, List<String>>> =
@@ -308,12 +317,23 @@ internal fun builtInKeys(
 private fun decode(root: Node): Config {
     rejectDuplicateKeys(root, "")
     val map = Cursor(root, "").map()
-    map.allow(listOf("schemas", "parser", "mapper", "resp"))
+    map.allow(listOf("schemas", "parser", "mapper", "resp", "limits"))
     return Config(
         schemas = map.get("schemas")?.list(::schema).orEmpty().readOnly(),
         parser = map.get("parser")?.let { parser(it.map(), emptyList()) },
         mapper = map.get("mapper")?.let(::mapper),
         resp = map.get("resp")?.let(::resp),
+        limits = map.get("limits")?.let(::limits),
+    )
+}
+
+private fun limits(cursor: Cursor): LimitsSection {
+    val map = cursor.map()
+    map.allow(listOf("regex_size_mib", "regex_cache_mib", "classify_cache_mib"))
+    return LimitsSection(
+        regexSizeMib = map.get("regex_size_mib")?.integer(U32_MAX),
+        regexCacheMib = map.get("regex_cache_mib")?.integer(U32_MAX),
+        classifyCacheMib = map.get("classify_cache_mib")?.integer(U32_MAX),
     )
 }
 

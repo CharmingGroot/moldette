@@ -94,6 +94,8 @@ fn digests_configurations_that_differ_differently() {
             "      - {name: amount, type: float}\n      - {name: id, type: string, required: true}\n",
         ),
         format!("{CSV_ORDERS}  strict: true\n"),
+        format!("limits: {{regex_size_mib: 20}}\n{CSV_ORDERS}"),
+        format!("limits: {{classify_cache_mib: 20}}\n{CSV_ORDERS}"),
         CSV_ORDERS.replace("via: [trim]", "via: [{timestamp: {formats: ['[day]']}}]"),
         CSV_ORDERS.replace("via: [trim]", "via: [{timestamp: {formats: ['[day]'], year: 2023}}]"),
         CSV_ORDERS.replace(

@@ -749,3 +749,63 @@ resp: {schema: {name: order, version: 2}, strict: true}
         }
     }
 }
+
+mod limits {
+    use moldette_config::Registry;
+    use moldette_core::{Field, OutputSchema, Type};
+    use moldette_mapper::{MapperSpec, Rule};
+    use moldette_parser::{Format, ParserSpec};
+
+    use crate::common::build_yaml;
+
+    const WIDE: &str = r"(?P<word>\w{500})";
+
+    fn config(limits: &str) -> String {
+        format!(
+            "{limits}schemas:\n  - name: words\n    version: 1\n    fields:\n      - {{name: word, type: string}}\nparser:\n  format: regex\n  pattern: '{WIDE}'\n  fields: {{word: word}}\n  bodies:\n    - {{path: word, format: regex, pattern: '{WIDE}', fields: {{inner: word}}}}\nmapper:\n  schema: {{name: words, version: 1}}\n  rules:\n    - target: word\n      from: word\n      via:\n        - extract: {{pattern: '(\\w{{500}})'}}\n        - classify: {{rules: [{{pattern: '\\w{{500}}', value: long}}]}}\n"
+        )
+    }
+
+    #[test]
+    fn builds_patterns_above_the_default_size_with_limits() {
+        assert!(build_yaml(&config(""), &Registry::new()).is_err());
+        let specs = build_yaml(
+            &config("limits: {regex_size_mib: 64, regex_cache_mib: 4, classify_cache_mib: 8}\n"),
+            &Registry::new(),
+        )
+        .expect("specs are built");
+        let regex = || Format::Regex {
+            pattern: WIDE.into(),
+        };
+        let body = ParserSpec::builder(regex())
+            .field("inner", "word")
+            .regex_size_limit(64 << 20)
+            .regex_cache_limit(4 << 20)
+            .build()
+            .expect("valid spec");
+        let parser = ParserSpec::builder(regex())
+            .field("word", "word")
+            .body("word", body)
+            .regex_size_limit(64 << 20)
+            .regex_cache_limit(4 << 20)
+            .build()
+            .expect("valid spec");
+        assert_eq!(specs.parser(), Some(&parser));
+        let schema = OutputSchema::builder("words", 1)
+            .field(Field::new("word", Type::String))
+            .build()
+            .expect("valid schema");
+        let mapper = MapperSpec::builder(schema)
+            .rule(
+                Rule::new("word", "word")
+                    .extract(r"(\w{500})")
+                    .classify([(r"\w{500}", "long")]),
+            )
+            .regex_size_limit(64 << 20)
+            .regex_cache_limit(4 << 20)
+            .classify_cache_limit(8 << 20)
+            .build()
+            .expect("valid rules");
+        assert_eq!(specs.mapper(), Some(&mapper));
+    }
+}

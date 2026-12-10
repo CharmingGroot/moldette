@@ -38,8 +38,8 @@ pub use error::{LoadError, LoadErrorKind, ValueKind};
 pub use lineage::{Lineage, LineageField, LineagePath, LineageRead, LineageSource};
 pub use lower::Specs;
 pub use model::{
-    BodyEntry, Config, FieldEntry, FormatEntry, MapperSection, OpEntry, ParserSection, RespSection,
-    RuleEntry, SchemaEntry, SchemaRef, SourceEntry,
+    BodyEntry, Config, FieldEntry, FormatEntry, LimitsSection, MapperSection, OpEntry,
+    ParserSection, RespSection, RuleEntry, SchemaEntry, SchemaRef, SourceEntry,
 };
 pub use position::Position;
 pub use registry::{Registry, RegistryError};
