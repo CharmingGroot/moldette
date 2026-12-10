@@ -1,6 +1,6 @@
 use std::fmt;
 
-use moldette_core::SpecError;
+use moldette_core::{PatternErrorKind, SpecError, check_pattern};
 use regex::Regex;
 
 /// The default of [`Framer::max_record_len`].
@@ -41,9 +41,17 @@ impl Framer {
     /// first match start a record of their own. The build fails when `start`
     /// is not a valid regular expression.
     pub fn multiline(start: &str) -> Result<Self, SpecError> {
-        let start = Regex::new(start).map_err(|_| SpecError::InvalidArgument {
+        let invalid = |kind| SpecError::InvalidPattern {
             name: "record_start".into(),
-            value: start.into(),
+            pattern: start.into(),
+            kind,
+        };
+        check_pattern(start).map_err(invalid)?;
+        let start = Regex::new(start).map_err(|err| {
+            invalid(match err {
+                regex::Error::CompiledTooBig(_) => PatternErrorKind::Limit,
+                _ => PatternErrorKind::Syntax,
+            })
         })?;
         Ok(Self::new(Mode::Multiline {
             start,
@@ -497,11 +505,19 @@ mod tests {
     fn multiline_rejects_an_invalid_start_pattern() {
         assert_eq!(
             Framer::multiline("(").err(),
-            Some(SpecError::InvalidArgument {
+            Some(SpecError::InvalidPattern {
                 name: "record_start".into(),
-                value: "(".into(),
+                pattern: "(".into(),
+                kind: PatternErrorKind::Syntax,
             })
         );
+        assert!(matches!(
+            Framer::multiline("a++").err(),
+            Some(SpecError::InvalidPattern {
+                kind: PatternErrorKind::NestedRepetition,
+                ..
+            })
+        ));
     }
 
     #[test]

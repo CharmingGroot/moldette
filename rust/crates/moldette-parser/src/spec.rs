@@ -1,12 +1,12 @@
 use std::borrow::Cow;
 
-use moldette_core::{FieldRecord, Malformed, SpecError, validate_field_names};
+use moldette_core::{FieldRecord, Malformed, RegexLimits, SpecError, validate_field_names};
 
 use crate::custom::{CustomFormat, CustomPaths, Parser};
 use crate::delimited::DelimitedColumns;
 use crate::json::JsonPaths;
 use crate::kv::KvKeys;
-use crate::regex::{RegexGroups, RegexLimits};
+use crate::regex::RegexGroups;
 use crate::slots::with_slots;
 use crate::telemetry;
 

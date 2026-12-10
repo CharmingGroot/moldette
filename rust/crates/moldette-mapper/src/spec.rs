@@ -1,7 +1,6 @@
-use moldette_core::{Context, Explain, FieldRecord, Mapped, OutputSchema, SpecError};
+use moldette_core::{Context, Explain, FieldRecord, Mapped, OutputSchema, RegexLimits, SpecError};
 
 use crate::Rule;
-use crate::op::RegexLimits;
 use crate::recorder::{Discard, ExplainRecorder, Recorder};
 use crate::rule::CompiledRule;
 use crate::telemetry;

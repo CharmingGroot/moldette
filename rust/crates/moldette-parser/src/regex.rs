@@ -1,24 +1,9 @@
 use std::borrow::Cow;
 
-use moldette_core::{Malformed, SpecError};
+use moldette_core::{Malformed, PatternErrorKind, RegexLimits, SpecError, check_pattern};
 use regex::{Regex, RegexBuilder};
 
 use crate::text::without_line_break;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct RegexLimits {
-    pub(crate) size: usize,
-    pub(crate) cache: usize,
-}
-
-impl Default for RegexLimits {
-    fn default() -> Self {
-        Self {
-            size: 10 << 20,
-            cache: 2 << 20,
-        }
-    }
-}
 
 #[derive(Debug, Clone)]
 pub(crate) struct RegexGroups {
@@ -32,14 +17,17 @@ impl RegexGroups {
         names: &[String],
         limits: RegexLimits,
     ) -> Result<Self, SpecError> {
+        let invalid = |kind| SpecError::InvalidPattern {
+            name: "pattern".into(),
+            pattern: pattern.into(),
+            kind,
+        };
+        check_pattern(pattern).map_err(invalid)?;
         let regex = RegexBuilder::new(pattern)
             .size_limit(limits.size)
             .dfa_size_limit(limits.cache)
             .build()
-            .map_err(|_| SpecError::InvalidArgument {
-                name: "pattern".into(),
-                value: pattern.into(),
-            })?;
+            .map_err(|err| invalid(compile_error_kind(&err)))?;
         let groups = names
             .iter()
             .map(|name| {
@@ -67,5 +55,12 @@ impl RegexGroups {
                 .map(|found| Cow::Borrowed(found.as_str()));
         }
         Ok(())
+    }
+}
+
+pub(crate) fn compile_error_kind(err: &regex::Error) -> PatternErrorKind {
+    match err {
+        regex::Error::CompiledTooBig(_) => PatternErrorKind::Limit,
+        _ => PatternErrorKind::Syntax,
     }
 }

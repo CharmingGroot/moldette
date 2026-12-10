@@ -163,6 +163,6 @@ fn rejects_an_invalid_record_start_pattern() {
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(
         stderr(&output),
-        "error: --record-start: argument `record_start` has invalid value `(`\n"
+        "error: --record-start: argument `record_start` has pattern `(`: syntax error\n"
     );
 }

@@ -1,5 +1,6 @@
 package io.github.charminggroot.moldette.framing
 
+import io.github.charminggroot.moldette.core.PatternErrorKind
 import io.github.charminggroot.moldette.core.SpecException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -91,8 +92,10 @@ class FramingTest {
 
     @Test
     fun multilineRejectsAnInvalidStartPattern() {
-        val err = assertFailsWith<SpecException.InvalidArgument> { Framer.multiline("(") }
-        assertEquals("record_start" to "(", err.name to err.value)
+        val err = assertFailsWith<SpecException.InvalidPattern> { Framer.multiline("(") }
+        assertEquals(Triple("record_start", "(", PatternErrorKind.SYNTAX), Triple(err.name, err.pattern, err.kind))
+        val nested = assertFailsWith<SpecException.InvalidPattern> { Framer.multiline("a++") }
+        assertEquals(PatternErrorKind.NESTED_REPETITION, nested.kind)
     }
 
     @Test

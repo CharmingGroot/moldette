@@ -24,6 +24,12 @@ says so; 0.9.0 and 0.9.1 implement specification 0.9 (#197).
 
 ### Added
 
+- `moldette-core`: `SpecError::InvalidPattern` with `PatternErrorKind`, which
+  tells a syntax error, look-around, a backreference, an atomic group, a
+  repetition of a repetition and a pattern beyond a limit apart, and
+  `check_pattern`. `RegexLimits` holds the limits the layers compile with
+  (#194).
+
 - `moldette-config`: the top-level `limits` section with `regex_size_mib`,
   `regex_cache_mib` and `classify_cache_mib`, in MiB (#193).
 - `moldette-parser`: `ParserSpecBuilder::regex_size_limit` and
@@ -33,6 +39,14 @@ says so; 0.9.0 and 0.9.1 implement specification 0.9 (#197).
   and `classify` (#193).
 
 ### Changed
+
+- `moldette-parser`, `moldette-mapper`, `moldette`: a rejected regular
+  expression of the `regex` format, `extract`, `classify` or the multi-line
+  record start is `SpecError::InvalidPattern` instead of
+  `SpecError::InvalidArgument` (#194).
+- A repetition applied to a repetition without a group, such as `a++` or
+  `a**`, is rejected. The `regex` crate read it as a repetition of a
+  repetition, while other engines read `a++` as possessive (#194).
 
 - `moldette-mapper`: the matching cache of a `classify` op is 32 MiB by default
   instead of 2 MiB. With 50 or more rules that use Unicode classes such as
@@ -95,6 +109,14 @@ The Rust workspace moved to `rust/`, and this file to `rust/CHANGELOG.md`
 
 ### Changed
 
+- `moldette-parser`, `moldette-mapper`, `moldette`: a rejected regular
+  expression of the `regex` format, `extract`, `classify` or the multi-line
+  record start is `SpecError::InvalidPattern` instead of
+  `SpecError::InvalidArgument` (#194).
+- A repetition applied to a repetition without a group, such as `a++` or
+  `a**`, is rejected. The `regex` crate read it as a repetition of a
+  repetition, while other engines read `a++` as possessive (#194).
+
 - `moldette-core`: `Value` has the variant `List`, so a `match` over `Value`
   outside the workspace needs an arm for it (#154).
 - `moldette-core`: a field name cannot contain `[` or `]`, which mark list
@@ -127,6 +149,14 @@ The syslog example sets the year with `--reference-time` instead of `year`.
   writes, checks and deploys configurations (#139).
 
 ### Changed
+
+- `moldette-parser`, `moldette-mapper`, `moldette`: a rejected regular
+  expression of the `regex` format, `extract`, `classify` or the multi-line
+  record start is `SpecError::InvalidPattern` instead of
+  `SpecError::InvalidArgument` (#194).
+- A repetition applied to a repetition without a group, such as `a++` or
+  `a**`, is rejected. The `regex` crate read it as a repetition of a
+  repetition, while other engines read `a++` as possessive (#194).
 
 - `moldette-mapper`: a `timestamp` format that reads no time of day reads the
   start of the day, so `[year]-[month]-[day]` gives `2026-11-18T00:00:00Z`
@@ -191,6 +221,14 @@ through trusted publishing; its code is that of 0.6.0.
 
 ### Changed
 
+- `moldette-parser`, `moldette-mapper`, `moldette`: a rejected regular
+  expression of the `regex` format, `extract`, `classify` or the multi-line
+  record start is `SpecError::InvalidPattern` instead of
+  `SpecError::InvalidArgument` (#194).
+- A repetition applied to a repetition without a group, such as `a++` or
+  `a**`, is rejected. The `regex` crate read it as a repetition of a
+  repetition, while other engines read `a++` as possessive (#194).
+
 - `moldette-cli`: errors in the input refer to `record N` instead of
   `line N`; with one record per line the numbers are the same (#107).
 
@@ -210,6 +248,14 @@ through trusted publishing; its code is that of 0.6.0.
   number of available cores, keeping the input order (#101).
 
 ### Changed
+
+- `moldette-parser`, `moldette-mapper`, `moldette`: a rejected regular
+  expression of the `regex` format, `extract`, `classify` or the multi-line
+  record start is `SpecError::InvalidPattern` instead of
+  `SpecError::InvalidArgument` (#194).
+- A repetition applied to a repetition without a group, such as `a++` or
+  `a**`, is rejected. The `regex` crate read it as a repetition of a
+  repetition, while other engines read `a++` as possessive (#194).
 
 - `moldette-cli`: the keys of a response are written in the order `status`,
   `fields` (in schema order), `emptied` (#101).
@@ -234,6 +280,14 @@ First public release, and the first release on crates.io: `moldette`,
 ## 0.2.0 (2026-11-19)
 
 ### Changed
+
+- `moldette-parser`, `moldette-mapper`, `moldette`: a rejected regular
+  expression of the `regex` format, `extract`, `classify` or the multi-line
+  record start is `SpecError::InvalidPattern` instead of
+  `SpecError::InvalidArgument` (#194).
+- A repetition applied to a repetition without a group, such as `a++` or
+  `a**`, is rejected. The `regex` crate read it as a repetition of a
+  repetition, while other engines read `a++` as possessive (#194).
 
 - Fewer allocations per record in the parser and the mapper (#72, #73).
 - Public API cleanup before the first public release: `MissingSectionError`,

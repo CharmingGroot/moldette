@@ -147,8 +147,8 @@ public class Framer private constructor(
             val regex =
                 try {
                     RustRegex.compile(start)
-                } catch (_: RegexSyntaxException) {
-                    throw SpecException.InvalidArgument("record_start", start)
+                } catch (e: RegexSyntaxException) {
+                    throw SpecException.InvalidPattern("record_start", start, e.kind)
                 }
             return Framer(Mode.Multiline(regex))
         }

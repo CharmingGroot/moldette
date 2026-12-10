@@ -43,7 +43,7 @@ version.
 | Version | Change |
 |---|---|
 | 0.9 | the behavior of the Rust crates 0.9 |
-| 0.10 | the `limits` section of a configuration (#193) |
+| 0.10 | the `limits` section of a configuration (#193), the kinds of pattern errors and the rejection of nested repetitions (#194) |
 
 Each implementation records the specification version it implements in its
 README and CHANGELOG. A release of an implementation that fixes a difference

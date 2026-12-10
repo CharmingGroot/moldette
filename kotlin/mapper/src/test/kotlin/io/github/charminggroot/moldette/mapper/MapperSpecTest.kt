@@ -9,6 +9,7 @@ import io.github.charminggroot.moldette.core.Field
 import io.github.charminggroot.moldette.core.FieldRecord
 import io.github.charminggroot.moldette.core.Mapped
 import io.github.charminggroot.moldette.core.OutputSchema
+import io.github.charminggroot.moldette.core.PatternErrorKind
 import io.github.charminggroot.moldette.core.SpecException
 import io.github.charminggroot.moldette.core.Type
 import io.github.charminggroot.moldette.core.Value
@@ -337,17 +338,29 @@ class MapperSpecTest {
     fun rejectsInvalidOrEmptyOpArguments() {
         val cases =
             listOf(
-                Triple(Rule("order_id", "raw").extract("(A-"), "extract.pattern", "(A-"),
                 Triple(Rule("order_id", "raw").extract("A-1"), "extract.pattern", "A-1"),
                 Triple(Rule("order_id", "raw").extract("(A)-(1)"), "extract.pattern", "(A)-(1)"),
                 Triple(Rule.coalesce("quantity", emptyList()), "coalesce.from", ""),
-                Triple(Rule("order_id", "raw").classify(listOf("timeout" to "t", "(A-" to "a")), "classify.pattern", "(A-"),
                 Triple(Rule("order_id", "raw").classify(emptyList()), "classify.rules", ""),
                 Triple(Rule("order_id", "raw").split('/', -1), "split.index", "-1"),
             )
         for ((rule, name, value) in cases) {
             val err = assertFailsWith<SpecException.InvalidArgument> { MapperSpec.builder(orderSchema()).rule(rule).build() }
             assertEquals(name to value, err.name to err.value)
+        }
+        val patterns =
+            listOf(
+                Triple(Rule("order_id", "raw").extract("(A-"), "extract.pattern", PatternErrorKind.SYNTAX),
+                Triple(Rule("order_id", "raw").extract("A++"), "extract.pattern", PatternErrorKind.NESTED_REPETITION),
+                Triple(
+                    Rule("order_id", "raw").classify(listOf("timeout" to "t", "(A-" to "a")),
+                    "classify.pattern",
+                    PatternErrorKind.SYNTAX,
+                ),
+            )
+        for ((rule, name, kind) in patterns) {
+            val err = assertFailsWith<SpecException.InvalidPattern> { MapperSpec.builder(orderSchema()).rule(rule).build() }
+            assertEquals(name to kind, err.name to err.kind)
         }
     }
 

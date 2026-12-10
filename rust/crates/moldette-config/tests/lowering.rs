@@ -130,7 +130,9 @@ mod lower {
             use moldette_core::SpecError;
             use moldette_parser::{Format, ParserSpec};
 
-            use crate::common::{build_error, build_yaml, invalid_argument, location, spec};
+            use crate::common::{
+                build_error, build_yaml, invalid_argument, invalid_pattern, location, spec,
+            };
 
             #[test]
             fn wraps_spec_errors_with_key_path() {
@@ -143,7 +145,7 @@ mod lower {
                     ),
                     (
                         "parser: {format: regex, pattern: '(?P<id>', fields: {id: id}}",
-                        spec(invalid_argument("pattern", "(?P<id>")),
+                        spec(invalid_pattern("pattern", "(?P<id>")),
                         "parser.pattern",
                     ),
                     (
@@ -337,7 +339,9 @@ parser:
             use moldette_core::{Field, OutputSchema, SpecError, Type};
             use moldette_mapper::{MapperSpec, Rule, TimestampDefaults, Unmatched};
 
-            use crate::common::{DEPRECATED_FIELDS, build_yaml, invalid_argument, location, spec};
+            use crate::common::{
+                DEPRECATED_FIELDS, build_yaml, invalid_argument, invalid_pattern, location, spec,
+            };
             use crate::{access_log_specs, access_schema, deprecated_schema, mapper_error};
 
             #[test]
@@ -371,12 +375,12 @@ parser:
                     ),
                     (
                         "    - target: id\n      from: id\n      via: [trim, {extract: {pattern: '^(\\d)'}}, {extract: {pattern: '('}}]\n",
-                        spec(invalid_argument("extract.pattern", "(")),
+                        spec(invalid_pattern("extract.pattern", "(")),
                         "mapper.rules[0].via[2].extract.pattern",
                     ),
                     (
                         "    - target: amount\n      from: total\n      via: [{extract: {pattern: '('}}]\n    - target: id\n      from: id\n      via: [{extract: {pattern: '('}}]\n",
-                        spec(invalid_argument("extract.pattern", "(")),
+                        spec(invalid_pattern("extract.pattern", "(")),
                         "mapper.rules[1].via[0].extract.pattern",
                     ),
                     (
@@ -406,7 +410,7 @@ parser:
                     ),
                     (
                         "    - target: id\n      from: id\n      via: [trim, {classify: {rules: [{pattern: a, value: x}, {pattern: '(', value: y}]}}]\n",
-                        spec(invalid_argument("classify.pattern", "(")),
+                        spec(invalid_pattern("classify.pattern", "(")),
                         "mapper.rules[0].via[1].classify.rules[1].pattern",
                     ),
                     (

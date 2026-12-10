@@ -1,5 +1,7 @@
 package io.github.charminggroot.moldette.regex
 
+import io.github.charminggroot.moldette.core.PatternErrorKind
+
 import com.google.re2j.Pattern
 import com.google.re2j.PatternSyntaxException
 import java.util.Collections
@@ -35,7 +37,11 @@ public class RustRegex private constructor(
                 try {
                     Pattern.compile(translation.re2j)
                 } catch (e: PatternSyntaxException) {
-                    throw RegexSyntaxException(pattern, "RE2/J cannot compile the pattern: ${e.description}")
+                    throw RegexSyntaxException(
+                        pattern,
+                        "RE2/J cannot compile the pattern: ${e.description}",
+                        PatternErrorKind.LIMIT,
+                    )
                 }
             check(compiled.groupCount() + 1 == translation.captureNames.size) { "capture groups of `$pattern`" }
             return RustRegex(pattern, compiled, Collections.unmodifiableList(translation.captureNames.toList()))

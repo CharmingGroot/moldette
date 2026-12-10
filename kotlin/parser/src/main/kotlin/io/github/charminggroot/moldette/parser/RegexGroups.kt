@@ -12,7 +12,7 @@ internal class RegexGroups(
         try {
             RustRegex.compile(pattern)
         } catch (e: RegexSyntaxException) {
-            throw SpecException.InvalidArgument("pattern", pattern)
+            throw SpecException.InvalidPattern("pattern", pattern, e.kind)
         }
     private val groups: List<Int> =
         names.map { name -> regex.captureNames.indexOf(name).takeIf { it >= 0 } ?: throw SpecException.InvalidPath(name) }

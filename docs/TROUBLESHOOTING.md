@@ -96,6 +96,19 @@ Op arguments are checked too: an `extract` pattern needs exactly one capture
 group, a `timestamp` format must be valid, and a `default` must convert to the
 field type.
 
+A regular expression that is rejected names its kind after the pattern, such
+as ``argument `extract.pattern` has pattern `a++`: a repetition of a
+repetition needs a group``:
+
+| Kind | Fix |
+|---|---|
+| syntax error | fix the pattern; the syntax is that of the Rust `regex` crate |
+| look-around is not supported | match the surrounding text with a capture group, or split the work into two ops |
+| backreferences are not supported | capture both parts and compare them outside moldette |
+| atomic groups are not supported | write the pattern without the group, and check it on sample records: `(?>a+)a` never matches in a backtracking engine, while `a+a` matches `aa` |
+| a repetition of a repetition needs a group | `a++` from other engines means `a+` here; write `a+`, or `(a+)+` to repeat a repetition |
+| exceeds a limit | use ASCII classes such as `(?-u:\w)`, or raise `limits.regex_size_mib` |
+
 ## The sidecar
 
 | Symptom | Cause |

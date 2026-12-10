@@ -163,6 +163,7 @@ private fun parserErrorPath(
                         .takeIf { it >= 0 }
                         ?.let { keyPath(bodyPath(path, it), "path") }
             is SpecException.InvalidArgument -> keyPath(path, err.name)
+            is SpecException.InvalidPattern -> keyPath(path, err.name)
             else -> nameErrorPath(err, parserFieldNames(section, path).map { it.name to it.path })
         }
     return located ?: path
@@ -251,6 +252,10 @@ private fun ruleErrorPath(
             is SpecException.InvalidArgument ->
                 rulesInSchemaOrder(rules, schema).firstNotNullOfOrNull { i ->
                     argumentPath(rules[i], err.name, err.value)?.let { rulePath(i, it) }
+                }
+            is SpecException.InvalidPattern ->
+                rulesInSchemaOrder(rules, schema).firstNotNullOfOrNull { i ->
+                    argumentPath(rules[i], err.name, err.pattern)?.let { rulePath(i, it) }
                 }
             else -> null
         }

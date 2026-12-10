@@ -1,5 +1,7 @@
 package io.github.charminggroot.moldette.regex
 
+import io.github.charminggroot.moldette.core.PatternErrorKind
+
 // A port of `regex_syntax::ast::parse` with the defaults of the `regex`
 // crate: nest limit 250, no octal escapes, no empty minimum in `{,n}`.
 
@@ -71,10 +73,23 @@ internal class Parser(
         }
         val ast = popGroupEnd(concat)
         checkNesting(ast, 0)
+        if (hasNestedRepetition(ast)) fail("a repetition of a repetition needs a group", PatternErrorKind.NESTED_REPETITION)
         return ast
     }
 
-    private fun fail(message: String): Nothing = throw RegexSyntaxException(pattern, message)
+    private fun hasNestedRepetition(ast: Ast): Boolean =
+        when (ast) {
+            is Ast.Repetition -> ast.ast is Ast.Repetition || hasNestedRepetition(ast.ast)
+            is Ast.Group -> hasNestedRepetition(ast.ast)
+            is Ast.Alternation -> ast.asts.any(::hasNestedRepetition)
+            is Ast.Concat -> ast.asts.any(::hasNestedRepetition)
+            else -> false
+        }
+
+    private fun fail(
+        message: String,
+        kind: PatternErrorKind = PatternErrorKind.SYNTAX,
+    ): Nothing = throw RegexSyntaxException(pattern, message, kind)
 
     private fun isEof(): Boolean = pos == chars.size
 
@@ -269,7 +284,7 @@ internal class Parser(
     private fun parseGroup(): Ast {
         bump()
         bumpSpace()
-        if (isLookaroundPrefix()) fail("look-around is not supported")
+        if (isLookaroundPrefix()) fail("look-around is not supported", PatternErrorKind.LOOK_AROUND)
         val innerStart = pos
         if (bumpIf("?P<") || bumpIf("?<")) {
             val index = nextCaptureIndex()
@@ -349,6 +364,7 @@ internal class Parser(
             'u'.code -> Flag.UNICODE
             'R'.code -> Flag.CRLF
             'x'.code -> Flag.IGNORE_WHITESPACE
+            '>'.code -> fail("unrecognized flag", PatternErrorKind.ATOMIC_GROUP)
             else -> fail("unrecognized flag")
         }
 
@@ -378,7 +394,7 @@ internal class Parser(
         if (!bump()) fail("incomplete escape sequence")
         val c = char()
         when (c) {
-            in '0'.code..'9'.code -> fail("backreferences are not supported")
+            in '0'.code..'9'.code -> fail("backreferences are not supported", PatternErrorKind.BACKREFERENCE)
             'x'.code, 'u'.code, 'U'.code -> return Primitive.Literal(parseHex())
             'p'.code, 'P'.code -> return Primitive.Unicode(parseUnicodeClass())
             'd'.code, 's'.code, 'w'.code, 'D'.code, 'S'.code, 'W'.code -> return Primitive.Perl(parsePerlClass())

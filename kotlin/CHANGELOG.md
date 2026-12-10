@@ -14,6 +14,17 @@ says so; 0.1.0 implements specification 0.9 (#197).
 - `config`: the top-level `limits` section is read and kept in the model and
   the digest. RE2/J has no matching cache, so the limits are not applied
   (#193).
+- `core`: `SpecException.InvalidPattern` and `PatternErrorKind`;
+  `RegexSyntaxException` has the kind of the error, and patterns RE2/J cannot
+  express are of the kind `LIMIT` (#194).
+
+### Changed
+
+- `parser`, `mapper`, `moldette`: a rejected regular expression is
+  `SpecException.InvalidPattern` instead of `SpecException.InvalidArgument`,
+  and a repetition applied to a repetition without a group, such as `a++`, is
+  rejected (#194).
+- `regex` depends on `core`.
 
 ## 0.1.0 (2026-12-07)
 
