@@ -3,8 +3,22 @@ use std::borrow::Cow;
 use moldette_core::{Malformed, SpecError};
 use regex::{Regex, RegexBuilder};
 
-use crate::spec::RegexLimits;
 use crate::text::without_line_break;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct RegexLimits {
+    pub(crate) size: usize,
+    pub(crate) cache: usize,
+}
+
+impl Default for RegexLimits {
+    fn default() -> Self {
+        Self {
+            size: 10 << 20,
+            cache: 2 << 20,
+        }
+    }
+}
 
 #[derive(Debug, Clone)]
 pub(crate) struct RegexGroups {

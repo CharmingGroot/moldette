@@ -6,7 +6,7 @@ use crate::custom::{CustomFormat, CustomPaths, Parser};
 use crate::delimited::DelimitedColumns;
 use crate::json::JsonPaths;
 use crate::kv::KvKeys;
-use crate::regex::RegexGroups;
+use crate::regex::{RegexGroups, RegexLimits};
 use crate::slots::with_slots;
 use crate::telemetry;
 
@@ -82,21 +82,6 @@ pub struct ParserSpec {
     empty_as_none: bool,
     none_values: Vec<String>,
     regex_limits: RegexLimits,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct RegexLimits {
-    pub(crate) size: usize,
-    pub(crate) cache: usize,
-}
-
-impl Default for RegexLimits {
-    fn default() -> Self {
-        Self {
-            size: 10 << 20,
-            cache: 2 << 20,
-        }
-    }
 }
 
 #[derive(Debug, Clone)]
