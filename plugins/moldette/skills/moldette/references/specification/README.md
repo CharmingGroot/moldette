@@ -1,8 +1,8 @@
 # moldette specification
 
 Status: Draft\
-Version: 0.10\
-Date: 2026-12-10
+Version: 0.11\
+Date: 2026-12-11
 
 This directory defines what every implementation of moldette does: which
 configurations it accepts, how it splits, parses, maps and writes a record,
@@ -44,6 +44,7 @@ version.
 |---|---|
 | 0.9 | the behavior of the Rust crates 0.9 |
 | 0.10 | the behavior of the Rust crates 0.10: the `limits` section of a configuration (#193), the kinds of pattern errors and the rejection of nested repetitions (#194) |
+| 0.11 | the UTF-8 decoding of the input before it is split, the choice between an error and U+FFFD for invalid sequences, and the byte order mark at its start (#195) |
 
 Each implementation records the specification version it implements in its
 README and CHANGELOG. A release of an implementation that fixes a difference
@@ -99,6 +100,7 @@ the earlier specification version in their README until they do.
 | [RFC 6901] | JSON paths of the `json` format |
 | syntax of the Rust `regex` crate 1.13.2, parsed by `regex-syntax` 0.8.12 with the tables of Unicode 16.0.0 ([regex syntax]) | regular expressions |
 | format description syntax, version 2, of the Rust `time` crate 0.3.55 ([time format description]) | `timestamp` formats |
+| [WHATWG Encoding Standard] | decoding of the input before it is split |
 
 The versions of `regex-syntax` and `time` are those locked in
 `../rust/Cargo.lock`. A change of either version is a change of the
@@ -113,3 +115,4 @@ they match.
 [RFC 6901]: https://www.rfc-editor.org/rfc/rfc6901
 [regex syntax]: https://docs.rs/regex/1.13.2/regex/#syntax
 [time format description]: https://time-rs.github.io/book/api/format-description.html
+[WHATWG Encoding Standard]: https://encoding.spec.whatwg.org/

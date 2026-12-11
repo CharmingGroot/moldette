@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use moldette::config::{Config, Registry};
-use moldette::framing::Framer;
+use moldette::framing::{Framer, InvalidBytes};
 use moldette::{Context, Pipeline};
 use moldette_spec::json::JsonResponse;
 use serde_json::{Map, Value};
@@ -14,7 +14,7 @@ const CASES: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../../specification/conformance"
 );
-const OPTIONS: [&str; 3] = ["records", "record_start", "reference_time"];
+const OPTIONS: [&str; 4] = ["records", "record_start", "invalid_bytes", "reference_time"];
 
 #[test]
 fn every_case_responds_as_expected() {
@@ -114,7 +114,12 @@ fn records(options: &Map<String, Value>, input: &[u8], name: &str) -> Vec<String
             Framer::multiline(start).unwrap_or_else(|err| panic!("{name}: {err}"))
         }
         other => panic!("{name}: unknown records `{other}`"),
-    };
+    }
+    .invalid_bytes(match option("invalid_bytes").unwrap_or("error") {
+        "error" => InvalidBytes::Error,
+        "replace" => InvalidBytes::Replace,
+        other => panic!("{name}: unknown invalid_bytes `{other}`"),
+    });
     let mut records = Vec::new();
     let mut emit = |record: &str| records.push(record.to_owned());
     framer

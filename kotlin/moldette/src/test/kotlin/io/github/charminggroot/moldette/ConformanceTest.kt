@@ -9,6 +9,7 @@ import io.github.charminggroot.moldette.core.Context
 import io.github.charminggroot.moldette.core.Timestamp
 import io.github.charminggroot.moldette.framing.FrameException
 import io.github.charminggroot.moldette.framing.Framer
+import io.github.charminggroot.moldette.framing.InvalidBytes
 import io.github.charminggroot.moldette.spec.JsonResponse
 import java.io.File
 import kotlin.test.Test
@@ -89,7 +90,13 @@ class ConformanceTest {
                 "json" -> Framer.json()
                 "multiline" -> Framer.multiline(options["record_start"] ?: fail("$name: record_start for multiline records"))
                 else -> fail("$name: unknown records `$records`")
-            }
+            }.invalidBytes(
+                when (val invalidBytes = options["invalid_bytes"] ?: "error") {
+                    "error" -> InvalidBytes.ERROR
+                    "replace" -> InvalidBytes.REPLACE
+                    else -> fail("$name: unknown invalid_bytes `$invalidBytes`")
+                },
+            )
         val records = ArrayList<String>()
         try {
             framer.push(input) { records.add(it) }
@@ -113,7 +120,7 @@ class ConformanceTest {
 
     private companion object {
         const val CASES = "../../specification/conformance"
-        val OPTIONS = setOf("records", "record_start", "reference_time")
+        val OPTIONS = setOf("records", "record_start", "invalid_bytes", "reference_time")
         val FACTORY = JsonFactory()
     }
 }

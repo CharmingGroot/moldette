@@ -17,6 +17,9 @@ says so; 0.1.0 implements specification 0.9 (#197).
 - `core`: `SpecException.InvalidPattern` and `PatternErrorKind`;
   `RegexSyntaxException` has the kind of the error, and patterns RE2/J cannot
   express are of the kind `LIMIT` (#194).
+- `moldette`: `Framer.invalidBytes` with `InvalidBytes.REPLACE`, which
+  replaces each invalid UTF-8 sequence with U+FFFD instead of stopping, and
+  `Framer.replacements`, the number of sequences replaced so far (#195).
 
 ### Changed
 
@@ -25,6 +28,10 @@ says so; 0.1.0 implements specification 0.9 (#197).
   and a repetition applied to a repetition without a group, such as `a++`, is
   rejected (#194).
 - `regex` depends on `core`.
+- `moldette`: a framer decodes its input as UTF-8 before splitting it, and
+  stops at the first invalid sequence instead of at the end of the record that
+  holds it. A byte order mark at the start of the input is dropped (#195,
+  #207).
 
 ## 0.1.0 (2026-12-07)
 
