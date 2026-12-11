@@ -3,7 +3,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use hyper::header::HeaderValue;
 use moldette::Pipeline;
-use moldette::framing::FramerBuilder;
+use moldette::framing::{FramerBuilder, InvalidBytes};
 
 use crate::load::Built;
 use crate::metrics::ConfigMetrics;
@@ -26,6 +26,32 @@ impl Target {
             digest: built.digest,
             metrics,
         }
+    }
+}
+
+/// Sets the decoding of `framer` from the label of an encoding and the choice
+/// of `error` or `replace` for invalid sequences (#195). An error names the
+/// setting, `encoding` or `invalid_bytes`, and what is wrong with it.
+pub(crate) fn decoding(
+    framer: FramerBuilder,
+    encoding: Option<&str>,
+    invalid_bytes: Option<&str>,
+) -> Result<FramerBuilder, (&'static str, String)> {
+    let invalid_bytes = match invalid_bytes {
+        None | Some("error") => InvalidBytes::Error,
+        Some("replace") => InvalidBytes::Replace,
+        Some(value) => {
+            let message = format!("`{value}` is not `error` or `replace`");
+            return Err(("invalid_bytes", message));
+        }
+    };
+    let framer = framer.invalid_bytes(invalid_bytes);
+    match encoding {
+        None => Ok(framer),
+        Some(label) => framer.encoding(label).map_err(|_| {
+            let message = format!("`{label}` is not a supported encoding label");
+            ("encoding", message)
+        }),
     }
 }
 

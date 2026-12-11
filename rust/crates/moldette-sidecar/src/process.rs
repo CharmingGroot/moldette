@@ -144,6 +144,7 @@ async fn read(
     let mut framer = target.framer.build();
     let mut batcher = Batcher::new();
     let mut received = 0;
+    let mut replaced = 0;
     let error = loop {
         budget.below_limit().await;
         let (framed, end) = match body.frame().await {
@@ -167,6 +168,9 @@ async fn read(
                 (framer.push(&data, &mut |record| batcher.add(record)), false)
             }
         };
+        let replacements = framer.replacements();
+        target.metrics.replaced.inc_by(replacements - replaced);
+        replaced = replacements;
         if let Err(err) = framed {
             break Some((Some(err.record()), err.kind().to_string()));
         }

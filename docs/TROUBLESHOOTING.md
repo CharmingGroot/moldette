@@ -115,6 +115,7 @@ repetition needs a group``:
 |---|---|
 | 404 `no configuration is named` | the name in `/v1/process/<name>` is not one given at start |
 | 404 `name the configuration` | named configurations are running and the request went to `/v1/process` |
+| last line `{"error":{"message":"not valid UTF-8",...}}` | the body is in another encoding: give it with `--encoding`, or replace the sequences with `--invalid-bytes replace` |
 | 413 | the declared body is larger than `--max-body-bytes` |
 | 503 with `Retry-After` | `--max-requests` requests are in progress |
 | last line `{"error":{"record":N,...}}` | the body could not be read to the end, a record is longer than `--max-record-bytes`, or the request took longer than `--timeout`; the responses before it are complete |

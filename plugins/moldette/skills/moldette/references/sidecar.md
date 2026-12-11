@@ -57,11 +57,20 @@ value, or per element of a top-level array, and `--records multiline
 --record-start <regex>` joins each line that does not match the pattern to the
 record before it.
 
+A body is read as UTF-8 unless `--encoding` gives the label of another encoding
+of the WHATWG Encoding Standard, such as `euc-kr`, `shift_jis` or `utf-16le`;
+a byte order mark of that encoding at the start is dropped. A byte sequence
+the encoding cannot decode ends the response with an error at its record, such
+as `not valid UTF-8` or `not valid EUC-KR`. With `--invalid-bytes replace` it
+becomes U+FFFD instead, and the record goes on; the metric
+`moldette_invalid_sequences_replaced_total` counts the sequences replaced.
+
 ## Several configurations
 
 Several configurations can run in one sidecar, each under a name and at its
-own path. `--records` and `--record-start` without a name apply to every
-configuration, and prefixed by a name to that configuration only:
+own path. `--records`, `--record-start`, `--encoding` and `--invalid-bytes`
+without a name apply to every configuration, and prefixed by a name to that
+configuration only:
 
     moldette-sidecar --records orders=json orders=order.yaml access=access.yaml
     curl --data-binary @orders.json http://127.0.0.1:8095/v1/process/orders
@@ -89,9 +98,9 @@ URL answers with a list:
 ```
 
 `name` is the name of the processing path, `format` is `yaml` or `json`, and
-`body` is the text of the configuration file. `records` and `record_start`
-take the values of the options of the same name, and records are one per line
-without them. Configuration files may be given as well:
+`body` is the text of the configuration file. `records`, `record_start`,
+`encoding` and `invalid_bytes` take the values of the options of the same
+name, and records are one UTF-8 line each without them. Configuration files may be given as well:
 
     moldette-sidecar --config-source http://config.app.svc/moldette access=access.yaml
 
@@ -133,6 +142,8 @@ for a `delimited` parser given `separator` instead of `delimiter`:
 | `--threads <n>` | available cores | threads that parse and map records |
 | `--records [<name>=]<how>` | `lines` | `lines`, `multiline` or `json` |
 | `--record-start [<name>=]<regex>` | none | for `multiline`, the pattern of a line that starts a record |
+| `--encoding [<name>=]<label>` | UTF-8 | the encoding of a request body, by a WHATWG label |
+| `--invalid-bytes [<name>=]<what>` | `error` | `error` or `replace`, for a byte sequence the encoding cannot decode |
 | `--max-body-bytes <n>` | 67108864 | largest request body |
 | `--max-record-bytes <n>` | 1048576 | largest record |
 | `--max-buffer-bytes <n>` | 16777216 | bytes one request holds; see below |
@@ -170,6 +181,7 @@ format, which Prometheus reads. Without it, no metrics address is opened.
 | `moldette_requests_total` | `config`, `code` | requests to a processing path by status code (200, 413, 503, 405) |
 | `moldette_records_total` | `config`, `status` | records by response status |
 | `moldette_received_bytes_total` | `config` | request body bytes read |
+| `moldette_invalid_sequences_replaced_total` | `config` | byte sequences of request bodies replaced with U+FFFD under `--invalid-bytes replace` |
 | `moldette_request_duration_seconds` | `config` | time from the start of a request to its last response |
 | `moldette_requests_in_progress` | | requests being processed |
 | `moldette_config_source_requests_total` | `result` | reads of the configuration source: `ok`, `not_modified`, `error` |
