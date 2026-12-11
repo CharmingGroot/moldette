@@ -253,6 +253,40 @@ mapper:
         )
     }
 
+    @Test
+    fun checksTheFieldsATemplateNames() {
+        val config = """schemas:
+  - name: host
+    version: 1
+    fields:
+      - {name: name, type: string}
+      - {name: label, type: string}
+      - {name: tags, type: string, list: true}
+parser:
+  format: json
+  fields: {host: /host, domain: /domain, tags: /tags/-}
+mapper:
+  schema: {name: host, version: 1}
+  rules:
+    - {target: name, template: "{host}.{domain}"}
+    - {target: label, template: "{host}-{zone}"}
+    - {target: tags, template: "{host}:{tags}", via: [{split: {separator: ","}}]}
+"""
+        assertEquals(
+            listOf(
+                Triple(DiagnosticKind.UnknownSourceField("zone"), "mapper.rules[1].template", 15 to 33),
+                Triple(DiagnosticKind.ListSourceInTemplate("tags", "tags"), "mapper.rules[2].template", 16 to 32),
+            ),
+            diagnostics(checkYaml(config)).map { Triple(it.kind, it.path, it.position) },
+        )
+        val withoutZone = config.replace("    - {target: label, template: \"{host}-{zone}\"}\n", "")
+        assertTrue(
+            buildError(withoutZone, Registry()).message.orEmpty().contains(
+                "the template of field `tags` names parser field `tags`, which gives a list",
+            ),
+        )
+    }
+
     private companion object {
         const val UNKNOWN_SOURCES = """schemas:
   - name: order

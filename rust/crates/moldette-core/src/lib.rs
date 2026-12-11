@@ -16,6 +16,7 @@ mod pattern;
 mod record;
 mod response;
 mod schema;
+mod template;
 mod timestamp;
 mod value;
 
@@ -28,6 +29,7 @@ pub use pattern::{PatternErrorKind, RegexLimits, can_match_empty, check_pattern}
 pub use record::FieldRecord;
 pub use response::{Malformed, Response, StatusCounts};
 pub use schema::{Field, OutputSchema, OutputSchemaBuilder, Type};
+pub use template::{TemplatePiece, parse_template, template_fields};
 pub use timestamp::Timestamp;
 pub use value::Value;
 
@@ -40,6 +42,7 @@ mod tests {
     #[test]
     fn public_types_are_send_and_sync() {
         assert_send_sync::<Context>();
+        assert_send_sync::<TemplatePiece>();
         assert_send_sync::<Value<'_>>();
         assert_send_sync::<FieldRecord<'_>>();
         assert_send_sync::<Mapped<'_>>();

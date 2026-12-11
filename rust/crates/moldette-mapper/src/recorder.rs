@@ -16,6 +16,10 @@ pub(crate) trait Recorder<'a> {
 
     fn constant(&mut self, value: &'a str);
 
+    /// Records the text a `template` writes from the reads before it (#209).
+    #[allow(clippy::ptr_arg)]
+    fn template(&mut self, template: &'a str, text: &Cow<'a, str>);
+
     /// Names the source of a list read from a record list; the item reads
     /// that follow come from it (#150).
     fn items(&mut self, field: &'a str);
@@ -44,6 +48,8 @@ impl<'a> Recorder<'a> for Discard {
     fn read(&mut self, _field: &'a str, _text: Option<&Cow<'a, str>>) {}
 
     fn constant(&mut self, _value: &'a str) {}
+
+    fn template(&mut self, _template: &'a str, _text: &Cow<'a, str>) {}
 
     fn items(&mut self, _field: &'a str) {}
 
@@ -115,6 +121,12 @@ impl<'a> Recorder<'a> for ExplainRecorder<'a> {
             ExplainSource::Constant,
             Some(Cow::Borrowed(value)),
         ));
+    }
+
+    fn template(&mut self, template: &'a str, text: &Cow<'a, str>) {
+        let source = ExplainSource::Template(Cow::Borrowed(template));
+        self.source = Some(source.clone());
+        self.open_read(ExplainRead::new(source, Some(text.clone())));
     }
 
     fn items(&mut self, field: &'a str) {

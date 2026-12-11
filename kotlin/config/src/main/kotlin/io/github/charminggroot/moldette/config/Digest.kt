@@ -167,6 +167,10 @@ private class Encoder {
                 tag(withDefault + 2)
                 text(source.value)
             }
+            is SourceEntry.Template -> {
+                tag(6 + withDefault / 3)
+                text(source.template)
+            }
         }
         option(entry.fallback, ::text)
         list(entry.via, ::op)

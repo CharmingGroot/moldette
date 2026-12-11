@@ -24,6 +24,7 @@ fn source(source: &LineageSource) -> Value {
         LineageSource::From => json!("from"),
         LineageSource::Coalesce => json!("coalesce"),
         LineageSource::Constant(value) => json!({ "constant": value }),
+        LineageSource::Template(template) => json!({ "template": template }),
         LineageSource::SameName => json!("same_name"),
         LineageSource::Absent => json!("absent"),
         _ => Value::Null,

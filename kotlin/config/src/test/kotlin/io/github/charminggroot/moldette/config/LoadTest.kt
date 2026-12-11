@@ -224,7 +224,7 @@ mapper:
 
         val missing = yamlError("mapper:\n  schema: {name: order, version: 1}\n  rules:\n    - {target: id}\n")
         assertEquals(
-            Triple(LoadErrorKind.MissingOneOf(listOf("from", "coalesce", "constant")), "mapper.rules[0]", 4 to 7),
+            Triple(LoadErrorKind.MissingOneOf(listOf("from", "coalesce", "constant", "template")), "mapper.rules[0]", 4 to 7),
             location(missing),
         )
     }

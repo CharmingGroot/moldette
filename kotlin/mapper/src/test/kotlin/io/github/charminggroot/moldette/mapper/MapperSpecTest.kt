@@ -296,6 +296,39 @@ class MapperSpecTest {
     }
 
     @Test
+    fun templateWritesItsFieldsAndIsAbsentWhenOneIsMissing() {
+        fun ts(seconds: Long) = Value.Timestamp(io.github.charminggroot.moldette.core.Timestamp.of(seconds, 0, 0)!!)
+        val rule = { Rule.template("ordered_at", "{date}T{time}Z") }
+        assertEquals(ts(1_794_994_200), mapWith(rule(), "date" to "2026-11-18", "time" to "09:30:00").get("ordered_at"))
+
+        var mapped = mapWith(rule(), "date" to "2026-11-18")
+        assertEquals(null, mapped.get("ordered_at"))
+        assertTrue(mapped.emptied.isEmpty())
+
+        mapped = mapWith(rule(), "date" to "2026-11-18", "time" to "")
+        assertEquals(listOf("ordered_at"), mapped.emptied.toList())
+
+        mapped = mapWith(rule().fallback("at"), "date" to "2026-11-18", "at" to "2026-11-18T00:00:00Z")
+        assertEquals(ts(1_794_960_000), mapped.get("ordered_at"))
+
+        mapped = mapWith(Rule.template("order_id", "{{{region}-{number}}}").default("none"), "region" to "EU", "number" to "7")
+        assertEquals(str("{EU-7}"), mapped.get("order_id"))
+        mapped = mapWith(Rule.template("order_id", "{region}-{number}").default("none"), "region" to "EU")
+        assertEquals(str("none"), mapped.get("order_id"))
+    }
+
+    @Test
+    fun rejectsATemplateWithAnUnclosedOrLoneBrace() {
+        for (template in listOf("{date", "{}", "date}", "{a{b}")) {
+            val err =
+                assertFailsWith<SpecException.InvalidArgument>(template) {
+                    MapperSpec.builder(orderSchema()).rule(Rule.template("order_id", template)).build()
+                }
+            assertEquals("template" to template, err.name to err.value)
+        }
+    }
+
+    @Test
     fun coalesceTakesTheFirstPresentSourceBeforeOps() {
         val rule = Rule.coalesce("quantity", listOf("qty", "count", "n")).trim()
         assertEquals(Value.Int(3), mapWith(rule, "n" to "4", "count" to " 3").get("quantity"))
@@ -430,6 +463,13 @@ class MapperSpecTest {
 
         override fun constant(value: String) {
             events.add("constant \"$value\"")
+        }
+
+        override fun template(
+            template: String,
+            text: String,
+        ) {
+            events.add("template \"$template\" \"$text\"")
         }
 
         override fun items(field: String) {
@@ -582,6 +622,37 @@ class MapperSpecTest {
                 MapperSpec.builder(orderSchema()).rule(Rule("quantity", "qty").default("one")).build()
             }
         assertEquals("default" to "one", err.name to err.value)
+    }
+
+    @Test
+    fun explainRecordsTheFieldsOfATemplateAndTheTextItWrites() {
+        val spec =
+            MapperSpec
+                .builder(orderSchema())
+                .rule(Rule.template("order_id", "{region}-{number}").trim())
+                .rule(Rule.template("amount", "{whole}.{cents}"))
+                .explicitRules()
+                .build()
+        val record = record("region" to "EU", "number" to "7 ", "whole" to "12")
+        val (mapped, explain) = spec.explain(record)
+        assertEquals(spec.map(record), mapped)
+        assertEquals(
+            explainedField(
+                "order_id",
+                explained(ExplainSource.Field("region"), "EU", emptyList(), null),
+                explained(ExplainSource.Field("number"), "7 ", emptyList(), null),
+                explained(ExplainSource.Template("{region}-{number}"), "EU-7 ", listOf("trim" to "EU-7"), Value.Str("EU-7")),
+            ),
+            explain.field("order_id"),
+        )
+        assertEquals(
+            explainedField(
+                "amount",
+                explained(ExplainSource.Field("whole"), "12", emptyList(), null),
+                explained(ExplainSource.Field("cents"), null, emptyList(), null),
+            ),
+            explain.field("amount"),
+        )
     }
 
     @Test

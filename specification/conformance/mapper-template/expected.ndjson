@@ -1,0 +1,4 @@
+{"status":"ok","fields":{"id":"1","at":"2026-11-18T09:30:00Z","page":"https://Example.com/a","key":"{1:example.com}"},"emptied":[]}
+{"status":"ok","fields":{"id":"2","at":"2026-11-18T00:00:00Z","page":"https://example.com","key":"{2:example.com}"},"emptied":[]}
+{"status":"ok","fields":{"id":"3","at":"2026-11-18T00:00:00Z","page":"unknown"},"emptied":[]}
+{"status":"ok","fields":{"id":"4","page":"unknown"},"emptied":[]}

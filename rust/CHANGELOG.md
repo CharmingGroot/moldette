@@ -51,6 +51,12 @@ implements specification 0.10.
   text in which `${n}` and `${name}` are capture groups and `$$` is `$`. A
   pattern that can match the empty text is rejected (#209).
 - `moldette-config`: the `replace` op (#209).
+- `moldette-core`: `parse_template`, `template_fields` and `TemplatePiece`,
+  and `ExplainSource::Template`; `moldette-mapper`: `Rule::template` writes
+  the parser fields it names into one text, which `explain` records after the
+  reads of those fields; `moldette-config`: the rule key `template`,
+  `SourceEntry::Template`, `LineageSource::Template` and
+  `DiagnosticKind::ListSourceInTemplate` (#209).
 - `moldette-mapper`: `Rule::lowercase` and `Rule::uppercase` with the full
   case mappings of Unicode 16.0.0 compiled in, Final_Sigma included and
   language-specific mappings excluded; `moldette-config`: the `lowercase` and

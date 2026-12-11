@@ -18,8 +18,8 @@ formats, defined in `syntax/timestamps.md`.
 ## Terminology
 
 - **rule**: how one schema field is filled.
-- **source text**: the text a rule reads, from `from`, `coalesce` or
-  `constant`.
+- **source text**: the text a rule reads, from `from`, `coalesce`,
+  `constant` or `template`.
 - **op**: a step that changes the text of a rule before it converts to the
   field type.
 - **reference time**: a time given with the records by the caller, such as
@@ -48,14 +48,22 @@ Each rule fills one schema field. A field has at most one rule.
 | Key | Value | Required |
 |---|---|---|
 | `target` | the schema field | yes |
-| `from` | the parser field to read | one of `from`, `coalesce` and `constant` |
-| `coalesce` | parser fields; the first one present in the record is read | one of `from`, `coalesce` and `constant` |
-| `constant` | a text taken without reading the record | one of `from`, `coalesce` and `constant` |
+| `from` | the parser field to read | one of `from`, `coalesce`, `constant` and `template` |
+| `coalesce` | parser fields; the first one present in the record is read | one of `from`, `coalesce`, `constant` and `template` |
+| `constant` | a text taken without reading the record | one of `from`, `coalesce`, `constant` and `template` |
+| `template` | a text in which `{name}` is the text of the parser field `name` | one of `from`, `coalesce`, `constant` and `template` |
 | `fallback` | the parser field read when the source gives no value, after ops and conversion | no |
 | `default` | the text taken when no source text is read; it MUST convert to the field type | no |
 | `via` | ops applied in order to the text before conversion | no |
 
 The ops run on the fallback text as well, but not on `default`.
+
+In a `template`, `{{` and `}}` are one brace each, and any other text is
+written as is (#209). A `{` without a closing `}`, an empty name and a `}`
+that is not part of `}}` MUST be rejected. When a field the template names is
+not in the record, no source text is read, as for a `from` whose field is not
+in the record, so `fallback` and `default` apply. An empty text is a text, so
+`{date}T{time}` with an empty `time` reads `2026-11-18T`.
 
 ## Ops
 
@@ -150,5 +158,5 @@ rule has no `split` without `index`.
 
 | Error | When |
 |---|---|
-| configuration rejected | a rule for a field not in the schema, two rules for one field, none or more than one of `from`, `coalesce` and `constant`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, `offset` with `time_zone`, a `time_zone` not in the time zone database, a `replace` pattern that can match the empty text, a `with` that refers to a group the pattern does not have or has another `$`, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
+| configuration rejected | a rule for a field not in the schema, two rules for one field, none or more than one of `from`, `coalesce`, `constant` and `template`, a `template` with a `{` not closed, an empty name or a lone `}`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, `offset` with `time_zone`, a `time_zone` not in the time zone database, a `replace` pattern that can match the empty text, a `with` that refers to a group the pattern does not have or has another `$`, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
 | emptied | a source text was read and the field or an item ends without a value |

@@ -173,6 +173,11 @@ private fun writeRead(
             out.append('}')
         }
         ExplainSource.Constant -> out.append("\"constant\"")
+        is ExplainSource.Template -> {
+            out.append("{\"template\":")
+            writeString(out, source.template)
+            out.append('}')
+        }
     }
     out.append(",\"steps\":[")
     read.steps.forEachIndexed { index, step ->

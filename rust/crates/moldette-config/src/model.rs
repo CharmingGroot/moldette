@@ -195,13 +195,16 @@ impl PartialEq for RuleEntry {
     }
 }
 
-/// The source of a rule: exactly one of `from`, `coalesce` and `constant`.
+/// The source of a rule: exactly one of `from`, `coalesce`, `constant` and
+/// `template`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SourceEntry {
     From(String),
     Coalesce(Vec<String>),
     Constant(String),
+    /// A text with `{name}` for the parser field `name` (#209).
+    Template(String),
 }
 
 /// One item of `via`: an op name, or a map from one op name to its arguments.
@@ -492,19 +495,24 @@ fn schema_ref(cursor: Cursor<'_>) -> Result<SchemaRef, LoadError> {
 fn rule(cursor: Cursor<'_>) -> Result<RuleEntry, LoadError> {
     let map = cursor.map()?;
     map.allow(&[
-        "target", "from", "coalesce", "constant", "fallback", "via", "default",
+        "target", "from", "coalesce", "constant", "template", "fallback", "via", "default",
     ])?;
-    let (source, source_positions) = match map.one_of(&["from", "coalesce", "constant"])? {
-        ("from", cursor) => (
-            SourceEntry::From(cursor.string()?),
-            vec![cursor.node.position],
-        ),
-        ("coalesce", cursor) => {
-            let (names, positions) = cursor.list(located_string)?.into_iter().unzip();
-            (SourceEntry::Coalesce(names), positions)
-        }
-        (_, cursor) => (SourceEntry::Constant(cursor.string()?), Vec::new()),
-    };
+    let (source, source_positions) =
+        match map.one_of(&["from", "coalesce", "constant", "template"])? {
+            ("from", cursor) => (
+                SourceEntry::From(cursor.string()?),
+                vec![cursor.node.position],
+            ),
+            ("coalesce", cursor) => {
+                let (names, positions) = cursor.list(located_string)?.into_iter().unzip();
+                (SourceEntry::Coalesce(names), positions)
+            }
+            ("template", cursor) => (
+                SourceEntry::Template(cursor.string()?),
+                vec![cursor.node.position],
+            ),
+            (_, cursor) => (SourceEntry::Constant(cursor.string()?), Vec::new()),
+        };
     let (fallback, fallback_position) = match map.get("fallback") {
         Some(cursor) => (Some(cursor.string()?), cursor.node.position),
         None => (None, None),

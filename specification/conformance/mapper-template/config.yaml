@@ -1,0 +1,31 @@
+schemas:
+  - name: visits
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: at, type: timestamp}
+      - {name: page, type: string}
+      - {name: key, type: string}
+
+parser:
+  format: delimited
+  delimiter: ","
+  fields: {id: "0", date: "1", time: "2", host: "3", path: "4"}
+
+mapper:
+  schema: {name: visits, version: 1}
+  rules:
+    - target: at
+      template: "{date}T{time}Z"
+      fallback: date
+      via:
+        - timestamp: {formats: ["[year]-[month]-[day]T[hour]:[minute]:[second]Z", "[year]-[month]-[day]"]}
+    - target: page
+      template: "https://{host}{path}"
+      default: unknown
+    - target: key
+      template: "{{{id}:{host}}}"
+      via: [lowercase]
+
+resp:
+  schema: {name: visits, version: 1}

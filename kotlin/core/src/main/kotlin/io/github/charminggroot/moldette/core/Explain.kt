@@ -92,6 +92,9 @@ public sealed interface ExplainSource {
     public data class Field(public val name: String) : ExplainSource
 
     public data object Constant : ExplainSource
+
+    /** The text a `template` writes from the fields read before it (#209). */
+    public data class Template(public val template: String) : ExplainSource
 }
 
 /** The output of one op, or `null` when the op could not handle its input. */

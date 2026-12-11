@@ -6,7 +6,8 @@
 //! and the octets in hexadecimal). `replace` lines give the pattern and the
 //! replacement of the op, then the text and the result, or `-` and the build
 //! error: `argument` or `pattern` with the argument name, and the kind of a
-//! pattern error.
+//! pattern error. `template` lines give the template of a rule, the fields of
+//! the record as a JSON object, and the result or the build error.
 
 use moldette_core::{Field, FieldRecord, OutputSchema, PatternErrorKind, SpecError, Type, Value};
 use moldette_mapper::{MapperSpec, Rule};
@@ -188,6 +189,22 @@ const CASES: &[&str] = &[
     "\u{345}\u{3b9}",
 ];
 
+const TEMPLATES: &[(&str, &[(&str, &str)])] = &[
+    ("{a}-{b}", &[("a", "x"), ("b", "y")]),
+    ("{a}-{b}", &[("a", "x")]),
+    ("{a}-{b}", &[("a", ""), ("b", "")]),
+    ("{{{a}}}", &[("a", "x")]),
+    ("{{a}}", &[]),
+    ("", &[]),
+    ("{a}{a}", &[("a", "é")]),
+    ("{名前}:{a.b}", &[("名前", "😀"), ("a.b", "1")]),
+    ("{a", &[]),
+    ("{}", &[]),
+    ("a}", &[]),
+    ("{a}}", &[]),
+    ("{a{b}", &[]),
+];
+
 const REPLACEMENTS: &[(&str, &str, &[&str])] = &[
     (",", "", &["1,234,567", "", "no commas"]),
     (r"(\d+)-(\d+)", "${2}/${1}", &["10-20 and 3-4", "x-1"]),
@@ -259,6 +276,38 @@ pub(crate) fn write() {
         let converted = self::spec(Type::String, rule);
         for text in CASES {
             println!("{name}\t{}\t{}", json(text), result(&converted, text));
+        }
+    }
+    for (template, fields) in TEMPLATES {
+        let object: serde_json::Map<String, serde_json::Value> = fields
+            .iter()
+            .map(|&(name, value)| (name.to_owned(), value.into()))
+            .collect();
+        let prefix = format!(
+            "template\t{}\t{}",
+            json(template),
+            serde_json::Value::Object(object)
+        );
+        let built = MapperSpec::builder(schema(Type::String))
+            .rule(Rule::template("v", *template))
+            .build();
+        match built {
+            Ok(spec) => {
+                let mut record = FieldRecord::new();
+                for &(name, value) in *fields {
+                    record.insert(name, value);
+                }
+                let value = match spec.map(&record).get("v") {
+                    None => "none".to_owned(),
+                    Some(Value::Str(s)) => format!("str:{}", json(s)),
+                    Some(other) => panic!("unexpected value {other:?}"),
+                };
+                println!("{prefix}\t{value}");
+            }
+            Err(SpecError::InvalidArgument { name, .. }) => {
+                println!("{prefix}\terror argument {name}");
+            }
+            Err(other) => panic!("unexpected error {other:?}"),
         }
     }
     for (pattern, with, texts) in REPLACEMENTS {

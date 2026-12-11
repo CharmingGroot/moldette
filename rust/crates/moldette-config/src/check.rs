@@ -1,5 +1,7 @@
 use std::collections::HashSet;
 
+use moldette_core::template_fields;
+
 use crate::diagnostic::{Diagnostic, DiagnosticKind, Report};
 use crate::fields::{list_field_names, parser_field_names};
 use crate::model::{Config, MapperSection, OpEntry, RuleEntry, SchemaEntry, SourceEntry};
@@ -194,12 +196,17 @@ fn list_sources(
                 .iter()
                 .any(|op| matches!(op, OpEntry::Split { index: None, .. }))
         });
+        let template = rule
+            .filter(|(_, rule)| matches!(rule.source, SourceEntry::Template(_)))
+            .map(|(i, _)| key_path(&index_path("mapper.rules", i), "template"));
         for (source, path, position) in sources {
             if !lists.contains(&source) {
                 continue;
             }
             let (field, source) = (field.name.clone(), source.to_owned());
-            let kind = if !field_is_list(entry, &field) {
+            let kind = if template.as_ref() == Some(&path) {
+                DiagnosticKind::ListSourceInTemplate { field, source }
+            } else if !field_is_list(entry, &field) {
                 DiagnosticKind::ListSourceOfScalarField { field, source }
             } else if splits {
                 DiagnosticKind::SplitOfListSource { field, source }
@@ -222,6 +229,14 @@ fn rule_sources(rule: &RuleEntry, index: usize) -> Vec<Declared<'_>> {
     let rule_path = index_path("mapper.rules", index);
     let position = |j: usize| rule.source_positions.get(j).copied().flatten();
     let mut sources: Vec<Declared<'_>> = match &rule.source {
+        SourceEntry::Template(template) => {
+            let path = key_path(&rule_path, "template");
+            template_fields(template)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|name| (name, path.clone(), position(0)))
+                .collect()
+        }
         SourceEntry::From(name) => vec![(name.as_str(), key_path(&rule_path, "from"), position(0))],
         SourceEntry::Coalesce(names) => {
             let coalesce_path = key_path(&rule_path, "coalesce");

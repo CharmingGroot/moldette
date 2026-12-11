@@ -201,7 +201,7 @@ public class RuleEntry internal constructor(
         "RuleEntry(target=$target, source=$source, fallback=$fallback, via=$via, default=$default)"
 }
 
-/** The source of a rule: exactly one of `from`, `coalesce` and `constant`. */
+/** The source of a rule: exactly one of `from`, `coalesce`, `constant` and `template`. */
 public sealed interface SourceEntry {
     @ConsistentCopyVisibility
     public data class From internal constructor(
@@ -216,6 +216,12 @@ public sealed interface SourceEntry {
     @ConsistentCopyVisibility
     public data class Constant internal constructor(
         public val value: String,
+    ) : SourceEntry
+
+    /** A text with `{name}` for the parser field `name` (#209). */
+    @ConsistentCopyVisibility
+    public data class Template internal constructor(
+        public val template: String,
     ) : SourceEntry
 }
 
@@ -479,8 +485,8 @@ private fun schemaRef(cursor: Cursor): SchemaRef {
 
 private fun rule(cursor: Cursor): RuleEntry {
     val map = cursor.map()
-    map.allow(listOf("target", "from", "coalesce", "constant", "fallback", "via", "default"))
-    val (key, sourceCursor) = map.oneOf(listOf("from", "coalesce", "constant"))
+    map.allow(listOf("target", "from", "coalesce", "constant", "template", "fallback", "via", "default"))
+    val (key, sourceCursor) = map.oneOf(listOf("from", "coalesce", "constant", "template"))
     val source: SourceEntry
     val sourcePositions: List<Position?>
     when (key) {
@@ -492,6 +498,10 @@ private fun rule(cursor: Cursor): RuleEntry {
             val names = sourceCursor.list(::locatedString)
             source = SourceEntry.Coalesce(names.map { it.first }.readOnly())
             sourcePositions = names.map { it.second }
+        }
+        "template" -> {
+            source = SourceEntry.Template(sourceCursor.string())
+            sourcePositions = listOf(sourceCursor.node.position)
         }
         else -> {
             source = SourceEntry.Constant(sourceCursor.string())

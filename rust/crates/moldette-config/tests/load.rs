@@ -397,7 +397,12 @@ fn rejects_conflicting_or_missing_rule_source() {
     assert_eq!(
         location(&err),
         (
-            &LoadErrorKind::MissingOneOf(vec!["from".into(), "coalesce".into(), "constant".into()]),
+            &LoadErrorKind::MissingOneOf(vec![
+                "from".into(),
+                "coalesce".into(),
+                "constant".into(),
+                "template".into()
+            ]),
             "mapper.rules[0]",
             Some((4, 7))
         )

@@ -241,6 +241,10 @@ impl Encoder {
                 self.tag(with_default + 2);
                 self.text(value);
             }
+            SourceEntry::Template(template) => {
+                self.tag(6 + with_default / 3);
+                self.text(template);
+            }
         }
         self.option(fallback.as_ref(), |encoder, name| encoder.text(name));
         self.list(via, Self::op);

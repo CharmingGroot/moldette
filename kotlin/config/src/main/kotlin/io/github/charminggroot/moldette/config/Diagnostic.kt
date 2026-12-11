@@ -39,6 +39,7 @@ public data class Diagnostic internal constructor(
                 is DiagnosticKind.SchemaMismatch,
                 is DiagnosticKind.ListSourceOfScalarField,
                 is DiagnosticKind.SplitOfListSource,
+                is DiagnosticKind.ListSourceInTemplate,
                 -> Severity.ERROR
                 is DiagnosticKind.AbsentField,
                 is DiagnosticKind.UnreadField,
@@ -136,5 +137,16 @@ public sealed interface DiagnosticKind {
         public val source: String,
     ) : DiagnosticKind {
         override val message: String get() = "field `${this.field}` splits parser field `$source`, which already gives the items"
+    }
+
+    /**
+     * The `template` of a rule names a parser field whose JSON path reads
+     * every element of an array (#209). An error.
+     */
+    public data class ListSourceInTemplate(
+        public val field: String,
+        public val source: String,
+    ) : DiagnosticKind {
+        override val message: String get() = "the template of field `${this.field}` names parser field `$source`, which gives a list"
     }
 }

@@ -178,6 +178,8 @@ impl<'a> ExplainRead<'a> {
 pub enum ExplainSource<'a> {
     Field(Cow<'a, str>),
     Constant,
+    /// The text a `template` writes from the fields read before it (#209).
+    Template(Cow<'a, str>),
 }
 
 impl ExplainSource<'_> {
@@ -185,6 +187,7 @@ impl ExplainSource<'_> {
         match self {
             Self::Field(name) => ExplainSource::Field(Cow::Owned(name.into_owned())),
             Self::Constant => ExplainSource::Constant,
+            Self::Template(template) => ExplainSource::Template(Cow::Owned(template.into_owned())),
         }
     }
 }

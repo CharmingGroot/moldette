@@ -72,7 +72,7 @@ error fails the build and a warning does not.
 
 | Finding | Severity |
 |---|---|
-| a `from`, `coalesce` or `fallback` names a field the parser does not output | error |
+| a `from`, `coalesce`, `template` or `fallback` names a field the parser does not output | error |
 | a required field has no rule and no parser field of the same name | error |
 | `resp.schema` differs from `mapper.schema` | error |
 | an optional field has no rule and no parser field of the same name | warning |
@@ -80,6 +80,7 @@ error fails the build and a warning does not.
 | a deprecated field is mapped | warning |
 | a field that is not a list reads a parser field whose path has `-` | error |
 | a rule splits with a `split` without `index` a parser field whose path has `-` | error |
+| a `template` names a parser field whose path has `-` | error |
 
 ## Formats and ops beyond the built-in ones
 

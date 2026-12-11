@@ -194,6 +194,7 @@ private fun rule(
             is SourceEntry.From -> Rule(entry.target, source.name)
             is SourceEntry.Coalesce -> Rule.coalesce(entry.target, source.names)
             is SourceEntry.Constant -> Rule.constant(entry.target, source.value)
+            is SourceEntry.Template -> Rule.template(entry.target, source.template)
         }
     entry.fallback?.let { rule = rule.fallback(it) }
     entry.default?.let { rule = rule.default(it) }
@@ -277,6 +278,10 @@ private fun argumentPath(
     value: String,
 ): String? {
     if (name == "default") return if (rule.default == value) "default" else null
+    if (name == "template") {
+        val source = rule.source
+        return if (source is SourceEntry.Template && source.template == value) "template" else null
+    }
     if (name == "coalesce.from") {
         val source = rule.source
         return if (source is SourceEntry.Coalesce && source.names.isEmpty()) "coalesce" else null

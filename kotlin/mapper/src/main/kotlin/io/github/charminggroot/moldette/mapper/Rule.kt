@@ -4,8 +4,10 @@ import io.github.charminggroot.moldette.core.Context
 import io.github.charminggroot.moldette.core.Field
 import io.github.charminggroot.moldette.core.FieldRecord
 import io.github.charminggroot.moldette.core.Mapped
+import io.github.charminggroot.moldette.core.TemplatePiece
 import io.github.charminggroot.moldette.core.Type
 import io.github.charminggroot.moldette.core.Value
+import io.github.charminggroot.moldette.core.parseTemplate
 
 /**
  * Where one output field takes its value from, and the ops applied to it.
@@ -28,6 +30,8 @@ public data class Rule private constructor(
         data class Coalesce(val names: List<String>) : Source
 
         data class Const(val value: String) : Source
+
+        data class Template(val template: String) : Source
     }
 
     /** Reads the output field `target` from the source field `from`. */
@@ -150,12 +154,18 @@ public data class Rule private constructor(
 
     internal fun compile(field: Field): CompiledRule {
         if (source is Source.Coalesce && source.names.isEmpty()) throw invalidArgument("coalesce.from", "")
+        val template =
+            if (source is Source.Template) {
+                parseTemplate(source.template) ?: throw invalidArgument("template", source.template)
+            } else {
+                emptyList()
+            }
         if (default != null && (field.isList || coerce(default, field.type) == null)) {
             throw invalidArgument("default", default)
         }
         val listOps = via.indices.filter { via[it] is DeclaredOp.SplitAll }
         if (listOps.size > (if (field.isList) 1 else 0)) throw invalidArgument("split.index", "")
-        return CompiledRule(this, via.map(DeclaredOp::compile), listOps.firstOrNull())
+        return CompiledRule(this, template, via.map(DeclaredOp::compile), listOps.firstOrNull())
     }
 
     public companion object {
@@ -172,11 +182,25 @@ public data class Rule private constructor(
             target: String,
             value: String,
         ): Rule = Rule(target, Source.Const(value), null, emptyList(), null)
+
+        /**
+         * Writes `template`, where `{name}` is the text of the source field
+         * `name` and `{{` and `}}` are braces. When a field it names is not in
+         * the record, no source text is read, as for an absent `from`. The
+         * build fails when a `{` is not closed, a name is empty or a `}` stands
+         * alone (#209).
+         */
+        @JvmStatic
+        public fun template(
+            target: String,
+            template: String,
+        ): Rule = Rule(target, Source.Template(template), null, emptyList(), null)
     }
 }
 
 internal class CompiledRule(
     private val declared: Rule,
+    private val template: List<TemplatePiece>,
     private val via: List<CompiledOp>,
     private val listOp: Int?,
 ) {
@@ -235,7 +259,29 @@ internal class CompiledRule(
                 recorder.constant(source.value)
                 Read.Text(source.value)
             }
+            is Rule.Source.Template -> readTemplate(source.template, record, recorder)
         }
+
+    private fun readTemplate(
+        source: String,
+        record: FieldRecord,
+        recorder: Recorder,
+    ): Read? {
+        val text = StringBuilder()
+        for (piece in template) {
+            when (piece) {
+                is TemplatePiece.Text -> text.append(piece.text)
+                is TemplatePiece.Field -> {
+                    val value = record.get(piece.name)
+                    recorder.read(piece.name, value)
+                    text.append(value ?: return null)
+                }
+            }
+        }
+        val written = text.toString()
+        recorder.template(source, written)
+        return Read.Text(written)
+    }
 
     private fun readField(
         name: String,
