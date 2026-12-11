@@ -9,7 +9,8 @@ moldette is at version 0.x.
 
 The crates implement the specification in `../specification/`. A release
 that implements another specification version than the release before it
-says so; 0.9.0 and 0.9.1 implement specification 0.9 (#197).
+says so; 0.9.0 and 0.9.1 implement specification 0.9 (#197), and 0.10.0
+implements specification 0.10.
 
 - A minor release (0.5 to 0.6) may change the public Rust API, the
   configuration format, the output of the `moldette` command and the HTTP
@@ -22,6 +23,10 @@ says so; 0.9.0 and 0.9.1 implement specification 0.9 (#197).
 
 ## Unreleased
 
+## 0.10.0 (2026-12-11)
+
+This release implements specification 0.10.
+
 ### Added
 
 - `moldette-core`: `SpecError::InvalidPattern` with `PatternErrorKind`, which
@@ -29,7 +34,6 @@ says so; 0.9.0 and 0.9.1 implement specification 0.9 (#197).
   repetition of a repetition and a pattern beyond a limit apart, and
   `check_pattern`. `RegexLimits` holds the limits the layers compile with
   (#194).
-
 - `moldette-config`: the top-level `limits` section with `regex_size_mib`,
   `regex_cache_mib` and `classify_cache_mib`, in MiB (#193).
 - `moldette-parser`: `ParserSpecBuilder::regex_size_limit` and
@@ -47,12 +51,10 @@ says so; 0.9.0 and 0.9.1 implement specification 0.9 (#197).
 - A repetition applied to a repetition without a group, such as `a++` or
   `a**`, is rejected. The `regex` crate read it as a repetition of a
   repetition, while other engines read `a++` as possessive (#194).
-
 - `moldette-mapper`: the matching cache of a `classify` op is 32 MiB by default
   instead of 2 MiB. With 50 or more rules that use Unicode classes such as
   `\w`, the 2 MiB cache was full and matching slowed down by two orders of
   magnitude (#193).
-
 - Documentation: the configuration keys, field types, ops and response
   statuses, the splitting of input into records, and the text of values,
   regular expressions, timestamps and JSON are defined in `specification/`,

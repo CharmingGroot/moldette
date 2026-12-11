@@ -136,7 +136,7 @@ or check required fields of records produced elsewhere.
 Release binaries come with a `SHA256SUMS` file, and binaries and images carry
 build provenance attestations:
 
-    gh attestation verify moldette-cli-0.9.1-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
+    gh attestation verify moldette-cli-0.10.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
 
 The default `config` feature of the `moldette` crate turns on every layer. To
 use one layer without configuration files, depend on its crate, such as
@@ -188,7 +188,7 @@ may change the public API, the configuration format and the output of the
 command and the sidecar; a patch release does not. Changes are listed in
 `rust/CHANGELOG.md`, and the scope, layers and milestones are described in
 `docs/PLAN.md`. The behavior is defined by the specification in
-`specification/`; the Rust crates 0.9 implement its version 0.9 and are its
+`specification/`; the Rust crates 0.10 implement its version 0.10 and are its
 reference implementation (#197).
 
 ## Contributing
