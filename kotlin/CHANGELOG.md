@@ -17,9 +17,13 @@ says so; 0.1.0 implements specification 0.9 (#197).
 - `core`: `SpecException.InvalidPattern` and `PatternErrorKind`;
   `RegexSyntaxException` has the kind of the error, and patterns RE2/J cannot
   express are of the kind `LIMIT` (#194).
-- `moldette`: `Framer.invalidBytes` with `InvalidBytes.REPLACE`, which
-  replaces each invalid UTF-8 sequence with U+FFFD instead of stopping, and
+- `moldette`: `FramerBuilder.invalidBytes` with `InvalidBytes.REPLACE`, which
+  replaces each invalid sequence with U+FFFD instead of stopping, and
   `Framer.replacements`, the number of sequences replaced so far (#195).
+- `moldette`: `FramerBuilder.encoding`, which decodes the input in UTF-16BE,
+  UTF-16LE or a single-byte encoding of the WHATWG Encoding Standard with the
+  tables of `../specification/reference-cases/encoding`. An invalid sequence
+  of another encoding is `FrameErrorKind.InvalidEncoding` (#195, #207).
 
 ### Changed
 
@@ -28,6 +32,9 @@ says so; 0.1.0 implements specification 0.9 (#197).
   and a repetition applied to a repetition without a group, such as `a++`, is
   rejected (#194).
 - `regex` depends on `core`.
+- `moldette`: `FramerBuilder` holds how a stream is split and decoded, and
+  `build()` gives a `Framer` for each stream; `Framer.lines`, `json` and
+  `multiline` moved to `FramerBuilder` (#195).
 - `moldette`: a framer decodes its input as UTF-8 before splitting it, and
   stops at the first invalid sequence instead of at the end of the record that
   holds it. A byte order mark at the start of the input is dropped (#195,

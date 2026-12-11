@@ -44,7 +44,7 @@ version.
 |---|---|
 | 0.9 | the behavior of the Rust crates 0.9 |
 | 0.10 | the behavior of the Rust crates 0.10: the `limits` section of a configuration (#193), the kinds of pattern errors and the rejection of nested repetitions (#194) |
-| 0.11 | the UTF-8 decoding of the input before it is split, the choice between an error and U+FFFD for invalid sequences, and the byte order mark at its start (#195) |
+| 0.11 | the decoding of the input before it is split, in UTF-8, UTF-16 or a single-byte encoding, the choice between an error and U+FFFD for invalid sequences, and the byte order mark at its start (#195, #207) |
 
 Each implementation records the specification version it implements in its
 README and CHANGELOG. A release of an implementation that fixes a difference

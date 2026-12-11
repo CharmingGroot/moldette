@@ -14,7 +14,7 @@ use std::process::ExitCode;
 use std::thread;
 
 use moldette::Context;
-use moldette::framing::Framer;
+use moldette::framing::FramerBuilder;
 use run::Mode;
 
 // The static Linux binaries link musl, whose allocator serializes threads.
@@ -79,7 +79,7 @@ fn main() -> ExitCode {
                 return usage_error();
             };
             let framer = match framer(records, record_start) {
-                Ok(framer) => framer,
+                Ok(framer) => framer.build(),
                 Err(code) => return code,
             };
             let context = match context(reference_time) {
@@ -139,11 +139,14 @@ fn parse_threads(threads: Option<String>) -> Result<NonZeroUsize, ()> {
     }
 }
 
-fn framer(records: Option<String>, record_start: Option<String>) -> Result<Framer, ExitCode> {
+fn framer(
+    records: Option<String>,
+    record_start: Option<String>,
+) -> Result<FramerBuilder, ExitCode> {
     match (records.as_deref(), record_start) {
-        (None | Some("lines"), None) => Ok(Framer::lines()),
-        (Some("json"), None) => Ok(Framer::json()),
-        (Some("multiline"), Some(start)) => Framer::multiline(&start).map_err(|err| {
+        (None | Some("lines"), None) => Ok(FramerBuilder::lines()),
+        (Some("json"), None) => Ok(FramerBuilder::json()),
+        (Some("multiline"), Some(start)) => FramerBuilder::multiline(&start).map_err(|err| {
             eprintln!("error: --record-start: {err}");
             ExitCode::from(USAGE_ERROR)
         }),

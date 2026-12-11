@@ -8,7 +8,8 @@ repository.workspace = true
 publish = false
 
 [dependencies]
-moldette = { path = "../../crates/moldette", default-features = false, features = ["framing"] }
+encoding_rs = "0.8.44"
+moldette = { path = "../../crates/moldette", default-features = false, features = ["encoding"] }
 moldette-config = { path = "../../crates/moldette-config" }
 moldette-core = { path = "../../crates/moldette-core" }
 moldette-mapper = { path = "../../crates/moldette-mapper" }

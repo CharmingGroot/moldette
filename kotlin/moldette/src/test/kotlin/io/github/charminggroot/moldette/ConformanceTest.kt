@@ -8,7 +8,7 @@ import io.github.charminggroot.moldette.config.Registry
 import io.github.charminggroot.moldette.core.Context
 import io.github.charminggroot.moldette.core.Timestamp
 import io.github.charminggroot.moldette.framing.FrameException
-import io.github.charminggroot.moldette.framing.Framer
+import io.github.charminggroot.moldette.framing.FramerBuilder
 import io.github.charminggroot.moldette.framing.InvalidBytes
 import io.github.charminggroot.moldette.spec.JsonResponse
 import java.io.File
@@ -86,9 +86,9 @@ class ConformanceTest {
     ): List<String> {
         val framer =
             when (val records = options["records"] ?: "lines") {
-                "lines" -> Framer.lines()
-                "json" -> Framer.json()
-                "multiline" -> Framer.multiline(options["record_start"] ?: fail("$name: record_start for multiline records"))
+                "lines" -> FramerBuilder.lines()
+                "json" -> FramerBuilder.json()
+                "multiline" -> FramerBuilder.multiline(options["record_start"] ?: fail("$name: record_start for multiline records"))
                 else -> fail("$name: unknown records `$records`")
             }.invalidBytes(
                 when (val invalidBytes = options["invalid_bytes"] ?: "error") {
@@ -96,7 +96,8 @@ class ConformanceTest {
                     "replace" -> InvalidBytes.REPLACE
                     else -> fail("$name: unknown invalid_bytes `$invalidBytes`")
                 },
-            )
+            ).let { builder -> options["encoding"]?.let { builder.encoding(it) } ?: builder }
+                .build()
         val records = ArrayList<String>()
         try {
             framer.push(input) { records.add(it) }
@@ -120,7 +121,7 @@ class ConformanceTest {
 
     private companion object {
         const val CASES = "../../specification/conformance"
-        val OPTIONS = setOf("records", "record_start", "invalid_bytes", "reference_time")
+        val OPTIONS = setOf("records", "record_start", "invalid_bytes", "encoding", "reference_time")
         val FACTORY = JsonFactory()
     }
 }

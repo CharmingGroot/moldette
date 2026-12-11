@@ -1,6 +1,7 @@
 //! How `moldette::framing` splits input into records. Each line gives the
 //! framer (`lines`, `json` or `multiline` with the start `^S`, an optional
-//! record limit after `/`, and `+replace` for `InvalidBytes::Replace`), the
+//! record limit after `/`, `+replace` for `InvalidBytes::Replace`, and the
+//! label of an encoding after `@`), the
 //! input bytes in hexadecimal and the result of framing the input whole and in
 //! chunks of three bytes. A result is `ok`, or the error kind (`invalid_utf8`,
 //! `too_long`, `unexpected` with the byte in hexadecimal, `unterminated`) and
@@ -8,7 +9,7 @@
 //! there are any, then the records in hexadecimal separated by `,`. With a limit
 //! the two can differ, as an unfinished record fails once it passes the limit.
 
-use moldette::framing::{FrameErrorKind, Framer, InvalidBytes};
+use moldette::framing::{FrameErrorKind, Framer, FramerBuilder, InvalidBytes};
 
 use crate::spec::Numbers;
 
@@ -86,7 +87,7 @@ pub(crate) fn write() {
     }
     for input in &inputs {
         for (name, limit) in FRAMERS {
-            print_case(name, limit, InvalidBytes::Error, input);
+            print_case(name, limit, InvalidBytes::Error, None, input);
         }
     }
     let mut decoded: Vec<Vec<u8>> = [
@@ -116,34 +117,104 @@ pub(crate) fn write() {
         decoded.push(input);
     }
     for input in &decoded {
-        for (name, limit) in FRAMERS {
-            print_case(name, limit, InvalidBytes::Error, input);
+        print_cases(input, None);
+    }
+    let all_bytes: Vec<u8> = (0..=255).collect();
+    let labels =
+        std::fs::read_to_string("../specification/reference-cases/encoding/single-byte.tsv")
+            .expect("single-byte.tsv");
+    for name in labels.lines().filter_map(|line| line.split('\t').next()) {
+        let label = name.to_ascii_lowercase();
+        print_case("lines", None, InvalidBytes::Error, Some(&label), &all_bytes);
+        print_case(
+            "lines",
+            None,
+            InvalidBytes::Replace,
+            Some(&label),
+            &all_bytes,
+        );
+    }
+    for label in ["windows-1253", "iso-8859-8", "koi8-u", "x-user-defined"] {
+        for _ in 0..60 {
+            let length = random.next().expect("number") % 24;
+            let mut input = Vec::new();
+            for _ in 0..length {
+                let n = random.next().expect("number");
+                if n.is_multiple_of(2) {
+                    input.push((n / 2 % 256) as u8);
+                } else {
+                    input.extend_from_slice(ALPHABET[(n / 2 % ALPHABET.len() as u64) as usize]);
+                }
+            }
+            print_cases(&input, Some(label));
         }
-        for (name, limit) in [FRAMERS[0], FRAMERS[1], FRAMERS[2], FRAMERS[3]] {
-            print_case(name, limit, InvalidBytes::Replace, input);
+    }
+    const UNITS: [u16; 12] = [
+        0x000a, 0x0053, 0x0061, 0x007b, 0x0022, 0x00e9, 0xac00, 0xd83d, 0xde00, 0xd800, 0xfeff,
+        0xfffe,
+    ];
+    for (label, big_endian) in [("utf-16le", false), ("utf-16be", true)] {
+        for _ in 0..150 {
+            let length = random.next().expect("number") % 16;
+            let mut input = Vec::new();
+            for _ in 0..length {
+                let n = random.next().expect("number");
+                if n.is_multiple_of(20) {
+                    input.push(0x0a);
+                    continue;
+                }
+                let unit = UNITS[(n / 20 % UNITS.len() as u64) as usize];
+                let bytes = if big_endian {
+                    unit.to_be_bytes()
+                } else {
+                    unit.to_le_bytes()
+                };
+                input.extend_from_slice(&bytes);
+            }
+            print_cases(&input, Some(label));
         }
     }
 }
 
-fn print_case(name: &str, limit: Option<usize>, invalid_bytes: InvalidBytes, input: &[u8]) {
+fn print_cases(input: &[u8], encoding: Option<&str>) {
+    for (name, limit) in FRAMERS {
+        print_case(name, limit, InvalidBytes::Error, encoding, input);
+    }
+    for (name, limit) in [FRAMERS[0], FRAMERS[1], FRAMERS[2], FRAMERS[3]] {
+        print_case(name, limit, InvalidBytes::Replace, encoding, input);
+    }
+}
+
+fn print_case(
+    name: &str,
+    limit: Option<usize>,
+    invalid_bytes: InvalidBytes,
+    encoding: Option<&str>,
+    input: &[u8],
+) {
     let framer = match name {
-        "lines" => Framer::lines(),
-        "json" => Framer::json(),
-        _ => Framer::multiline("^S").expect("valid pattern"),
+        "lines" => FramerBuilder::lines(),
+        "json" => FramerBuilder::json(),
+        _ => FramerBuilder::multiline("^S").expect("valid pattern"),
     }
     .invalid_bytes(invalid_bytes);
-    let (framer, mut label) = match limit {
+    let (mut framer, mut label) = match limit {
         Some(limit) => (framer.max_record_len(limit), format!("{name}/{limit}")),
         None => (framer, name.to_owned()),
     };
     if invalid_bytes == InvalidBytes::Replace {
         label.push_str("+replace");
     }
+    if let Some(encoding) = encoding {
+        framer = framer.encoding(encoding).expect("supported label");
+        label.push('@');
+        label.push_str(encoding);
+    }
     println!(
         "{label}\t{}\t{}\t{}",
         hex(input),
-        frame(framer.clone(), input, input.len()),
-        frame(framer, input, 3)
+        frame(framer.build(), input, input.len()),
+        frame(framer.build(), input, 3)
     );
 }
 
@@ -159,6 +230,7 @@ fn frame(mut framer: Framer, input: &[u8], chunk: usize) -> String {
         Err(err) => {
             let kind = match err.kind() {
                 FrameErrorKind::InvalidUtf8 => "invalid_utf8".to_owned(),
+                FrameErrorKind::InvalidEncoding(name) => format!("invalid_encoding {name}"),
                 FrameErrorKind::TooLong(limit) => format!("too_long {limit}"),
                 FrameErrorKind::UnexpectedJson(byte) => format!("unexpected {byte:02x}"),
                 FrameErrorKind::UnterminatedJson => "unterminated".to_owned(),

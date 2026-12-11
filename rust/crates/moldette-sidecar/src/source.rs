@@ -9,7 +9,7 @@ use hyper::client::conn::http1;
 use hyper::header::{ACCEPT, ETAG, HOST, HeaderValue, IF_NONE_MATCH, USER_AGENT};
 use hyper::{Request, StatusCode, Uri};
 use hyper_util::rt::TokioIo;
-use moldette::framing::Framer;
+use moldette::framing::FramerBuilder;
 use serde_json::{Map, Value};
 use tokio::net::TcpStream;
 use tokio::time::{sleep, timeout};
@@ -233,7 +233,7 @@ impl Applied {
 }
 
 /// Builds one entry of the list with its framing.
-fn build(entry: &Value, max_record_bytes: usize) -> (Vec<Message>, Option<(Built, Framer)>) {
+fn build(entry: &Value, max_record_bytes: usize) -> (Vec<Message>, Option<(Built, FramerBuilder)>) {
     match parts(entry, max_record_bytes) {
         Ok((format, body, framer)) => {
             let checked = load::check(body, format);
@@ -244,7 +244,7 @@ fn build(entry: &Value, max_record_bytes: usize) -> (Vec<Message>, Option<(Built
 }
 
 /// The format, the text and the framing of an entry.
-fn parts(entry: &Value, max_record_bytes: usize) -> Result<(Format, &str, Framer), Message> {
+fn parts(entry: &Value, max_record_bytes: usize) -> Result<(Format, &str, FramerBuilder), Message> {
     let entry = entry
         .as_object()
         .ok_or_else(|| Message::error("the entry is not an object"))?;
@@ -264,16 +264,16 @@ fn parts(entry: &Value, max_record_bytes: usize) -> Result<(Format, &str, Framer
 }
 
 /// The framing of an entry, from its keys `records` and `record_start`.
-fn framer(entry: &Map<String, Value>, max_record_bytes: usize) -> Result<Framer, Message> {
+fn framer(entry: &Map<String, Value>, max_record_bytes: usize) -> Result<FramerBuilder, Message> {
     let text = |key| match entry.get(key) {
         None => Ok(None),
         Some(Value::String(value)) => Ok(Some(value.as_str())),
         Some(_) => Err(Message::error(format!("`{key}` must be a string"))),
     };
     let framer = match (text("records")?, text("record_start")?) {
-        (None | Some("lines"), None) => Framer::lines(),
-        (Some("json"), None) => Framer::json(),
-        (Some("multiline"), Some(start)) => Framer::multiline(start)
+        (None | Some("lines"), None) => FramerBuilder::lines(),
+        (Some("json"), None) => FramerBuilder::json(),
+        (Some("multiline"), Some(start)) => FramerBuilder::multiline(start)
             .map_err(|err| Message::error(format!("`record_start`: {err}")))?,
         _ => {
             return Err(Message::error(

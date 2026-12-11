@@ -63,7 +63,7 @@ EXAMPLE_TESTS = {
     "docs/SIDECAR.md": ("moldette-config", "--test docs", None),
     "docs/TROUBLESHOOTING.md": ("moldette-config", "--test docs", None),
     "examples/configs/": ("moldette-cli", "--test cli", {"examples::"}),
-    "specification/conformance/": ("moldette", "--test conformance --features framing", None),
+    "specification/conformance/": ("moldette", "--test conformance --features encoding", None),
     "specification/README.md": ("moldette-config", "--test docs", None),
     "specification/configuration.md": ("moldette-config", "--test docs", None),
     "specification/core.md": ("moldette-config", "--test docs", None),

@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use moldette::config::{Config, Registry};
-use moldette::framing::{Framer, InvalidBytes};
+use moldette::framing::{FramerBuilder, InvalidBytes};
 use moldette::{Context, Pipeline};
 use moldette_spec::json::JsonResponse;
 use serde_json::{Map, Value};
@@ -14,7 +14,13 @@ const CASES: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../../specification/conformance"
 );
-const OPTIONS: [&str; 4] = ["records", "record_start", "invalid_bytes", "reference_time"];
+const OPTIONS: [&str; 5] = [
+    "records",
+    "record_start",
+    "invalid_bytes",
+    "encoding",
+    "reference_time",
+];
 
 #[test]
 fn every_case_responds_as_expected() {
@@ -107,11 +113,11 @@ fn records(options: &Map<String, Value>, input: &[u8], name: &str) -> Vec<String
             .map(|value| value.as_str().expect("string option"))
     };
     let mut framer = match option("records").unwrap_or("lines") {
-        "lines" => Framer::lines(),
-        "json" => Framer::json(),
+        "lines" => FramerBuilder::lines(),
+        "json" => FramerBuilder::json(),
         "multiline" => {
             let start = option("record_start").expect("record_start for multiline records");
-            Framer::multiline(start).unwrap_or_else(|err| panic!("{name}: {err}"))
+            FramerBuilder::multiline(start).unwrap_or_else(|err| panic!("{name}: {err}"))
         }
         other => panic!("{name}: unknown records `{other}`"),
     }
@@ -120,6 +126,12 @@ fn records(options: &Map<String, Value>, input: &[u8], name: &str) -> Vec<String
         "replace" => InvalidBytes::Replace,
         other => panic!("{name}: unknown invalid_bytes `{other}`"),
     });
+    if let Some(label) = option("encoding") {
+        framer = framer
+            .encoding(label)
+            .unwrap_or_else(|err| panic!("{name}: {err}"));
+    }
+    let mut framer = framer.build();
     let mut records = Vec::new();
     let mut emit = |record: &str| records.push(record.to_owned());
     framer

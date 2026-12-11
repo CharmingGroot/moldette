@@ -25,12 +25,21 @@ implements specification 0.10.
 
 ### Added
 
-- `moldette`: `Framer::invalid_bytes` with `InvalidBytes::Replace`, which
-  replaces each invalid UTF-8 sequence with U+FFFD instead of stopping, and
+- `moldette`: `FramerBuilder::invalid_bytes` with `InvalidBytes::Replace`,
+  which replaces each invalid sequence with U+FFFD instead of stopping, and
   `Framer::replacements`, the number of sequences replaced so far (#195).
+- `moldette`: `FramerBuilder::encoding` behind the `encoding` feature, which
+  decodes the input in UTF-16BE, UTF-16LE or a single-byte encoding of the
+  WHATWG Encoding Standard, given by its label, with `encoding_rs`. An invalid
+  sequence of another encoding is `FrameErrorKind::InvalidEncoding` (#195,
+  #207).
 
 ### Changed
 
+- `moldette`: `FramerBuilder` holds how a stream is split and decoded, and
+  `build()` gives a `Framer` for each stream. `Framer::lines`, `json` and
+  `multiline` moved to `FramerBuilder`, and `Framer` is no longer `Clone`,
+  because the decoders of `encoding_rs` are not (#195).
 - `moldette`: a framer decodes its input as UTF-8 before splitting it, and
   stops at the first invalid sequence instead of at the end of the record that
   holds it. The records before the sequence are kept, and an error found in

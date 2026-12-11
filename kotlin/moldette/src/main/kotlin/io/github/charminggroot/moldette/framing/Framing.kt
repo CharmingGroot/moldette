@@ -7,39 +7,134 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.function.Consumer
 
-/** What a [Framer] does with bytes that are not valid UTF-8 (#195). */
+/** What a [Framer] does with bytes that its encoding cannot decode (#195). */
 public enum class InvalidBytes {
-    /** Stops with [FrameErrorKind.InvalidUtf8]. */
+    /** Stops with [FrameErrorKind.InvalidUtf8] or [FrameErrorKind.InvalidEncoding]. */
     ERROR,
 
-    /** Replaces each maximal invalid sequence with U+FFFD. */
+    /** Replaces each invalid sequence with U+FFFD. */
     REPLACE,
 }
 
 /**
- * Splits an input stream, fed in chunks of bytes, into raw records (#103).
- *
- * The input is decoded as UTF-8 before it is split, and a byte order mark at
- * its start is dropped (#195). A chunk may end anywhere, even inside a UTF-8
- * sequence. After an error the framer stops and throws that error again. A
- * framer keeps the state of one stream and is not shared between threads.
+ * How an input stream is decoded and split into raw records (#103). A [Framer]
+ * built from it splits one stream. A builder is immutable and can be shared
+ * between threads.
  */
-public class Framer private constructor(
-    private val mode: Mode,
+public class FramerBuilder private constructor(
+    private val split: Split,
+    private val maxLen: Int,
+    private val invalidBytes: InvalidBytes,
+    private val encoding: String?,
 ) {
-    private var maxLen = DEFAULT_MAX_RECORD_LEN
-    private var invalidBytes = InvalidBytes.ERROR
+    /** Fails a record longer than `len` bytes of UTF-8 text instead of buffering it. */
+    public fun maxRecordLen(len: Int): FramerBuilder = FramerBuilder(split, len, invalidBytes, encoding)
+
+    /** Sets what happens to bytes that the encoding cannot decode; the default is [InvalidBytes.ERROR]. */
+    public fun invalidBytes(invalidBytes: InvalidBytes): FramerBuilder = FramerBuilder(split, maxLen, invalidBytes, encoding)
+
+    /**
+     * Decodes the input in the encoding of `label`, a label of the WHATWG
+     * Encoding Standard, instead of UTF-8 (#207). UTF-8, UTF-16BE, UTF-16LE and
+     * the single-byte encodings are supported; the build fails for another label.
+     *
+     * @throws SpecException
+     */
+    public fun encoding(label: String): FramerBuilder {
+        val name =
+            Encodings.forLabel(label)?.takeIf { it in SUPPORTED_UTF || it in Encodings.singleByte }
+                ?: throw SpecException.InvalidArgument("encoding", label)
+        return FramerBuilder(split, maxLen, invalidBytes, name.takeIf { it != "UTF-8" })
+    }
+
+    /** A framer at the start of a new stream. */
+    public fun build(): Framer {
+        val mode =
+            when (split) {
+                Split.Lines -> Mode.Lines
+                is Split.Multiline -> Mode.Multiline(split.start)
+                Split.Json -> Mode.Json(JsonScanner())
+            }
+        val decoder =
+            when (encoding) {
+                null -> null
+                "UTF-16LE" -> Utf16Decoder(encoding, bigEndian = false)
+                "UTF-16BE" -> Utf16Decoder(encoding, bigEndian = true)
+                else -> SingleByteDecoder(encoding, Encodings.singleByte.getValue(encoding))
+            }
+        return Framer(mode, maxLen, invalidBytes, decoder)
+    }
+
+    public companion object {
+        /** The default of [maxRecordLen]. */
+        public const val DEFAULT_MAX_RECORD_LEN: Int = 16 shl 20
+
+        private val SUPPORTED_UTF = setOf("UTF-8", "UTF-16LE", "UTF-16BE")
+
+        /** One record per line, without its `\n` or `\r\n`. */
+        @JvmStatic
+        public fun lines(): FramerBuilder = FramerBuilder(Split.Lines, DEFAULT_MAX_RECORD_LEN, InvalidBytes.ERROR, null)
+
+        /**
+         * A record starts at a line matching `start`, and each following line
+         * that does not match is appended to it after a `\n`. Lines before the
+         * first match start a record of their own. The build fails when `start`
+         * is not a valid regular expression.
+         *
+         * @throws SpecException
+         */
+        @JvmStatic
+        public fun multiline(start: String): FramerBuilder {
+            val regex =
+                try {
+                    RustRegex.compile(start)
+                } catch (e: RegexSyntaxException) {
+                    throw SpecException.InvalidPattern("record_start", start, e.kind)
+                }
+            return FramerBuilder(Split.Multiline(regex), DEFAULT_MAX_RECORD_LEN, InvalidBytes.ERROR, null)
+        }
+
+        /**
+         * One record per JSON value, the values separated by whitespace, or one
+         * record per element when the input is a single top-level array. Only the
+         * boundaries of values are found; their content is left to the parser.
+         */
+        @JvmStatic
+        public fun json(): FramerBuilder = FramerBuilder(Split.Json, DEFAULT_MAX_RECORD_LEN, InvalidBytes.ERROR, null)
+    }
+}
+
+private sealed interface Split {
+    data object Lines : Split
+
+    class Multiline(
+        val start: RustRegex,
+    ) : Split
+
+    data object Json : Split
+}
+
+/**
+ * Splits one input stream, fed in chunks of bytes, into raw records.
+ *
+ * The input is decoded before it is split, and a byte order mark of its
+ * encoding at its start is dropped (#195). A chunk may end anywhere, even
+ * inside an encoded character. After an error the framer stops and throws that
+ * error again. A framer keeps the state of one stream and is not shared between
+ * threads.
+ */
+public class Framer internal constructor(
+    private val mode: Mode,
+    private val maxLen: Int,
+    private val invalidBytes: InvalidBytes,
+    private val legacy: LegacyDecoder?,
+) {
     private val incomplete = Bytes()
+    private val decoded = Bytes()
     private var started = false
     private val pending = Bytes()
     private var emitted = 0L
     private var error: FrameException? = null
-
-    /** Fails a record longer than `len` bytes instead of buffering it. */
-    public fun maxRecordLen(len: Int): Framer = apply { maxLen = len }
-
-    /** Sets what happens to bytes that are not valid UTF-8; the default is [InvalidBytes.ERROR]. */
-    public fun invalidBytes(invalidBytes: InvalidBytes): Framer = apply { this.invalidBytes = invalidBytes }
 
     /** The number of invalid sequences replaced so far, with [InvalidBytes.REPLACE]. */
     public var replacements: Long = 0
@@ -82,6 +177,28 @@ public class Framer private constructor(
      * at the end of the chunk for the next one.
      */
     private fun decode(
+        chunk: ByteArray,
+        end: Boolean,
+    ): FrameErrorKind? {
+        val legacy = legacy ?: return decodeUtf8(chunk, end)
+        decoded.length = 0
+        var failure: FrameErrorKind? = null
+        legacy.decode(chunk, end) { point ->
+            when {
+                point >= 0 -> decoded.appendCodePoint(point)
+                invalidBytes == InvalidBytes.ERROR -> failure = FrameErrorKind.InvalidEncoding(legacy.name)
+                else -> {
+                    decoded.appendCodePoint(0xFFFD)
+                    replacements++
+                }
+            }
+            failure == null
+        }
+        appendText(decoded.array, 0, decoded.length)
+        return failure
+    }
+
+    private fun decodeUtf8(
         chunk: ByteArray,
         end: Boolean,
     ): FrameErrorKind? {
@@ -198,42 +315,6 @@ public class Framer private constructor(
         emit.accept(String(bytes, from, to - from, Charsets.UTF_8))
         emitted++
     }
-
-    public companion object {
-        /** The default of [maxRecordLen]. */
-        public const val DEFAULT_MAX_RECORD_LEN: Int = 16 shl 20
-
-        /** One record per line, without its `\n` or `\r\n`. */
-        @JvmStatic
-        public fun lines(): Framer = Framer(Mode.Lines)
-
-        /**
-         * A record starts at a line matching `start`, and each following line
-         * that does not match is appended to it after a `\n`. Lines before the
-         * first match start a record of their own. The build fails when `start`
-         * is not a valid regular expression.
-         *
-         * @throws SpecException
-         */
-        @JvmStatic
-        public fun multiline(start: String): Framer {
-            val regex =
-                try {
-                    RustRegex.compile(start)
-                } catch (e: RegexSyntaxException) {
-                    throw SpecException.InvalidPattern("record_start", start, e.kind)
-                }
-            return Framer(Mode.Multiline(regex))
-        }
-
-        /**
-         * One record per JSON value, the values separated by whitespace, or one
-         * record per element when the input is a single top-level array. Only the
-         * boundaries of values are found; their content is left to the parser.
-         */
-        @JvmStatic
-        public fun json(): Framer = Framer(Mode.Json(JsonScanner()))
-    }
 }
 
 private val REPLACEMENT = "\uFFFD".toByteArray()
@@ -286,7 +367,7 @@ private fun sequenceLength(
     return continuations + 1
 }
 
-private sealed interface Mode {
+internal sealed interface Mode {
     data object Lines : Mode
 
     class Multiline(
@@ -305,7 +386,7 @@ private class Failure(
 ) : RuntimeException(null, null, false, false)
 
 /** A growing byte buffer whose front is dropped as records are taken. */
-private class Bytes {
+internal class Bytes {
     var array = ByteArray(0)
     var length = 0
 
@@ -320,6 +401,28 @@ private class Bytes {
         if (needed > array.size) array = array.copyOf(maxOf(needed, array.size * 2))
         System.arraycopy(bytes, from, array, length, to - from)
         length = needed
+    }
+
+    fun appendCodePoint(point: Int) {
+        val bytes =
+            when {
+                point < 0x80 -> byteArrayOf(point.toByte())
+                point < 0x800 -> byteArrayOf((0xC0 or (point shr 6)).toByte(), (0x80 or (point and 0x3F)).toByte())
+                point < 0x10000 ->
+                    byteArrayOf(
+                        (0xE0 or (point shr 12)).toByte(),
+                        (0x80 or ((point shr 6) and 0x3F)).toByte(),
+                        (0x80 or (point and 0x3F)).toByte(),
+                    )
+                else ->
+                    byteArrayOf(
+                        (0xF0 or (point shr 18)).toByte(),
+                        (0x80 or ((point shr 12) and 0x3F)).toByte(),
+                        (0x80 or ((point shr 6) and 0x3F)).toByte(),
+                        (0x80 or (point and 0x3F)).toByte(),
+                    )
+            }
+        append(bytes)
     }
 
     fun drop(count: Int) {
@@ -380,7 +483,7 @@ private class Value(
     var escaped = false
 }
 
-private class JsonScanner {
+internal class JsonScanner {
     private var array = ArrayState.UNKNOWN
     private var value: Value? = null
     private val closers = ArrayList<Int>()
@@ -511,6 +614,13 @@ public sealed interface FrameErrorKind {
 
     public data object InvalidUtf8 : FrameErrorKind {
         override val message: String get() = "not valid UTF-8"
+    }
+
+    /** The input is not valid in this encoding (#207). */
+    public data class InvalidEncoding(
+        public val name: String,
+    ) : FrameErrorKind {
+        override val message: String get() = "not valid $name"
     }
 
     /** The record is longer than this limit in bytes. */
