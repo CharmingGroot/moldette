@@ -351,7 +351,12 @@ resp:
 ### Ops
 
 `via` applies ops in order to the text before it converts: `trim`, `split`,
-`extract`, `replace`, `lookup`, `timestamp`, `classify` and `empty_as_none`.
+`extract`, `replace`, `lowercase`, `uppercase`, `lookup`, `timestamp`,
+`classify` and `empty_as_none`.
+
+`lowercase` and `uppercase` use the case mappings of Unicode 16.0.0 in every
+implementation, so `straße` becomes `STRASSE` and a final `Σ` becomes `ς`.
+Language-specific rules, such as the dotless `ı` of Turkish, are not applied.
 
 `replace` rewrites each match of `pattern` with `with`, such as the thousands
 separators of `1,250`. In `with`, `${1}` or `${name}` is the text of a capture
@@ -407,6 +412,7 @@ mapper:
       from: id
       via:
         - split: {separator: "-", index: 0}
+        - lowercase
     - target: number
       from: id
       via:
@@ -446,8 +452,8 @@ id=US-1002 status=X total=80 placed=yesterday note="   "
 ```
 
 ```json output
-{"status":"ok","fields":{"id":"EU-1001","region":"EU","number":1001,"status":"paid","total":1250,"placed_at":"2026-11-18T09:30:00+01:00","note":"gift","wrapped":true},"emptied":[]}
-{"status":"ok","fields":{"id":"US-1002","region":"US","number":1002,"status":"unknown","total":80,"wrapped":false},"emptied":["placed_at","note"]}
+{"status":"ok","fields":{"id":"EU-1001","region":"eu","number":1001,"status":"paid","total":1250,"placed_at":"2026-11-18T09:30:00+01:00","note":"gift","wrapped":true},"emptied":[]}
+{"status":"ok","fields":{"id":"US-1002","region":"us","number":1002,"status":"unknown","total":80,"wrapped":false},"emptied":["placed_at","note"]}
 ```
 
 ### Lists

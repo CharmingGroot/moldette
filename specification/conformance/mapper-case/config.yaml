@@ -1,0 +1,28 @@
+schemas:
+  - name: users
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: email, type: string}
+      - {name: method, type: string}
+      - {name: city, type: string}
+
+parser:
+  format: json
+  fields: {id: /id, email: /email, method: /method, city: /city}
+
+mapper:
+  schema: {name: users, version: 1}
+  rules:
+    - target: email
+      from: email
+      via: [trim, lowercase]
+    - target: method
+      from: method
+      via: [uppercase]
+    - target: city
+      from: city
+      via: [lowercase]
+
+resp:
+  schema: {name: users, version: 1}

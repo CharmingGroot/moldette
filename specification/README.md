@@ -44,7 +44,7 @@ version.
 |---|---|
 | 0.9 | the behavior of the Rust crates 0.9 |
 | 0.10 | the behavior of the Rust crates 0.10: the `limits` section of a configuration (#193), the kinds of pattern errors and the rejection of nested repetitions (#194) |
-| 0.11 | the decoding of the input before it is split, in UTF-8 or another encoding of the WHATWG Encoding Standard, the choice between an error and U+FFFD for invalid sequences, and the byte order mark at its start (#195, #207); the `time_zone` argument of the `timestamp` op (#208); the `replace` op (#209) |
+| 0.11 | the decoding of the input before it is split, in UTF-8 or another encoding of the WHATWG Encoding Standard, the choice between an error and U+FFFD for invalid sequences, and the byte order mark at its start (#195, #207); the `time_zone` argument of the `timestamp` op (#208); the `replace`, `lowercase` and `uppercase` ops (#209) |
 
 Each implementation records the specification version it implements in its
 README and CHANGELOG. A release of an implementation that fixes a difference
@@ -100,6 +100,7 @@ the earlier specification version in their README until they do.
 | [RFC 6901] | JSON paths of the `json` format |
 | syntax of the Rust `regex` crate 1.13.2, parsed by `regex-syntax` 0.8.12 with the tables of Unicode 16.0.0 ([regex syntax]) | regular expressions |
 | format description syntax, version 2, of the Rust `time` crate 0.3.55 ([time format description]) | `timestamp` formats |
+| `UnicodeData.txt` and `SpecialCasing.txt` of the Unicode Character Database 16.0.0 ([UCD]) | the `lowercase` and `uppercase` ops |
 | IANA Time Zone Database ([tz]) | `time_zone` of the `timestamp` op |
 | `compatible` disambiguation of ECMAScript Temporal ([Temporal]) | local times that a time zone transition repeats or skips |
 | [WHATWG Encoding Standard] | decoding of the input before it is split |
@@ -118,5 +119,6 @@ they match.
 [regex syntax]: https://docs.rs/regex/1.13.2/regex/#syntax
 [time format description]: https://time-rs.github.io/book/api/format-description.html
 [WHATWG Encoding Standard]: https://encoding.spec.whatwg.org/
+[UCD]: https://www.unicode.org/Public/16.0.0/ucd/
 [tz]: https://www.iana.org/time-zones
 [Temporal]: https://tc39.es/proposal-temporal/#sec-temporal-disambiguatepossibleepochnanoseconds

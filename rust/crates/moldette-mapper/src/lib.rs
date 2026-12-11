@@ -13,6 +13,8 @@
 //! emptied field.
 //! Signals carry schema and field names, never record values (#7).
 
+mod case;
+mod case_tables;
 mod coerce;
 mod op;
 mod recorder;

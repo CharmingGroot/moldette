@@ -1,5 +1,6 @@
 //! How the mapper converts text to each schema type, and what `trim` keeps.
-//! Each line is a type or `trim`, the text, and the result: `none`, or a
+//! Each line is a type, `trim`, `lowercase` or `uppercase`, the text, and the
+//! result: `none`, or a
 //! value written as `str:`, `int:`, `float:` (the bits in hexadecimal),
 //! `bool:`, `ts:` (seconds, nanoseconds and offset) or `ip:` (`v4` or `v6`
 //! and the octets in hexadecimal). `replace` lines give the pattern and the
@@ -166,6 +167,27 @@ const TRIM: &[&str] = &[
     "   ",
 ];
 
+const CASES: &[&str] = &[
+    "",
+    "Example.COM",
+    "straße STRASSE",
+    "ẞ",
+    "İstanbul ı i I",
+    "ŉ ǰ ΐ ﬀ ﬃ ﬓ",
+    "ǅ ǈ ǋ ǲ",
+    "Kelvin \u{212a} Ångström \u{212b}",
+    "ΟΔΟΣ ΟΔΟΣ. Σ ΑΣ'Α ΑΣ' ΑΣ\u{ad} ΑΣ\u{307}Α ΑΣ\u{307}",
+    "σ ς Σ",
+    "aΣb aΣ 1Σ Σa",
+    "ᲐᲑᲒ აბგ ႠႡ ⴀⴁ",
+    "ᎠᎡ ꭰꭱ",
+    "𐐀𐐁 𐐨𐐩 𞤀 𞤢",
+    "ǆ ǅ Ǆ",
+    "ꞵ Ꞵ ꟀꟁꟂ",
+    "日本語 ひらがな 😀 123",
+    "\u{345}\u{3b9}",
+];
+
 const REPLACEMENTS: &[(&str, &str, &[&str])] = &[
     (",", "", &["1,234,567", "", "no commas"]),
     (r"(\d+)-(\d+)", "${2}/${1}", &["10-20 and 3-4", "x-1"]),
@@ -229,6 +251,15 @@ pub(crate) fn write() {
     let spec = spec(Type::String, Rule::new("v", "v").trim());
     for text in TRIM {
         println!("trim\t{}\t{}", json(text), result(&spec, text));
+    }
+    for (name, rule) in [
+        ("lowercase", Rule::new("v", "v").lowercase()),
+        ("uppercase", Rule::new("v", "v").uppercase()),
+    ] {
+        let converted = self::spec(Type::String, rule);
+        for text in CASES {
+            println!("{name}\t{}\t{}", json(text), result(&converted, text));
+        }
     }
     for (pattern, with, texts) in REPLACEMENTS {
         let built = MapperSpec::builder(schema(Type::String))

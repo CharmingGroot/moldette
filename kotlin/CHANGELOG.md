@@ -30,11 +30,14 @@ says so; 0.1.0 implements specification 0.9 (#197).
   `time_zone` key of the `timestamp` op (#208).
 - `regex`: `RustRegex.canMatchEmpty`; `mapper`: `Rule.replace`; `config`: the
   `replace` op (#209).
+- `mapper`: `Rule.lowercase` and `Rule.uppercase` with the case mappings of
+  `../specification/reference-cases/unicode/case.tsv`; `config`: the
+  `lowercase` and `uppercase` ops (#209).
 
 ### Changed
 
-- `config`: `replace` is a built-in op, so `Registry.op` rejects an op of that
-  name (#209).
+- `config`: `replace`, `lowercase` and `uppercase` are built-in ops, so
+  `Registry.op` rejects an op of those names (#209).
 - `parser`, `mapper`, `moldette`: a rejected regular expression is
   `SpecException.InvalidPattern` instead of `SpecException.InvalidArgument`,
   and a repetition applied to a repetition without a group, such as `a++`, is

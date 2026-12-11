@@ -67,6 +67,8 @@ map from one op name to its arguments.
 | `trim` | none | the text without leading and trailing characters of the Unicode property White_Space |
 | `split` | `separator`: one character; `index`: a zero-based integer, left out for a list field | the part at `index` after splitting at `separator`; no value when there are fewer parts; without `index`, every part as an item of a list field |
 | `extract` | `pattern`: a regular expression with exactly one capture group | the text of the group in the first match; no value without a match |
+| `lowercase` | none | the text with each character replaced by its lowercase mapping |
+| `uppercase` | none | the text with each character replaced by its uppercase mapping |
 | `replace` | `pattern`: a regular expression that cannot match the empty text; `with`: a text | the text with each match of `pattern`, from the left and without overlap, replaced with `with`; the text itself without a match |
 | `lookup` | `table`: a map from text to text; `default`: a text, or `keep_unmatched`: `true` | the value of the text in `table`, where the first entry wins when a key repeats; for a text not in the table, `default`, the text itself with `keep_unmatched`, or else no value |
 | `timestamp` | `formats`: a list of formats; `year`: an integer; `offset`: `+HH:MM` or `-HH:MM`, or `time_zone`: the name of a time zone | the text read with the first format that matches it, written as RFC 3339; no value when none matches |
@@ -77,6 +79,25 @@ map from one op name to its arguments.
 `offset` and `time_zone` of `timestamp`. A
 `classify` rule may share its value with another rule, and its pattern needs
 no capture group.
+
+### lowercase and uppercase
+
+A character is mapped with the full case mapping of the Unicode Character
+Database 16.0.0 without conditions: its mapping in `SpecialCasing.txt` that
+has no condition, or else its simple mapping in `UnicodeData.txt`, or else
+the character itself. A mapping can have more than one character, as `ß` to
+`SS` and `İ` to `i̇`. Language-specific mappings, such as those of Turkish
+and Lithuanian, are not applied.
+
+`lowercase` applies one condition, Final_Sigma: `Σ` becomes `ς` when the
+nearest character before it that is not Case_Ignorable is Cased, and the
+nearest character after it that is not Case_Ignorable is not Cased or there
+is none. Cased and Case_Ignorable are the properties of Unicode 16.0.0, the
+version of the regular expression tables (`syntax/regex.md`).
+`../reference-cases/unicode/case.tsv` lists every mapping, the Final_Sigma
+mapping and both properties. The case mappings of a language's standard
+library MUST NOT be used instead, as they follow the Unicode version of the
+library.
 
 ### replace
 

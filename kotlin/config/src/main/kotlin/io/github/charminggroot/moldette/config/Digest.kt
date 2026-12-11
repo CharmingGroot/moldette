@@ -224,6 +224,8 @@ private class Encoder {
                 option(op.default, ::text)
             }
             OpEntry.EmptyAsNone -> tag(5)
+            OpEntry.Lowercase -> tag(13)
+            OpEntry.Uppercase -> tag(14)
             is OpEntry.Custom -> {
                 tag(6)
                 text(op.name)

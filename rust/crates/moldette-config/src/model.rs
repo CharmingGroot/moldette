@@ -222,6 +222,8 @@ pub enum OpEntry {
         pattern: String,
         with: String,
     },
+    Lowercase,
+    Uppercase,
     /// Entries in declared order. A text not in the table takes `default`,
     /// stays as it is with `keep_unmatched`, or yields no value (#95).
     Lookup {
@@ -267,11 +269,13 @@ pub(crate) const BUILT_IN_FORMATS: [(&str, &[&str]); 4] = [
     ("kv", &["pair_delimiter", "key_value_delimiter"]),
 ];
 
-pub(crate) const BUILT_IN_OPS: [(&str, &[&str]); 8] = [
+pub(crate) const BUILT_IN_OPS: [(&str, &[&str]); 10] = [
     ("trim", &[]),
     ("split", &["separator", "index"]),
     ("extract", &["pattern"]),
     ("replace", &["pattern", "with"]),
+    ("lowercase", &[]),
+    ("uppercase", &[]),
     ("lookup", &["table", "default", "keep_unmatched"]),
     ("timestamp", &["formats", "year", "offset", "time_zone"]),
     ("classify", &["rules", "default"]),
@@ -609,6 +613,8 @@ fn op_with_arguments(name: &str, cursor: Cursor<'_>) -> Result<OpEntry, LoadErro
                 .transpose()?,
         },
         "trim" => OpEntry::Trim,
+        "lowercase" => OpEntry::Lowercase,
+        "uppercase" => OpEntry::Uppercase,
         _ => OpEntry::EmptyAsNone,
     })
 }

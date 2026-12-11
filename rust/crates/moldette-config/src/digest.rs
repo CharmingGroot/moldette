@@ -336,6 +336,8 @@ impl Encoder {
                 self.option(default.as_ref(), |encoder, value| encoder.text(value));
             }
             OpEntry::EmptyAsNone => self.tag(5),
+            OpEntry::Lowercase => self.tag(13),
+            OpEntry::Uppercase => self.tag(14),
             OpEntry::Custom { name, arguments } => {
                 self.tag(6);
                 self.text(name);

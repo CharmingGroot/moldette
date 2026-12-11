@@ -250,6 +250,8 @@ fn op_name(op: &OpEntry) -> &str {
         OpEntry::Timestamp { .. } => "timestamp",
         OpEntry::Classify { .. } => "classify",
         OpEntry::EmptyAsNone => "empty_as_none",
+        OpEntry::Lowercase => "lowercase",
+        OpEntry::Uppercase => "uppercase",
         OpEntry::Custom { name, .. } => name,
     }
 }

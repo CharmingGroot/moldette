@@ -51,14 +51,18 @@ implements specification 0.10.
   text in which `${n}` and `${name}` are capture groups and `$$` is `$`. A
   pattern that can match the empty text is rejected (#209).
 - `moldette-config`: the `replace` op (#209).
+- `moldette-mapper`: `Rule::lowercase` and `Rule::uppercase` with the full
+  case mappings of Unicode 16.0.0 compiled in, Final_Sigma included and
+  language-specific mappings excluded; `moldette-config`: the `lowercase` and
+  `uppercase` ops (#209).
 - `moldette`: the `time-zone` feature, which turns on the feature of the same
   name of `moldette-mapper`. The `moldette` command and `moldette-sidecar`
   turn it on (#208).
 
 ### Changed
 
-- `moldette-config`: `replace` is a built-in op, so `Registry::op` rejects an
-  op of that name (#209).
+- `moldette-config`: `replace`, `lowercase` and `uppercase` are built-in ops,
+  so `Registry::op` rejects an op of those names (#209).
 - `moldette`: `FramerBuilder` holds how a stream is split and decoded, and
   `build()` gives a `Framer` for each stream. `Framer::lines`, `json` and
   `multiline` moved to `FramerBuilder`, and `Framer` is no longer `Clone`,

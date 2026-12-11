@@ -1,0 +1,4 @@
+{"status":"ok","fields":{"id":"1","email":"me@example.com","method":"GET","city":"αθηνας"},"emptied":[]}
+{"status":"ok","fields":{"id":"2","email":"üser@beispiel.de","method":"STRASSE","city":"i̇zmi̇r"},"emptied":[]}
+{"status":"ok","fields":{"id":"3","email":"𐐨@x","method":"Ǆ","city":"οδοσ'α"},"emptied":[]}
+{"status":"ok","fields":{"id":"4","email":"","method":"","city":""},"emptied":[]}

@@ -13,7 +13,7 @@ next to it in the table leaves open.
 | `spec.tsv` | values and the JSON text written for them | `../syntax/values.md`, `../syntax/timestamps.md`, `../syntax/json.md` |
 | `config.tsv` | configurations of the documentation, the examples and the conformance cases, changes to their lines, and the outcome of reading each | `../configuration.md` |
 | `framing.tsv` | random inputs and how they are split into records, whole and in chunks of three bytes | `../framing.md` |
-| `unicode/` | the Unicode tables of `regex-syntax` and the script that writes them | `../syntax/regex.md` |
+| `unicode/` | the Unicode tables of `regex-syntax`, the case mappings of the Unicode Character Database (`case.tsv`), and the scripts that write them | `../syntax/regex.md`, `../mapper.md` |
 | `encoding/` | the labels and indexes of the WHATWG Encoding Standard as `encoding_rs` decodes them, its version, and the license of the standard | `../framing.md` |
 
 The files are written from `../../rust` with `moldette-reference-cases`:
@@ -40,4 +40,14 @@ write the tables again, then `regex.tsv`:
 
 ```bash
 python3 ../specification/reference-cases/unicode/generate_unicode_tables.py ~/.cargo/registry/src/*/regex-syntax-<version>/src ../specification/reference-cases/unicode/unicode.bin
+```
+
+When the Unicode version of those tables changes, download `UnicodeData.txt`
+and `SpecialCasing.txt` of that version from
+`https://www.unicode.org/Public/<version>/ucd/` into a directory, write the
+case mappings again from it, then `mapper.tsv`. The script also writes the
+mappings that `moldette-mapper` compiles in (#209):
+
+```bash
+python3 ../specification/reference-cases/unicode/generate_case_tables.py <ucd directory>
 ```

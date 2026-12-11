@@ -11,6 +11,8 @@ use moldette_core::{
     Context, PatternErrorKind, RegexLimits, SpecError, Timestamp, can_match_empty, check_pattern,
 };
 use regex::{Captures, Regex, RegexBuilder, RegexSet, RegexSetBuilder};
+
+use crate::case;
 use time::error::TryFromParsed;
 use time::format_description::well_known::Rfc3339;
 use time::format_description::{self, OwnedFormatItem};
@@ -88,6 +90,8 @@ pub(crate) enum DeclaredOp {
         pattern: String,
         with: String,
     },
+    Lowercase,
+    Uppercase,
     Lookup {
         table: Vec<(String, String)>,
         unmatched: Unmatched,
@@ -260,6 +264,8 @@ pub(crate) enum CompiledOp {
         regex: Regex,
         with: Vec<Piece>,
     },
+    Lowercase,
+    Uppercase,
     Lookup {
         table: BTreeMap<String, String>,
         unmatched: Unmatched,
@@ -278,6 +284,8 @@ impl DeclaredOp {
     pub(crate) fn compile(&self, limits: &RegexLimits) -> Result<CompiledOp, SpecError> {
         Ok(match self {
             Self::Trim => CompiledOp::Trim,
+            Self::Lowercase => CompiledOp::Lowercase,
+            Self::Uppercase => CompiledOp::Uppercase,
             Self::Split { separator, index } => CompiledOp::Split {
                 separator: *separator,
                 index: *index,
@@ -469,6 +477,8 @@ impl CompiledOp {
             Self::Split { .. } | Self::SplitAll(_) => "split",
             Self::Extract(_) => "extract",
             Self::Replace { .. } => "replace",
+            Self::Lowercase => "lowercase",
+            Self::Uppercase => "uppercase",
             Self::Lookup { .. } => "lookup",
             Self::Timestamp(_) => "timestamp",
             Self::Classify { .. } => "classify",
@@ -492,6 +502,8 @@ impl CompiledOp {
                 substring(text, |text| Some(regex.captures(text)?.get(1)?.as_str()))
             }
             Self::Replace { regex, with } => replace_all(regex, with, text),
+            Self::Lowercase => Some(case::lowercase(text)),
+            Self::Uppercase => Some(case::uppercase(text)),
             Self::Lookup { table, unmatched } => match table.get(text.as_ref()) {
                 Some(value) => Some(Cow::Borrowed(value.as_str())),
                 None => match unmatched {
