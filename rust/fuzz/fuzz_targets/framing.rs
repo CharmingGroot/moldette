@@ -1,21 +1,31 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use moldette::framing::Framer;
+use moldette::framing::{FramerBuilder, InvalidBytes};
 
 fuzz_target!(|data: &[u8]| {
     let Some((&split, input)) = data.split_first() else {
         return;
     };
     let chunk = usize::from(split % 16) + 1;
-    let framers = [
-        Framer::lines().max_record_len(4096),
-        Framer::multiline(r"^\S")
-            .expect("valid pattern")
-            .max_record_len(4096),
-        Framer::json().max_record_len(4096),
+    let invalid_bytes = if split & 0x10 == 0 {
+        InvalidBytes::Error
+    } else {
+        InvalidBytes::Replace
+    };
+    let encoding = ["utf-8", "utf-16le", "windows-1253"][usize::from(split >> 5) % 3];
+    let builders = [
+        FramerBuilder::lines(),
+        FramerBuilder::multiline(r"^\S").expect("valid pattern"),
+        FramerBuilder::json(),
     ];
-    for mut framer in framers {
+    for builder in builders {
+        let mut framer = builder
+            .max_record_len(4096)
+            .invalid_bytes(invalid_bytes)
+            .encoding(encoding)
+            .expect("supported label")
+            .build();
         let mut emit = |record: &str| {
             let _ = record.len();
         };
