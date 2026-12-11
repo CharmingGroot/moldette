@@ -117,6 +117,20 @@ impl Rule {
         })
     }
 
+    /// Writes the text in lowercase with the full case mappings of Unicode
+    /// 16.0.0, such as `ẞ` to `ß`, without language-specific mappings; a
+    /// capital sigma at the end of a word becomes `ς` (#209).
+    pub fn lowercase(self) -> Self {
+        self.push(DeclaredOp::Lowercase)
+    }
+
+    /// Writes the text in uppercase with the full case mappings of Unicode
+    /// 16.0.0, such as `ß` to `SS`, without language-specific mappings
+    /// (#209).
+    pub fn uppercase(self) -> Self {
+        self.push(DeclaredOp::Uppercase)
+    }
+
     /// Replaces the text with its value in `table`. The first entry wins when
     /// a key repeats. A text not in the table yields no value.
     pub fn lookup(

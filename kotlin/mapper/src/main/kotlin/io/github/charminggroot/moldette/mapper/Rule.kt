@@ -130,6 +130,19 @@ public data class Rule private constructor(
     /** Treats an empty text as absent. */
     public fun emptyAsNone(): Rule = push(DeclaredOp.EmptyAsNone)
 
+    /**
+     * Writes the text in lowercase with the full case mappings of Unicode
+     * 16.0.0, such as `ẞ` to `ß`, without language-specific mappings; a
+     * capital sigma at the end of a word becomes `ς` (#209).
+     */
+    public fun lowercase(): Rule = push(DeclaredOp.Lowercase)
+
+    /**
+     * Writes the text in uppercase with the full case mappings of Unicode
+     * 16.0.0, such as `ß` to `SS`, without language-specific mappings (#209).
+     */
+    public fun uppercase(): Rule = push(DeclaredOp.Uppercase)
+
     /** Applies a caller-defined op. Rules with custom ops are equal only when one is a copy of the other. */
     public fun via(op: Op): Rule = push(DeclaredOp.Custom(op))
 

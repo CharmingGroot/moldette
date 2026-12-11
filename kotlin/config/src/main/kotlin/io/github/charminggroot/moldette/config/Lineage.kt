@@ -143,5 +143,7 @@ private fun opName(op: OpEntry): String =
         is OpEntry.Timestamp -> "timestamp"
         is OpEntry.Classify -> "classify"
         OpEntry.EmptyAsNone -> "empty_as_none"
+        OpEntry.Lowercase -> "lowercase"
+        OpEntry.Uppercase -> "uppercase"
         is OpEntry.Custom -> op.name
     }

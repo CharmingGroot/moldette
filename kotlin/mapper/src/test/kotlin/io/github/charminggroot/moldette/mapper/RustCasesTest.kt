@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * Compares conversions, `trim` and `replace` with the Rust mapper, as written by
+ * Compares conversions, `trim`, `lowercase`, `uppercase` and `replace` with the Rust mapper, as written by
  * `rust/tools/reference-cases`.
  */
 class RustCasesTest {
@@ -30,6 +30,8 @@ class RustCasesTest {
             "ip" to spec(Type.IP, Rule("v", "v")),
             "string" to spec(Type.STRING, Rule("v", "v")),
             "trim" to spec(Type.STRING, Rule("v", "v").trim()),
+            "lowercase" to spec(Type.STRING, Rule("v", "v").lowercase()),
+            "uppercase" to spec(Type.STRING, Rule("v", "v").uppercase()),
         )
 
     @Test

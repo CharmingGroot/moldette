@@ -402,6 +402,8 @@ fn rule(entry: &RuleEntry, registry: &Registry) -> Result<Rule, LoadError> {
                 default: Some(default),
             } => rule.classify_with(rules.iter().cloned(), default),
             OpEntry::EmptyAsNone => rule.empty_as_none(),
+            OpEntry::Lowercase => rule.lowercase(),
+            OpEntry::Uppercase => rule.uppercase(),
             OpEntry::Custom { name, arguments } => rule.via(registry.build_op(name, arguments)?),
         })
     })

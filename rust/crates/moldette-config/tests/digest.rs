@@ -110,6 +110,8 @@ fn digests_configurations_that_differ_differently() {
             "via: [trim]",
             "via: [{timestamp: {formats: ['[day]'], year: 2023, time_zone: Asia/Seoul}}]",
         ),
+        CSV_ORDERS.replace("via: [trim]", "via: [lowercase]"),
+        CSV_ORDERS.replace("via: [trim]", "via: [uppercase]"),
         CSV_ORDERS.replace("via: [trim]", "via: [{replace: {pattern: a, with: b}}]"),
         CSV_ORDERS.replace("via: [trim]", "via: [{replace: {pattern: b, with: a}}]"),
         CSV_ORDERS.replace("via: [trim]", "via: [{lookup: {table: {a: b}}}]"),

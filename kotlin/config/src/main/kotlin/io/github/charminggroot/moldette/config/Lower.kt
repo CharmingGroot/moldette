@@ -222,6 +222,8 @@ private fun rule(
                 }
                 is OpEntry.Classify -> if (op.default == null) rule.classify(op.rules) else rule.classifyWith(op.rules, op.default)
                 OpEntry.EmptyAsNone -> rule.emptyAsNone()
+                OpEntry.Lowercase -> rule.lowercase()
+                OpEntry.Uppercase -> rule.uppercase()
                 is OpEntry.Custom -> rule.via(registry.buildOp(op.name, op.arguments))
             }
     }

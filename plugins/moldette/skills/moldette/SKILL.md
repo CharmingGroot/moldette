@@ -98,6 +98,9 @@ version is unknown.
   needs the `replace` op from moldette 0.11 (`pattern`, `with`); `with` takes
   `${1}` or `${name}`, never `$1`, and a pattern that can match the empty
   text, such as `,*`, is rejected.
+- **Mixed case**, such as `Example.COM` or `get`, needs `lowercase` or
+  `uppercase` from moldette 0.11; both follow Unicode 16.0.0 (`ß` becomes
+  `SS`) and apply no language-specific rule.
 - **Local time with daylight saving time** needs `time_zone` (an IANA name
   such as `Europe/Berlin`) from moldette 0.11; `offset` is one fixed offset
   for the whole year, so it reads part of the year an hour off.

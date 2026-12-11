@@ -44,6 +44,10 @@ internal sealed interface DeclaredOp {
 
     data class Replace(val pattern: String, val with: String) : DeclaredOp
 
+    data object Lowercase : DeclaredOp
+
+    data object Uppercase : DeclaredOp
+
     data class Lookup(val table: List<Pair<String, String>>, val unmatched: Unmatched) : DeclaredOp
 
     data class Timestamp(val formats: List<String>, val defaults: TimestampDefaults) : DeclaredOp
@@ -58,6 +62,8 @@ internal sealed interface DeclaredOp {
     fun compile(): CompiledOp =
         when (this) {
             Trim -> CompiledOp.Trim
+            Lowercase -> CompiledOp.Lowercase
+            Uppercase -> CompiledOp.Uppercase
             is Split -> {
                 if (index < 0) throw invalidArgument("split.index", index.toString())
                 CompiledOp.Split(String(Character.toChars(separator)), index)
@@ -292,6 +298,24 @@ internal sealed interface CompiledOp {
             val index = patterns.indexOfFirst { it.compiled.matcher(text).find() }
             return if (index >= 0) values[index] else default
         }
+    }
+
+    data object Lowercase : CompiledOp {
+        override val name: String get() = "lowercase"
+
+        override fun apply(
+            text: String,
+            context: Context,
+        ): String = Case.lowercase(text)
+    }
+
+    data object Uppercase : CompiledOp {
+        override val name: String get() = "uppercase"
+
+        override fun apply(
+            text: String,
+            context: Context,
+        ): String = Case.uppercase(text)
     }
 
     data object EmptyAsNone : CompiledOp {

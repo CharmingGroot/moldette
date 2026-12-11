@@ -274,6 +274,10 @@ public sealed interface OpEntry {
 
     public data object EmptyAsNone : OpEntry
 
+    public data object Lowercase : OpEntry
+
+    public data object Uppercase : OpEntry
+
     /** An op registered by the caller. */
     @ConsistentCopyVisibility
     public data class Custom internal constructor(
@@ -312,6 +316,8 @@ internal val BUILT_IN_OPS: List<Pair<String, List<String>>> =
         "split" to listOf("separator", "index"),
         "extract" to listOf("pattern"),
         "replace" to listOf("pattern", "with"),
+        "lowercase" to listOf(),
+        "uppercase" to listOf(),
         "lookup" to listOf("table", "default", "keep_unmatched"),
         "timestamp" to listOf("formats", "year", "offset", "time_zone"),
         "classify" to listOf("rules", "default"),
@@ -571,6 +577,8 @@ private fun opWithArguments(
                 default = map.get("default")?.string(),
             )
         "trim" -> OpEntry.Trim
+        "lowercase" -> OpEntry.Lowercase
+        "uppercase" -> OpEntry.Uppercase
         else -> OpEntry.EmptyAsNone
     }
 }
