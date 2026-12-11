@@ -13,7 +13,16 @@ fuzz_target!(|data: &[u8]| {
     } else {
         InvalidBytes::Replace
     };
-    let encoding = ["utf-8", "utf-16le", "windows-1253"][usize::from(split >> 5) % 3];
+    let encoding = [
+        "utf-8",
+        "utf-16le",
+        "windows-1253",
+        "gb18030",
+        "big5",
+        "iso-2022-jp",
+        "shift_jis",
+        "euc-kr",
+    ][usize::from(split >> 5)];
     let builders = [
         FramerBuilder::lines(),
         FramerBuilder::multiline(r"^\S").expect("valid pattern"),

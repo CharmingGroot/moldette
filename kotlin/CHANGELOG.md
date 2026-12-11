@@ -20,9 +20,10 @@ says so; 0.1.0 implements specification 0.9 (#197).
 - `moldette`: `FramerBuilder.invalidBytes` with `InvalidBytes.REPLACE`, which
   replaces each invalid sequence with U+FFFD instead of stopping, and
   `Framer.replacements`, the number of sequences replaced so far (#195).
-- `moldette`: `FramerBuilder.encoding`, which decodes the input in UTF-16BE,
-  UTF-16LE or a single-byte encoding of the WHATWG Encoding Standard with the
-  tables of `../specification/reference-cases/encoding`. An invalid sequence
+- `moldette`: `FramerBuilder.encoding`, which decodes the input in an
+  encoding of the WHATWG Encoding Standard other than `replacement`, with the
+  decoders of the standard and the indexes of
+  `../specification/reference-cases/encoding`. An invalid sequence
   of another encoding is `FrameErrorKind.InvalidEncoding` (#195, #207).
 
 ### Changed

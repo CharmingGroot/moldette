@@ -236,8 +236,24 @@ class FramingTest {
     }
 
     @Test
+    fun multiByteEncodingsKeepStateAcrossChunks() {
+        val eucKr = FramerBuilder.lines().encoding("euc-kr")
+        assertEquals(
+            Framed(listOf("\uD55C\uAE00", "\uB620"), null),
+            frame(eucKr, bytes(0xC7, 0xD1, 0xB1, 0xDB, '\n'.code, 0x8C, 0x63, '\n'.code)),
+        )
+        val iso2022Jp = FramerBuilder.lines().encoding("iso-2022-jp")
+        assertEquals(
+            Framed(listOf("a\u3053\u3093b", "\uFF71"), null),
+            frame(iso2022Jp, "a\u001B\$B\$3\$s\u001B(Bb\n\u001B(I1".toByteArray()),
+        )
+        val shiftJis = FramerBuilder.lines().encoding("sjis").invalidBytes(InvalidBytes.REPLACE)
+        assertEquals(Framed(listOf("\u3042\uFFFD a\uFF71"), null), frame(shiftJis, bytes(0x82, 0xA0, 0x81, ' '.code, 'a'.code, 0xB1)))
+    }
+
+    @Test
     fun encodingRejectsOtherLabels() {
-        for (label in listOf("shift_jis", "euc-kr", "iso-2022-kr", "utf-7", "")) {
+        for (label in listOf("iso-2022-kr", "replacement", "utf-7", "")) {
             val err = assertFailsWith<SpecException.InvalidArgument>(label) { FramerBuilder.lines().encoding(label) }
             assertEquals("encoding" to label, err.name to err.value)
         }

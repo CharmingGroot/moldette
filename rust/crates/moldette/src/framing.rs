@@ -120,16 +120,13 @@ impl FramerBuilder {
     }
 
     /// Decodes the input in the encoding of `label`, a label of the WHATWG
-    /// Encoding Standard, instead of UTF-8 (#207). UTF-8, UTF-16BE, UTF-16LE
-    /// and the single-byte encodings are supported; the build fails for
-    /// another label.
+    /// Encoding Standard, instead of UTF-8 (#207). The build fails for a label
+    /// of no encoding and for the labels of the `replacement` encoding.
     #[cfg(feature = "encoding")]
     pub fn encoding(mut self, label: &str) -> Result<Self, SpecError> {
-        use encoding_rs::{UTF_8, UTF_16BE, UTF_16LE};
+        use encoding_rs::{REPLACEMENT, UTF_8};
         let encoding = encoding_rs::Encoding::for_label(label.as_bytes())
-            .filter(|encoding| {
-                [UTF_8, UTF_16BE, UTF_16LE].contains(encoding) || encoding.is_single_byte()
-            })
+            .filter(|encoding| *encoding != REPLACEMENT)
             .ok_or_else(|| SpecError::InvalidArgument {
                 name: "encoding".into(),
                 value: label.into(),
@@ -801,8 +798,39 @@ mod tests {
 
     #[cfg(feature = "encoding")]
     #[test]
+    fn multi_byte_encodings_keep_state_across_chunks() {
+        let euc_kr = FramerBuilder::lines().encoding("euc-kr").expect("label");
+        assert_eq!(
+            frame(&euc_kr, b"\xc7\xd1\xb1\xdb\n\x8c\x63\n"),
+            (
+                vec!["\u{d55c}\u{ae00}".to_owned(), "\u{b620}".to_owned()],
+                None
+            )
+        );
+        let iso_2022_jp = FramerBuilder::lines()
+            .encoding("iso-2022-jp")
+            .expect("label");
+        assert_eq!(
+            frame(&iso_2022_jp, b"a\x1b$B$3$s\x1b(Bb\n\x1b(I1"),
+            (
+                vec!["a\u{3053}\u{3093}b".to_owned(), "\u{ff71}".to_owned()],
+                None
+            )
+        );
+        let shift_jis = FramerBuilder::lines()
+            .encoding("sjis")
+            .expect("label")
+            .invalid_bytes(InvalidBytes::Replace);
+        assert_eq!(
+            frame(&shift_jis, b"\x82\xa0\x81 a\xb1"),
+            (vec!["\u{3042}\u{fffd} a\u{ff71}".to_owned()], None)
+        );
+    }
+
+    #[cfg(feature = "encoding")]
+    #[test]
     fn encoding_rejects_other_labels() {
-        for label in ["shift_jis", "euc-kr", "iso-2022-kr", "utf-7", ""] {
+        for label in ["iso-2022-kr", "replacement", "utf-7", ""] {
             assert_eq!(
                 FramerBuilder::lines().encoding(label).err(),
                 Some(SpecError::InvalidArgument {

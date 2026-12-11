@@ -35,7 +35,7 @@ tasks.processTestResources {
 // Encoding tables of the encoding_rs version locked in rust/Cargo.lock; see #207.
 tasks.processResources {
     from(rootDir.parentFile.resolve("specification/reference-cases/encoding")) {
-        include("labels.tsv", "single-byte.tsv", "encoding_rs.version", "LICENSE-WHATWG")
+        include("*.tsv", "encoding_rs.version", "LICENSE-WHATWG")
         into("io/github/charminggroot/moldette/framing")
     }
 }
