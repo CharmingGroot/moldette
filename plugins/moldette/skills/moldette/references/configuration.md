@@ -359,6 +359,15 @@ received: `--reference-time` of the `moldette` command, the arrival time or
 the `moldette-reference-time` header in the sidecar, or `Context` in the
 library. A long-running process therefore leaves `year` out.
 
+A format that reads no offset takes `offset`, a fixed offset for input from a
+place without daylight saving time, or `time_zone`, an IANA time zone name
+such as `Europe/Berlin`, for local time that changes its offset during the
+year. A local time that occurs twice when the clocks go back is read with the
+earlier offset, and one that is skipped when they go forward moves forward by
+the length of the gap. The `moldette` command and the sidecar bundle the time
+zone database; in the library, `time_zone` needs the `time-zone` feature of
+the `moldette` crate.
+
 ```yaml
 schemas:
   - name: order
@@ -405,7 +414,7 @@ mapper:
       via:
         - timestamp:
             formats: ["[day]/[month]/[year] [hour]:[minute]"]
-            offset: "+09:00"
+            time_zone: Europe/Berlin
     - {target: note, from: note, via: [trim, empty_as_none]}
     - target: wrapped
       from: note
@@ -425,7 +434,7 @@ id=US-1002 status=X placed=yesterday note="   "
 ```
 
 ```json output
-{"status":"ok","fields":{"id":"EU-1001","region":"EU","number":1001,"status":"paid","placed_at":"2026-11-18T09:30:00+09:00","note":"gift","wrapped":true},"emptied":[]}
+{"status":"ok","fields":{"id":"EU-1001","region":"EU","number":1001,"status":"paid","placed_at":"2026-11-18T09:30:00+01:00","note":"gift","wrapped":true},"emptied":[]}
 {"status":"ok","fields":{"id":"US-1002","region":"US","number":1002,"status":"unknown","wrapped":false},"emptied":["placed_at","note"]}
 ```
 

@@ -246,12 +246,13 @@ public sealed interface OpEntry {
         public val isKeepUnmatched: Boolean,
     ) : OpEntry
 
-    /** [year] and [offset] fill what a format does not read (#95). */
+    /** [year] and [offset] or [timeZone] fill what a format does not read (#95, #208). */
     @ConsistentCopyVisibility
     public data class Timestamp internal constructor(
         public val formats: List<String>,
         public val year: Int?,
         public val offset: String?,
+        public val timeZone: String?,
     ) : OpEntry
 
     /**
@@ -304,7 +305,7 @@ internal val BUILT_IN_OPS: List<Pair<String, List<String>>> =
         "split" to listOf("separator", "index"),
         "extract" to listOf("pattern"),
         "lookup" to listOf("table", "default", "keep_unmatched"),
-        "timestamp" to listOf("formats", "year", "offset"),
+        "timestamp" to listOf("formats", "year", "offset", "time_zone"),
         "classify" to listOf("rules", "default"),
         "empty_as_none" to listOf(),
     )
@@ -548,6 +549,7 @@ private fun opWithArguments(
                 formats = map.require("formats").list(Cursor::string).readOnly(),
                 year = map.get("year")?.integer(Int.MAX_VALUE.toLong())?.toInt(),
                 offset = map.get("offset")?.string(),
+                timeZone = map.get("time_zone")?.string(),
             )
         "classify" ->
             OpEntry.Classify(

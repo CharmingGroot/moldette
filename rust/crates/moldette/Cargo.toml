@@ -27,7 +27,7 @@ tracing = { workspace = true }
 
 [[test]]
 name = "conformance"
-required-features = ["config", "encoding"]
+required-features = ["config", "encoding", "time-zone"]
 
 [features]
 default = ["config"]
@@ -38,6 +38,7 @@ config = ["dep:moldette-config", "parser", "mapper", "resp"]
 tracing = ["moldette-parser?/tracing", "moldette-mapper?/tracing", "moldette-resp?/tracing"]
 framing = ["dep:regex"]
 encoding = ["framing", "dep:encoding_rs"]
+time-zone = ["mapper", "moldette-mapper/time-zone"]
 
 [package.metadata.docs.rs]
 all-features = true

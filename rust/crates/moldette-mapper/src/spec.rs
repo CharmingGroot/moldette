@@ -827,6 +827,112 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "time-zone")]
+    #[test]
+    fn time_zone_reads_the_offset_of_the_local_time_and_resolves_transitions_compatibly() {
+        let at = |zone: &str, text: &str| {
+            map_with(
+                Rule::new("ordered_at", "at").timestamp_with(
+                    [
+                        "[year]-[month]-[day] [hour]:[minute]",
+                        "[year]-[month]-[day]",
+                        "[year]-[month]-[day] [hour]:[minute] [offset_hour]:[offset_minute]",
+                    ],
+                    TimestampDefaults::new().time_zone(zone),
+                ),
+                &[("at", text)],
+            )
+            .get("ordered_at")
+            .cloned()
+        };
+        let timestamp = |seconds, offset| Timestamp::new(seconds, 0, offset).map(Value::Timestamp);
+        let cases = [
+            (
+                "Europe/Berlin",
+                "2026-01-15 12:00",
+                timestamp(1_768_474_800, 3600),
+            ),
+            (
+                "Europe/Berlin",
+                "2026-07-15 12:00",
+                timestamp(1_784_109_600, 7200),
+            ),
+            (
+                "Europe/Berlin",
+                "2026-03-29 02:30",
+                timestamp(1_774_747_800, 7200),
+            ),
+            (
+                "Europe/Berlin",
+                "2026-10-25 02:30",
+                timestamp(1_792_888_200, 7200),
+            ),
+            (
+                "America/New_York",
+                "2026-11-01 01:30",
+                timestamp(1_793_511_000, -14400),
+            ),
+            ("Atlantic/Azores", "2026-03-29", timestamp(1_774_746_000, 0)),
+            (
+                "Atlantic/Azores",
+                "2026-10-25 00:30",
+                timestamp(1_792_888_200, 0),
+            ),
+            (
+                "Europe/Berlin",
+                "2026-07-15 12:00 +09:00",
+                timestamp(1_784_084_400, 9 * 60 * 60),
+            ),
+        ];
+        for (zone, text, expected) in cases {
+            assert_eq!(at(zone, text), expected, "{zone} {text:?}");
+        }
+    }
+
+    #[test]
+    fn time_zone_takes_an_exact_database_name_and_no_offset() {
+        let build = |defaults| {
+            MapperSpec::builder(order_schema())
+                .rule(Rule::new("ordered_at", "at").timestamp_with([LOCAL_TIME], defaults))
+                .build()
+        };
+        let rejected = |name: &str| {
+            Err(SpecError::InvalidArgument {
+                name: "timestamp.time_zone".into(),
+                value: name.into(),
+            })
+        };
+        let mut names = vec![
+            "europe/berlin",
+            "+01:00",
+            "GMT+1",
+            "Etc/Unknown",
+            "Europe/Atlantis",
+            "",
+        ];
+        if cfg!(not(feature = "time-zone")) {
+            names.push("Europe/Berlin");
+        }
+        for name in names {
+            assert_eq!(
+                build(TimestampDefaults::new().time_zone(name)),
+                rejected(name),
+                "{name:?}"
+            );
+        }
+        assert_eq!(
+            build(
+                TimestampDefaults::new()
+                    .offset("+01:00")
+                    .time_zone("Europe/Berlin")
+            ),
+            rejected("Europe/Berlin")
+        );
+        if cfg!(feature = "time-zone") {
+            assert!(build(TimestampDefaults::new().time_zone("Europe/Berlin")).is_ok());
+        }
+    }
+
     #[test]
     fn timestamp_reads_a_date_alone_as_the_start_of_the_day() {
         let at = |defaults: TimestampDefaults, text: &str| {

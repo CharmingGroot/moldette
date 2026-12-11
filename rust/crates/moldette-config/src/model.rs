@@ -224,11 +224,13 @@ pub enum OpEntry {
         default: Option<String>,
         keep_unmatched: bool,
     },
-    /// `year` and `offset` fill what a format does not read (#95).
+    /// `year` and `offset` or `time_zone` fill what a format does not read
+    /// (#95, #208).
     Timestamp {
         formats: Vec<String>,
         year: Option<i32>,
         offset: Option<String>,
+        time_zone: Option<String>,
     },
     /// `(pattern, value)` rules in declared order; a text no pattern matches
     /// takes `default`, or yields no value (#151).
@@ -265,7 +267,7 @@ pub(crate) const BUILT_IN_OPS: [(&str, &[&str]); 7] = [
     ("split", &["separator", "index"]),
     ("extract", &["pattern"]),
     ("lookup", &["table", "default", "keep_unmatched"]),
-    ("timestamp", &["formats", "year", "offset"]),
+    ("timestamp", &["formats", "year", "offset", "time_zone"]),
     ("classify", &["rules", "default"]),
     ("empty_as_none", &[]),
 ];
@@ -576,6 +578,10 @@ fn op_with_arguments(name: &str, cursor: Cursor<'_>) -> Result<OpEntry, LoadErro
             offset: map
                 .get("offset")
                 .map(|offset| offset.string())
+                .transpose()?,
+            time_zone: map
+                .get("time_zone")
+                .map(|time_zone| time_zone.string())
                 .transpose()?,
         },
         "classify" => OpEntry::Classify {

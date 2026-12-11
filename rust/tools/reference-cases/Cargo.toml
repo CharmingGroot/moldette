@@ -12,7 +12,7 @@ encoding_rs = "0.8.44"
 moldette = { path = "../../crates/moldette", default-features = false, features = ["encoding"] }
 moldette-config = { path = "../../crates/moldette-config" }
 moldette-core = { path = "../../crates/moldette-core" }
-moldette-mapper = { path = "../../crates/moldette-mapper" }
+moldette-mapper = { path = "../../crates/moldette-mapper", features = ["time-zone"] }
 moldette-parser = { path = "../../crates/moldette-parser" }
 moldette-spec = { path = "../../crates/moldette-spec" }
 regex = "1.13.1"

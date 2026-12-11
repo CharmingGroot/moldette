@@ -81,8 +81,8 @@ internal sealed interface DeclaredOp {
                             throw invalidArgument("timestamp.formats", it)
                         }
                     }
-                val (year, offset) = defaults.compile()
-                CompiledOp.Timestamp(TimeReader(compiled, year, offset))
+                val (year, zone) = defaults.compile()
+                CompiledOp.Timestamp(TimeReader(compiled, year, zone))
             }
             is Classify -> {
                 if (rules.isEmpty()) throw invalidArgument("classify.rules", "")

@@ -40,6 +40,14 @@ implements specification 0.10.
   `--invalid-bytes [<name>=]<error|replace>`, with the entry keys `encoding`
   and `invalid_bytes` of the configuration source, and the metric
   `moldette_invalid_sequences_replaced_total` (#195).
+- `moldette-mapper`: `TimestampDefaults::time_zone` behind the `time-zone`
+  feature reads a text without an offset in an IANA time zone, with the
+  database bundled by `jiff`. A local time that occurs twice reads the
+  earlier offset, and a skipped one moves forward by the gap (#208).
+- `moldette-config`: the `time_zone` key of the `timestamp` op (#208).
+- `moldette`: the `time-zone` feature, which turns on the feature of the same
+  name of `moldette-mapper`. The `moldette` command and `moldette-sidecar`
+  turn it on (#208).
 
 ### Changed
 

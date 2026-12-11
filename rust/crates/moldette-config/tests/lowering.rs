@@ -409,6 +409,11 @@ parser:
                         "mapper.rules[0].via[0].timestamp.offset",
                     ),
                     (
+                        "    - target: placed_at\n      from: time\n      via: [trim, {timestamp: {formats: ['[month repr:short] [day]'], time_zone: '+09:00'}}]\n",
+                        spec(invalid_argument("timestamp.time_zone", "+09:00")),
+                        "mapper.rules[0].via[1].timestamp.time_zone",
+                    ),
+                    (
                         "    - target: id\n      from: id\n      via: [trim, {classify: {rules: [{pattern: a, value: x}, {pattern: '(', value: y}]}}]\n",
                         spec(invalid_pattern("classify.pattern", "(")),
                         "mapper.rules[0].via[1].classify.rules[1].pattern",

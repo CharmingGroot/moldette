@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * Compares format descriptions and the `timestamp` op with the Rust mapper,
+ * Compares format descriptions, time zone names and the `timestamp` op with the Rust mapper,
  * as written by `rust/tools/reference-cases`.
  */
 class RustTimestampCasesTest {
@@ -39,13 +39,28 @@ class RustTimestampCasesTest {
                     val actual = if (ok) "ok" else "error"
                     if (actual != fields[2]) failures.add("format ${fields[1]}: $actual, Rust ${fields[2]}")
                 }
+                "Z" -> {
+                    val ok =
+                        try {
+                            MapperSpec
+                                .builder(schema(Type.TIMESTAMP))
+                                .rule(Rule("t", "v").timestampWith(listOf("[year]-[month]-[day]"), TimestampDefaults().timeZone(unescape(fields[1]))))
+                                .build()
+                            true
+                        } catch (e: SpecException.InvalidArgument) {
+                            false
+                        }
+                    val actual = if (ok) "ok" else "error"
+                    if (actual != fields[2]) failures.add("time zone ${fields[1]}: $actual, Rust ${fields[2]}")
+                }
                 "T" -> {
                     val formats = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(fields[1]).map { unescape(it.value) }.toList()
                     var defaults = TimestampDefaults()
                     if (fields[2] != "-") defaults = defaults.year(fields[2].toInt())
                     if (fields[3] != "-") defaults = defaults.offset(fields[3])
-                    val context = if (fields[4] == "-") Context() else Context.withReference(Timestamp.of(fields[4].toLong(), 0, 0)!!)
-                    val record = FieldRecord().apply { insert("v", unescape(fields[5])) }
+                    if (fields[4] != "-") defaults = defaults.timeZone(fields[4])
+                    val context = if (fields[5] == "-") Context() else Context.withReference(Timestamp.of(fields[5].toLong(), 0, 0)!!)
+                    val record = FieldRecord().apply { insert("v", unescape(fields[6])) }
                     val typed = MapperSpec.builder(schema(Type.TIMESTAMP)).rule(Rule("t", "v").timestampWith(formats, defaults)).build()
                     val written = MapperSpec.builder(schema(Type.STRING)).rule(Rule("t", "v").timestampWith(formats, defaults)).build()
                     val value =
@@ -60,8 +75,8 @@ class RustTimestampCasesTest {
                             is Value.Str -> "str:\"${v.value}\""
                             else -> "unexpected $v"
                         }
-                    if (value != fields[6] || text != fields[7]) {
-                        failures.add("${fields[1]} on ${fields[5]}: $value $text, Rust ${fields[6]} ${fields[7]}")
+                    if (value != fields[7] || text != fields[8]) {
+                        failures.add("${fields[1]} ${fields[4]} on ${fields[6]}: $value $text, Rust ${fields[7]} ${fields[8]}")
                     }
                 }
                 else -> error("line $line")

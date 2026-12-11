@@ -197,7 +197,13 @@ private class Encoder {
                 }
             }
             is OpEntry.Timestamp -> {
-                if (op.year == null && op.offset == null) {
+                if (op.timeZone != null) {
+                    tag(11)
+                    list(op.formats, ::text)
+                    option(op.year) { text(it.toString()) }
+                    option(op.offset, ::text)
+                    text(op.timeZone)
+                } else if (op.year == null && op.offset == null) {
                     tag(4)
                     list(op.formats, ::text)
                 } else {

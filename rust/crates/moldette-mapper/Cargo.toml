@@ -11,6 +11,7 @@ keywords = ["etl", "schema", "mapping", "coercion"]
 categories = ["encoding", "text-processing"]
 
 [dependencies]
+jiff = { version = "1.0.3", default-features = false, features = ["tzdb-bundle-always"], optional = true }
 moldette-core = { workspace = true }
 regex = "1.13.1"
 time = { version = "0.3.55", default-features = false, features = ["formatting", "parsing"] }
@@ -21,6 +22,7 @@ moldette-test-tracing = { path = "../moldette-test-tracing" }
 tracing = { workspace = true }
 
 [features]
+time-zone = ["dep:jiff"]
 tracing = ["dep:tracing"]
 
 [package.metadata.docs.rs]

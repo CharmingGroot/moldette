@@ -3,14 +3,17 @@ package io.github.charminggroot.moldette.mapper
 import io.github.charminggroot.moldette.core.Timestamp
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.time.zone.ZoneRules
+import java.time.zone.ZoneRulesProvider
 
 /** Values the `timestamp` op uses for what a format does not read. */
 @ConsistentCopyVisibility
 public data class TimestampDefaults private constructor(
     internal val year: Int?,
     internal val offset: String?,
+    internal val timeZone: String?,
 ) {
-    public constructor() : this(null, null)
+    public constructor() : this(null, null, null)
 
     /** The year of a text whose format reads no year. The build fails outside -9999 to 9999. */
     public fun year(year: Int): TimestampDefaults = copy(year = year)
@@ -22,11 +25,26 @@ public data class TimestampDefaults private constructor(
      */
     public fun offset(offset: String): TimestampDefaults = copy(offset = offset)
 
-    internal fun compile(): Pair<Int?, Int> {
+    /**
+     * The IANA time zone, such as `Europe/Berlin`, of a text whose format
+     * reads no offset (#208). A local time that occurs twice reads the
+     * earlier offset, and one skipped by a transition moves forward by the
+     * length of the gap, as ECMAScript Temporal's `compatible` does. The
+     * build fails with [offset] and on a name that is not exactly one in the
+     * time zone database of the JDK.
+     */
+    public fun timeZone(name: String): TimestampDefaults = copy(timeZone = name)
+
+    internal fun compile(): Pair<Int?, Zone> {
         if (year != null && year !in -9999..9999) throw invalidArgument("timestamp.year", year.toString())
-        val offsetSeconds =
-            if (offset == null) 0 else parseOffset(offset) ?: throw invalidArgument("timestamp.offset", offset)
-        return year to offsetSeconds
+        val zone =
+            when {
+                offset != null && timeZone != null -> throw invalidArgument("timestamp.time_zone", timeZone)
+                offset != null -> Zone.Fixed(parseOffset(offset) ?: throw invalidArgument("timestamp.offset", offset))
+                timeZone != null -> namedZone(timeZone) ?: throw invalidArgument("timestamp.time_zone", timeZone)
+                else -> Zone.Fixed(0)
+            }
+        return year to zone
     }
 
     private companion object {
@@ -44,6 +62,33 @@ public data class TimestampDefaults private constructor(
                 }
             return seconds.takeIf { kotlin.math.abs(it) < 24 * 60 * 60 }
         }
+
+        fun namedZone(name: String): Zone? {
+            if (name !in ZoneRulesProvider.getAvailableZoneIds()) return null
+            return Zone.Named(ZoneRulesProvider.getRules(name, false))
+        }
+    }
+}
+
+/** The offset of a local time whose format reads no offset. */
+internal sealed interface Zone {
+    fun assume(local: LocalDateTime): OffsetTime
+
+    data class Fixed(
+        val offsetSeconds: Int,
+    ) : Zone {
+        override fun assume(local: LocalDateTime): OffsetTime = OffsetTime(local, offsetSeconds)
+    }
+
+    class Named(
+        private val rules: ZoneRules,
+    ) : Zone {
+        override fun assume(local: LocalDateTime): OffsetTime {
+            val offsets = rules.getValidOffsets(local)
+            if (offsets.isNotEmpty()) return OffsetTime(local, offsets[0].totalSeconds)
+            val gap = rules.getTransition(local)
+            return OffsetTime(local.plusSeconds(gap.duration.seconds), gap.offsetAfter.totalSeconds)
+        }
     }
 }
 
@@ -51,7 +96,7 @@ public data class TimestampDefaults private constructor(
 internal class TimeReader(
     private val formats: List<FormatItem>,
     private val year: Int?,
-    private val offset: Int,
+    private val zone: Zone,
 ) {
     /** Like [read], when RFC 3339 can represent the time. */
     fun readRfc3339(
@@ -83,10 +128,10 @@ internal class TimeReader(
         return when {
             parsed.year == null && year != null -> {
                 parsed.setYear(year)
-                TimeParser.complete(parsed, offset)
+                TimeParser.complete(parsed, zone)
             }
             parsed.year == null && reference != null -> nearestYear(parsed, reference)
-            else -> TimeParser.complete(parsed, offset)
+            else -> TimeParser.complete(parsed, zone)
         }
     }
 
@@ -101,7 +146,7 @@ internal class TimeReader(
         for (candidate in referenceYear - 1..referenceYear + 1) {
             val copy = parsed.copy()
             if (!copy.setYear(candidate)) continue
-            val time = TimeParser.complete(copy, offset) ?: continue
+            val time = TimeParser.complete(copy, zone) ?: continue
             val distance = distanceNanos(time, reference.seconds)
             if (distance < bestDistance) {
                 best = time

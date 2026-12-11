@@ -1,0 +1,46 @@
+schemas:
+  - name: times
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: berlin, type: timestamp}
+      - {name: berlin_text, type: string}
+      - {name: azores, type: timestamp}
+      - {name: syslog, type: timestamp}
+
+parser:
+  format: json
+  fields: {id: /id, berlin: /berlin, azores: /azores, syslog: /syslog}
+
+mapper:
+  schema: {name: times, version: 1}
+  rules:
+    - target: berlin
+      from: berlin
+      via:
+        - timestamp:
+            formats:
+              - "[year]-[month]-[day] [hour]:[minute]"
+              - "[year]-[month]-[day] [hour]:[minute] [offset_hour sign:mandatory]:[offset_minute]"
+            time_zone: Europe/Berlin
+    - target: berlin_text
+      from: berlin
+      via:
+        - timestamp:
+            formats: ["[year]-[month]-[day] [hour]:[minute]"]
+            time_zone: Europe/Berlin
+    - target: azores
+      from: azores
+      via:
+        - timestamp:
+            formats: ["[year]-[month]-[day]", "[year]-[month]-[day] [hour]:[minute]"]
+            time_zone: Atlantic/Azores
+    - target: syslog
+      from: syslog
+      via:
+        - timestamp:
+            formats: ["[month repr:short] [day padding:space] [hour]:[minute]:[second]"]
+            time_zone: America/New_York
+
+resp:
+  schema: {name: times, version: 1}

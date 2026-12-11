@@ -157,8 +157,8 @@ impl Rule {
         self.timestamp_with(formats, TimestampDefaults::new())
     }
 
-    /// Like [`timestamp`](Self::timestamp), taking the year and offset a
-    /// format does not read from `defaults` (#95).
+    /// Like [`timestamp`](Self::timestamp), taking the year and the offset
+    /// or time zone a format does not read from `defaults` (#95, #208).
     pub fn timestamp_with(
         self,
         formats: impl IntoIterator<Item = impl Into<String>>,

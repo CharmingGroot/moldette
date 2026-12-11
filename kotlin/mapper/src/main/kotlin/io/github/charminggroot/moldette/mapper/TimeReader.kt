@@ -553,7 +553,7 @@ internal object TimeParser {
     /** `OffsetDateTime::try_from(parsed)`, falling back to the default offset when the text has none. */
     fun complete(
         parsed: Parsed,
-        defaultOffset: Int,
+        zone: Zone,
     ): OffsetTime? {
         val unix = parsed.unixTimestampNanos
         if (unix != null) {
@@ -570,13 +570,8 @@ internal object TimeParser {
         return try {
             val date = date(parsed)
             val time = time(parsed)
-            val offset =
-                if (parsed.offsetHour == null) {
-                    defaultOffset
-                } else {
-                    offset(parsed)
-                }
-            OffsetTime(LocalDateTime.of(date, time), offset)
+            val local = LocalDateTime.of(date, time)
+            if (parsed.offsetHour == null) zone.assume(local) else OffsetTime(local, offset(parsed))
         } catch (e: Insufficient) {
             null
         } catch (e: OutOfRange) {

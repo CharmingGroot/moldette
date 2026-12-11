@@ -77,6 +77,7 @@ fn reads_yaml_and_json_into_the_same_model() {
             ],
             year: None,
             offset: None,
+            time_zone: None,
         }]
     );
     assert_eq!(
