@@ -25,6 +25,9 @@ says so; 0.1.0 implements specification 0.9 (#197).
   decoders of the standard and the indexes of
   `../specification/reference-cases/encoding`. An invalid sequence
   of another encoding is `FrameErrorKind.InvalidEncoding` (#195, #207).
+- `mapper`: `TimestampDefaults.timeZone` reads a text without an offset in an
+  IANA time zone, with the time zone database of the JDK; `config` reads the
+  `time_zone` key of the `timestamp` op (#208).
 
 ### Changed
 

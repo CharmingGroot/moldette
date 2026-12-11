@@ -133,6 +133,52 @@ class TimestampTest {
     }
 
     @Test
+    fun timeZoneReadsTheOffsetOfTheLocalTimeAndResolvesTransitionsCompatibly() {
+        fun at(
+            zone: String,
+            text: String,
+        ) = mapWith(
+            Rule("ordered_at", "at").timestampWith(
+                listOf(
+                    "[year]-[month]-[day] [hour]:[minute]",
+                    "[year]-[month]-[day]",
+                    "[year]-[month]-[day] [hour]:[minute] [offset_hour]:[offset_minute]",
+                ),
+                TimestampDefaults().timeZone(zone),
+            ),
+            "at" to text,
+        ).get("ordered_at")
+        val cases =
+            listOf(
+                Triple("Europe/Berlin", "2026-01-15 12:00", ts(1_768_474_800, 3600)),
+                Triple("Europe/Berlin", "2026-07-15 12:00", ts(1_784_109_600, 7200)),
+                Triple("Europe/Berlin", "2026-03-29 02:30", ts(1_774_747_800, 7200)),
+                Triple("Europe/Berlin", "2026-10-25 02:30", ts(1_792_888_200, 7200)),
+                Triple("America/New_York", "2026-11-01 01:30", ts(1_793_511_000, -14400)),
+                Triple("Atlantic/Azores", "2026-03-29", ts(1_774_746_000, 0)),
+                Triple("Atlantic/Azores", "2026-10-25 00:30", ts(1_792_888_200, 0)),
+                Triple("Europe/Berlin", "2026-07-15 12:00 +09:00", ts(1_784_084_400, 9 * 60 * 60)),
+            )
+        for ((zone, text, expected) in cases) assertEquals(expected, at(zone, text), "$zone $text")
+    }
+
+    @Test
+    fun timeZoneTakesAnExactDatabaseNameAndNoOffset() {
+        fun build(defaults: TimestampDefaults) =
+            MapperSpec.builder(orderSchema()).rule(Rule("ordered_at", "at").timestampWith(listOf(localTime), defaults)).build()
+        for (name in listOf("europe/berlin", "+01:00", "GMT+1", "Etc/Unknown", "Europe/Atlantis", "")) {
+            val err = assertFailsWith<SpecException.InvalidArgument>(name) { build(TimestampDefaults().timeZone(name)) }
+            assertEquals("timestamp.time_zone" to name, err.name to err.value)
+        }
+        val err =
+            assertFailsWith<SpecException.InvalidArgument> {
+                build(TimestampDefaults().offset("+01:00").timeZone("Europe/Berlin"))
+            }
+        assertEquals("timestamp.time_zone" to "Europe/Berlin", err.name to err.value)
+        build(TimestampDefaults().timeZone("Europe/Berlin"))
+    }
+
+    @Test
     fun timestampReadsADateAloneAsTheStartOfTheDay() {
         fun at(
             defaults: TimestampDefaults,

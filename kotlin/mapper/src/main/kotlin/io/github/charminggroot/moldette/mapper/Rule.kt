@@ -108,7 +108,7 @@ public data class Rule private constructor(
      */
     public fun timestamp(formats: List<String>): Rule = timestampWith(formats, TimestampDefaults())
 
-    /** Like [timestamp], taking the year and offset a format does not read from `defaults` (#95). */
+    /** Like [timestamp], taking the year and the offset or time zone a format does not read from `defaults` (#95, #208). */
     public fun timestampWith(
         formats: List<String>,
         defaults: TimestampDefaults,

@@ -1,8 +1,9 @@
-//! Which format descriptions the `timestamp` op accepts, and what it reads.
-//! `F` lines give a format and `ok` or `error`. `T` lines give the formats,
-//! the default year and offset (`-` for none), the reference time in Unix
-//! seconds (`-` for none), the text, the value of a timestamp field (as in
-//! the mapper cases) and the text the op writes to a string field.
+//! Which format descriptions and time zone names the `timestamp` op accepts,
+//! and what it reads. `F` lines give a format and `ok` or `error`, `Z` lines
+//! a time zone name and `ok` or `error`. `T` lines give the formats, the
+//! default year, offset and time zone (`-` for none), the reference time in
+//! Unix seconds (`-` for none), the text, the value of a timestamp field (as
+//! in the mapper cases) and the text the op writes to a string field.
 
 use moldette_core::{Context, Field, FieldRecord, OutputSchema, Timestamp, Type, Value};
 use moldette_mapper::{MapperSpec, Rule, TimestampDefaults};
@@ -81,6 +82,7 @@ struct Case {
     formats: &'static [&'static str],
     year: Option<i32>,
     offset: Option<&'static str>,
+    time_zone: Option<&'static str>,
     reference: Option<i64>,
     texts: &'static [&'static str],
 }
@@ -96,6 +98,7 @@ const CASES: &[Case] = &[
         ],
         year: None,
         offset: None,
+        time_zone: None,
         reference: None,
         texts: &[
             "2023-11-14",
@@ -117,6 +120,7 @@ const CASES: &[Case] = &[
         ],
         year: None,
         offset: None,
+        time_zone: None,
         reference: None,
         texts: &[
             "14/Nov/2023:22:13:20 +0900",
@@ -133,6 +137,7 @@ const CASES: &[Case] = &[
         formats: &["[unix_timestamp]", "[unix_timestamp precision:millisecond]"],
         year: None,
         offset: None,
+        time_zone: None,
         reference: None,
         texts: &[
             "1700000000",
@@ -154,6 +159,7 @@ const CASES: &[Case] = &[
         ],
         year: None,
         offset: None,
+        time_zone: None,
         reference: None,
         texts: &[
             "+1700000000123456789",
@@ -170,6 +176,7 @@ const CASES: &[Case] = &[
         ],
         year: None,
         offset: None,
+        time_zone: None,
         reference: None,
         texts: &[
             "NOVEMBER 4, 2023",
@@ -190,6 +197,7 @@ const CASES: &[Case] = &[
         ],
         year: Some(2026),
         offset: Some("+09:00"),
+        time_zone: None,
         reference: None,
         texts: &[
             "12:30 AM", "12:30 PM", "01:05 PM", " 1:05 pm", "1:05 PM", "13:05 PM", "00:05 AM",
@@ -205,6 +213,7 @@ const CASES: &[Case] = &[
         ],
         year: None,
         offset: None,
+        time_zone: None,
         reference: None,
         texts: &[
             "2023-001",
@@ -232,6 +241,7 @@ const CASES: &[Case] = &[
         ],
         year: None,
         offset: None,
+        time_zone: None,
         reference: None,
         texts: &[
             "2023-11-14",
@@ -250,6 +260,7 @@ const CASES: &[Case] = &[
         ],
         year: Some(1999),
         offset: Some("-05:30"),
+        time_zone: None,
         reference: None,
         texts: &["23-11-14", "11/14 22:13", "02/29 00:00"],
     },
@@ -260,6 +271,7 @@ const CASES: &[Case] = &[
         ],
         year: None,
         offset: None,
+        time_zone: None,
         reference: Some(JAN_2027),
         texts: &[
             "12/31 23:59",
@@ -276,6 +288,7 @@ const CASES: &[Case] = &[
         formats: &["[month]/[day] [hour]:[minute]"],
         year: None,
         offset: Some("+09:00"),
+        time_zone: None,
         reference: Some(NOV_2026),
         texts: &["11/18 09:30", "05/20 00:00", "05/21 00:00"],
     },
@@ -283,6 +296,7 @@ const CASES: &[Case] = &[
         formats: &["[month]/[day] [hour]:[minute]"],
         year: None,
         offset: None,
+        time_zone: None,
         reference: None,
         texts: &["11/18 09:30"],
     },
@@ -293,6 +307,7 @@ const CASES: &[Case] = &[
         ],
         year: None,
         offset: None,
+        time_zone: None,
         reference: None,
         texts: &[
             "2023-11-14T22:13:20.5",
@@ -313,6 +328,7 @@ const CASES: &[Case] = &[
         ],
         year: None,
         offset: None,
+        time_zone: None,
         reference: None,
         texts: &[
             "2023-11-14",
@@ -330,6 +346,7 @@ const CASES: &[Case] = &[
         ],
         year: None,
         offset: None,
+        time_zone: None,
         reference: None,
         texts: &[
             "2023-11-14 abc22",
@@ -346,6 +363,7 @@ const CASES: &[Case] = &[
         ],
         year: None,
         offset: None,
+        time_zone: None,
         reference: None,
         texts: &[
             "2023-1-4",
@@ -363,9 +381,140 @@ const CASES: &[Case] = &[
         ],
         year: None,
         offset: None,
+        time_zone: None,
         reference: None,
         texts: &["2023-11-14 30", "2023-11-14 22:30"],
     },
+    Case {
+        formats: &[
+            "[year]-[month]-[day] [hour]:[minute]",
+            "[year]-[month]-[day]",
+            "[year]-[month]-[day] [hour]:[minute] [offset_hour sign:mandatory]:[offset_minute]",
+        ],
+        year: None,
+        offset: None,
+        time_zone: Some("Europe/Berlin"),
+        reference: None,
+        texts: &[
+            "2026-01-15 12:00",
+            "2026-07-15 12:00",
+            "2026-03-29 01:59",
+            "2026-03-29 02:00",
+            "2026-03-29 02:30",
+            "2026-03-29 03:00",
+            "2026-10-25 01:59",
+            "2026-10-25 02:00",
+            "2026-10-25 02:30",
+            "2026-10-25 03:00",
+            "2026-03-29",
+            "2026-07-15 12:00 +09:00",
+            "-9999-01-01 00:00",
+            "9999-12-31 23:59",
+        ],
+    },
+    Case {
+        formats: &[
+            "[year]-[month]-[day] [hour]:[minute]",
+            "[year]-[month]-[day]",
+        ],
+        year: None,
+        offset: None,
+        time_zone: Some("America/New_York"),
+        reference: None,
+        texts: &[
+            "2026-03-08 02:30",
+            "2026-03-08 03:30",
+            "2026-11-01 00:59",
+            "2026-11-01 01:00",
+            "2026-11-01 01:59",
+            "2026-11-01 02:00",
+        ],
+    },
+    Case {
+        formats: &[
+            "[year]-[month]-[day]",
+            "[year]-[month]-[day] [hour]:[minute]",
+        ],
+        year: None,
+        offset: None,
+        time_zone: Some("Atlantic/Azores"),
+        reference: None,
+        texts: &[
+            "2026-03-28",
+            "2026-03-29",
+            "2026-03-29 00:30",
+            "2026-03-29 01:00",
+            "2026-10-25",
+            "2026-10-25 00:30",
+            "2026-10-25 01:00",
+        ],
+    },
+    Case {
+        formats: &["[year]-[month]-[day] [hour]:[minute]"],
+        year: None,
+        offset: None,
+        time_zone: Some("Australia/Lord_Howe"),
+        reference: None,
+        texts: &[
+            "2026-04-05 01:29",
+            "2026-04-05 01:45",
+            "2026-04-05 02:00",
+            "2026-10-04 02:15",
+            "2026-10-04 02:30",
+        ],
+    },
+    Case {
+        formats: &["[year]-[month]-[day] [hour]:[minute]"],
+        year: None,
+        offset: None,
+        time_zone: Some("Asia/Seoul"),
+        reference: None,
+        texts: &["2026-11-18 09:30", "1988-06-15 12:00"],
+    },
+    Case {
+        formats: &["[month repr:short] [day padding:space] [hour]:[minute]:[second]"],
+        year: None,
+        offset: None,
+        time_zone: Some("America/New_York"),
+        reference: Some(JAN_2027),
+        texts: &[
+            "Jul  2 12:00:00",
+            "Jul  2 11:00:00",
+            "Dec 31 19:00:00",
+            "Mar  8 02:30:00",
+        ],
+    },
+    Case {
+        formats: &["[month]/[day] [hour]:[minute]"],
+        year: Some(2026),
+        offset: None,
+        time_zone: Some("Europe/Berlin"),
+        reference: None,
+        texts: &["03/29 02:30", "10/25 02:30", "02/29 12:00"],
+    },
+];
+
+const TIME_ZONES: &[&str] = &[
+    "Europe/Berlin",
+    "America/New_York",
+    "Asia/Seoul",
+    "UTC",
+    "Etc/UTC",
+    "Etc/GMT+1",
+    "Etc/GMT-14",
+    "Asia/Calcutta",
+    "US/Eastern",
+    "europe/berlin",
+    "EUROPE/BERLIN",
+    " Europe/Berlin",
+    "Europe/Berlin ",
+    "Europe/Atlantis",
+    "Etc/Unknown",
+    "+01:00",
+    "Z",
+    "GMT+1",
+    "UTC+1",
+    "",
 ];
 
 pub(crate) fn write() {
@@ -380,6 +529,16 @@ pub(crate) fn write() {
             .is_ok();
         println!("F\t{}\t{}", json(format), if ok { "ok" } else { "error" });
     }
+    for name in TIME_ZONES {
+        let ok = MapperSpec::builder(schema.clone())
+            .rule(Rule::new("t", "v").timestamp_with(
+                ["[year]-[month]-[day]"],
+                TimestampDefaults::new().time_zone(*name),
+            ))
+            .build()
+            .is_ok();
+        println!("Z\t{}\t{}", json(name), if ok { "ok" } else { "error" });
+    }
     for case in CASES {
         let mut defaults = TimestampDefaults::new();
         if let Some(year) = case.year {
@@ -387,6 +546,9 @@ pub(crate) fn write() {
         }
         if let Some(offset) = case.offset {
             defaults = defaults.offset(offset);
+        }
+        if let Some(time_zone) = case.time_zone {
+            defaults = defaults.time_zone(time_zone);
         }
         let rule = |target: &str| {
             Rule::new(target, "v").timestamp_with(case.formats.iter().copied(), defaults.clone())
@@ -423,10 +585,11 @@ pub(crate) fn write() {
                 Some(other) => panic!("unexpected value {other:?}"),
             };
             println!(
-                "T\t{}\t{}\t{}\t{}\t{}\t{value}\t{text_value}",
+                "T\t{}\t{}\t{}\t{}\t{}\t{}\t{value}\t{text_value}",
                 serde_json::to_string(case.formats).expect("formats"),
                 case.year.map_or("-".to_owned(), |y| y.to_string()),
                 case.offset.unwrap_or("-"),
+                case.time_zone.unwrap_or("-"),
                 case.reference.map_or("-".to_owned(), |r| r.to_string()),
                 json(text),
             );

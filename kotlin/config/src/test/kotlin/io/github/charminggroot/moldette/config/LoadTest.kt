@@ -44,6 +44,7 @@ class LoadTest {
                     listOf("[day]/[month repr:short]/[year]:[hour]:[minute]:[second] [offset_hour][offset_minute]"),
                     null,
                     null,
+                    null,
                 ),
             ),
             mapper.rules[1].via,

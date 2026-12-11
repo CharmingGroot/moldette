@@ -1,8 +1,8 @@
 # Mapper
 
 Status: Draft\
-Version: 0.9\
-Date: 2026-12-10
+Version: 0.11\
+Date: 2026-12-11
 
 ## Scope
 
@@ -68,11 +68,12 @@ map from one op name to its arguments.
 | `split` | `separator`: one character; `index`: a zero-based integer, left out for a list field | the part at `index` after splitting at `separator`; no value when there are fewer parts; without `index`, every part as an item of a list field |
 | `extract` | `pattern`: a regular expression with exactly one capture group | the text of the group in the first match; no value without a match |
 | `lookup` | `table`: a map from text to text; `default`: a text, or `keep_unmatched`: `true` | the value of the text in `table`, where the first entry wins when a key repeats; for a text not in the table, `default`, the text itself with `keep_unmatched`, or else no value |
-| `timestamp` | `formats`: a list of formats; `year`: an integer; `offset`: `+HH:MM` or `-HH:MM` | the text read with the first format that matches it, written as RFC 3339; no value when none matches |
+| `timestamp` | `formats`: a list of formats; `year`: an integer; `offset`: `+HH:MM` or `-HH:MM`, or `time_zone`: the name of a time zone | the text read with the first format that matches it, written as RFC 3339; no value when none matches |
 | `classify` | `rules`: a list of `{pattern, value}`, with `pattern` a regular expression; `default`: a text | the `value` of the first rule whose pattern matches anywhere in the text; for a text no pattern matches, `default`, or else no value |
 | `empty_as_none` | none | no value for an empty text |
 
-`default` and `keep_unmatched` of `lookup` MUST NOT be given together. A
+`default` and `keep_unmatched` of `lookup` MUST NOT be given together, nor
+`offset` and `time_zone` of `timestamp`. A
 `classify` rule may share its value with another rule, and its pattern needs
 no capture group.
 
@@ -84,7 +85,9 @@ crate, such as `[day]/[month]/[year] [hour]:[minute]`.
 - A format that reads no year takes `year` (up to 9999). Without `year`, it
   takes the year that puts the time closest to the reference time. Without
   either, it gives no value.
-- A format that reads no offset takes `offset`, or UTC without it.
+- A format that reads no offset takes `offset`, the offset of the local time in
+  `time_zone`, or UTC without either. `time_zone` is defined in
+  `syntax/timestamps.md`.
 - A format that reads no time of day reads the start of the day, such as
   `[year]-[month]-[day]` for `2026-11-18`.
 
@@ -111,5 +114,5 @@ rule has no `split` without `index`.
 
 | Error | When |
 |---|---|
-| configuration rejected | a rule for a field not in the schema, two rules for one field, none or more than one of `from`, `coalesce` and `constant`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
+| configuration rejected | a rule for a field not in the schema, two rules for one field, none or more than one of `from`, `coalesce` and `constant`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, `offset` with `time_zone`, a `time_zone` not in the time zone database, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
 | emptied | a source text was read and the field or an item ends without a value |

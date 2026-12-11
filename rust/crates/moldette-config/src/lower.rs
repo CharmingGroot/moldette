@@ -378,6 +378,7 @@ fn rule(entry: &RuleEntry, registry: &Registry) -> Result<Rule, LoadError> {
                 formats,
                 year,
                 offset,
+                time_zone,
             } => {
                 let mut defaults = TimestampDefaults::new();
                 if let Some(year) = year {
@@ -385,6 +386,9 @@ fn rule(entry: &RuleEntry, registry: &Registry) -> Result<Rule, LoadError> {
                 }
                 if let Some(offset) = offset {
                     defaults = defaults.offset(offset);
+                }
+                if let Some(time_zone) = time_zone {
+                    defaults = defaults.time_zone(time_zone);
                 }
                 rule.timestamp_with(formats, defaults)
             }
@@ -466,6 +470,10 @@ fn argument_path(rule: &RuleEntry, name: &str, value: &str) -> Option<String> {
                 offset: Some(offset),
                 ..
             } if name == "timestamp.offset" && offset == value => Some(argument),
+            OpEntry::Timestamp {
+                time_zone: Some(time_zone),
+                ..
+            } if name == "timestamp.time_zone" && time_zone == value => Some(argument),
             OpEntry::Classify { rules, .. } if name == "classify.rules" && rules.is_empty() => {
                 Some(key_path(&op_path, "classify.rules"))
             }

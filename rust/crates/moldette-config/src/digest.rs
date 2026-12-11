@@ -293,6 +293,7 @@ impl Encoder {
                 formats,
                 year: None,
                 offset: None,
+                time_zone: None,
             } => {
                 self.tag(4);
                 self.list(formats, |encoder, format| encoder.text(format));
@@ -301,6 +302,7 @@ impl Encoder {
                 formats,
                 year,
                 offset,
+                time_zone: None,
             } => {
                 self.tag(7);
                 self.list(formats, |encoder, format| encoder.text(format));
@@ -308,6 +310,20 @@ impl Encoder {
                     encoder.text(&year.to_string())
                 });
                 self.option(offset.as_ref(), |encoder, offset| encoder.text(offset));
+            }
+            OpEntry::Timestamp {
+                formats,
+                year,
+                offset,
+                time_zone: Some(time_zone),
+            } => {
+                self.tag(11);
+                self.list(formats, |encoder, format| encoder.text(format));
+                self.option(year.as_ref(), |encoder, year| {
+                    encoder.text(&year.to_string())
+                });
+                self.option(offset.as_ref(), |encoder, offset| encoder.text(offset));
+                self.text(time_zone);
             }
             OpEntry::Classify { rules, default } => {
                 self.tag(9);

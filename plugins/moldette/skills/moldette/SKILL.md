@@ -94,6 +94,9 @@ version is unknown.
   time: `--reference-time` for `moldette run`, the arrival time or the
   `moldette-reference-time` header in the sidecar. `year` wins when both are
   given, so a long-running sidecar leaves `year` out.
+- **Local time with daylight saving time** needs `time_zone` (an IANA name
+  such as `Europe/Berlin`) from moldette 0.11; `offset` is one fixed offset
+  for the whole year, so it reads part of the year an hour off.
 - **Several values in one field** need moldette 0.9: `list: true` on the
   schema field, and either a JSON path with `-` at the array
   (`/items/-/sku`) or a `split` without `index` in its rule. Ops after that

@@ -52,6 +52,10 @@ itself. `timestamp` formats are parsed and read by the mapper as well.
 `Timestamp.parseRfc3339` in `core` reads RFC 3339 text for the mapper and for
 callers.
 
+`time_zone` of the `timestamp` op uses the time zone database of the running
+JDK (`ZoneRulesProvider`), so the names accepted and the offsets read follow
+its version, as `../specification/syntax/timestamps.md` allows.
+
 ## JSON
 
 The parser reads JSON records with jackson-core. jackson-core rejects a lone

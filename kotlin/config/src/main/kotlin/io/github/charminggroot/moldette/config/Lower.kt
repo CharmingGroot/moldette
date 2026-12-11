@@ -216,6 +216,7 @@ private fun rule(
                     var defaults = TimestampDefaults()
                     op.year?.let { defaults = defaults.year(it) }
                     op.offset?.let { defaults = defaults.offset(it) }
+                    op.timeZone?.let { defaults = defaults.timeZone(it) }
                     rule.timestampWith(op.formats, defaults)
                 }
                 is OpEntry.Classify -> if (op.default == null) rule.classify(op.rules) else rule.classifyWith(op.rules, op.default)
@@ -286,6 +287,7 @@ private fun argumentPath(
                 op is OpEntry.Extract && name == "extract.pattern" && op.pattern == value -> argument
                 op is OpEntry.Timestamp && op.year != null && name == "timestamp.year" && op.year.toString() == value -> argument
                 op is OpEntry.Timestamp && op.offset != null && name == "timestamp.offset" && op.offset == value -> argument
+                op is OpEntry.Timestamp && op.timeZone != null && name == "timestamp.time_zone" && op.timeZone == value -> argument
                 op is OpEntry.Classify && name == "classify.rules" && op.rules.isEmpty() -> keyPath(opPath, "classify.rules")
                 op is OpEntry.Classify && name == "classify.pattern" ->
                     op.rules

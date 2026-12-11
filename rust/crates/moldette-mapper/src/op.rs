@@ -5,6 +5,8 @@ use std::io;
 use std::panic::RefUnwindSafe;
 use std::sync::Arc;
 
+#[cfg(feature = "time-zone")]
+use jiff::tz::AmbiguousOffset;
 use moldette_core::{Context, PatternErrorKind, RegexLimits, SpecError, Timestamp, check_pattern};
 use regex::{Regex, RegexBuilder, RegexSet, RegexSetBuilder};
 use time::error::TryFromParsed;
@@ -114,6 +116,7 @@ pub enum Unmatched {
 pub struct TimestampDefaults {
     year: Option<i32>,
     offset: Option<String>,
+    time_zone: Option<String>,
 }
 
 impl TimestampDefaults {
@@ -136,21 +139,53 @@ impl TimestampDefaults {
         self
     }
 
-    fn compile(&self) -> Result<(Option<i32>, UtcOffset), SpecError> {
+    /// The IANA time zone, such as `Europe/Berlin`, of a text whose format
+    /// reads no offset (#208). A local time that occurs twice reads the
+    /// earlier offset, and one skipped by a transition moves forward by the
+    /// length of the gap, as ECMAScript Temporal's `compatible` does. The
+    /// build fails with [`offset`](Self::offset), on a name that is not
+    /// exactly one in the bundled time zone database, and without the
+    /// `time-zone` feature.
+    pub fn time_zone(mut self, name: impl Into<String>) -> Self {
+        self.time_zone = Some(name.into());
+        self
+    }
+
+    fn compile(&self) -> Result<(Option<i32>, Zone), SpecError> {
         let year = match self.year {
             Some(year) if !(Date::MIN.year()..=Date::MAX.year()).contains(&year) => {
                 return Err(invalid_argument("timestamp.year", &year.to_string()));
             }
             year => year,
         };
-        let offset = match &self.offset {
-            Some(text) => {
-                parse_offset(text).ok_or_else(|| invalid_argument("timestamp.offset", text))?
+        let zone = match (&self.offset, &self.time_zone) {
+            (Some(_), Some(name)) => return Err(invalid_argument("timestamp.time_zone", name)),
+            (Some(text), None) => Zone::Fixed(
+                parse_offset(text).ok_or_else(|| invalid_argument("timestamp.offset", text))?,
+            ),
+            (None, Some(name)) => {
+                named_zone(name).ok_or_else(|| invalid_argument("timestamp.time_zone", name))?
             }
-            None => UtcOffset::UTC,
+            (None, None) => Zone::Fixed(UtcOffset::UTC),
         };
-        Ok((year, offset))
+        Ok((year, zone))
     }
+}
+
+#[cfg(feature = "time-zone")]
+fn named_zone(name: &str) -> Option<Zone> {
+    let database = jiff::tz::db();
+    database
+        .available()
+        .any(|available| available.as_str() == name)
+        .then(|| database.get(name).ok())
+        .flatten()
+        .map(Zone::Named)
+}
+
+#[cfg(not(feature = "time-zone"))]
+fn named_zone(_name: &str) -> Option<Zone> {
+    None
 }
 
 fn parse_offset(text: &str) -> Option<UtcOffset> {
@@ -166,7 +201,44 @@ fn parse_offset(text: &str) -> Option<UtcOffset> {
 pub(crate) struct TimeReader {
     formats: Vec<OwnedFormatItem>,
     year: Option<i32>,
-    offset: UtcOffset,
+    zone: Zone,
+}
+
+#[derive(Debug, Clone)]
+enum Zone {
+    Fixed(UtcOffset),
+    #[cfg(feature = "time-zone")]
+    Named(jiff::tz::TimeZone),
+}
+
+impl Zone {
+    fn assume(&self, time: PrimitiveDateTime) -> Option<OffsetDateTime> {
+        match self {
+            Self::Fixed(offset) => Some(time.assume_offset(*offset)),
+            #[cfg(feature = "time-zone")]
+            Self::Named(zone) => {
+                let local = jiff::civil::DateTime::new(
+                    i16::try_from(time.year()).ok()?,
+                    i8::try_from(u8::from(time.month())).ok()?,
+                    i8::try_from(time.day()).ok()?,
+                    i8::try_from(time.hour()).ok()?,
+                    i8::try_from(time.minute()).ok()?,
+                    i8::try_from(time.second()).ok()?,
+                    i32::try_from(time.nanosecond()).ok()?,
+                )
+                .ok()?;
+                let (read, written) = match zone.to_ambiguous_timestamp(local).offset() {
+                    AmbiguousOffset::Unambiguous { offset } => (offset, offset),
+                    AmbiguousOffset::Gap { before, after } => (before, after),
+                    AmbiguousOffset::Fold { before, .. } => (before, before),
+                };
+                let offset =
+                    |offset: jiff::tz::Offset| UtcOffset::from_whole_seconds(offset.seconds()).ok();
+                time.assume_offset(offset(read)?)
+                    .checked_to_offset(offset(written)?)
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -229,11 +301,11 @@ impl DeclaredOp {
                             .map_err(|_| invalid_argument("timestamp.formats", format))
                     })
                     .collect::<Result<_, _>>()?;
-                let (year, offset) = defaults.compile()?;
+                let (year, zone) = defaults.compile()?;
                 CompiledOp::Timestamp(TimeReader {
                     formats,
                     year,
-                    offset,
+                    zone,
                 })
             }
             Self::Classify { rules, .. } if rules.is_empty() => {
@@ -429,9 +501,9 @@ impl TimeReader {
     fn complete(&self, parsed: Parsed) -> Option<OffsetDateTime> {
         match OffsetDateTime::try_from(parsed) {
             Ok(timestamp) => Some(timestamp),
-            Err(TryFromParsed::InsufficientInformation) => PrimitiveDateTime::try_from(parsed)
-                .ok()
-                .map(|time| time.assume_offset(self.offset)),
+            Err(TryFromParsed::InsufficientInformation) => {
+                self.zone.assume(PrimitiveDateTime::try_from(parsed).ok()?)
+            }
             Err(_) => None,
         }
     }

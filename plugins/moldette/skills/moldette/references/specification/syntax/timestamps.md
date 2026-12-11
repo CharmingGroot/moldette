@@ -1,14 +1,14 @@
 # Timestamps
 
 Status: Draft\
-Version: 0.9\
-Date: 2026-12-10
+Version: 0.11\
+Date: 2026-12-11
 
 ## Scope
 
 This document defines the text that converts to the field type `timestamp`,
-the formats of the `timestamp` op, and the text a response writes for a
-timestamp.
+the formats and time zones of the `timestamp` op, and the text a response
+writes for a timestamp.
 
 ## Out of scope
 
@@ -53,6 +53,35 @@ A format that does not compile in that syntax MUST be rejected when the
 configuration is built. How a format without a year, an offset or a time of
 day is completed is defined in `../mapper.md`.
 
+## Time zones of the timestamp op
+
+`time_zone` is the name of a time zone of the IANA Time Zone Database
+([tz]), such as `Europe/Berlin`. A name MUST be rejected when the
+configuration is built unless it is one of the names, links included, of the
+database the implementation uses, compared exactly, with case. An offset
+such as `+01:00`, a name with an offset such as `GMT+1`, and `Etc/Unknown`
+are not names of the database.
+
+A local time is read with the offset that the time zone has at that local
+time. When a transition makes a local time occur twice or not at all, it is
+read as the `compatible` disambiguation of ECMAScript Temporal ([Temporal])
+reads it:
+
+- A local time that occurs twice is read with the offset before the
+  transition, the earlier of the two times.
+- A local time that a transition skips is moved forward by the length of the
+  gap and read with the offset after the transition. For example,
+  `2026-03-29 02:30` in `Europe/Berlin` is `2026-03-29T03:30:00+02:00`.
+
+The year of a format without one is chosen after the offset is applied, so
+the time compared with the reference time is the one read.
+
+Each implementation uses its own copy of the database, and the database
+changes several times a year. The names accepted and the times read for a
+date and place whose rules changed between two versions of the database MAY
+differ between implementations and versions. The reference cases use only
+dates and places whose rules are the same in recent versions.
+
 ## Timestamps in a response
 
 A timestamp is written as RFC 3339 text when its year in its own offset is
@@ -71,8 +100,10 @@ and the seconds since 1970-01-01T00:00:00Z.
 
 `../reference-cases/mapper.tsv` holds RFC 3339 texts and what the reference
 implementation reads from them, `../reference-cases/timestamp.tsv` formats,
-texts and the times read with them, and `../reference-cases/spec.tsv` the
+time zone names, texts and the times read with them, and `../reference-cases/spec.tsv` the
 JSON text written for timestamps; they decide the cases this document leaves
 open.
 
 [time format description]: https://time-rs.github.io/book/api/format-description.html
+[tz]: https://www.iana.org/time-zones
+[Temporal]: https://tc39.es/proposal-temporal/#sec-temporal-disambiguatepossibleepochnanoseconds

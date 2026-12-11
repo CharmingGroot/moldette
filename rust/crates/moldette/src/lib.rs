@@ -10,6 +10,10 @@
 //! The `framing` feature adds [`framing`], which splits an input stream
 //! into raw records before the parser (#103).
 //!
+//! The `time-zone` feature turns on the `mapper` feature and the `time-zone`
+//! feature of the mapper, which reads the `time_zone` argument of the
+//! `timestamp` op with a bundled time zone database (#208).
+//!
 //! The `tracing` feature turns on the `tracing` feature of each layer
 //! selected. The pipeline emits no signals of its own: in a batch, the parser
 //! and mapper spans of each record are children of the
