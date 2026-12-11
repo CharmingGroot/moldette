@@ -75,6 +75,44 @@ class FramingTest {
     }
 
     @Test
+    fun recordsBeforeAnInvalidSequenceAreKept() {
+        val input = "ab".toByteArray() + bytes(0xFF) + "cd\n".toByteArray()
+        assertEquals(Triple(emptyList(), FrameErrorKind.InvalidUtf8, 1L), error({ Framer.lines().maxRecordLen(3) }, input))
+        val json = "1 \"a".toByteArray() + bytes(0xC3)
+        assertEquals(Triple(listOf("1"), FrameErrorKind.InvalidUtf8, 2L), error(Framer::json, json))
+    }
+
+    @Test
+    fun replaceSubstitutesEachMaximalInvalidSequence() {
+        val replace = { Framer.lines().invalidBytes(InvalidBytes.REPLACE) }
+        val input =
+            "a\n".toByteArray() + bytes(0xFF) + "\n".toByteArray() + bytes(0xE0, 0x80) + "b".toByteArray() +
+                bytes(0xF0, 0x9F, 0x98, 0xED, 0xA0, 0x80) + "\nc".toByteArray() + bytes(0xF0, 0x9F)
+        assertEquals(
+            Framed(listOf("a", "\uFFFD", "\uFFFD\uFFFDb\uFFFD\uFFFD\uFFFD\uFFFD", "c\uFFFD"), null),
+            frame(replace, input),
+        )
+        for (chunk in 1..input.size) {
+            val framer = replace()
+            var from = 0
+            while (from < input.size) {
+                val to = minOf(input.size, from + chunk)
+                framer.push(input.copyOfRange(from, to)) {}
+                from = to
+            }
+            framer.finish {}
+            assertEquals(8L, framer.replacements, "chunks of $chunk")
+        }
+    }
+
+    @Test
+    fun aByteOrderMarkIsDroppedOnlyAtTheStart() {
+        assertEquals(listOf("a", "\uFEFFb"), records(Framer::lines, "\uFEFFa\n\uFEFFb"))
+        val replace = { Framer.lines().invalidBytes(InvalidBytes.REPLACE) }
+        assertEquals(Framed(listOf("\uFFFD\uFEFFa"), null), frame(replace, bytes(0xFF, 0xEF, 0xBB, 0xBF) + "a".toByteArray()))
+    }
+
+    @Test
     fun linesStopAtARecordThatIsNotUtf8() {
         val input = "a\n".toByteArray() + bytes(0xFF) + "\nb\n".toByteArray()
         assertEquals(Triple(listOf("a"), FrameErrorKind.InvalidUtf8, 2L), error(Framer::lines, input))

@@ -8,16 +8,28 @@ pub const DEFAULT_MAX_RECORD_LEN: usize = 16 << 20;
 
 /// Splits an input stream, fed in chunks of bytes, into raw records (#103).
 ///
-/// A chunk may end anywhere, even inside a UTF-8 sequence; each record is
-/// checked as UTF-8 once it is complete. After an error the framer stops and
-/// returns that error again.
+/// The input is decoded as UTF-8 before it is split, and a byte order mark at
+/// its start is dropped (#195). A chunk may end anywhere, even inside a UTF-8
+/// sequence. After an error the framer stops and returns that error again.
 #[derive(Debug, Clone)]
 pub struct Framer {
     mode: Mode,
     max_len: usize,
-    pending: Vec<u8>,
+    decoder: Utf8Decoder,
+    pending: String,
     emitted: usize,
     error: Option<FrameError>,
+}
+
+/// What a [`Framer`] does with bytes that are not valid UTF-8 (#195).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum InvalidBytes {
+    /// Stops with [`FrameErrorKind::InvalidUtf8`].
+    #[default]
+    Error,
+    /// Replaces each maximal invalid sequence with U+FFFD.
+    Replace,
 }
 
 #[derive(Debug, Clone)]
@@ -25,7 +37,7 @@ enum Mode {
     Lines,
     Multiline {
         start: Regex,
-        current: Option<Vec<u8>>,
+        current: Option<String>,
     },
     Json(JsonScanner),
 }
@@ -70,7 +82,8 @@ impl Framer {
         Self {
             mode,
             max_len: DEFAULT_MAX_RECORD_LEN,
-            pending: Vec::new(),
+            decoder: Utf8Decoder::default(),
+            pending: String::new(),
             emitted: 0,
             error: None,
         }
@@ -82,17 +95,39 @@ impl Framer {
         self
     }
 
+    /// Sets what happens to bytes that are not valid UTF-8; the default is
+    /// [`InvalidBytes::Error`].
+    pub fn invalid_bytes(mut self, invalid_bytes: InvalidBytes) -> Self {
+        self.decoder.invalid_bytes = invalid_bytes;
+        self
+    }
+
+    /// The number of invalid sequences replaced so far, with
+    /// [`InvalidBytes::Replace`].
+    pub fn replacements(&self) -> u64 {
+        self.decoder.replacements
+    }
+
     /// Frames `chunk`, calling `emit` with each record completed by it.
     pub fn push(&mut self, chunk: &[u8], emit: &mut impl FnMut(&str)) -> Result<(), FrameError> {
-        self.run(|framer| {
-            framer.pending.extend_from_slice(chunk);
-            framer.frame(false, emit)
-        })
+        self.run(|framer| framer.decode_and_frame(chunk, false, emit))
     }
 
     /// Frames what remains at the end of the input.
     pub fn finish(&mut self, emit: &mut impl FnMut(&str)) -> Result<(), FrameError> {
-        self.run(|framer| framer.frame(true, emit))
+        self.run(|framer| framer.decode_and_frame(&[], true, emit))
+    }
+
+    /// Splits the text decoded before an invalid sequence, then reports it.
+    fn decode_and_frame(
+        &mut self,
+        chunk: &[u8],
+        end: bool,
+        emit: &mut impl FnMut(&str),
+    ) -> Result<(), FrameErrorKind> {
+        let decoded = self.decoder.decode(chunk, end, &mut self.pending);
+        self.frame(end && decoded.is_ok(), emit)?;
+        decoded
     }
 
     fn run(
@@ -107,7 +142,7 @@ impl Framer {
                 kind,
                 record: self.emitted + 1,
             };
-            self.pending = Vec::new();
+            self.pending = String::new();
             self.error = Some(error.clone());
             error
         })
@@ -117,7 +152,8 @@ impl Framer {
         match &mut self.mode {
             Mode::Lines => {
                 let consumed = frame_lines(&self.pending, end, self.max_len, &mut |line| {
-                    emit_record(line, &mut self.emitted, emit)
+                    emit_record(line, &mut self.emitted, emit);
+                    Ok(())
                 })?;
                 self.pending.drain(..consumed);
             }
@@ -125,19 +161,17 @@ impl Framer {
                 let max_len = self.max_len;
                 let emitted = &mut self.emitted;
                 let consumed = frame_lines(&self.pending, end, max_len, &mut |line| {
-                    let text =
-                        std::str::from_utf8(line).map_err(|_| FrameErrorKind::InvalidUtf8)?;
                     match current {
-                        Some(record) if !start.is_match(text) => {
+                        Some(record) if !start.is_match(line) => {
                             if record.len() + 1 + line.len() > max_len {
                                 return Err(FrameErrorKind::TooLong(max_len));
                             }
-                            record.push(b'\n');
-                            record.extend_from_slice(line);
+                            record.push('\n');
+                            record.push_str(line);
                         }
                         _ => {
-                            if let Some(record) = current.replace(line.to_vec()) {
-                                emit_record(&record, emitted, emit)?;
+                            if let Some(record) = current.replace(line.to_owned()) {
+                                emit_record(&record, emitted, emit);
                             }
                         }
                     }
@@ -145,12 +179,13 @@ impl Framer {
                 })?;
                 self.pending.drain(..consumed);
                 if end && let Some(record) = current.take() {
-                    emit_record(&record, &mut self.emitted, emit)?;
+                    emit_record(&record, &mut self.emitted, emit);
                 }
             }
             Mode::Json(scanner) => {
                 let consumed = scanner.scan(&self.pending, end, self.max_len, &mut |value| {
-                    emit_record(value, &mut self.emitted, emit)
+                    emit_record(value, &mut self.emitted, emit);
+                    Ok(())
                 })?;
                 self.pending.drain(..consumed);
             }
@@ -159,44 +194,95 @@ impl Framer {
     }
 }
 
-fn emit_record(
-    record: &[u8],
-    emitted: &mut usize,
-    emit: &mut impl FnMut(&str),
-) -> Result<(), FrameErrorKind> {
-    let text = std::str::from_utf8(record).map_err(|_| FrameErrorKind::InvalidUtf8)?;
-    emit(text);
+fn emit_record(record: &str, emitted: &mut usize, emit: &mut impl FnMut(&str)) {
+    emit(record);
     *emitted += 1;
-    Ok(())
 }
 
-/// Calls `line` with each complete line of `bytes`, and with the rest at the
+/// Calls `line` with each complete line of `text`, and with the rest at the
 /// end of the input, and returns the number of bytes consumed.
 fn frame_lines(
-    bytes: &[u8],
+    text: &str,
     end: bool,
     max_len: usize,
-    line: &mut impl FnMut(&[u8]) -> Result<(), FrameErrorKind>,
+    line: &mut impl FnMut(&str) -> Result<(), FrameErrorKind>,
 ) -> Result<usize, FrameErrorKind> {
     let mut start = 0;
-    while let Some(offset) = bytes[start..].iter().position(|&byte| byte == b'\n') {
-        let text = &bytes[start..start + offset];
-        let text = text.strip_suffix(b"\r").unwrap_or(text);
-        if text.len() > max_len {
+    while let Some(offset) = text[start..].find('\n') {
+        let current = &text[start..start + offset];
+        let current = current.strip_suffix('\r').unwrap_or(current);
+        if current.len() > max_len {
             return Err(FrameErrorKind::TooLong(max_len));
         }
-        line(text)?;
+        line(current)?;
         start += offset + 1;
     }
-    let rest = &bytes[start..];
+    let rest = &text[start..];
     if rest.len() > max_len {
         return Err(FrameErrorKind::TooLong(max_len));
     }
     if end && !rest.is_empty() {
-        line(rest.strip_suffix(b"\r").unwrap_or(rest))?;
-        start = bytes.len();
+        line(rest.strip_suffix('\r').unwrap_or(rest))?;
+        start = text.len();
     }
     Ok(start)
+}
+
+#[derive(Debug, Clone, Default)]
+struct Utf8Decoder {
+    invalid_bytes: InvalidBytes,
+    incomplete: Vec<u8>,
+    started: bool,
+    replacements: u64,
+}
+
+impl Utf8Decoder {
+    /// Appends the text of `chunk` to `text`, keeping a sequence cut at the end
+    /// of the chunk for the next one.
+    fn decode(&mut self, chunk: &[u8], end: bool, text: &mut String) -> Result<(), FrameErrorKind> {
+        let joined;
+        let bytes = if self.incomplete.is_empty() {
+            chunk
+        } else {
+            let mut incomplete = std::mem::take(&mut self.incomplete);
+            incomplete.extend_from_slice(chunk);
+            joined = incomplete;
+            &joined[..]
+        };
+        let mut decoded = 0;
+        for part in bytes.utf8_chunks() {
+            self.append(part.valid(), text);
+            let invalid = part.invalid();
+            decoded += part.valid().len() + invalid.len();
+            if invalid.is_empty() {
+                continue;
+            }
+            if !end && decoded == bytes.len() && is_cut(invalid) {
+                self.incomplete = invalid.to_vec();
+                break;
+            }
+            if self.invalid_bytes == InvalidBytes::Error {
+                return Err(FrameErrorKind::InvalidUtf8);
+            }
+            self.append("\u{fffd}", text);
+            self.replacements += 1;
+        }
+        Ok(())
+    }
+
+    fn append(&mut self, valid: &str, text: &mut String) {
+        if self.started || valid.is_empty() {
+            text.push_str(valid);
+            return;
+        }
+        self.started = true;
+        text.push_str(valid.strip_prefix('\u{feff}').unwrap_or(valid));
+    }
+}
+
+/// Whether `invalid` is the start of a valid sequence that the input cut.
+fn is_cut(invalid: &[u8]) -> bool {
+    std::str::from_utf8(invalid).is_err_and(|err| err.error_len().is_none())
 }
 
 #[derive(Debug, Clone, Default)]
@@ -229,11 +315,12 @@ struct Value {
 impl JsonScanner {
     fn scan(
         &mut self,
-        bytes: &[u8],
+        text: &str,
         end: bool,
         max_len: usize,
-        value: &mut impl FnMut(&[u8]) -> Result<(), FrameErrorKind>,
+        value: &mut impl FnMut(&str) -> Result<(), FrameErrorKind>,
     ) -> Result<usize, FrameErrorKind> {
+        let bytes = text.as_bytes();
         let mut position = self.value.map_or(0, |value| value.scanned);
         loop {
             if let Some(current) = &mut self.value {
@@ -244,7 +331,7 @@ impl JsonScanner {
                             return Err(FrameErrorKind::TooLong(max_len));
                         }
                         self.value = None;
-                        value(&bytes[start..close])?;
+                        value(&text[start..close])?;
                         self.array = match self.array {
                             Array::None => Array::None,
                             _ => Array::CommaOrEnd,
@@ -266,7 +353,7 @@ impl JsonScanner {
                         }
                         let start = current.start;
                         self.value = None;
-                        value(&bytes[start..])?;
+                        value(&text[start..])?;
                         return self.close(true).map(|()| bytes.len());
                     }
                 }
@@ -483,6 +570,57 @@ mod tests {
     }
 
     #[test]
+    fn records_before_an_invalid_sequence_are_kept() {
+        let lines = Framer::lines().max_record_len(3);
+        assert_eq!(
+            error(&lines, b"ab\xffcd\n"),
+            (vec![], FrameErrorKind::InvalidUtf8, 1)
+        );
+        assert_eq!(
+            error(&Framer::json(), b"1 \"a\xc3"),
+            (vec!["1".to_owned()], FrameErrorKind::InvalidUtf8, 2)
+        );
+    }
+
+    #[test]
+    fn replace_substitutes_each_maximal_invalid_sequence() {
+        let replace = Framer::lines().invalid_bytes(InvalidBytes::Replace);
+        let input: &[u8] = b"a\n\xff\n\xe0\x80b\xf0\x9f\x98\xed\xa0\x80\nc\xf0\x9f";
+        assert_eq!(
+            frame(&replace, input),
+            (
+                vec![
+                    "a".to_owned(),
+                    "\u{fffd}".to_owned(),
+                    "\u{fffd}\u{fffd}b\u{fffd}\u{fffd}\u{fffd}\u{fffd}".to_owned(),
+                    "c\u{fffd}".to_owned(),
+                ],
+                None
+            )
+        );
+        for chunk in 1..=input.len() {
+            let mut framer = replace.clone();
+            let mut ignore = |_: &str| {};
+            for part in input.chunks(chunk) {
+                framer.push(part, &mut ignore).expect("replaced");
+            }
+            framer.finish(&mut ignore).expect("replaced");
+            assert_eq!(framer.replacements(), 8, "chunks of {chunk}");
+        }
+    }
+
+    #[test]
+    fn a_byte_order_mark_is_dropped_only_at_the_start() {
+        let lines = Framer::lines();
+        assert_eq!(records(&lines, "\u{feff}a\n\u{feff}b"), ["a", "\u{feff}b"]);
+        let replace = Framer::lines().invalid_bytes(InvalidBytes::Replace);
+        assert_eq!(
+            frame(&replace, b"\xff\xef\xbb\xbfa"),
+            (vec!["\u{fffd}\u{feff}a".to_owned()], None)
+        );
+    }
+
+    #[test]
     fn multiline_appends_lines_until_the_next_record_start() {
         let multiline = Framer::multiline(r"^\d{4}-\d{2}-\d{2} ").expect("valid pattern");
         assert_eq!(
@@ -661,6 +799,7 @@ mod tests {
         fn assert_send_sync<T: Send + Sync>() {}
         assert_send_sync::<Framer>();
         assert_send_sync::<FrameError>();
+        assert_send_sync::<InvalidBytes>();
     }
 
     #[test]

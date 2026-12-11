@@ -28,14 +28,15 @@ class RustCasesTest {
     }
 
     private fun framer(label: String): Framer {
-        val name = label.substringBefore('/')
+        val name = label.substringBefore('+')
         val framer =
-            when (name) {
+            when (name.substringBefore('/')) {
                 "lines" -> Framer.lines()
                 "json" -> Framer.json()
                 else -> Framer.multiline("^S")
             }
-        return if ('/' in label) framer.maxRecordLen(label.substringAfter('/').toInt()) else framer
+        if (label.endsWith("+replace")) framer.invalidBytes(InvalidBytes.REPLACE)
+        return if ('/' in name) framer.maxRecordLen(name.substringAfter('/').toInt()) else framer
     }
 
     private fun frame(
@@ -64,7 +65,8 @@ class RustCasesTest {
                     }
                 "$kind:${err.record}"
             }
-        return status + "\t" + records.joinToString(",")
+        val replaced = if (framer.replacements > 0) " replaced ${framer.replacements}" else ""
+        return status + replaced + "\t" + records.joinToString(",")
     }
 
     private fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }

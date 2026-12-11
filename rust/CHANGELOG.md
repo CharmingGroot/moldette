@@ -23,6 +23,21 @@ implements specification 0.10.
 
 ## Unreleased
 
+### Added
+
+- `moldette`: `Framer::invalid_bytes` with `InvalidBytes::Replace`, which
+  replaces each invalid UTF-8 sequence with U+FFFD instead of stopping, and
+  `Framer::replacements`, the number of sequences replaced so far (#195).
+
+### Changed
+
+- `moldette`: a framer decodes its input as UTF-8 before splitting it, and
+  stops at the first invalid sequence instead of at the end of the record that
+  holds it. The records before the sequence are kept, and an error found in
+  them, such as a record over the limit, is reported first (#195).
+- `moldette`: a byte order mark at the start of the input is dropped instead
+  of starting the first record (#207).
+
 ## 0.10.0 (2026-12-11)
 
 This release implements specification 0.10.

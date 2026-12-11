@@ -1,0 +1,21 @@
+schemas:
+  - name: export
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: name, type: string}
+      - {name: quantity, type: int}
+
+parser:
+  format: delimited
+  delimiter: ","
+  fields:
+    id: "0"
+    name: "1"
+    quantity: "2"
+
+mapper:
+  schema: {name: export, version: 1}
+
+resp:
+  schema: {name: export, version: 1}

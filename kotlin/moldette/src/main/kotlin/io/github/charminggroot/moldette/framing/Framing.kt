@@ -4,33 +4,46 @@ import io.github.charminggroot.moldette.core.SpecException
 import io.github.charminggroot.moldette.regex.RegexSyntaxException
 import io.github.charminggroot.moldette.regex.RustRegex
 import java.nio.ByteBuffer
-import java.nio.charset.CharacterCodingException
-import java.nio.charset.CodingErrorAction
+import java.nio.ByteOrder
 import java.util.function.Consumer
+
+/** What a [Framer] does with bytes that are not valid UTF-8 (#195). */
+public enum class InvalidBytes {
+    /** Stops with [FrameErrorKind.InvalidUtf8]. */
+    ERROR,
+
+    /** Replaces each maximal invalid sequence with U+FFFD. */
+    REPLACE,
+}
 
 /**
  * Splits an input stream, fed in chunks of bytes, into raw records (#103).
  *
- * A chunk may end anywhere, even inside a UTF-8 sequence; each record is
- * checked as UTF-8 once it is complete. After an error the framer stops and
- * throws that error again. A framer keeps the state of one stream and is not
- * shared between threads.
+ * The input is decoded as UTF-8 before it is split, and a byte order mark at
+ * its start is dropped (#195). A chunk may end anywhere, even inside a UTF-8
+ * sequence. After an error the framer stops and throws that error again. A
+ * framer keeps the state of one stream and is not shared between threads.
  */
 public class Framer private constructor(
     private val mode: Mode,
 ) {
     private var maxLen = DEFAULT_MAX_RECORD_LEN
+    private var invalidBytes = InvalidBytes.ERROR
+    private val incomplete = Bytes()
+    private var started = false
     private val pending = Bytes()
     private var emitted = 0L
     private var error: FrameException? = null
-    private val decoder =
-        Charsets.UTF_8
-            .newDecoder()
-            .onMalformedInput(CodingErrorAction.REPORT)
-            .onUnmappableCharacter(CodingErrorAction.REPORT)
 
     /** Fails a record longer than `len` bytes instead of buffering it. */
     public fun maxRecordLen(len: Int): Framer = apply { maxLen = len }
+
+    /** Sets what happens to bytes that are not valid UTF-8; the default is [InvalidBytes.ERROR]. */
+    public fun invalidBytes(invalidBytes: InvalidBytes): Framer = apply { this.invalidBytes = invalidBytes }
+
+    /** The number of invalid sequences replaced so far, with [InvalidBytes.REPLACE]. */
+    public var replacements: Long = 0
+        private set
 
     /**
      * Frames `chunk`, calling `emit` with each record completed by it.
@@ -41,10 +54,7 @@ public class Framer private constructor(
         chunk: ByteArray,
         emit: Consumer<String>,
     ) {
-        run {
-            pending.append(chunk)
-            frame(false, emit)
-        }
+        run { decodeAndFrame(chunk, false, emit) }
     }
 
     /**
@@ -53,7 +63,82 @@ public class Framer private constructor(
      * @throws FrameException
      */
     public fun finish(emit: Consumer<String>) {
-        run { frame(true, emit) }
+        run { decodeAndFrame(ByteArray(0), true, emit) }
+    }
+
+    /** Splits the text decoded before an invalid sequence, then reports it. */
+    private fun decodeAndFrame(
+        chunk: ByteArray,
+        end: Boolean,
+        emit: Consumer<String>,
+    ) {
+        val failure = decode(chunk, end)
+        frame(end && failure == null, emit)
+        failure?.let { throw Failure(it) }
+    }
+
+    /**
+     * Appends the text of `chunk` to the pending bytes, keeping a sequence cut
+     * at the end of the chunk for the next one.
+     */
+    private fun decode(
+        chunk: ByteArray,
+        end: Boolean,
+    ): FrameErrorKind? {
+        val bytes =
+            if (incomplete.length == 0) {
+                chunk
+            } else {
+                incomplete.append(chunk)
+                incomplete.array.copyOf(incomplete.length).also { incomplete.clear() }
+            }
+        val words = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        var from = 0
+        var index = 0
+        while (index < bytes.size) {
+            if (index + 8 <= bytes.size) {
+                val high = words.getLong(index) and NON_ASCII
+                if (high == 0L) {
+                    index += 8
+                    continue
+                }
+                index += java.lang.Long.numberOfTrailingZeros(high) ushr 3
+            } else if (bytes[index] >= 0) {
+                index++
+                continue
+            }
+            val length = sequenceLength(bytes, index)
+            if (length > 0) {
+                index += length
+                continue
+            }
+            appendText(bytes, from, index)
+            if (length == CUT && !end) {
+                incomplete.append(bytes, index, bytes.size)
+                return null
+            }
+            if (invalidBytes == InvalidBytes.ERROR) return FrameErrorKind.InvalidUtf8
+            appendText(REPLACEMENT, 0, REPLACEMENT.size)
+            replacements++
+            index = if (length == CUT) bytes.size else index - length
+            from = index
+        }
+        appendText(bytes, from, bytes.size)
+        return null
+    }
+
+    private fun appendText(
+        bytes: ByteArray,
+        from: Int,
+        to: Int,
+    ) {
+        if (started || from == to) {
+            pending.append(bytes, from, to)
+            return
+        }
+        started = true
+        val bom = to - from >= 3 && (0 until 3).all { bytes[from + it] == BOM[it] }
+        pending.append(bytes, if (bom) from + 3 else from, to)
     }
 
     private fun run(step: () -> Unit) {
@@ -80,7 +165,7 @@ public class Framer private constructor(
             is Mode.Multiline -> {
                 val consumed =
                     frameLines(pending, end, maxLen) { from, to ->
-                        val text = decode(pending.array, from, to)
+                        val text = String(pending.array, from, to - from, Charsets.UTF_8)
                         val current = mode.current
                         if (current != null && !mode.start.compiled.matcher(text).find()) {
                             if (current.length + 1 + (to - from) > maxLen) throw Failure(FrameErrorKind.TooLong(maxLen))
@@ -110,21 +195,9 @@ public class Framer private constructor(
         to: Int,
         emit: Consumer<String>,
     ) {
-        emit.accept(decode(bytes, from, to))
+        emit.accept(String(bytes, from, to - from, Charsets.UTF_8))
         emitted++
     }
-
-    private fun decode(
-        bytes: ByteArray,
-        from: Int,
-        to: Int,
-    ): String =
-        try {
-            decoder.reset()
-            decoder.decode(ByteBuffer.wrap(bytes, from, to - from)).toString()
-        } catch (_: CharacterCodingException) {
-            throw Failure(FrameErrorKind.InvalidUtf8)
-        }
 
     public companion object {
         /** The default of [maxRecordLen]. */
@@ -161,6 +234,56 @@ public class Framer private constructor(
         @JvmStatic
         public fun json(): Framer = Framer(Mode.Json(JsonScanner()))
     }
+}
+
+private val REPLACEMENT = "\uFFFD".toByteArray()
+private val BOM = "\uFEFF".toByteArray()
+private const val CUT = Int.MIN_VALUE
+private const val NON_ASCII = -0x7F7F7F7F7F7F7F80L
+
+/**
+ * The length of the UTF-8 sequence at `index` when it is valid, the negated
+ * length of its maximal invalid subpart, or [CUT] when the input ends inside it.
+ */
+private fun sequenceLength(
+    bytes: ByteArray,
+    index: Int,
+): Int {
+    val lead = bytes[index].toInt() and 0xFF
+    if (lead < 0x80) return 1
+    val continuations: Int
+    var low = 0x80
+    var high = 0xBF
+    when (lead) {
+        in 0xC2..0xDF -> continuations = 1
+        0xE0 -> {
+            continuations = 2
+            low = 0xA0
+        }
+        0xED -> {
+            continuations = 2
+            high = 0x9F
+        }
+        in 0xE1..0xEF -> continuations = 2
+        0xF0 -> {
+            continuations = 3
+            low = 0x90
+        }
+        0xF4 -> {
+            continuations = 3
+            high = 0x8F
+        }
+        in 0xF1..0xF3 -> continuations = 3
+        else -> return -1
+    }
+    for (offset in 1..continuations) {
+        if (index + offset == bytes.size) return CUT
+        val byte = bytes[index + offset].toInt() and 0xFF
+        if (byte !in low..high) return -offset
+        low = 0x80
+        high = 0xBF
+    }
+    return continuations + 1
 }
 
 private sealed interface Mode {

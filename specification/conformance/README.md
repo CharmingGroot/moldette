@@ -22,6 +22,7 @@ The keys of `case.json` are:
 |---|---|---|
 | `records` | `lines`, `json` or `multiline`, how the input is split into records, as by the `framing` feature of the `moldette` crate | `lines` |
 | `record_start` | the regular expression that starts a record, for `multiline` | |
+| `invalid_bytes` | `error` or `replace`, what happens to bytes that are not valid UTF-8 (`../framing.md`) | `error` |
 | `reference_time` | an RFC 3339 time, the reference time of every record | no reference time |
 
 ## Running a case

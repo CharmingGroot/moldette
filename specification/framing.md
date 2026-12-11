@@ -1,14 +1,14 @@
 # Framing
 
 Status: Draft\
-Version: 0.9\
-Date: 2026-12-10
+Version: 0.11\
+Date: 2026-12-11
 
 ## Scope
 
-This document defines how an input stream is split into raw records before
-the parser reads each one: by lines, by multi-line records with a start
-pattern, or by JSON values.
+This document defines how an input stream is decoded and split into raw
+records before the parser reads each one: by lines, by multi-line records with
+a start pattern, or by JSON values.
 
 ## Out of scope
 
@@ -21,9 +21,32 @@ decompresses it. What the parser does with a record, defined in `parser.md`.
   carriage return just before it. The bytes after the last line feed form a
   last line when there are any.
 - **chunk**: a part of the input as it arrives. A chunk may end anywhere, even
-  inside a UTF-8 sequence, and splitting MUST NOT depend on where chunks end.
-- **record limit**: the largest record, in bytes; 16 MiB (16777216 bytes)
-  unless the caller gives another.
+  inside a UTF-8 sequence, and decoding and splitting MUST NOT depend on where
+  chunks end.
+- **record limit**: the largest record, in bytes of UTF-8 text; 16 MiB
+  (16777216 bytes) unless the caller gives another.
+- **invalid sequence**: a maximal subpart of an ill-formed UTF-8 byte sequence,
+  as defined by Unicode, Section 3.9, and found by the UTF-8 decoder of the
+  [WHATWG Encoding Standard]; a sequence cut by the end of the input is one
+  invalid sequence.
+
+## Decoding
+
+The input is decoded as UTF-8 before it is split. A byte order mark (U+FEFF)
+at the start of the input is dropped; one anywhere else is kept. The caller
+chooses what happens to an invalid sequence:
+
+| Choice | Result |
+|---|---|
+| `error` | splitting stops with the error "not valid UTF-8"; the default |
+| `replace` | the sequence is replaced with U+FFFD and splitting goes on |
+
+With `replace`, an implementation MUST report the number of sequences replaced
+so far to the caller. The number is not part of any record.
+
+The text decoded before an invalid sequence is split before the error is
+reported, so the records it completes are kept and an error it causes, such as
+a record over the limit, is reported first.
 
 ## Lines
 
@@ -54,7 +77,7 @@ are kept.
 
 | Error | When |
 |---|---|
-| not valid UTF-8 | a complete record is not valid UTF-8 |
+| not valid UTF-8 | the input holds an invalid sequence, with `error` |
 | too long | a record, or a line while it is read, is longer than the record limit |
 | unexpected JSON | a byte that cannot appear between JSON values, or a closing bracket that does not match the open one |
 | unterminated JSON | the input ends inside a JSON value or array |
@@ -62,3 +85,5 @@ are kept.
 `reference-cases/framing.tsv` holds how the reference implementation splits
 random inputs, whole and in chunks of three bytes; it decides the cases this
 document leaves open.
+
+[WHATWG Encoding Standard]: https://encoding.spec.whatwg.org/#utf-8-decoder
