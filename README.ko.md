@@ -133,7 +133,7 @@ let response = pipeline.process(raw);
 릴리스 바이너리에는 `SHA256SUMS` 파일이 함께 있고, 바이너리와 이미지에는 빌드
 출처 증명(build provenance attestation)이 있다.
 
-    gh attestation verify moldette-cli-0.10.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
+    gh attestation verify moldette-cli-0.11.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
 
 `moldette` crate의 기본 feature인 `config`는 모든 레이어를 켠다. 설정 파일 없이
 레이어 하나만 쓰려면 `moldette-parser`처럼 그 레이어의 crate에 의존하거나, 기본
@@ -181,7 +181,7 @@ crate는 `rust/crates`에 있다.
 moldette는 0.x 버전이고 Rust 1.88 이상이 필요하다. minor 릴리스는 공개 API,
 설정 형식, 명령과 사이드카의 출력을 바꿀 수 있고, patch 릴리스는 바꾸지 않는다.
 변경은 `rust/CHANGELOG.md`에, 범위와 레이어, 마일스톤은 `docs/PLAN.md`에 있다.
-동작은 `specification/`의 명세가 정한다. Rust crate 0.10은 명세 0.10을 구현하고
+동작은 `specification/`의 명세가 정한다. Rust crate 0.11은 명세 0.11을 구현하고
 명세의 기준 구현이다(#197).
 
 ## 기여

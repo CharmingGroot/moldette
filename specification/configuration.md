@@ -1,8 +1,8 @@
 # Configuration
 
 Status: Draft\
-Version: 0.10\
-Date: 2026-12-10
+Version: 0.11\
+Date: 2026-12-11
 
 ## Scope
 

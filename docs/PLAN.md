@@ -106,8 +106,8 @@ CLI release `v0.4.0`, the configuration and parallel CLI release `v0.5.0`
 the first users, input shapes and sidecar release `v0.6.0`, the sidecar
 configurations and metrics release `v0.7.0`, the configuration source and
 user guide release `v0.8.0`, the reference time, classification and lists
-release `v0.9.0` and the specification and regular expression limits release
-`v0.10.0`.
+release `v0.9.0`, the specification and regular expression limits release
+`v0.10.0` and the encodings, time zones and text ops release `v0.11.0`.
 
 ### M0 core
 
@@ -241,13 +241,19 @@ release `v0.9.0` and the specification and regular expression limits release
 3. the kinds of pattern errors, and the rejection of a repetition of a repetition (#194)
 4. `CHANGELOG.md` and the plugin version updated; release 0.10.0, confirmed by the maintainer first
 
-## After v0.10
+### v0.11 encodings, time zones and text ops
+
+1. input decoded before it is split: UTF-8 or another encoding of the WHATWG Encoding Standard, an error or U+FFFD for invalid sequences, the byte order mark dropped, with `--encoding` and `--invalid-bytes` in the command and the sidecar (#195, #207)
+2. an IANA time zone for a `timestamp` format that reads no offset (#208)
+3. the `replace`, `lowercase` and `uppercase` ops and the `template` source of a rule (#209)
+4. `CHANGELOG.md` and the plugin version updated; release 0.11.0, confirmed by the maintainer first
+
+## After v0.11
 
 | Item | Content |
 |---|---|
 | Parallel batch | library API, decided from the CLI measurements (#95) |
 | Ports | gRPC for the sidecar, Python (#115), sandboxed WASM user ops |
-| Specification 0.11 | input encodings and invalid bytes (#195, #207), time zones (#208), `lowercase`, `uppercase`, `replace` and `template` (#209) |
 | Input | CSV column names as field paths and skipping the header row (#125); records split from an array inside an object (#151) |
 | Sidecar | `https` configuration source (#140) |
 | Distribution | the plugin in Anthropic's plugin directory (#141) |
