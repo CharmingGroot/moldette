@@ -211,7 +211,7 @@ fn traces_caller_defined_ops_and_formats_by_their_configured_names() {
         (
             &LineageSource::From,
             vec![("status", false, column("1"))],
-            vec!["replace", "upper"]
+            vec!["relabel", "upper"]
         )
     );
     assert_eq!(

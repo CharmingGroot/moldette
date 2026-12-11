@@ -185,6 +185,11 @@ private class Encoder {
                 tag(2)
                 text(op.pattern)
             }
+            is OpEntry.Replace -> {
+                tag(12)
+                text(op.pattern)
+                text(op.with)
+            }
             is OpEntry.Lookup -> {
                 if (op.default == null && !op.isKeepUnmatched) {
                     tag(3)

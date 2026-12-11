@@ -67,6 +67,7 @@ map from one op name to its arguments.
 | `trim` | none | the text without leading and trailing characters of the Unicode property White_Space |
 | `split` | `separator`: one character; `index`: a zero-based integer, left out for a list field | the part at `index` after splitting at `separator`; no value when there are fewer parts; without `index`, every part as an item of a list field |
 | `extract` | `pattern`: a regular expression with exactly one capture group | the text of the group in the first match; no value without a match |
+| `replace` | `pattern`: a regular expression that cannot match the empty text; `with`: a text | the text with each match of `pattern`, from the left and without overlap, replaced with `with`; the text itself without a match |
 | `lookup` | `table`: a map from text to text; `default`: a text, or `keep_unmatched`: `true` | the value of the text in `table`, where the first entry wins when a key repeats; for a text not in the table, `default`, the text itself with `keep_unmatched`, or else no value |
 | `timestamp` | `formats`: a list of formats; `year`: an integer; `offset`: `+HH:MM` or `-HH:MM`, or `time_zone`: the name of a time zone | the text read with the first format that matches it, written as RFC 3339; no value when none matches |
 | `classify` | `rules`: a list of `{pattern, value}`, with `pattern` a regular expression; `default`: a text | the `value` of the first rule whose pattern matches anywhere in the text; for a text no pattern matches, `default`, or else no value |
@@ -76,6 +77,20 @@ map from one op name to its arguments.
 `offset` and `time_zone` of `timestamp`. A
 `classify` rule may share its value with another rule, and its pattern needs
 no capture group.
+
+### replace
+
+`with` is written as is, except that:
+
+- `${n}`, with `n` a decimal number, is the text of capture group `n`, where
+  `${0}` is the whole match, and `${name}` the text of the group named
+  `name`. A group that takes no part in the match gives an empty text.
+- `$$` is one `$`.
+
+Any other `$`, a `${` without a closing `}`, and a number or name of a group
+the pattern does not have MUST be rejected; `$1` without braces is one of
+them. Which patterns can match the empty text is defined in
+`syntax/regex.md`.
 
 ### timestamp
 
@@ -114,5 +129,5 @@ rule has no `split` without `index`.
 
 | Error | When |
 |---|---|
-| configuration rejected | a rule for a field not in the schema, two rules for one field, none or more than one of `from`, `coalesce` and `constant`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, `offset` with `time_zone`, a `time_zone` not in the time zone database, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
+| configuration rejected | a rule for a field not in the schema, two rules for one field, none or more than one of `from`, `coalesce` and `constant`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, `offset` with `time_zone`, a `time_zone` not in the time zone database, a `replace` pattern that can match the empty text, a `with` that refers to a group the pattern does not have or has another `$`, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
 | emptied | a source text was read and the field or an item ends without a value |

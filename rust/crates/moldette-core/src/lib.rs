@@ -24,7 +24,7 @@ pub use error::SpecError;
 pub use explain::{Explain, ExplainField, ExplainRead, ExplainSource, ExplainStep};
 pub use mapped::Mapped;
 pub use names::validate_field_names;
-pub use pattern::{PatternErrorKind, RegexLimits, check_pattern};
+pub use pattern::{PatternErrorKind, RegexLimits, can_match_empty, check_pattern};
 pub use record::FieldRecord;
 pub use response::{Malformed, Response, StatusCounts};
 pub use schema::{Field, OutputSchema, OutputSchemaBuilder, Type};

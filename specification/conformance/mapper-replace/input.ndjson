@@ -1,0 +1,4 @@
+{"id":"1","amount":"1,234,567","placed":"18/11/2026","contact":"  me@example.com  ","price":"USD 12.50"}
+{"id":"2","amount":"42","placed":"2026-11-18","contact":"a@b   and   c@d","price":"USD12 or USD 3"}
+{"id":"3","amount":"1,2a","placed":"18/11/26","contact":"no address","price":"EUR 5"}
+{"id":"4","amount":"","placed":"","contact":"😀@é","price":""}

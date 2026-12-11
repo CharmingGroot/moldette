@@ -22,6 +22,11 @@ public class RustRegex private constructor(
     public val compiled: Pattern,
     /** The name of each capture group by index; index 0, the whole match, has none. */
     public val captureNames: List<String?>,
+    /**
+     * Whether the pattern has a match of the empty text in some text, as
+     * `can_match_empty` of `moldette-core` decides it (#209).
+     */
+    public val canMatchEmpty: Boolean,
 ) {
     /** The number of capture groups, including the whole match at index 0. */
     public val captureCount: Int get() = captureNames.size
@@ -32,7 +37,8 @@ public class RustRegex private constructor(
         /** @throws RegexSyntaxException when the Rust crate rejects `pattern` or RE2/J cannot express it. */
         @JvmStatic
         public fun compile(pattern: String): RustRegex {
-            val translation = Translator(pattern).translate(Parser(pattern).parse())
+            val ast = Parser(pattern).parse()
+            val translation = Translator(pattern).translate(ast)
             val compiled =
                 try {
                     Pattern.compile(translation.re2j)
@@ -44,7 +50,7 @@ public class RustRegex private constructor(
                     )
                 }
             check(compiled.groupCount() + 1 == translation.captureNames.size) { "capture groups of `$pattern`" }
-            return RustRegex(pattern, compiled, Collections.unmodifiableList(translation.captureNames.toList()))
+            return RustRegex(pattern, compiled, Collections.unmodifiableList(translation.captureNames.toList()), ast.canMatchEmpty())
         }
     }
 }

@@ -48,12 +48,12 @@ class RegistryTest {
                 Triple(
                     FIXED_ORDERS.replace("paid: settled", "paid: [settled]"),
                     LoadErrorKind.TypeMismatch(ValueKind.STRING),
-                    "mapper.rules[1].via[0].replace.pairs.paid" to (24 to 35),
+                    "mapper.rules[1].via[0].relabel.pairs.paid" to (24 to 35),
                 ),
                 Triple(
                     FIXED_ORDERS.replace("{pairs: {paid: settled, open: pending}}", "{pairs: [paid]}"),
                     LoadErrorKind.TypeMismatch(ValueKind.MAP),
-                    "mapper.rules[1].via[0].replace.pairs" to (24 to 28),
+                    "mapper.rules[1].via[0].relabel.pairs" to (24 to 28),
                 ),
             )
         for ((text, kind, located) in cases) {

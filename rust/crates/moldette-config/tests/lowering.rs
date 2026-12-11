@@ -384,6 +384,21 @@ parser:
                         "mapper.rules[1].via[0].extract.pattern",
                     ),
                     (
+                        "    - target: id\n      from: id\n      via: [trim, {replace: {pattern: '(', with: x}}]\n",
+                        spec(invalid_pattern("replace.pattern", "(")),
+                        "mapper.rules[0].via[1].replace.pattern",
+                    ),
+                    (
+                        "    - target: id\n      from: id\n      via: [{replace: {pattern: ',*', with: ''}}]\n",
+                        spec(invalid_argument("replace.pattern", ",*")),
+                        "mapper.rules[0].via[0].replace.pattern",
+                    ),
+                    (
+                        "    - target: id\n      from: id\n      via: [trim, {replace: {pattern: '(\\d)', with: '$1'}}]\n",
+                        spec(invalid_argument("replace.with", "$1")),
+                        "mapper.rules[0].via[1].replace.with",
+                    ),
+                    (
                         "    - target: placed_at\n      from: time\n      via: [{timestamp: {formats: ['[year]-[month]-[day]', '[yaer]']}}]\n",
                         spec(invalid_argument("timestamp.formats", "[yaer]")),
                         "mapper.rules[0].via[0].timestamp.formats[1]",

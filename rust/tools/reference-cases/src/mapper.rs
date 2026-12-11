@@ -2,9 +2,12 @@
 //! Each line is a type or `trim`, the text, and the result: `none`, or a
 //! value written as `str:`, `int:`, `float:` (the bits in hexadecimal),
 //! `bool:`, `ts:` (seconds, nanoseconds and offset) or `ip:` (`v4` or `v6`
-//! and the octets in hexadecimal).
+//! and the octets in hexadecimal). `replace` lines give the pattern and the
+//! replacement of the op, then the text and the result, or `-` and the build
+//! error: `argument` or `pattern` with the argument name, and the kind of a
+//! pattern error.
 
-use moldette_core::{Field, FieldRecord, OutputSchema, Type, Value};
+use moldette_core::{Field, FieldRecord, OutputSchema, PatternErrorKind, SpecError, Type, Value};
 use moldette_mapper::{MapperSpec, Rule};
 
 use crate::json;
@@ -163,6 +166,51 @@ const TRIM: &[&str] = &[
     "   ",
 ];
 
+const REPLACEMENTS: &[(&str, &str, &[&str])] = &[
+    (",", "", &["1,234,567", "", "no commas"]),
+    (r"(\d+)-(\d+)", "${2}/${1}", &["10-20 and 3-4", "x-1"]),
+    (
+        r"(?P<user>\w+)@(?P<host>[\w.]+)",
+        "${host}:${user}",
+        &["me@example.com", "a@b c@d"],
+    ),
+    ("(?P<n>a)", "${n}${1}${01}", &["a"]),
+    ("(a)|(b)", "[${1}${2}]", &["abc", "xyz"]),
+    ("(x)?y", "[${1}]", &["y", "xy"]),
+    ("a", "${0}${0}", &["banana"]),
+    ("x", "$$", &["axb"]),
+    ("x", "$${1}", &["x"]),
+    ("é", "e", &["café", "CAFÉ"]),
+    ("(?i)é", "e", &["CAFÉ"]),
+    (r"\s+", " ", &["a \t\n b", "\u{a0}x\u{3000}y"]),
+    ("aa", "b", &["aaa", "aaaa"]),
+    ("a|ab", "x", &["ab"]),
+    ("ab|a", "x", &["ab"]),
+    (r"(?-u:\b)x", "y", &["x x", "xx"]),
+    ("^a", "b", &["aaa"]),
+    ("(?m)^a", "b", &["a\na"]),
+    (".", "_", &["😀é\n"]),
+    ("😀", ":)", &["a😀b"]),
+    ("a*", "x", &[]),
+    ("(?-u:\\b)", "x", &[]),
+    ("a|", "x", &[]),
+    ("^", "x", &[]),
+    (r"[^\s\S]*", "x", &[]),
+    ("(?:a|b*)c?", "x", &[]),
+    ("(", "x", &[]),
+    ("(?=a)", "x", &[]),
+    ("(a)", "$1", &[]),
+    ("(a)", "${2}", &[]),
+    ("(a)", "${name}", &[]),
+    ("(a)", "${1", &[]),
+    ("(a)", "a$", &[]),
+    ("(a)", "${}", &[]),
+    ("(a)", "$x", &[]),
+    ("(a)", "${-1}", &[]),
+    ("(a)", "${ 1}", &[]),
+    ("(a)", "${99999999999999999999999}", &[]),
+];
+
 pub(crate) fn write() {
     let groups: [(&str, Type, &[&str]); 6] = [
         ("int", Type::Int, NUMBERS),
@@ -182,14 +230,49 @@ pub(crate) fn write() {
     for text in TRIM {
         println!("trim\t{}\t{}", json(text), result(&spec, text));
     }
+    for (pattern, with, texts) in REPLACEMENTS {
+        let built = MapperSpec::builder(schema(Type::String))
+            .rule(Rule::new("v", "v").replace(*pattern, *with))
+            .build();
+        let prefix = format!("replace\t{}\t{}", json(pattern), json(with));
+        match built {
+            Ok(spec) => {
+                for text in *texts {
+                    println!("{prefix}\t{}\t{}", json(text), result(&spec, text));
+                }
+            }
+            Err(SpecError::InvalidArgument { name, .. }) => {
+                println!("{prefix}\t-\terror argument {name}");
+            }
+            Err(SpecError::InvalidPattern { name, kind, .. }) => {
+                println!("{prefix}\t-\terror pattern {name} {}", pattern_kind(kind));
+            }
+            Err(other) => panic!("unexpected error {other:?}"),
+        }
+    }
+}
+
+fn pattern_kind(kind: PatternErrorKind) -> &'static str {
+    match kind {
+        PatternErrorKind::Syntax => "syntax",
+        PatternErrorKind::LookAround => "look_around",
+        PatternErrorKind::Backreference => "backreference",
+        PatternErrorKind::AtomicGroup => "atomic_group",
+        PatternErrorKind::NestedRepetition => "nested_repetition",
+        PatternErrorKind::Limit => "limit",
+        _ => panic!("unexpected kind {kind:?}"),
+    }
+}
+
+fn schema(ty: Type) -> OutputSchema {
+    OutputSchema::builder("cases", 1)
+        .field(Field::new("v", ty))
+        .build()
+        .expect("valid schema")
 }
 
 fn spec(ty: Type, rule: Rule) -> MapperSpec {
-    let schema = OutputSchema::builder("cases", 1)
-        .field(Field::new("v", ty))
-        .build()
-        .expect("valid schema");
-    MapperSpec::builder(schema)
+    MapperSpec::builder(schema(ty))
         .rule(rule)
         .build()
         .expect("valid rule")

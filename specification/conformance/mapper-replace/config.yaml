@@ -1,0 +1,42 @@
+schemas:
+  - name: orders
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: amount, type: int}
+      - {name: placed, type: string}
+      - {name: contact, type: string}
+      - {name: price, type: string}
+
+parser:
+  format: json
+  fields: {id: /id, amount: /amount, placed: /placed, contact: /contact, price: /price}
+
+mapper:
+  schema: {name: orders, version: 1}
+  rules:
+    - target: amount
+      from: amount
+      via:
+        - replace: {pattern: ",", with: ""}
+    - target: placed
+      from: placed
+      via:
+        - replace:
+            pattern: '^(\d{2})/(\d{2})/(\d{4})$'
+            with: "${3}-${2}-${1}"
+    - target: contact
+      from: contact
+      via:
+        - trim
+        - replace:
+            pattern: '(?P<user>[^@\s]+)@(?P<host>\S+)'
+            with: "${host} (${user})"
+        - replace: {pattern: '\s+', with: " "}
+    - target: price
+      from: price
+      via:
+        - replace: {pattern: 'USD\s*(\d+(?:\.\d+)?)', with: "$$${1}"}
+
+resp:
+  schema: {name: orders, version: 1}

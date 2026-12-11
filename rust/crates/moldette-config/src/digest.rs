@@ -271,6 +271,11 @@ impl Encoder {
                 self.tag(2);
                 self.text(pattern);
             }
+            OpEntry::Replace { pattern, with } => {
+                self.tag(12);
+                self.text(pattern);
+                self.text(with);
+            }
             OpEntry::Lookup {
                 table,
                 default: None,

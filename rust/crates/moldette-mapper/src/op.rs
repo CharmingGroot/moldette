@@ -7,8 +7,10 @@ use std::sync::Arc;
 
 #[cfg(feature = "time-zone")]
 use jiff::tz::AmbiguousOffset;
-use moldette_core::{Context, PatternErrorKind, RegexLimits, SpecError, Timestamp, check_pattern};
-use regex::{Regex, RegexBuilder, RegexSet, RegexSetBuilder};
+use moldette_core::{
+    Context, PatternErrorKind, RegexLimits, SpecError, Timestamp, can_match_empty, check_pattern,
+};
+use regex::{Captures, Regex, RegexBuilder, RegexSet, RegexSetBuilder};
 use time::error::TryFromParsed;
 use time::format_description::well_known::Rfc3339;
 use time::format_description::{self, OwnedFormatItem};
@@ -82,6 +84,10 @@ pub(crate) enum DeclaredOp {
     },
     SplitAll(char),
     Extract(String),
+    Replace {
+        pattern: String,
+        with: String,
+    },
     Lookup {
         table: Vec<(String, String)>,
         unmatched: Unmatched,
@@ -250,6 +256,10 @@ pub(crate) enum CompiledOp {
     },
     SplitAll(char),
     Extract(Regex),
+    Replace {
+        regex: Regex,
+        with: Vec<Piece>,
+    },
     Lookup {
         table: BTreeMap<String, String>,
         unmatched: Unmatched,
@@ -279,6 +289,18 @@ impl DeclaredOp {
                     return Err(invalid_argument("extract.pattern", pattern));
                 }
                 CompiledOp::Extract(regex)
+            }
+            Self::Replace { pattern, with } => {
+                let regex = compile(pattern, "replace.pattern", limits.size, limits.cache)?;
+                if can_match_empty(pattern) {
+                    return Err(invalid_argument("replace.pattern", pattern));
+                }
+                let pieces = replacement(with, &regex)
+                    .ok_or_else(|| invalid_argument("replace.with", with))?;
+                CompiledOp::Replace {
+                    regex,
+                    with: pieces,
+                }
             }
             Self::Lookup { table, unmatched } => {
                 let mut compiled = BTreeMap::new();
@@ -344,6 +366,84 @@ fn compile(pattern: &str, name: &str, size: usize, cache: usize) -> Result<Regex
         .map_err(|err| invalid_pattern(name, pattern, &err))
 }
 
+#[derive(Debug, Clone)]
+pub(crate) enum Piece {
+    Text(String),
+    Group(usize),
+}
+
+fn replacement(with: &str, regex: &Regex) -> Option<Vec<Piece>> {
+    let mut pieces = Vec::new();
+    let mut text = String::new();
+    let mut rest = with;
+    while let Some(at) = rest.find('$') {
+        text.push_str(rest.get(..at)?);
+        rest = rest.get(at + 1..)?;
+        if let Some(after) = rest.strip_prefix('$') {
+            text.push('$');
+            rest = after;
+            continue;
+        }
+        let (name, after) = rest.strip_prefix('{')?.split_once('}')?;
+        let index = if !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_digit()) {
+            name.parse()
+                .ok()
+                .filter(|&index| index < regex.captures_len())?
+        } else {
+            regex
+                .capture_names()
+                .position(|group| group == Some(name))?
+        };
+        if !text.is_empty() {
+            pieces.push(Piece::Text(std::mem::take(&mut text)));
+        }
+        pieces.push(Piece::Group(index));
+        rest = after;
+    }
+    text.push_str(rest);
+    if !text.is_empty() {
+        pieces.push(Piece::Text(text));
+    }
+    Some(pieces)
+}
+
+fn replace_all<'a>(regex: &Regex, with: &[Piece], text: Cow<'a, str>) -> Option<Cow<'a, str>> {
+    let mut out = String::new();
+    let mut last = 0;
+    if with.iter().any(|piece| matches!(piece, Piece::Group(_))) {
+        for captures in regex.captures_iter(&text) {
+            let whole = captures.get(0)?;
+            out.push_str(text.get(last..whole.start())?);
+            expand(&mut out, with, Some(&captures));
+            last = whole.end();
+        }
+    } else {
+        for found in regex.find_iter(&text) {
+            out.push_str(text.get(last..found.start())?);
+            expand(&mut out, with, None);
+            last = found.end();
+        }
+    }
+    if last == 0 {
+        return Some(text);
+    }
+    out.push_str(text.get(last..)?);
+    Some(Cow::Owned(out))
+}
+
+fn expand(out: &mut String, with: &[Piece], captures: Option<&Captures<'_>>) {
+    for piece in with {
+        match piece {
+            Piece::Text(text) => out.push_str(text),
+            Piece::Group(index) => out.push_str(
+                captures
+                    .and_then(|captures| captures.get(*index))
+                    .map_or("", |group| group.as_str()),
+            ),
+        }
+    }
+}
+
 fn invalid_pattern(name: &str, pattern: &str, err: &regex::Error) -> SpecError {
     SpecError::InvalidPattern {
         name: name.into(),
@@ -368,6 +468,7 @@ impl CompiledOp {
             Self::Trim => "trim",
             Self::Split { .. } | Self::SplitAll(_) => "split",
             Self::Extract(_) => "extract",
+            Self::Replace { .. } => "replace",
             Self::Lookup { .. } => "lookup",
             Self::Timestamp(_) => "timestamp",
             Self::Classify { .. } => "classify",
@@ -390,6 +491,7 @@ impl CompiledOp {
             Self::Extract(regex) => {
                 substring(text, |text| Some(regex.captures(text)?.get(1)?.as_str()))
             }
+            Self::Replace { regex, with } => replace_all(regex, with, text),
             Self::Lookup { table, unmatched } => match table.get(text.as_ref()) {
                 Some(value) => Some(Cow::Borrowed(value.as_str())),
                 None => match unmatched {

@@ -45,12 +45,20 @@ implements specification 0.10.
   database bundled by `jiff`. A local time that occurs twice reads the
   earlier offset, and a skipped one moves forward by the gap (#208).
 - `moldette-config`: the `time_zone` key of the `timestamp` op (#208).
+- `moldette-core`: `can_match_empty`, whether a pattern can match the empty
+  text, decided on its syntax (#209).
+- `moldette-mapper`: `Rule::replace` replaces each match of a pattern with a
+  text in which `${n}` and `${name}` are capture groups and `$$` is `$`. A
+  pattern that can match the empty text is rejected (#209).
+- `moldette-config`: the `replace` op (#209).
 - `moldette`: the `time-zone` feature, which turns on the feature of the same
   name of `moldette-mapper`. The `moldette` command and `moldette-sidecar`
   turn it on (#208).
 
 ### Changed
 
+- `moldette-config`: `replace` is a built-in op, so `Registry::op` rejects an
+  op of that name (#209).
 - `moldette`: `FramerBuilder` holds how a stream is split and decoded, and
   `build()` gives a `Framer` for each stream. `Framer::lines`, `json` and
   `multiline` moved to `FramerBuilder`, and `Framer` is no longer `Clone`,

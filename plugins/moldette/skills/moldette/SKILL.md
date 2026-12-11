@@ -94,6 +94,10 @@ version is unknown.
   time: `--reference-time` for `moldette run`, the arrival time or the
   `moldette-reference-time` header in the sidecar. `year` wins when both are
   given, so a long-running sidecar leaves `year` out.
+- **Rewriting part of a text**, such as the thousands separators of `1,250`,
+  needs the `replace` op from moldette 0.11 (`pattern`, `with`); `with` takes
+  `${1}` or `${name}`, never `$1`, and a pattern that can match the empty
+  text, such as `,*`, is rejected.
 - **Local time with daylight saving time** needs `time_zone` (an IANA name
   such as `Europe/Berlin`) from moldette 0.11; `offset` is one fixed offset
   for the whole year, so it reads part of the year an hour off.

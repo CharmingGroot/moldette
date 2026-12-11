@@ -145,7 +145,7 @@ mapper:
             traced(lineage, "order_id"),
         )
         assertEquals(
-            Triple(LineageSource.From, listOf(Read("status", false, column("1"))), listOf("replace", "upper")),
+            Triple(LineageSource.From, listOf(Read("status", false, column("1"))), listOf("relabel", "upper")),
             traced(lineage, "status"),
         )
         assertEquals(

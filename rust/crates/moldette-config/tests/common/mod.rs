@@ -81,7 +81,7 @@ mapper:
     - target: status
       from: status
       via:
-        - replace: {pairs: {paid: settled, open: pending}}
+        - relabel: {pairs: {paid: settled, open: pending}}
         - upper
 resp:
   schema: {name: order, version: 1}
@@ -177,26 +177,26 @@ impl Op for Upper {
 }
 
 #[derive(Debug)]
-pub struct Replace(Vec<(String, String)>);
+pub struct Relabel(Vec<(String, String)>);
 
-impl Op for Replace {
+impl Op for Relabel {
     fn apply<'a>(&'a self, text: &'a str) -> Option<Cow<'a, str>> {
         let replaced = self.0.iter().find(|(from, _)| from == text);
         Some(Cow::Borrowed(replaced.map_or(text, |(_, to)| to.as_str())))
     }
 
     fn name(&self) -> &str {
-        "replace"
+        "relabel"
     }
 }
 
-pub fn replace(arguments: &mut Arguments) -> Result<Arc<dyn Op>, LoadError> {
+pub fn relabel(arguments: &mut Arguments) -> Result<Arc<dyn Op>, LoadError> {
     let pairs = arguments
         .map("pairs")?
         .into_iter()
         .map(|(from, to)| Ok((from.to_owned(), to.string()?)))
         .collect::<Result<_, LoadError>>()?;
-    Ok(Arc::new(Replace(pairs)))
+    Ok(Arc::new(Relabel(pairs)))
 }
 
 #[derive(Debug)]
@@ -254,7 +254,7 @@ pub fn fixed_width(arguments: &mut Arguments) -> Result<FixedWidth, LoadError> {
 pub fn registry() -> Registry {
     Registry::new()
         .op("pad", pad)
-        .and_then(|registry| registry.op("replace", replace))
+        .and_then(|registry| registry.op("relabel", relabel))
         .and_then(|registry| {
             registry.op("upper", |_: &mut Arguments| {
                 Ok(Arc::new(Upper) as Arc<dyn Op>)

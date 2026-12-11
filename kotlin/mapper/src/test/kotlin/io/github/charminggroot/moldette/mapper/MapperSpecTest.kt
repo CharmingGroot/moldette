@@ -180,6 +180,24 @@ class MapperSpecTest {
     }
 
     @Test
+    fun replaceSubstitutesEveryMatchWithItsGroups() {
+        val cases =
+            listOf(
+                listOf(",", "", "1,234,567", "1234567"),
+                listOf("(\\d+)-(\\d+)", "\${2}/\${1}", "10-20 and 3-4", "20/10 and 4/3"),
+                listOf("(?P<user>\\w+)@(?P<host>\\w+)", "\${host}:\${user}", "me@here", "here:me"),
+                listOf("(a)|(b)", "[\${1}\${2}]", "abc", "[a][b]c"),
+                listOf("a", "\${0}\${0}", "banana", "baanaanaa"),
+                listOf("x", "$$", "axb", "a\$b"),
+                listOf("é", "e", "café", "cafe"),
+                listOf("zz", "y", "abc", "abc"),
+            )
+        for ((pattern, with, text, expected) in cases) {
+            assertEquals(str(expected), mapWith(Rule("order_id", "raw").replace(pattern, with), "raw" to text).get("order_id"), "$pattern $with $text")
+        }
+    }
+
+    @Test
     fun classifyWritesTheValueOfTheFirstMatchingPattern() {
         val rules = listOf("timed out|timeout" to "timeout", "failed" to "failure", "time" to "time")
         val spec =
@@ -343,6 +361,14 @@ class MapperSpecTest {
                 Triple(Rule.coalesce("quantity", emptyList()), "coalesce.from", ""),
                 Triple(Rule("order_id", "raw").classify(emptyList()), "classify.rules", ""),
                 Triple(Rule("order_id", "raw").split('/', -1), "split.index", "-1"),
+                Triple(Rule("order_id", "raw").replace("a*", "x"), "replace.pattern", "a*"),
+                Triple(Rule("order_id", "raw").replace("(?-u:\\b)", "x"), "replace.pattern", "(?-u:\\b)"),
+                Triple(Rule("order_id", "raw").replace("(a)", "$1"), "replace.with", "$1"),
+                Triple(Rule("order_id", "raw").replace("(a)", "\${2}"), "replace.with", "\${2}"),
+                Triple(Rule("order_id", "raw").replace("(a)", "\${name}"), "replace.with", "\${name}"),
+                Triple(Rule("order_id", "raw").replace("(a)", "\${1"), "replace.with", "\${1"),
+                Triple(Rule("order_id", "raw").replace("(a)", "a$"), "replace.with", "a$"),
+                Triple(Rule("order_id", "raw").replace("(a)", "\${}"), "replace.with", "\${}"),
             )
         for ((rule, name, value) in cases) {
             val err = assertFailsWith<SpecException.InvalidArgument> { MapperSpec.builder(orderSchema()).rule(rule).build() }
@@ -357,6 +383,7 @@ class MapperSpecTest {
                     "classify.pattern",
                     PatternErrorKind.SYNTAX,
                 ),
+                Triple(Rule("order_id", "raw").replace("(A-", ""), "replace.pattern", PatternErrorKind.SYNTAX),
             )
         for ((rule, name, kind) in patterns) {
             val err = assertFailsWith<SpecException.InvalidPattern> { MapperSpec.builder(orderSchema()).rule(rule).build() }

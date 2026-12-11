@@ -138,6 +138,7 @@ private fun opName(op: OpEntry): String =
         OpEntry.Trim -> "trim"
         is OpEntry.Split -> "split"
         is OpEntry.Extract -> "extract"
+        is OpEntry.Replace -> "replace"
         is OpEntry.Lookup -> "lookup"
         is OpEntry.Timestamp -> "timestamp"
         is OpEntry.Classify -> "classify"

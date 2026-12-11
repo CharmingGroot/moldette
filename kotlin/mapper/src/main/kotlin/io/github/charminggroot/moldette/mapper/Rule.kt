@@ -76,6 +76,19 @@ public data class Rule private constructor(
      */
     public fun extract(pattern: String): Rule = push(DeclaredOp.Extract(pattern))
 
+    /**
+     * Replaces each match of `pattern`, from the left and without overlap,
+     * with `with`, where `${1}` or `${name}` is the text of a capture group
+     * (empty when the group took no part in the match) and `$$` is `$`. A
+     * text without a match is kept. The build fails on an invalid pattern, on
+     * a pattern that can match the empty text, and on any other `$` in `with`
+     * or a reference to a group the pattern does not have (#209).
+     */
+    public fun replace(
+        pattern: String,
+        with: String,
+    ): Rule = push(DeclaredOp.Replace(pattern, with))
+
     /** Replaces the text with its value in `table`. The first entry wins when a key repeats. A text not in the table yields no value. */
     public fun lookup(table: List<Pair<String, String>>): Rule = lookupWith(table, Unmatched.Absent)
 
