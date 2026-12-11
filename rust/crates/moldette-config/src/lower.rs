@@ -341,6 +341,7 @@ fn rule(entry: &RuleEntry, registry: &Registry) -> Result<Rule, LoadError> {
         SourceEntry::From(from) => Rule::new(&entry.target, from),
         SourceEntry::Coalesce(from) => Rule::coalesce(&entry.target, from),
         SourceEntry::Constant(value) => Rule::constant(&entry.target, value),
+        SourceEntry::Template(template) => Rule::template(&entry.target, template),
     };
     let rule = match &entry.fallback {
         Some(from) => rule.fallback(from),
@@ -451,6 +452,10 @@ fn rules_in_schema_order<'r>(
 fn argument_path(rule: &RuleEntry, name: &str, value: &str) -> Option<String> {
     if name == "default" {
         return (rule.default.as_deref() == Some(value)).then(|| "default".to_owned());
+    }
+    if name == "template" {
+        return matches!(&rule.source, SourceEntry::Template(template) if template == value)
+            .then(|| "template".to_owned());
     }
     if name == "coalesce.from" {
         return matches!(&rule.source, SourceEntry::Coalesce(from) if from.is_empty())

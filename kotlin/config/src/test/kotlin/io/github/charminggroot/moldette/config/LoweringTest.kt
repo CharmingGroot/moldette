@@ -289,6 +289,11 @@ parser:
                     "mapper.rules[0].via[0].timestamp.offset",
                 ),
                 Triple(
+                    "    - {target: id, template: '{id'}\n",
+                    invalidArgument("template", "{id"),
+                    "mapper.rules[0].template",
+                ),
+                Triple(
                     "    - target: id\n      from: id\n      via: [trim, {replace: {pattern: '(', with: x}}]\n",
                     invalidPattern("replace.pattern", "("),
                     "mapper.rules[0].via[1].replace.pattern",

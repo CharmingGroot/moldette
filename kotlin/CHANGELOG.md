@@ -30,6 +30,10 @@ says so; 0.1.0 implements specification 0.9 (#197).
   `time_zone` key of the `timestamp` op (#208).
 - `regex`: `RustRegex.canMatchEmpty`; `mapper`: `Rule.replace`; `config`: the
   `replace` op (#209).
+- `core`: `parseTemplate`, `templateFields`, `TemplatePiece` and
+  `ExplainSource.Template`; `mapper`: `Rule.template`; `config`: the rule key
+  `template`, `SourceEntry.Template`, `LineageSource.Template` and
+  `DiagnosticKind.ListSourceInTemplate` (#209).
 - `mapper`: `Rule.lowercase` and `Rule.uppercase` with the case mappings of
   `../specification/reference-cases/unicode/case.tsv`; `config`: the
   `lowercase` and `uppercase` ops (#209).

@@ -1,5 +1,7 @@
 package io.github.charminggroot.moldette.config
 
+import io.github.charminggroot.moldette.core.templateFields
+
 /**
  * Where each field of the mapper's output schema comes from, computed from
  * the configuration model when the specs are built (#4, #14).
@@ -43,6 +45,12 @@ public sealed interface LineageSource {
     @ConsistentCopyVisibility
     public data class Constant internal constructor(
         public val value: String,
+    ) : LineageSource
+
+    /** The value of `template`, which reads the parser fields it names (#209). */
+    @ConsistentCopyVisibility
+    public data class Template internal constructor(
+        public val template: String,
     ) : LineageSource
 
     /** No rule, so the parser field of the same name is read. */
@@ -113,6 +121,7 @@ private fun ruleLineage(
             is SourceEntry.From -> LineageSource.From to listOf(entry.name)
             is SourceEntry.Coalesce -> LineageSource.Coalesce to entry.names
             is SourceEntry.Constant -> LineageSource.Constant(entry.value) to emptyList()
+            is SourceEntry.Template -> LineageSource.Template(entry.template) to (templateFields(entry.template) ?: emptyList()).distinct()
         }
     val reads = primary.map { read(it, false, origins) } + listOfNotNull(rule.fallback).map { read(it, true, origins) }
     return LineageField(rule.target, source, reads.readOnly(), rule.via.map(::opName).readOnly(), rule.default)

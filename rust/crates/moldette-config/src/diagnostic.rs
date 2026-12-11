@@ -57,7 +57,8 @@ impl Diagnostic {
             | DiagnosticKind::AbsentRequiredField(_)
             | DiagnosticKind::SchemaMismatch { .. }
             | DiagnosticKind::ListSourceOfScalarField { .. }
-            | DiagnosticKind::SplitOfListSource { .. } => Severity::Error,
+            | DiagnosticKind::SplitOfListSource { .. }
+            | DiagnosticKind::ListSourceInTemplate { .. } => Severity::Error,
             DiagnosticKind::AbsentField(_)
             | DiagnosticKind::UnreadField(_)
             | DiagnosticKind::DeprecatedField(_) => Severity::Warning,
@@ -116,6 +117,9 @@ pub enum DiagnosticKind {
     /// A rule splits into items with a `split` without `index` while it reads
     /// a parser field that already gives the items (#150). An error.
     SplitOfListSource { field: String, source: String },
+    /// The `template` of a rule names a parser field whose JSON path reads
+    /// every element of an array (#209). An error.
+    ListSourceInTemplate { field: String, source: String },
 }
 
 impl fmt::Display for DiagnosticKind {
@@ -138,6 +142,10 @@ impl fmt::Display for DiagnosticKind {
             Self::SplitOfListSource { field, source } => write!(
                 f,
                 "field `{field}` splits parser field `{source}`, which already gives the items"
+            ),
+            Self::ListSourceInTemplate { field, source } => write!(
+                f,
+                "the template of field `{field}` names parser field `{source}`, which gives a list"
             ),
         }
     }

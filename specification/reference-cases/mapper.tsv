@@ -242,6 +242,19 @@ uppercase	"ǆ ǅ Ǆ"	str:"Ǆ Ǆ Ǆ"
 uppercase	"ꞵ Ꞵ ꟀꟁꟂ"	str:"Ꞵ Ꞵ ꟀꟀꟂ"
 uppercase	"日本語 ひらがな 😀 123"	str:"日本語 ひらがな 😀 123"
 uppercase	"ͅι"	str:"ΙΙ"
+template	"{a}-{b}"	{"a":"x","b":"y"}	str:"x-y"
+template	"{a}-{b}"	{"a":"x"}	none
+template	"{a}-{b}"	{"a":"","b":""}	str:"-"
+template	"{{{a}}}"	{"a":"x"}	str:"{x}"
+template	"{{a}}"	{}	str:"{a}"
+template	""	{}	str:""
+template	"{a}{a}"	{"a":"é"}	str:"éé"
+template	"{名前}:{a.b}"	{"a.b":"1","名前":"😀"}	str:"😀:1"
+template	"{a"	{}	error argument template
+template	"{}"	{}	error argument template
+template	"a}"	{}	error argument template
+template	"{a}}"	{}	error argument template
+template	"{a{b}"	{}	error argument template
 replace	","	""	"1,234,567"	str:"1234567"
 replace	","	""	""	str:""
 replace	","	""	"no commas"	str:"no commas"

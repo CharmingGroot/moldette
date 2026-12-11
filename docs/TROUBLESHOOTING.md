@@ -79,13 +79,14 @@ error: order.yaml: parser: unknown key `separator` at line 10, column 3
 | Message | Cause | Fix |
 |---|---|---|
 | ``unknown key `separator` `` | a key the section does not have, often a typo or a key of another format | see the keys of that section; `delimited` takes `delimiter` |
-| ``missing one of `from`, `coalesce`, `constant` `` | a rule without a source | give exactly one of them |
+| ``missing one of `from`, `coalesce`, `constant`, `template` `` | a rule without a source | give exactly one of them |
 | ``keys `default` and `keep_unmatched` cannot be used together`` | two keys that exclude each other | keep one |
 | ``expected …`` | a value of the wrong kind, such as a list where text is expected | in JSON, text must be a string and an integer a number |
 | ``unknown field type `number` `` | not one of `string`, `int`, `float`, `bool`, `timestamp`, `ip` | use one of them |
 | ``schema `t` version 2 is not defined`` | `mapper.schema` or `resp.schema` names a schema that `schemas` does not declare | match the name and version |
 | ``field `x` is not in the output schema`` | a rule targets a field the schema does not have | add the field or fix the target |
-| ``the parser outputs no field `amt` `` | `from`, `coalesce` or `fallback` names a field the parser does not output | add it to `parser.fields` or fix the name |
+| ``the parser outputs no field `amt` `` | `from`, `coalesce`, `template` or `fallback` names a field the parser does not output | add it to `parser.fields` or fix the name |
+| ``the template of field `x` names parser field `y`, which gives a list`` | a `template` names a parser field whose JSON path has `-` | read one element, such as `/items/0/sku`, or map the list to a list field with `from` |
 | ``required field `x` has no source in any record`` | a required field has no rule and no parser field of the same name | add a rule or a parser field |
 | ``unknown op `x` `` / ``unknown format `x` `` | not a built-in op or format | the command and the sidecar provide only the built-in ones |
 | ``no rule reads field `x` `` (warning) | a parser field nothing uses | remove it, or map it |

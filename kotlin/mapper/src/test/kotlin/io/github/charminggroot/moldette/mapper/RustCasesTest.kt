@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * Compares conversions, `trim`, `lowercase`, `uppercase` and `replace` with the Rust mapper, as written by
+ * Compares conversions, `trim`, `lowercase`, `uppercase`, `replace` and `template` with the Rust mapper, as written by
  * `rust/tools/reference-cases`.
  */
 class RustCasesTest {
@@ -40,6 +40,10 @@ class RustCasesTest {
         assertTrue(lines.size > 150, "cases were read")
         val failures = ArrayList<String>()
         for (line in lines) {
+            if (line.startsWith("template\t")) {
+                templateCase(line.split('\t'))?.let(failures::add)
+                continue
+            }
             if (line.startsWith("replace\t")) {
                 replaceCase(line.split('\t'))?.let(failures::add)
                 continue
@@ -51,6 +55,22 @@ class RustCasesTest {
             if (actual != expected) failures.add("$kind $text: $actual, Rust $expected")
         }
         if (failures.isNotEmpty()) fail("${failures.size} differences:\n" + failures.joinToString("\n"))
+    }
+
+    private fun templateCase(fields: List<String>): String? {
+        val (_, template, record, expected) = fields
+        val actual =
+            try {
+                val spec = spec(Type.STRING, Rule.template("v", unescape(template)))
+                val input = FieldRecord()
+                Regex("\"((?:[^\"\\\\]|\\\\.)*)\":(\"(?:[^\"\\\\]|\\\\.)*\")").findAll(record).forEach {
+                    input.insert(unescape("\"" + it.groupValues[1] + "\""), unescape(it.groupValues[2]))
+                }
+                describe(spec.map(input).get("v"))
+            } catch (e: SpecException.InvalidArgument) {
+                "error argument ${e.name}"
+            }
+        return if (actual == expected) null else "template $template $record: $actual, Rust $expected"
     }
 
     private fun replaceCase(fields: List<String>): String? {

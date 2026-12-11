@@ -300,8 +300,10 @@ the rules and the ops are in [mapper.md](../specification/mapper.md).
 ### Rules
 
 A rule reads one parser field (`from`), the first present of several
-(`coalesce`) or a fixed text (`constant`), with an optional `fallback` field
-and `default` text.
+(`coalesce`), a fixed text (`constant`) or several fields written into one
+text (`template`, with `{name}` for a field and `{{`, `}}` for braces), with
+an optional `fallback` field and `default` text. A `template` reads no text
+when a field it names is missing, so `fallback` and `default` apply.
 
 ```yaml
 schemas:
@@ -312,6 +314,7 @@ schemas:
       - {name: customer, type: string}
       - {name: channel, type: string}
       - {name: currency, type: string}
+      - {name: reference, type: string}
       - {name: total, type: float, required: true}
 
 parser:
@@ -331,6 +334,7 @@ mapper:
     - {target: customer, from: customer_id, fallback: email}
     - {target: channel, constant: web}
     - {target: currency, from: currency, default: EUR}
+    - {target: reference, template: "{order_id}/{customer_id}"}
 
 resp:
   schema: {name: order, version: 1}
@@ -342,7 +346,7 @@ resp:
 ```
 
 ```json output
-{"status":"ok","fields":{"id":"A-1","customer":"C-100","channel":"web","currency":"USD","total":25.5},"emptied":[]}
+{"status":"ok","fields":{"id":"A-1","customer":"C-100","channel":"web","currency":"USD","reference":"A-1/C-100","total":25.5},"emptied":[]}
 {"status":"ok","fields":{"id":"A-2","customer":"b@example.com","channel":"web","currency":"EUR","total":40.0},"emptied":[]}
 ```
 

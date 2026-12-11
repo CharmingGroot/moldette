@@ -185,6 +185,11 @@ impl Serialize for ExplainSourceJson<'_, '_> {
                 map.end()
             }
             ExplainSource::Constant => serializer.serialize_str("constant"),
+            ExplainSource::Template(template) => {
+                let mut map = serializer.serialize_map(Some(1))?;
+                map.serialize_entry("template", template)?;
+                map.end()
+            }
             _ => serializer.serialize_none(),
         }
     }

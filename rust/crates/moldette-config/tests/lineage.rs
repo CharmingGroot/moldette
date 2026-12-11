@@ -155,6 +155,39 @@ mapper:
 }
 
 #[test]
+fn traces_each_field_a_template_names_once() {
+    let lineage = lineage_yaml(
+        r#"schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string}
+parser:
+  format: delimited
+  delimiter: "|"
+  fields: {region: "0", number: "1"}
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - {target: id, template: "{region}-{number}/{region}", fallback: number}
+"#,
+        &Registry::new(),
+    );
+    assert_eq!(
+        traced(&lineage, "id"),
+        (
+            &LineageSource::Template("{region}-{number}/{region}".into()),
+            vec![
+                ("region", false, vec![("delimited", "0")]),
+                ("number", false, vec![("delimited", "1")]),
+                ("number", true, vec![("delimited", "1")]),
+            ],
+            vec![]
+        )
+    );
+}
+
+#[test]
 fn traces_fields_without_rules_by_explicit_rules() {
     let optional = NO_RULES.replace(", required: true", "");
     let same_name = lineage_yaml(&optional, &Registry::new());

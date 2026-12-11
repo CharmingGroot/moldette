@@ -77,8 +77,16 @@ fn bases(root: &Path) -> Vec<(&'static str, String, bool)> {
     ] {
         bases.push(("yaml", read(path), true));
     }
-    for text in [FIXED_ORDERS, DEPRECATED_FIELDS, NO_RULES, LISTS] {
+    for text in [FIXED_ORDERS, DEPRECATED_FIELDS, NO_RULES, LISTS, TEMPLATES] {
         bases.push(("yaml", text.to_owned(), true));
+    }
+    for (from, to) in [
+        ("{region}-{number}", "{region"),
+        ("{region}-{number}", "{region}-{zone}"),
+        ("{region}-{number}", "{region}-{skus}"),
+        ("{{{region}}}", "{{region}"),
+    ] {
+        bases.push(("yaml", TEMPLATES.replacen(from, to, 1), false));
     }
     bases.push((
         "json",
@@ -243,6 +251,7 @@ fn built(specs: &Specs) -> String {
                 LineageSource::From => "from".to_owned(),
                 LineageSource::Coalesce => "coalesce".to_owned(),
                 LineageSource::Constant(value) => format!("constant:{value}"),
+                LineageSource::Template(template) => format!("template:{template}"),
                 LineageSource::SameName => "same_name".to_owned(),
                 _ => "absent".to_owned(),
             };
@@ -371,6 +380,26 @@ mapper:
 resp:
   schema: {name: order, version: 1}
   strict: true
+"#;
+
+const TEMPLATES: &str = r#"schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: placed_at, type: timestamp}
+      - {name: label, type: string}
+parser:
+  format: json
+  fields: {region: /region, number: /number, date: /date, time: /time, skus: /items/-/sku}
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - {target: id, template: "{region}-{number}", default: none}
+    - {target: placed_at, template: "{date}T{time}Z", fallback: date}
+    - {target: label, template: "{{{region}}}", via: [trim]}
+resp:
+  schema: {name: order, version: 1}
 "#;
 
 const YAML: [&str; 82] = [

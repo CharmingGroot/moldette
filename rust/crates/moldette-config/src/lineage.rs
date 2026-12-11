@@ -1,5 +1,7 @@
 use std::slice;
 
+use moldette_core::template_fields;
+
 use crate::model::{Config, FormatEntry, OpEntry, ParserSection, RuleEntry, SourceEntry};
 
 /// Where each field of the mapper's output schema comes from, computed from
@@ -76,6 +78,9 @@ pub enum LineageSource {
     Coalesce,
     /// The value of `constant`, which reads no record.
     Constant(String),
+    /// The value of `template`, which reads the parser fields it names
+    /// (#209).
+    Template(String),
     /// No rule, so the parser field of the same name is read.
     SameName,
     /// No rule and `explicit_rules`, so the field is always absent.
@@ -199,10 +204,25 @@ fn parser_origins<'c>(section: &'c ParserSection, enclosing: &[LineagePath]) -> 
 }
 
 fn rule_lineage(rule: &RuleEntry, origins: &Origins<'_>) -> LineageField {
+    let fields: Vec<String> = match &rule.source {
+        SourceEntry::Template(template) => {
+            let mut fields: Vec<String> = Vec::new();
+            for name in template_fields(template).unwrap_or_default() {
+                if !fields.iter().any(|field| field == name) {
+                    fields.push(name.to_owned());
+                }
+            }
+            fields
+        }
+        _ => Vec::new(),
+    };
     let (source, primary) = match &rule.source {
         SourceEntry::From(name) => (LineageSource::From, slice::from_ref(name)),
         SourceEntry::Coalesce(names) => (LineageSource::Coalesce, names.as_slice()),
         SourceEntry::Constant(value) => (LineageSource::Constant(value.clone()), &[][..]),
+        SourceEntry::Template(template) => {
+            (LineageSource::Template(template.clone()), fields.as_slice())
+        }
     };
     let reads = primary
         .iter()

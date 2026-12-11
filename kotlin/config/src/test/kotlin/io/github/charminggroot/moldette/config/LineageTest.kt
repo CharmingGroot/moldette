@@ -75,6 +75,40 @@ class LineageTest {
     }
 
     @Test
+    fun tracesEachFieldATemplateNamesOnce() {
+        val lineage =
+            lineageYaml(
+                """schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string}
+parser:
+  format: delimited
+  delimiter: "|"
+  fields: {region: "0", number: "1"}
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - {target: id, template: "{region}-{number}/{region}", fallback: number}
+""",
+                Registry(),
+            )
+        assertEquals(
+            Triple(
+                LineageSource.Template("{region}-{number}/{region}"),
+                listOf(
+                    Read("region", false, listOf("delimited" to "0")),
+                    Read("number", false, listOf("delimited" to "1")),
+                    Read("number", true, listOf("delimited" to "1")),
+                ),
+                emptyList<String>(),
+            ),
+            traced(lineage, "id"),
+        )
+    }
+
+    @Test
     fun tracesCoalesceCandidatesThroughBodiesToTheHeader() {
         val lineage =
             lineageYaml(

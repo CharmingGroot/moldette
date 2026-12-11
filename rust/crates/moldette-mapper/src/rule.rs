@@ -1,6 +1,9 @@
 use std::borrow::Cow;
 
-use moldette_core::{Context, Field, FieldRecord, Mapped, RegexLimits, SpecError, Type, Value};
+use moldette_core::{
+    Context, Field, FieldRecord, Mapped, RegexLimits, SpecError, TemplatePiece, Type, Value,
+    parse_template,
+};
 
 use crate::coerce::{coerce, to_timestamp};
 use crate::op::{
@@ -28,6 +31,7 @@ enum Source {
     Field(String),
     Coalesce(Vec<String>),
     Const(String),
+    Template(String),
 }
 
 impl Rule {
@@ -51,6 +55,15 @@ impl Rule {
     /// Takes `value` without reading the record.
     pub fn constant(target: impl Into<String>, value: impl Into<String>) -> Self {
         Self::with_source(target, Source::Const(value.into()))
+    }
+
+    /// Writes `template`, where `{name}` is the text of the source field
+    /// `name` and `{{` and `}}` are braces. When a field it names is not in
+    /// the record, no source text is read, as for an absent `from`. The build
+    /// fails when a `{` is not closed, a name is empty or a `}` stands alone
+    /// (#209).
+    pub fn template(target: impl Into<String>, template: impl Into<String>) -> Self {
+        Self::with_source(target, Source::Template(template.into()))
     }
 
     fn with_source(target: impl Into<String>, source: Source) -> Self {
@@ -220,6 +233,12 @@ impl Rule {
         if matches!(&self.source, Source::Coalesce(from) if from.is_empty()) {
             return Err(invalid_argument("coalesce.from", ""));
         }
+        let template = match &self.source {
+            Source::Template(template) => {
+                parse_template(template).ok_or_else(|| invalid_argument("template", template))?
+            }
+            _ => Vec::new(),
+        };
         if let Some(value) = &self.default
             && (field.is_list() || coerce(Cow::Borrowed(value), field.ty()).is_none())
         {
@@ -238,6 +257,7 @@ impl Rule {
             .collect::<Result<_, _>>()?;
         Ok(CompiledRule {
             declared: self,
+            template,
             via,
             list_op: list_ops.first().copied(),
         })
@@ -260,6 +280,7 @@ fn classify(
 #[derive(Debug, Clone)]
 pub(crate) struct CompiledRule {
     declared: Rule,
+    template: Vec<TemplatePiece>,
     via: Vec<CompiledOp>,
     list_op: Option<usize>,
 }
@@ -331,6 +352,23 @@ impl CompiledRule {
             Source::Const(value) => {
                 recorder.constant(value);
                 Some(Read::Text(Cow::Borrowed(value.as_str())))
+            }
+            Source::Template(template) => {
+                let mut text = String::new();
+                for piece in &self.template {
+                    match piece {
+                        TemplatePiece::Text(piece) => text.push_str(piece),
+                        TemplatePiece::Field(name) => {
+                            let value = record.get_cow(name);
+                            recorder.read(name, value);
+                            text.push_str(value?);
+                        }
+                        _ => return None,
+                    }
+                }
+                let text = Cow::Owned(text);
+                recorder.template(template, &text);
+                Some(Read::Text(text))
             }
         }
     }

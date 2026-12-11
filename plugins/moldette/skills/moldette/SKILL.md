@@ -98,6 +98,9 @@ version is unknown.
   needs the `replace` op from moldette 0.11 (`pattern`, `with`); `with` takes
   `${1}` or `${name}`, never `$1`, and a pattern that can match the empty
   text, such as `,*`, is rejected.
+- **One value from several fields**, such as a date and a time in two CSV
+  columns, needs a rule `template` from moldette 0.11 (`"{date}T{time}"`);
+  `{{` and `}}` are braces, and a missing field leaves the rule without text.
 - **Mixed case**, such as `Example.COM` or `get`, needs `lowercase` or
   `uppercase` from moldette 0.11; both follow Unicode 16.0.0 (`ß` becomes
   `SS`) and apply no language-specific rule.

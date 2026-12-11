@@ -992,6 +992,69 @@ mod tests {
     }
 
     #[test]
+    fn template_writes_its_fields_and_is_absent_when_one_is_missing() {
+        let rule = || Rule::template("ordered_at", "{date}T{time}Z");
+        let mapped = map_with(rule(), &[("date", "2026-11-18"), ("time", "09:30:00")]);
+        assert_eq!(
+            mapped.get("ordered_at"),
+            Timestamp::new(1_794_994_200, 0, 0)
+                .map(Value::Timestamp)
+                .as_ref()
+        );
+
+        let mapped = map_with(rule(), &[("date", "2026-11-18")]);
+        assert_eq!(mapped.iter().count(), 0);
+        assert_eq!(mapped.emptied().count(), 0);
+
+        let mapped = map_with(rule(), &[("date", "2026-11-18"), ("time", "")]);
+        assert_eq!(mapped.emptied().collect::<Vec<_>>(), ["ordered_at"]);
+
+        let mapped = map_with(
+            rule().fallback("at"),
+            &[("date", "2026-11-18"), ("at", "2026-11-18T00:00:00Z")],
+        );
+        assert_eq!(
+            mapped.get("ordered_at"),
+            Timestamp::new(1_794_960_000, 0, 0)
+                .map(Value::Timestamp)
+                .as_ref()
+        );
+
+        let mapped = map_with(
+            Rule::template("order_id", "{{{region}-{number}}}").default("none"),
+            &[("region", "EU"), ("number", "7")],
+        );
+        assert_eq!(
+            mapped.get("order_id"),
+            Some(&Value::Str(Cow::Borrowed("{EU-7}")))
+        );
+        let mapped = map_with(
+            Rule::template("order_id", "{region}-{number}").default("none"),
+            &[("region", "EU")],
+        );
+        assert_eq!(
+            mapped.get("order_id"),
+            Some(&Value::Str(Cow::Borrowed("none")))
+        );
+    }
+
+    #[test]
+    fn rejects_a_template_with_an_unclosed_or_lone_brace() {
+        for template in ["{date", "{}", "date}", "{a{b}"] {
+            assert_eq!(
+                MapperSpec::builder(order_schema())
+                    .rule(Rule::template("order_id", template))
+                    .build(),
+                Err(SpecError::InvalidArgument {
+                    name: "template".into(),
+                    value: template.into(),
+                }),
+                "{template}"
+            );
+        }
+    }
+
+    #[test]
     fn absent_op_result_falls_back_and_is_emptied_when_nothing_remains() {
         let rule = Rule::new("order_id", "id")
             .empty_as_none()
@@ -1224,6 +1287,10 @@ mod tests {
             self.0.push(format!("constant {value:?}"));
         }
 
+        fn template(&mut self, template: &'a str, text: &Cow<'a, str>) {
+            self.0.push(format!("template {template:?} {text:?}"));
+        }
+
         fn items(&mut self, field: &'a str) {
             self.0.push(format!("items {field}"));
         }
@@ -1452,6 +1519,48 @@ mod tests {
                 name: "default".into(),
                 value: "one".into(),
             })
+        );
+    }
+
+    #[test]
+    fn explain_records_the_fields_of_a_template_and_the_text_it_writes() {
+        let spec = MapperSpec::builder(order_schema())
+            .rule(Rule::template("order_id", "{region}-{number}").trim())
+            .rule(Rule::template("amount", "{whole}.{cents}"))
+            .explicit_rules()
+            .build()
+            .expect("valid rules");
+        let record = record(&[("region", "EU"), ("number", "7 "), ("whole", "12")]);
+
+        let (mapped, explain) = spec.explain(&record);
+
+        assert_eq!(mapped, spec.map(&record));
+        let field = |name: &'static str| ExplainSource::Field(Cow::Borrowed(name));
+        assert_eq!(
+            explain.field("order_id"),
+            Some(&explained_field(
+                "order_id",
+                [
+                    explained(field("region"), Some("EU"), &[], None),
+                    explained(field("number"), Some("7 "), &[], None),
+                    explained(
+                        ExplainSource::Template(Cow::Borrowed("{region}-{number}")),
+                        Some("EU-7 "),
+                        &[("trim", Some("EU-7"))],
+                        Some(Value::Str(Cow::Borrowed("EU-7"))),
+                    ),
+                ],
+            ))
+        );
+        assert_eq!(
+            explain.field("amount"),
+            Some(&explained_field(
+                "amount",
+                [
+                    explained(field("whole"), Some("12"), &[], None),
+                    explained(field("cents"), None, &[], None),
+                ],
+            ))
         );
     }
 

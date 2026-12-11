@@ -68,6 +68,7 @@ class RustCasesTest {
                         LineageSource.From -> "from"
                         LineageSource.Coalesce -> "coalesce"
                         is LineageSource.Constant -> "constant:${source.value}"
+                        is LineageSource.Template -> "template:${source.template}"
                         LineageSource.SameName -> "same_name"
                         LineageSource.Absent -> "absent"
                     }

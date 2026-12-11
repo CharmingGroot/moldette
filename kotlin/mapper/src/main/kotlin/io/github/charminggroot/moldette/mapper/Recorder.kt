@@ -19,6 +19,12 @@ internal interface Recorder {
 
     fun constant(value: String)
 
+    /** Records the text a `template` writes from the reads before it (#209). */
+    fun template(
+        template: String,
+        text: String,
+    )
+
     /** Names the source of a list read from a record list; the item reads that follow come from it (#150). */
     fun items(field: String)
 
@@ -45,6 +51,11 @@ internal object Discard : Recorder {
     ) {}
 
     override fun constant(value: String) {}
+
+    override fun template(
+        template: String,
+        text: String,
+    ) {}
 
     override fun items(field: String) {}
 
@@ -108,6 +119,15 @@ internal class ExplainRecorder(
     override fun constant(value: String) {
         source = ExplainSource.Constant
         openRead(ExplainRead(ExplainSource.Constant, value))
+    }
+
+    override fun template(
+        template: String,
+        text: String,
+    ) {
+        val source = ExplainSource.Template(template)
+        this.source = source
+        openRead(ExplainRead(source, text))
     }
 
     override fun items(field: String) {

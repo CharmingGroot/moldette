@@ -1,5 +1,7 @@
 package io.github.charminggroot.moldette.config
 
+import io.github.charminggroot.moldette.core.templateFields
+
 private class Mapped(
     val section: MapperSection,
     val schemaIndex: Int,
@@ -123,10 +125,12 @@ private fun listSources(
                 else -> listOf(Declared(field.name, indexPath(fieldsPath(mapped.schemaIndex), k), field.position))
             }
         val splits = rule != null && rule.via.any { it is OpEntry.Split && it.index == null }
+        val template = if (rule?.source is SourceEntry.Template) keyPath(indexPath("mapper.rules", index), "template") else null
         for ((source, path, position) in sources) {
             if (source !in lists) continue
             val kind =
                 when {
+                    path == template -> DiagnosticKind.ListSourceInTemplate(field.name, source)
                     !entry.fields.any { it.name == field.name && it.isList } ->
                         DiagnosticKind.ListSourceOfScalarField(field.name, source)
                     splits -> DiagnosticKind.SplitOfListSource(field.name, source)
@@ -152,6 +156,12 @@ private fun ruleSources(
                 }
             }
             is SourceEntry.Constant -> mutableListOf()
+            is SourceEntry.Template -> {
+                val path = keyPath(rulePath, "template")
+                (templateFields(source.template) ?: emptyList()).mapTo(ArrayList()) {
+                    Declared(it, path, rule.sourcePositions.getOrNull(0))
+                }
+            }
         }
     rule.fallback?.let { sources.add(Declared(it, keyPath(rulePath, "fallback"), rule.fallbackPosition)) }
     return sources

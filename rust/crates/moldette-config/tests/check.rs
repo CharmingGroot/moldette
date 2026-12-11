@@ -454,3 +454,50 @@ mapper:
             .contains("field `name` is not a list but reads the list of parser field `skus`")
     );
 }
+
+#[test]
+fn checks_the_fields_a_template_names() {
+    let config = r#"schemas:
+  - name: host
+    version: 1
+    fields:
+      - {name: name, type: string}
+      - {name: label, type: string}
+      - {name: tags, type: string, list: true}
+parser:
+  format: json
+  fields: {host: /host, domain: /domain, tags: /tags/-}
+mapper:
+  schema: {name: host, version: 1}
+  rules:
+    - {target: name, template: "{host}.{domain}"}
+    - {target: label, template: "{host}-{zone}"}
+    - {target: tags, template: "{host}:{tags}", via: [{split: {separator: ","}}]}
+"#;
+    assert_eq!(
+        diagnostics(&check_yaml(config)),
+        [
+            (
+                DiagnosticKind::UnknownSourceField("zone".into()),
+                Severity::Error,
+                "mapper.rules[1].template",
+                Some((15, 33))
+            ),
+            (
+                DiagnosticKind::ListSourceInTemplate {
+                    field: "tags".into(),
+                    source: "tags".into(),
+                },
+                Severity::Error,
+                "mapper.rules[2].template",
+                Some((16, 32))
+            ),
+        ]
+    );
+    let without_zone = config.replace("    - {target: label, template: \"{host}-{zone}\"}\n", "");
+    assert!(
+        build_error(&without_zone, &Registry::new())
+            .to_string()
+            .contains("the template of field `tags` names parser field `tags`, which gives a list")
+    );
+}

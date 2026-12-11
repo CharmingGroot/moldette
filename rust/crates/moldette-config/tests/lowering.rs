@@ -384,6 +384,11 @@ parser:
                         "mapper.rules[1].via[0].extract.pattern",
                     ),
                     (
+                        "    - {target: id, template: '{id'}\n",
+                        spec(invalid_argument("template", "{id")),
+                        "mapper.rules[0].template",
+                    ),
+                    (
                         "    - target: id\n      from: id\n      via: [trim, {replace: {pattern: '(', with: x}}]\n",
                         spec(invalid_pattern("replace.pattern", "(")),
                         "mapper.rules[0].via[1].replace.pattern",
