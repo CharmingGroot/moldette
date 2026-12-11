@@ -33,6 +33,13 @@ implements specification 0.10.
   `replacement`, given by its label, with `encoding_rs`. An invalid
   sequence of another encoding is `FrameErrorKind::InvalidEncoding` (#195,
   #207).
+- `moldette-cli`: `--encoding <label>` reads the input in that encoding, and
+  `--invalid-bytes replace` replaces invalid sequences with U+FFFD and adds
+  the number replaced to the status counts (#195).
+- `moldette-sidecar`: `--encoding [<name>=]<label>` and
+  `--invalid-bytes [<name>=]<error|replace>`, with the entry keys `encoding`
+  and `invalid_bytes` of the configuration source, and the metric
+  `moldette_invalid_sequences_replaced_total` (#195).
 
 ### Changed
 

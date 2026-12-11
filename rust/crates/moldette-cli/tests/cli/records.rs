@@ -166,3 +166,78 @@ fn rejects_an_invalid_record_start_pattern() {
         "error: --record-start: argument `record_start` has pattern `(`: syntax error\n"
     );
 }
+
+/// The orders with the city of the first written as `city`.
+fn orders_in(city: &[u8]) -> Vec<u8> {
+    let text = ndjson();
+    let (before, after) = text.split_once("Springfield").expect("a city to replace");
+    [before.as_bytes(), city, after.as_bytes()].concat()
+}
+
+#[test]
+fn input_in_another_encoding_reads_like_the_same_text_in_utf8() {
+    let expected = moldette_with_input(&["run", &config()], &orders_in("똠방".as_bytes()));
+    let euc_kr = orders_in(b"\x8c\x63\xb9\xe6");
+    let mut utf16 = vec![0xff, 0xfe];
+    for unit in String::from_utf8(orders_in("똠방".as_bytes()))
+        .expect("UTF-8 orders")
+        .encode_utf16()
+    {
+        utf16.extend(unit.to_le_bytes());
+    }
+    for (label, input) in [("euc-kr", euc_kr), (" UTF-16LE ", utf16)] {
+        let output = moldette_with_input(&["run", "--encoding", label, &config()], &input);
+        assert!(output.status.success(), "{label}: {}", stderr(&output));
+        assert_eq!(output.stdout, expected.stdout, "{label}");
+        assert_eq!(stderr(&output), stderr(&expected), "{label}");
+    }
+}
+
+#[test]
+fn replaced_sequences_are_counted_after_the_statuses() {
+    let expected = moldette_with_input(
+        &["run", &config()],
+        &orders_in("Spring\u{FFFD}field".as_bytes()),
+    );
+    let output = moldette_with_input(
+        &["run", "--invalid-bytes", "replace", &config()],
+        &orders_in(b"Spring\xfffield"),
+    );
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(output.stdout, expected.stdout);
+    assert_eq!(
+        stderr(&output),
+        stderr(&expected).replace('\n', "; 1 invalid byte sequences replaced\n")
+    );
+    let output = moldette_with_input(
+        &["run", "--invalid-bytes=replace", &config()],
+        ndjson().as_bytes(),
+    );
+    assert!(stderr(&output).ends_with("; 0 invalid byte sequences replaced\n"));
+}
+
+#[test]
+fn an_invalid_sequence_in_another_encoding_fails_at_its_record() {
+    let mut input = ndjson().into_bytes();
+    input.extend(b"{\"id\":\"\x80\"}\n");
+    let output = moldette_with_input(&["run", "--encoding", "euc-kr", &config()], &input);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(responses(&output).len(), 6);
+    assert_eq!(
+        stderr(&output),
+        "error: standard input: record 7: not valid EUC-KR\n"
+    );
+}
+
+#[test]
+fn rejects_an_unknown_encoding_and_invalid_bytes_choice() {
+    let output = moldette(&["run", "--encoding", "replacement", "a.yaml"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        stderr(&output),
+        "error: --encoding: `replacement` is not a supported encoding label\n"
+    );
+    let output = moldette(&["run", "--invalid-bytes", "skip", "a.yaml"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(stderr(&output).starts_with("Usage:"));
+}

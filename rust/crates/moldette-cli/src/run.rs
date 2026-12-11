@@ -48,7 +48,8 @@ struct InputError {
 pub(crate) fn run(
     config: &Path,
     input: Option<&Path>,
-    framer: Framer,
+    mut framer: Framer,
+    report_replacements: bool,
     mode: Mode,
     threads: NonZeroUsize,
     context: Context,
@@ -83,7 +84,10 @@ pub(crate) fn run(
         let (batch_sender, batch_receiver) = sync_channel(threads.get() * 2);
         let (processed_sender, processed_receiver) = sync_channel(threads.get() * 2);
         let batch_receiver = Arc::new(Mutex::new(batch_receiver));
-        let reader = scope.spawn(move || read_batches(reader, framer, &batch_sender));
+        let reader = scope.spawn(move || {
+            let error = read_batches(reader, &mut framer, &batch_sender);
+            (error, framer.replacements())
+        });
         for _ in 0..threads.get() {
             let batch_receiver = Arc::clone(&batch_receiver);
             let processed_sender = processed_sender.clone();
@@ -106,14 +110,18 @@ pub(crate) fn run(
         Ok(written) => written,
         Err(err) => return write_failure(&err),
     };
-    let error = match read {
-        Ok(read_error) => processing_error.or(read_error),
+    let (error, replacements) = match read {
+        Ok((read_error, replacements)) => (processing_error.or(read_error), replacements),
         Err(_) => {
             eprintln!("error: {name}: the reading thread stopped");
             return ExitCode::FAILURE;
         }
     };
     match error {
+        None if report_replacements => {
+            eprintln!("{counts}; {replacements} invalid byte sequences replaced");
+            ExitCode::SUCCESS
+        }
         None => {
             eprintln!("{counts}");
             ExitCode::SUCCESS
@@ -127,7 +135,7 @@ pub(crate) fn run(
 
 fn read_batches(
     mut reader: Box<dyn Read + Send>,
-    mut framer: Framer,
+    framer: &mut Framer,
     sender: &SyncSender<Batch>,
 ) -> Option<InputError> {
     let mut batcher = Batcher::new(sender);

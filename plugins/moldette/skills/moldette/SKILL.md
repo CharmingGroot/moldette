@@ -99,6 +99,11 @@ version is unknown.
   (`/items/-/sku`) or a `split` without `index` in its rule. Ops after that
   `split` run on each item, an item that fails is left out and reported in
   `emptied` as `name[index]`, and a field name cannot contain `[` or `]`.
+- **Input that is not UTF-8** needs moldette 0.11: `--encoding <label>` with a
+  WHATWG label such as `euc-kr` or `shift_jis`, for `moldette run` and per
+  configuration in the sidecar. Earlier versions stop at the first such record
+  with `not valid UTF-8`; `--invalid-bytes replace` puts U+FFFD in place of
+  bytes that do not decode instead.
 - **`fallback` versus `coalesce`.** `fallback` is read when the source gives no
   value after its ops and conversion. `coalesce` picks the first source field
   present in the record and does not move on when that value fails to convert.

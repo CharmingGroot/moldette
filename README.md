@@ -99,7 +99,8 @@ lineage, which input field each output field comes from.
 **The `moldette` command** checks a configuration and runs it over files or
 standard input, on every core while keeping the input order. `--records json`
 reads JSON values or the elements of a top-level array, `--records multiline`
-joins lines into records, and `.gz` files are decompressed.
+joins lines into records, and `.gz` files are decompressed. `--encoding` reads
+input in an encoding other than UTF-8, such as EUC-KR or Shift_JIS.
 
 **`moldette-sidecar`** runs configurations next to an application, in the same
 pod or host. The application posts records over HTTP and reads the responses as

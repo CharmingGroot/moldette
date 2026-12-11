@@ -84,6 +84,18 @@ Options (an option and its value may also be joined with `=`, as in
                           record; each following line that does not match
                           joins it. A prefix that names a configuration is
                           for that configuration only
+  --encoding [<name>=]<label>
+                          The encoding of a request body, by a label of the
+                          WHATWG Encoding Standard such as `euc-kr` or
+                          `shift_jis` [default: UTF-8]; a byte order mark of
+                          the encoding at the start is dropped. With a name,
+                          for that configuration only
+  --invalid-bytes [<name>=]<what>
+                          What a byte sequence the encoding cannot decode
+                          does: `error` ends the output with an error at its
+                          record (the default); `replace` puts U+FFFD in its
+                          place and counts it in the metrics. With a name,
+                          for that configuration only
   --max-body-bytes <n>    Largest request body [default: 67108864]
   --max-record-bytes <n>  Largest record [default: 1048576]
   --max-buffer-bytes <n>  Bytes one request holds: records being processed
@@ -98,7 +110,8 @@ Options (an option and its value may also be joined with `=`, as in
                           {\"configs\": [{\"name\", \"format\", \"body\"}]}, where
                           `format` is `yaml` or `json` and `body` the text of
                           the configuration; an entry may also hold
-                          `records` and `record_start`. The list is read
+                          `records`, `record_start`, `encoding` and
+                          `invalid_bytes`. The list is read
                           again at each interval; a changed configuration is
                           built and replaces the one of its name, one that
                           fails to build keeps the previous one, and one no
@@ -134,6 +147,8 @@ struct Settings {
     threads: NonZeroUsize,
     records: Vec<String>,
     record_starts: Vec<String>,
+    encodings: Vec<String>,
+    invalid_bytes: Vec<String>,
     max_record_bytes: usize,
     limits: Limits,
     source: Option<Source>,
@@ -249,6 +264,8 @@ fn main() -> ExitCode {
 fn settings(args: &mut Vec<OsString>) -> Result<Settings, ExitCode> {
     let records = take_options(args, "--records").map_err(|()| usage_error())?;
     let record_starts = take_options(args, "--record-start").map_err(|()| usage_error())?;
+    let encodings = take_options(args, "--encoding").map_err(|()| usage_error())?;
+    let invalid_bytes = take_options(args, "--invalid-bytes").map_err(|()| usage_error())?;
     let mut option = |name| take_option(args, name).map_err(|()| usage_error());
     let listen = option("--listen")?;
     let health_listen = option("--health-listen")?;
@@ -289,6 +306,8 @@ fn settings(args: &mut Vec<OsString>) -> Result<Settings, ExitCode> {
         threads: parse(threads, available)?,
         records,
         record_starts,
+        encodings,
+        invalid_bytes,
         max_record_bytes: parse(max_record_bytes, DEFAULT_MAX_RECORD_BYTES)?,
         limits: Limits {
             max_body_bytes: parse(max_body_bytes, DEFAULT_MAX_BODY_BYTES)?,
@@ -412,6 +431,16 @@ fn targets(
                 .split_once('=')
                 .filter(|(name, _)| names.contains(name))
         })?;
+    let (encodings, default_encoding) =
+        per_config("--encoding", &settings.encodings, &names, |value| {
+            value.split_once('=')
+        })?;
+    let (invalid_bytes, default_invalid_bytes) = per_config(
+        "--invalid-bytes",
+        &settings.invalid_bytes,
+        &names,
+        |value| value.split_once('='),
+    )?;
     let mut unnamed = None;
     let mut named = HashMap::new();
     let mut multiline = false;
@@ -426,7 +455,19 @@ fn targets(
             None => default_start.filter(|_| how == Some("multiline")),
         };
         multiline |= how == Some("multiline");
-        let framer = framer(how, start)?.max_record_len(settings.max_record_bytes);
+        let encoding = name
+            .and_then(|name| encodings.get(name))
+            .copied()
+            .or(default_encoding);
+        let invalid = name
+            .and_then(|name| invalid_bytes.get(name))
+            .copied()
+            .or(default_invalid_bytes);
+        let framer = targets::decoding(framer(how, start)?, encoding, invalid)
+            .map_err(|(setting, message)| {
+                argument_error(&format!("--{}: {message}", setting.replace('_', "-")))
+            })?
+            .max_record_len(settings.max_record_bytes);
         let config_metrics = metrics.config(name.unwrap_or_default());
         let target = Arc::new(target(&config.path, framer, config_metrics)?);
         match config.name {

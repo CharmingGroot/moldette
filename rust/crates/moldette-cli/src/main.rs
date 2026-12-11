@@ -14,7 +14,7 @@ use std::process::ExitCode;
 use std::thread;
 
 use moldette::Context;
-use moldette::framing::FramerBuilder;
+use moldette::framing::{FramerBuilder, InvalidBytes};
 use run::Mode;
 
 // The static Linux binaries link musl, whose allocator serializes threads.
@@ -47,6 +47,14 @@ Options (an option and its value may also be joined with `=`, as in
   --record-start <regex>  For `multiline`, the pattern of a line that starts a
                           record; each following line that does not match
                           joins it
+  --encoding <label>      The encoding of the input, by a label of the WHATWG
+                          Encoding Standard such as `euc-kr` or `shift_jis`;
+                          the default is UTF-8. A byte order mark of the
+                          encoding at the start is dropped
+  --invalid-bytes <what>  What a byte sequence the encoding cannot decode
+                          does: `error` stops at its record (the default);
+                          `replace` puts U+FFFD in its place and adds the
+                          number replaced to the status counts
   --reference-time <time> An RFC 3339 time, such as when the input was
                           received; a timestamp whose format reads no year
                           and that has no `year` argument takes the year
@@ -60,17 +68,30 @@ const USAGE_ERROR: u8 = 2;
 
 fn main() -> ExitCode {
     let mut args: Vec<OsString> = env::args_os().skip(1).collect();
-    let (Ok(threads), Ok(records), Ok(record_start), Ok(reference_time)) = (
-        take_option(&mut args, "--threads"),
-        take_option(&mut args, "--records"),
-        take_option(&mut args, "--record-start"),
-        take_option(&mut args, "--reference-time"),
-    ) else {
+    let mut option = |name| take_option(&mut args, name);
+    let (
+        Ok(threads),
+        Ok(records),
+        Ok(record_start),
+        Ok(encoding),
+        Ok(invalid_bytes),
+        Ok(reference_time),
+    ) = (
+        option("--threads"),
+        option("--records"),
+        option("--record-start"),
+        option("--encoding"),
+        option("--invalid-bytes"),
+        option("--reference-time"),
+    )
+    else {
         return usage_error();
     };
     let options = threads.is_some()
         || records.is_some()
         || record_start.is_some()
+        || encoding.is_some()
+        || invalid_bytes.is_some()
         || reference_time.is_some();
     match args.as_slice() {
         [command, config] if command == "check" && !options => check::run(Path::new(config)),
@@ -78,8 +99,11 @@ fn main() -> ExitCode {
             let (Some(mode), Ok(threads)) = (mode(command), parse_threads(threads)) else {
                 return usage_error();
             };
-            let framer = match framer(records, record_start) {
-                Ok(framer) => framer.build(),
+            let Ok(invalid_bytes) = parse_invalid_bytes(invalid_bytes.as_deref()) else {
+                return usage_error();
+            };
+            let framer = match framer(records, record_start, encoding) {
+                Ok(framer) => framer.invalid_bytes(invalid_bytes).build(),
                 Err(code) => return code,
             };
             let context = match context(reference_time) {
@@ -90,6 +114,7 @@ fn main() -> ExitCode {
                 Path::new(config),
                 input.first().map(Path::new),
                 framer,
+                invalid_bytes == InvalidBytes::Replace,
                 mode,
                 threads,
                 context,
@@ -142,15 +167,31 @@ fn parse_threads(threads: Option<String>) -> Result<NonZeroUsize, ()> {
 fn framer(
     records: Option<String>,
     record_start: Option<String>,
+    encoding: Option<String>,
 ) -> Result<FramerBuilder, ExitCode> {
-    match (records.as_deref(), record_start) {
-        (None | Some("lines"), None) => Ok(FramerBuilder::lines()),
-        (Some("json"), None) => Ok(FramerBuilder::json()),
+    let framer = match (records.as_deref(), record_start) {
+        (None | Some("lines"), None) => FramerBuilder::lines(),
+        (Some("json"), None) => FramerBuilder::json(),
         (Some("multiline"), Some(start)) => FramerBuilder::multiline(&start).map_err(|err| {
             eprintln!("error: --record-start: {err}");
             ExitCode::from(USAGE_ERROR)
+        })?,
+        _ => return Err(usage_error()),
+    };
+    match encoding {
+        None => Ok(framer),
+        Some(label) => framer.encoding(&label).map_err(|_| {
+            eprintln!("error: --encoding: `{label}` is not a supported encoding label");
+            ExitCode::from(USAGE_ERROR)
         }),
-        _ => Err(usage_error()),
+    }
+}
+
+fn parse_invalid_bytes(value: Option<&str>) -> Result<InvalidBytes, ()> {
+    match value {
+        None | Some("error") => Ok(InvalidBytes::Error),
+        Some("replace") => Ok(InvalidBytes::Replace),
+        Some(_) => Err(()),
     }
 }
 

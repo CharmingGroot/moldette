@@ -516,6 +516,47 @@ fn one_configuration_without_a_name_sends_its_digest() {
     assert_eq!(sidecar.post_to("/v1/process/orders", b"{}").status, 404);
 }
 
+/// The orders with the city of the first written as `city`.
+fn orders_in(city: &[u8]) -> Vec<u8> {
+    let text = orders();
+    let (before, after) = text.split_once("Springfield").expect("a city to replace");
+    [before.as_bytes(), city, after.as_bytes()].concat()
+}
+
+#[test]
+fn a_named_encoding_decodes_and_replaced_sequences_are_counted() {
+    let orders = format!("orders={CONFIG}");
+    let export = format!("export={EXPORT_CONFIG}");
+    let mut sidecar = Sidecar::start_with(&[
+        "--metrics-listen",
+        "127.0.0.1:0",
+        "--encoding",
+        "orders=euc-kr",
+        "--invalid-bytes",
+        "replace",
+        &orders,
+        &export,
+    ]);
+    let metrics = sidecar.next_address("metrics on ");
+    let reply = sidecar.post_to("/v1/process/orders", &orders_in(b"\x8c\x63\xb9\xe6\x80"));
+    let decoded = String::from_utf8(orders_in("똠방\u{FFFD}".as_bytes())).expect("UTF-8");
+    assert_eq!(reply.text(), expected(&decoded));
+    let csv = fs::read_to_string(EXPORT_DATA).expect("export data");
+    let reply = sidecar.post_to("/v1/process/export", csv.as_bytes());
+    assert_eq!(reply.text(), expected_with(EXPORT_CONFIG, &csv));
+    let text = send(
+        &metrics,
+        b"GET /metrics HTTP/1.1\r\nHost: sidecar\r\nConnection: close\r\n\r\n",
+    )
+    .text();
+    for line in [
+        "moldette_invalid_sequences_replaced_total{config=\"orders\"} 1",
+        "moldette_invalid_sequences_replaced_total{config=\"export\"} 0",
+    ] {
+        assert!(text.lines().any(|l| l == line), "{line} in\n{text}");
+    }
+}
+
 #[test]
 fn the_metrics_address_counts_requests_records_and_bytes() {
     let named = format!("orders={CONFIG}");
@@ -680,6 +721,18 @@ fn named_configurations_are_checked_before_listening() {
                 orders.as_str(),
             ],
             "--records is given twice for `orders`",
+        ),
+        (
+            vec!["--encoding", "ghost=euc-kr", orders.as_str()],
+            "--encoding: no configuration is named `ghost`",
+        ),
+        (
+            vec!["--encoding", "replacement", orders.as_str()],
+            "--encoding: `replacement` is not a supported encoding label",
+        ),
+        (
+            vec!["--invalid-bytes", "orders=skip", orders.as_str()],
+            "--invalid-bytes: `skip` is not `error` or `replace`",
         ),
     ] {
         let output = run(&args);
@@ -940,6 +993,21 @@ fn a_configuration_that_fails_to_build_keeps_the_previous_one() {
     ] {
         assert!(text.lines().any(|l| l == line), "{line} in\n{text}");
     }
+}
+
+#[test]
+fn source_entries_may_set_the_decoding() {
+    let mut orders = source_entry("orders", CONFIG, None);
+    orders["encoding"] = "euc-kr".into();
+    let mut bad = source_entry("bad", CONFIG, None);
+    bad["invalid_bytes"] = "skip".into();
+    let source = ConfigSource::start(Some(serde_json::json!({ "configs": [orders, bad] })));
+    let sidecar = start_with_source(&source, &[]);
+    eventually("readiness", || sidecar.get("/readyz").status == 200);
+    let reply = sidecar.post_to("/v1/process/orders", &orders_in(b"\x8c\x63\xb9\xe6"));
+    let decoded = String::from_utf8(orders_in("똠방".as_bytes())).expect("UTF-8");
+    assert_eq!(reply.text(), expected(&decoded));
+    assert_eq!(sidecar.post_to("/v1/process/bad", b"{}").status, 404);
 }
 
 #[test]

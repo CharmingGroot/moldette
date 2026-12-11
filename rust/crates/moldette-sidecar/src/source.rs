@@ -17,10 +17,18 @@ use tokio::time::{sleep, timeout};
 use crate::is_name;
 use crate::load::{self, Built, Format, Message};
 use crate::state::State;
-use crate::targets::{Named, Target, Targets};
+use crate::targets::{self, Named, Target, Targets};
 
 const FETCH_TIMEOUT: Duration = Duration::from_secs(10);
-const ENTRY_KEYS: [&str; 5] = ["name", "format", "body", "records", "record_start"];
+const ENTRY_KEYS: [&str; 7] = [
+    "name",
+    "format",
+    "body",
+    "records",
+    "record_start",
+    "encoding",
+    "invalid_bytes",
+];
 
 /// A URL that lists configurations, read at an interval (#135, #142).
 pub(crate) struct Source {
@@ -263,7 +271,8 @@ fn parts(entry: &Value, max_record_bytes: usize) -> Result<(Format, &str, Framer
     Ok((format, body, framer(entry, max_record_bytes)?))
 }
 
-/// The framing of an entry, from its keys `records` and `record_start`.
+/// The framing of an entry, from its keys `records`, `record_start`,
+/// `encoding` and `invalid_bytes`.
 fn framer(entry: &Map<String, Value>, max_record_bytes: usize) -> Result<FramerBuilder, Message> {
     let text = |key| match entry.get(key) {
         None => Ok(None),
@@ -281,5 +290,7 @@ fn framer(entry: &Map<String, Value>, max_record_bytes: usize) -> Result<FramerB
             ));
         }
     };
+    let framer = targets::decoding(framer, text("encoding")?, text("invalid_bytes")?)
+        .map_err(|(key, message)| Message::error(format!("`{key}`: {message}")))?;
     Ok(framer.max_record_len(max_record_bytes))
 }

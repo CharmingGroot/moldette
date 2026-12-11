@@ -51,6 +51,7 @@ pub(crate) struct Metrics {
     requests: Family<RequestLabels, Counter>,
     records: Family<RecordLabels, Counter>,
     received: Family<ConfigLabels, Counter>,
+    replaced: Family<ConfigLabels, Counter>,
     durations: Family<ConfigLabels, Histogram>,
     in_progress: Gauge,
     source_requests: Family<SourceLabels, Counter>,
@@ -62,6 +63,7 @@ impl Metrics {
         let requests = Family::<RequestLabels, Counter>::default();
         let records = Family::<RecordLabels, Counter>::default();
         let received = Family::<ConfigLabels, Counter>::default();
+        let replaced = Family::<ConfigLabels, Counter>::default();
         let durations = Family::<ConfigLabels, Histogram>::new_with_constructor(|| {
             // 5 ms to about 41 s, past the default time limit of 30 s.
             Histogram::new(exponential_buckets(0.005, 2.0, 14))
@@ -85,6 +87,11 @@ impl Metrics {
             "Request body bytes read, by configuration",
             Unit::Bytes,
             received.clone(),
+        );
+        registry.register(
+            "invalid_sequences_replaced",
+            "Invalid byte sequences of request bodies replaced with U+FFFD, by configuration",
+            replaced.clone(),
         );
         registry.register_with_unit(
             "request_duration",
@@ -112,6 +119,7 @@ impl Metrics {
             requests,
             records,
             received,
+            replaced,
             durations,
             in_progress,
             source_requests,
@@ -135,6 +143,7 @@ impl Metrics {
                     .clone()
             }),
             received: self.received.get_or_create(&config).clone(),
+            replaced: self.replaced.get_or_create(&config).clone(),
             duration: self.durations.get_or_create(&config).clone(),
         }
     }
@@ -190,6 +199,7 @@ impl Metrics {
             });
         }
         self.received.remove(&ConfigLabels { config: name() });
+        self.replaced.remove(&ConfigLabels { config: name() });
         self.durations.remove(&ConfigLabels { config: name() });
     }
 
@@ -211,6 +221,7 @@ pub(crate) struct ConfigMetrics {
     name: String,
     records: [Counter; 4],
     pub(crate) received: Counter,
+    pub(crate) replaced: Counter,
     pub(crate) duration: Histogram,
 }
 
@@ -256,6 +267,7 @@ mod tests {
             "moldette_requests_total{config=\"orders\",code=\"200\"} 1",
             "moldette_records_total{config=\"orders\",status=\"missing_required\"} 0",
             "moldette_received_bytes_total{config=\"orders\"} 42",
+            "moldette_invalid_sequences_replaced_total{config=\"orders\"} 0",
             "moldette_request_duration_seconds_count{config=\"orders\"} 0",
             "moldette_requests_in_progress 0",
         ] {
