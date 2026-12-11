@@ -35,11 +35,11 @@ decompresses it. What the parser does with a record, defined in `parser.md`.
 The input is decoded before it is split, as UTF-8 unless the caller gives
 the label of another encoding. A label is matched as the "get an encoding"
 algorithm of the [WHATWG Encoding Standard] matches it: without leading and
-trailing ASCII whitespace and without regard to ASCII case. The supported
-encodings are UTF-8, UTF-16BE, UTF-16LE and the single-byte encodings of the
-standard, `x-user-defined` included; a label of another encoding, a label that
-names none, and the labels of the `replacement` encoding MUST be rejected
-before any input is read.
+trailing ASCII whitespace and without regard to ASCII case. Every encoding of
+the standard is supported except `replacement`; a label that names no
+encoding and the labels of `replacement` MUST be rejected before any input is
+read. A decoder keeps its state between chunks, such as the mode that an
+escape sequence of ISO-2022-JP sets.
 
 A byte order mark of the encoding at the start of the input is dropped: the
 bytes of U+FEFF in UTF-8, UTF-16BE or UTF-16LE. The input is not decoded in
@@ -96,6 +96,6 @@ are kept.
 `reference-cases/framing.tsv` holds how the reference implementation splits
 random inputs, whole and in chunks of three bytes; it decides the cases this
 document leaves open. `reference-cases/encoding/` holds the labels and the
-single-byte tables the reference implementation decodes with.
+indexes the reference implementation decodes with.
 
 [WHATWG Encoding Standard]: https://encoding.spec.whatwg.org/

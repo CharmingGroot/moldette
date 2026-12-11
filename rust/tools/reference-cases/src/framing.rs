@@ -174,6 +174,65 @@ pub(crate) fn write() {
             print_cases(&input, Some(label));
         }
     }
+    for label in [
+        "gbk",
+        "gb18030",
+        "big5",
+        "euc-jp",
+        "iso-2022-jp",
+        "shift_jis",
+        "euc-kr",
+    ] {
+        for _ in 0..80 {
+            let length = random.next().expect("number") % 10;
+            let mut input = Vec::new();
+            for _ in 0..length {
+                let n = random.next().expect("number");
+                multi_byte_unit(label, n, &mut input);
+            }
+            print_cases(&input, Some(label));
+        }
+    }
+}
+
+/// Appends a byte sequence for `label` chosen by `n`: a sequence that may
+/// decode, an ASCII symbol, or a sequence that is cut or invalid.
+fn multi_byte_unit(label: &str, n: u64, input: &mut Vec<u8>) {
+    let byte =
+        |shift: u32, low: u8, high: u8| low + ((n >> shift) % (u64::from(high - low) + 1)) as u8;
+    match (n % 8, label) {
+        (0 | 1, _) => {
+            input.extend_from_slice(ALPHABET[((n >> 3) % ALPHABET.len() as u64) as usize])
+        }
+        (2, _) => input.push(byte(3, 0x80, 0xff)),
+        (3, "iso-2022-jp") => {
+            const ESCAPES: [&[u8]; 7] = [
+                b"\x1b$B", b"\x1b$@", b"\x1b(B", b"\x1b(J", b"\x1b(I", b"\x1b(X", b"\x1b",
+            ];
+            input.extend_from_slice(ESCAPES[((n >> 3) % ESCAPES.len() as u64) as usize]);
+        }
+        (3, "gbk" | "gb18030") => input.extend_from_slice(&[
+            byte(3, 0x81, 0xfe),
+            byte(11, 0x30, 0x39),
+            byte(19, 0x81, 0xfe),
+            byte(27, 0x30, 0x39),
+        ]),
+        (4, "gbk" | "gb18030") => input.extend_from_slice(&[
+            byte(3, 0x90, 0xe3),
+            byte(11, 0x30, 0x39),
+            byte(19, 0x81, 0xfe),
+            byte(27, 0x30, 0x39),
+        ]),
+        (3 | 4, "euc-jp") => {
+            input.extend_from_slice(&[0x8f, byte(3, 0xa1, 0xfe), byte(11, 0xa1, 0xfe)])
+        }
+        (5, "euc-jp") => input.extend_from_slice(&[0x8e, byte(3, 0xa0, 0xe0)]),
+        (_, "iso-2022-jp") => input.extend_from_slice(&[byte(3, 0x21, 0x7e), byte(11, 0x21, 0x7e)]),
+        (_, "shift_jis") => input.extend_from_slice(&[byte(3, 0x81, 0xfc), byte(11, 0x40, 0xfc)]),
+        (_, "euc-jp") => input.extend_from_slice(&[byte(3, 0xa1, 0xfe), byte(11, 0xa1, 0xfe)]),
+        (_, "big5") => input.extend_from_slice(&[byte(3, 0x81, 0xfe), byte(11, 0x40, 0xfe)]),
+        _ => input.extend_from_slice(&[byte(3, 0x81, 0xfe), byte(11, 0x40, 0xfe)]),
+    }
 }
 
 fn print_cases(input: &[u8], encoding: Option<&str>) {

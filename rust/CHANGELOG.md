@@ -29,8 +29,8 @@ implements specification 0.10.
   which replaces each invalid sequence with U+FFFD instead of stopping, and
   `Framer::replacements`, the number of sequences replaced so far (#195).
 - `moldette`: `FramerBuilder::encoding` behind the `encoding` feature, which
-  decodes the input in UTF-16BE, UTF-16LE or a single-byte encoding of the
-  WHATWG Encoding Standard, given by its label, with `encoding_rs`. An invalid
+  decodes the input in an encoding of the WHATWG Encoding Standard other than
+  `replacement`, given by its label, with `encoding_rs`. An invalid
   sequence of another encoding is `FrameErrorKind::InvalidEncoding` (#195,
   #207).
 

@@ -35,14 +35,14 @@ public class FramerBuilder private constructor(
 
     /**
      * Decodes the input in the encoding of `label`, a label of the WHATWG
-     * Encoding Standard, instead of UTF-8 (#207). UTF-8, UTF-16BE, UTF-16LE and
-     * the single-byte encodings are supported; the build fails for another label.
+     * Encoding Standard, instead of UTF-8 (#207). The build fails for a label
+     * of no encoding and for the labels of the `replacement` encoding.
      *
      * @throws SpecException
      */
     public fun encoding(label: String): FramerBuilder {
         val name =
-            Encodings.forLabel(label)?.takeIf { it in SUPPORTED_UTF || it in Encodings.singleByte }
+            Encodings.forLabel(label)?.takeIf { it != "replacement" }
                 ?: throw SpecException.InvalidArgument("encoding", label)
         return FramerBuilder(split, maxLen, invalidBytes, name.takeIf { it != "UTF-8" })
     }
@@ -60,6 +60,12 @@ public class FramerBuilder private constructor(
                 null -> null
                 "UTF-16LE" -> Utf16Decoder(encoding, bigEndian = false)
                 "UTF-16BE" -> Utf16Decoder(encoding, bigEndian = true)
+                "GBK", "gb18030" -> Gb18030Decoder(encoding)
+                "Big5" -> Big5Decoder(encoding)
+                "EUC-JP" -> EucJpDecoder(encoding)
+                "ISO-2022-JP" -> Iso2022JpDecoder(encoding)
+                "Shift_JIS" -> ShiftJisDecoder(encoding)
+                "EUC-KR" -> EucKrDecoder(encoding)
                 else -> SingleByteDecoder(encoding, Encodings.singleByte.getValue(encoding))
             }
         return Framer(mode, maxLen, invalidBytes, decoder)
@@ -68,8 +74,6 @@ public class FramerBuilder private constructor(
     public companion object {
         /** The default of [maxRecordLen]. */
         public const val DEFAULT_MAX_RECORD_LEN: Int = 16 shl 20
-
-        private val SUPPORTED_UTF = setOf("UTF-8", "UTF-16LE", "UTF-16BE")
 
         /** One record per line, without its `\n` or `\r\n`. */
         @JvmStatic
