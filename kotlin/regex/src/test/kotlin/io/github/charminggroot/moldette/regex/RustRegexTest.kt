@@ -48,4 +48,30 @@ class RustRegexTest {
         RustRegex.compile("(".repeat(250) + "a" + ")".repeat(250))
         assertFailsWith<RegexSyntaxException> { RustRegex.compile("(".repeat(251) + "a" + ")".repeat(251)) }
     }
+
+    @Test
+    fun findsPatternsWithAnEmptyMatch() {
+        val cases =
+            listOf(
+                "" to true,
+                "a*" to true,
+                "a?" to true,
+                "a{0,3}" to true,
+                "a{0}" to true,
+                "(?-u:\\b)" to true,
+                "^" to true,
+                "(?i)" to true,
+                "a|" to true,
+                "(?:a|b*)" to true,
+                "[^\\s\\S]*" to true,
+                "^a*$" to true,
+                "a" to false,
+                "a+" to false,
+                "a{1,3}" to false,
+                "(?:a|b)c*" to false,
+                "(?-u:\\b)\\w+(?-u:\\b)" to false,
+                "[^\\s\\S]" to false,
+            )
+        for ((pattern, expected) in cases) assertEquals(expected, RustRegex.compile(pattern).canMatchEmpty, pattern)
+    }
 }

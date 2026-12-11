@@ -245,6 +245,7 @@ fn op_name(op: &OpEntry) -> &str {
         OpEntry::Trim => "trim",
         OpEntry::Split { .. } => "split",
         OpEntry::Extract { .. } => "extract",
+        OpEntry::Replace { .. } => "replace",
         OpEntry::Lookup { .. } => "lookup",
         OpEntry::Timestamp { .. } => "timestamp",
         OpEntry::Classify { .. } => "classify",

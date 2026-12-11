@@ -1,4 +1,4 @@
-P	"abc"	ok
+P	"abc"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["abc"]
@@ -15,7 +15,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"a.c"	ok
+P	"a.c"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["abc"]
@@ -32,7 +32,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"a\\.c"	ok
+P	"a\\.c"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -49,7 +49,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\x41"	ok
+P	"\\x41"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	["A"]
@@ -66,7 +66,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\x{1F600}"	ok
+P	"\\x{1F600}"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -83,7 +83,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\u00e9"	ok
+P	"\\u00e9"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -100,7 +100,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\U0001D518"	ok
+P	"\\U0001D518"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -117,7 +117,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\t"	ok
+P	"\\t"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -134,7 +134,7 @@ I	"tab\there\u000bvt\fff"	["\t"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\n"	ok
+P	"\\n"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -151,7 +151,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\a\\f\\v"	ok
+P	"\\a\\f\\v"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -168,7 +168,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\#"	ok
+P	"\\#"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -185,7 +185,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\-"	ok
+P	"\\-"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -202,7 +202,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["-"]
 I	"key=value; other=thing"	null
-P	"\\~"	ok
+P	"\\~"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -219,7 +219,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\&"	ok
+P	"\\&"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -236,7 +236,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\ "	ok
+P	"\\ "	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	[" "]
@@ -253,7 +253,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[" "]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[" "]
 I	"key=value; other=thing"	[" "]
-P	"\\%"	ok
+P	"\\%"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -270,7 +270,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\<"	ok
+P	"\\<"	ok	empty
 I	""	null
 I	"abc"	[""]
 I	"ABC abc 123"	[""]
@@ -295,7 +295,7 @@ P	"\\x{110000}"	error syntax
 P	"\\x{D800}"	error syntax
 P	"\\x{}"	error syntax
 P	"\\xG1"	error syntax
-P	"\\u{41}"	ok
+P	"\\u{41}"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	["A"]
@@ -312,7 +312,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"^abc"	ok
+P	"^abc"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	null
@@ -329,7 +329,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"abc$"	ok
+P	"abc$"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	null
@@ -346,7 +346,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"^$"	ok
+P	"^$"	ok	empty
 I	""	[""]
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -363,7 +363,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\Afoo"	ok
+P	"\\Afoo"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -380,7 +380,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"qux\\n\\z"	ok
+P	"qux\\n\\z"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -397,7 +397,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?m)^\\w+$"	ok
+P	"(?m)^\\w+$"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	null
@@ -414,7 +414,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?m)^"	ok
+P	"(?m)^"	ok	empty
 I	""	[""]
 I	"abc"	[""]
 I	"ABC abc 123"	[""]
@@ -431,7 +431,7 @@ I	"tab\there\u000bvt\fff"	[""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
 I	"key=value; other=thing"	[""]
-P	"(?m)$"	ok
+P	"(?m)$"	ok	empty
 I	""	[""]
 I	"abc"	[""]
 I	"ABC abc 123"	[""]
@@ -448,7 +448,7 @@ I	"tab\there\u000bvt\fff"	[""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
 I	"key=value; other=thing"	[""]
-P	"(?s)baz.qux"	ok
+P	"(?s)baz.qux"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -465,7 +465,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"baz.qux"	ok
+P	"baz.qux"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -482,7 +482,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?R)(?m)^line"	ok
+P	"(?R)(?m)^line"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -499,7 +499,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?R).+"	ok
+P	"(?R).+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC abc 123"]
@@ -516,7 +516,7 @@ I	"tab\there\u000bvt\fff"	["tab\there\u000bvt\fff"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets] {braces} (parens) $dollar ^caret .dot"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z GET /index.html 200"]
 I	"key=value; other=thing"	["key=value; other=thing"]
-P	"\\b\\w+\\b"	ok
+P	"\\b\\w+\\b"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -533,7 +533,7 @@ I	"tab\there\u000bvt\fff"	["tab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
 I	"key=value; other=thing"	["key"]
-P	"(?-u:\\b)\\w+(?-u:\\b)"	ok
+P	"(?-u:\\b)\\w+(?-u:\\b)"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -550,7 +550,7 @@ I	"tab\there\u000bvt\fff"	["tab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
 I	"key=value; other=thing"	["key"]
-P	"(?-u:\\B)"	ok
+P	"(?-u:\\B)"	ok	empty
 I	""	[""]
 I	"abc"	[""]
 I	"ABC abc 123"	[""]
@@ -567,7 +567,7 @@ I	"tab\there\u000bvt\fff"	[""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
 I	"key=value; other=thing"	[""]
-P	"\\b{start}"	ok
+P	"\\b{start}"	ok	empty
 I	""	null
 I	"abc"	[""]
 I	"ABC abc 123"	[""]
@@ -584,7 +584,7 @@ I	"tab\there\u000bvt\fff"	[""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
 I	"key=value; other=thing"	[""]
-P	"\\<"	ok
+P	"\\<"	ok	empty
 I	""	null
 I	"abc"	[""]
 I	"ABC abc 123"	[""]
@@ -601,7 +601,7 @@ I	"tab\there\u000bvt\fff"	[""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
 I	"key=value; other=thing"	[""]
-P	"[abc]+"	ok
+P	"[abc]+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["abc"]
@@ -618,7 +618,7 @@ I	"tab\there\u000bvt\fff"	["ab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["b"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["a"]
-P	"[^abc]+"	ok
+P	"[^abc]+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	["ABC "]
@@ -635,7 +635,7 @@ I	"tab\there\u000bvt\fff"	["t"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z GET /index.html 200"]
 I	"key=value; other=thing"	["key=v"]
-P	"[a-c]+"	ok
+P	"[a-c]+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["abc"]
@@ -653,7 +653,7 @@ I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["b"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["a"]
 P	"[z-a]"	error syntax
-P	"[]a]+"	ok
+P	"[]a]+"	ok	nonempty
 I	""	null
 I	"abc"	["a"]
 I	"ABC abc 123"	["a"]
@@ -670,7 +670,7 @@ I	"tab\there\u000bvt\fff"	["a"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["a"]
-P	"[^]a]"	ok
+P	"[^]a]"	ok	nonempty
 I	""	null
 I	"abc"	["b"]
 I	"ABC abc 123"	["A"]
@@ -687,7 +687,7 @@ I	"tab\there\u000bvt\fff"	["t"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2"]
 I	"key=value; other=thing"	["k"]
-P	"[-a]+"	ok
+P	"[-a]+"	ok	nonempty
 I	""	null
 I	"abc"	["a"]
 I	"ABC abc 123"	["a"]
@@ -704,7 +704,7 @@ I	"tab\there\u000bvt\fff"	["a"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["-"]
 I	"key=value; other=thing"	["a"]
-P	"[a-]+"	ok
+P	"[a-]+"	ok	nonempty
 I	""	null
 I	"abc"	["a"]
 I	"ABC abc 123"	["a"]
@@ -721,7 +721,7 @@ I	"tab\there\u000bvt\fff"	["a"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["-"]
 I	"key=value; other=thing"	["a"]
-P	"[a\\-z]+"	ok
+P	"[a\\-z]+"	ok	nonempty
 I	""	null
 I	"abc"	["a"]
 I	"ABC abc 123"	["a"]
@@ -738,7 +738,7 @@ I	"tab\there\u000bvt\fff"	["a"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["-"]
 I	"key=value; other=thing"	["a"]
-P	"[\\[\\]]+"	ok
+P	"[\\[\\]]+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -755,7 +755,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"[[:alpha:]]+"	ok
+P	"[[:alpha:]]+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -772,7 +772,7 @@ I	"tab\there\u000bvt\fff"	["tab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
 I	"key=value; other=thing"	["key"]
-P	"[[:^alpha:]]+"	ok
+P	"[[:^alpha:]]+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	[" "]
@@ -789,7 +789,7 @@ I	"tab\there\u000bvt\fff"	["\t"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04"]
 I	"key=value; other=thing"	["="]
-P	"[[:loower:]]+"	ok
+P	"[[:loower:]]+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -806,7 +806,7 @@ I	"tab\there\u000bvt\fff"	["ere"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["r"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[":"]
 I	"key=value; other=thing"	["e"]
-P	"[[:word:][:punct:]]+"	ok
+P	"[[:word:][:punct:]]+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -823,7 +823,7 @@ I	"tab\there\u000bvt\fff"	["tab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets]"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z"]
 I	"key=value; other=thing"	["key=value;"]
-P	"[\\d.]+"	ok
+P	"[\\d.]+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	["123"]
@@ -840,7 +840,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["."]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
 I	"key=value; other=thing"	null
-P	"[^\\W\\d]+"	ok
+P	"[^\\W\\d]+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -857,7 +857,7 @@ I	"tab\there\u000bvt\fff"	["tab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
 I	"key=value; other=thing"	["key"]
-P	"[a-z&&[^aeiou]]+"	ok
+P	"[a-z&&[^aeiou]]+"	ok	nonempty
 I	""	null
 I	"abc"	["bc"]
 I	"ABC abc 123"	["bc"]
@@ -874,7 +874,7 @@ I	"tab\there\u000bvt\fff"	["t"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["br"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["nd"]
 I	"key=value; other=thing"	["k"]
-P	"[\\w--\\d]+"	ok
+P	"[\\w--\\d]+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -891,7 +891,7 @@ I	"tab\there\u000bvt\fff"	["tab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
 I	"key=value; other=thing"	["key"]
-P	"[a-c~~b-d]+"	ok
+P	"[a-c~~b-d]+"	ok	nonempty
 I	""	null
 I	"abc"	["a"]
 I	"ABC abc 123"	["a"]
@@ -908,7 +908,7 @@ I	"tab\there\u000bvt\fff"	["a"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["d"]
 I	"key=value; other=thing"	["a"]
-P	"[[a-c][x-z]]+"	ok
+P	"[[a-c][x-z]]+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["abc"]
@@ -925,7 +925,7 @@ I	"tab\there\u000bvt\fff"	["ab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["b"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["x"]
 I	"key=value; other=thing"	["y"]
-P	"[a[^b]]"	ok
+P	"[a[^b]]"	ok	nonempty
 I	""	null
 I	"abc"	["a"]
 I	"ABC abc 123"	["A"]
@@ -942,7 +942,7 @@ I	"tab\there\u000bvt\fff"	["t"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2"]
 I	"key=value; other=thing"	["k"]
-P	"[&&a]"	ok
+P	"[&&a]"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -959,7 +959,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"[a&&]"	ok
+P	"[a&&]"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -979,7 +979,7 @@ I	"key=value; other=thing"	null
 P	"[\\b]"	error syntax
 P	"[\\A]"	error syntax
 P	"[a"	error syntax
-P	"a]"	ok
+P	"a]"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -996,7 +996,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"[\\p{Greek}\\d]+"	ok
+P	"[\\p{Greek}\\d]+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	["123"]
@@ -1013,7 +1013,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
 I	"key=value; other=thing"	null
-P	"[^\\x00-\\x{10FFFF}]"	ok
+P	"[^\\x00-\\x{10FFFF}]"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1030,7 +1030,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"[\\x00-\\x{10FFFF}]"	ok
+P	"[\\x00-\\x{10FFFF}]"	ok	nonempty
 I	""	null
 I	"abc"	["a"]
 I	"ABC abc 123"	["A"]
@@ -1047,7 +1047,7 @@ I	"tab\there\u000bvt\fff"	["t"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2"]
 I	"key=value; other=thing"	["k"]
-P	"\\d+"	ok
+P	"\\d+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	["123"]
@@ -1064,7 +1064,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
 I	"key=value; other=thing"	null
-P	"\\D+"	ok
+P	"\\D+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC abc "]
@@ -1081,7 +1081,7 @@ I	"tab\there\u000bvt\fff"	["tab\there\u000bvt\fff"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets] {braces} (parens) $dollar ^caret .dot"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["-"]
 I	"key=value; other=thing"	["key=value; other=thing"]
-P	"\\s+"	ok
+P	"\\s+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	[" "]
@@ -1098,7 +1098,7 @@ I	"tab\there\u000bvt\fff"	["\t"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[" "]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[" "]
 I	"key=value; other=thing"	[" "]
-P	"\\S+"	ok
+P	"\\S+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -1115,7 +1115,7 @@ I	"tab\there\u000bvt\fff"	["tab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets]"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z"]
 I	"key=value; other=thing"	["key=value;"]
-P	"\\w+"	ok
+P	"\\w+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -1132,7 +1132,7 @@ I	"tab\there\u000bvt\fff"	["tab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
 I	"key=value; other=thing"	["key"]
-P	"\\W+"	ok
+P	"\\W+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	[" "]
@@ -1149,7 +1149,7 @@ I	"tab\there\u000bvt\fff"	["\t"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["-"]
 I	"key=value; other=thing"	["="]
-P	"(?-u)\\d+"	ok
+P	"(?-u)\\d+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	["123"]
@@ -1166,7 +1166,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
 I	"key=value; other=thing"	null
-P	"(?-u)\\w+"	ok
+P	"(?-u)\\w+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -1183,7 +1183,7 @@ I	"tab\there\u000bvt\fff"	["tab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
 I	"key=value; other=thing"	["key"]
-P	"(?-u)\\s+"	ok
+P	"(?-u)\\s+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	[" "]
@@ -1204,7 +1204,7 @@ P	"(?-u)\\D"	error syntax
 P	"(?-u)[^a]"	error syntax
 P	"(?-u)."	error syntax
 P	"(?-u)\\xFF"	error syntax
-P	"(?-u)\\x41+"	ok
+P	"(?-u)\\x41+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	["A"]
@@ -1221,7 +1221,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?-u)é"	ok
+P	"(?-u)é"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1240,7 +1240,7 @@ I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
 P	"(?-u)[é]"	error syntax
 P	"(?-u)\\p{L}"	error syntax
-P	"\\p{L}+"	ok
+P	"\\p{L}+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -1257,7 +1257,7 @@ I	"tab\there\u000bvt\fff"	["tab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
 I	"key=value; other=thing"	["key"]
-P	"\\pL+"	ok
+P	"\\pL+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -1274,7 +1274,7 @@ I	"tab\there\u000bvt\fff"	["tab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
 I	"key=value; other=thing"	["key"]
-P	"\\PL+"	ok
+P	"\\PL+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	[" "]
@@ -1291,7 +1291,7 @@ I	"tab\there\u000bvt\fff"	["\t"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04"]
 I	"key=value; other=thing"	["="]
-P	"\\p{Lu}+"	ok
+P	"\\p{Lu}+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	["ABC"]
@@ -1308,7 +1308,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
 I	"key=value; other=thing"	null
-P	"\\p{Greek}+"	ok
+P	"\\p{Greek}+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1325,7 +1325,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\p{sc=Cyrillic}+"	ok
+P	"\\p{sc=Cyrillic}+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1342,7 +1342,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\p{scx=Hira}+"	ok
+P	"\\p{scx=Hira}+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1359,7 +1359,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\p{Script_Extensions=Hiragana}+"	ok
+P	"\\p{Script_Extensions=Hiragana}+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1376,7 +1376,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\p{gc=Nd}+"	ok
+P	"\\p{gc=Nd}+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	["123"]
@@ -1393,7 +1393,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
 I	"key=value; other=thing"	null
-P	"\\p{General_Category=Decimal_Number}+"	ok
+P	"\\p{General_Category=Decimal_Number}+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	["123"]
@@ -1410,7 +1410,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
 I	"key=value; other=thing"	null
-P	"\\p{Nd}+"	ok
+P	"\\p{Nd}+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	["123"]
@@ -1427,7 +1427,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
 I	"key=value; other=thing"	null
-P	"\\p{N}+"	ok
+P	"\\p{N}+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	["123"]
@@ -1444,7 +1444,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
 I	"key=value; other=thing"	null
-P	"\\p{Alphabetic}+"	ok
+P	"\\p{Alphabetic}+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -1461,7 +1461,7 @@ I	"tab\there\u000bvt\fff"	["tab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
 I	"key=value; other=thing"	["key"]
-P	"\\p{White_Space}+"	ok
+P	"\\p{White_Space}+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	[" "]
@@ -1478,7 +1478,7 @@ I	"tab\there\u000bvt\fff"	["\t"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[" "]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[" "]
 I	"key=value; other=thing"	[" "]
-P	"\\p{Han}+"	ok
+P	"\\p{Han}+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1495,7 +1495,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\p{Emoji}+"	ok
+P	"\\p{Emoji}+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	["123"]
@@ -1512,7 +1512,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
 I	"key=value; other=thing"	null
-P	"\\p{age=3.0}+"	ok
+P	"\\p{age=3.0}+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC abc 123"]
@@ -1529,7 +1529,7 @@ I	"tab\there\u000bvt\fff"	["tab\there\u000bvt\fff"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets] {braces} (parens) $dollar ^caret .dot"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z GET /index.html 200"]
 I	"key=value; other=thing"	["key=value; other=thing"]
-P	"\\p{Age:6.1}"	ok
+P	"\\p{Age:6.1}"	ok	nonempty
 I	""	null
 I	"abc"	["a"]
 I	"ABC abc 123"	["A"]
@@ -1546,7 +1546,7 @@ I	"tab\there\u000bvt\fff"	["t"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2"]
 I	"key=value; other=thing"	["k"]
-P	"\\p{gcb=CR}"	ok
+P	"\\p{gcb=CR}"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1563,7 +1563,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\p{wb=ALetter}+"	ok
+P	"\\p{wb=ALetter}+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -1580,7 +1580,7 @@ I	"tab\there\u000bvt\fff"	["tab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
 I	"key=value; other=thing"	["key"]
-P	"\\p{sb=Upper}+"	ok
+P	"\\p{sb=Upper}+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	["ABC"]
@@ -1598,7 +1598,7 @@ I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
 I	"key=value; other=thing"	null
 P	"\\p{Greek!=Greek}"	error syntax
-P	"\\p{sc!=Latin}+"	ok
+P	"\\p{sc!=Latin}+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	[" "]
@@ -1617,7 +1617,7 @@ I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04"]
 I	"key=value; other=thing"	["="]
 P	"\\p{ Is_Lu }+"	error syntax
 P	"\\p{isc}"	error syntax
-P	"\\p{any}+"	ok
+P	"\\p{any}+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC abc 123"]
@@ -1634,7 +1634,7 @@ I	"tab\there\u000bvt\fff"	["tab\there\u000bvt\fff"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets] {braces} (parens) $dollar ^caret .dot"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z GET /index.html 200"]
 I	"key=value; other=thing"	["key=value; other=thing"]
-P	"\\p{assigned}+"	ok
+P	"\\p{assigned}+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC abc 123"]
@@ -1651,7 +1651,7 @@ I	"tab\there\u000bvt\fff"	["tab\there\u000bvt\fff"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets] {braces} (parens) $dollar ^caret .dot"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z GET /index.html 200"]
 I	"key=value; other=thing"	["key=value; other=thing"]
-P	"\\p{ascii}+"	ok
+P	"\\p{ascii}+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC abc 123"]
@@ -1668,7 +1668,7 @@ I	"tab\there\u000bvt\fff"	["tab\there\u000bvt\fff"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets] {braces} (parens) $dollar ^caret .dot"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z GET /index.html 200"]
 I	"key=value; other=thing"	["key=value; other=thing"]
-P	"\\p{Cn}"	ok
+P	"\\p{Cn}"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1685,7 +1685,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\p{LC}+"	ok
+P	"\\p{LC}+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -1702,7 +1702,7 @@ I	"tab\there\u000bvt\fff"	["tab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
 I	"key=value; other=thing"	["key"]
-P	"\\p{cf}"	ok
+P	"\\p{cf}"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1719,7 +1719,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"\\p{sc}+"	ok
+P	"\\p{sc}+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1741,7 +1741,7 @@ P	"\\p{sc=Foo}"	error syntax
 P	"\\p{Script}"	error syntax
 P	"\\p{Bidi_Class=L}"	error syntax
 P	"\\p\\d"	error syntax
-P	"(?i)abc"	ok
+P	"(?i)abc"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -1758,7 +1758,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?i)k"	ok
+P	"(?i)k"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1775,7 +1775,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["k"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["k"]
-P	"(?i)K"	ok
+P	"(?i)K"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1792,7 +1792,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["k"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["k"]
-P	"(?i)ß"	ok
+P	"(?i)ß"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1809,7 +1809,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?i)σ"	ok
+P	"(?i)σ"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1826,7 +1826,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?i)[a-c]+"	ok
+P	"(?i)[a-c]+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -1843,7 +1843,7 @@ I	"tab\there\u000bvt\fff"	["ab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["b"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["a"]
-P	"(?i)[^a-z]+"	ok
+P	"(?i)[^a-z]+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	[" "]
@@ -1860,7 +1860,7 @@ I	"tab\there\u000bvt\fff"	["\t"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["["]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04"]
 I	"key=value; other=thing"	["="]
-P	"(?i)\\p{Lu}+"	ok
+P	"(?i)\\p{Lu}+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -1877,7 +1877,7 @@ I	"tab\there\u000bvt\fff"	["tab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["T"]
 I	"key=value; other=thing"	["key"]
-P	"(?i:a)bc"	ok
+P	"(?i:a)bc"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["abc"]
@@ -1894,7 +1894,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"a(?i)bc"	ok
+P	"a(?i)bc"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["abc"]
@@ -1911,7 +1911,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?i)a(?-i)bc"	ok
+P	"(?i)a(?-i)bc"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["abc"]
@@ -1928,7 +1928,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?i-u)k+"	ok
+P	"(?i-u)k+"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1945,7 +1945,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["k"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["k"]
-P	"(?-u)(?i)k"	ok
+P	"(?-u)(?i)k"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1962,7 +1962,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["k"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["k"]
-P	"(?i)[k&&K]"	ok
+P	"(?i)[k&&K]"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -1979,7 +1979,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["k"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["k"]
-P	"(?i)\\w+"	ok
+P	"(?i)\\w+"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["ABC"]
@@ -1996,7 +1996,7 @@ I	"tab\there\u000bvt\fff"	["tab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["brackets"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026"]
 I	"key=value; other=thing"	["key"]
-P	"(a)(b)?(c)"	ok
+P	"(a)(b)?(c)"	ok	nonempty
 I	""	null
 I	"abc"	["abc","a","b","c"]
 I	"ABC abc 123"	["abc","a","b","c"]
@@ -2013,7 +2013,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["ac","a",null,"c"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?:ab)+"	ok
+P	"(?:ab)+"	ok	nonempty
 I	""	null
 I	"abc"	["ab"]
 I	"ABC abc 123"	["ab"]
@@ -2030,7 +2030,7 @@ I	"tab\there\u000bvt\fff"	["ab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?P<year>\\d{4})-(?P<rest>.*)"	ok
+P	"(?P<year>\\d{4})-(?P<rest>.*)"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -2047,7 +2047,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z GET /index.html 200","2026","12-04T05:58:46Z GET /index.html 200"]
 I	"key=value; other=thing"	null
-P	"(?<k>\\w+)=(?<v>\\w+)"	ok
+P	"(?<k>\\w+)=(?<v>\\w+)"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -2064,7 +2064,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["key=value","key","value"]
-P	"(?P<a.b[0]>x)"	ok
+P	"(?P<a.b[0]>x)"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -2085,7 +2085,7 @@ P	"(?P<1a>x)"	error syntax
 P	"(?P<>x)"	error syntax
 P	"(?P<a>x)(?P<a>y)"	error syntax
 P	"(?P<a"	error syntax
-P	"()"	ok
+P	"()"	ok	empty
 I	""	["",""]
 I	"abc"	["",""]
 I	"ABC abc 123"	["",""]
@@ -2102,7 +2102,7 @@ I	"tab\there\u000bvt\fff"	["",""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["",""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["",""]
 I	"key=value; other=thing"	["",""]
-P	"(|a)"	ok
+P	"(|a)"	ok	empty
 I	""	["",""]
 I	"abc"	["",""]
 I	"ABC abc 123"	["",""]
@@ -2119,7 +2119,7 @@ I	"tab\there\u000bvt\fff"	["",""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["",""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["",""]
 I	"key=value; other=thing"	["",""]
-P	"(a|)"	ok
+P	"(a|)"	ok	empty
 I	""	["",""]
 I	"abc"	["a","a"]
 I	"ABC abc 123"	["",""]
@@ -2136,7 +2136,7 @@ I	"tab\there\u000bvt\fff"	["",""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["",""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["",""]
 I	"key=value; other=thing"	["",""]
-P	"a|b|"	ok
+P	"a|b|"	ok	empty
 I	""	[""]
 I	"abc"	["a"]
 I	"ABC abc 123"	[""]
@@ -2153,7 +2153,7 @@ I	"tab\there\u000bvt\fff"	[""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
 I	"key=value; other=thing"	[""]
-P	"|"	ok
+P	"|"	ok	empty
 I	""	[""]
 I	"abc"	[""]
 I	"ABC abc 123"	[""]
@@ -2170,7 +2170,7 @@ I	"tab\there\u000bvt\fff"	[""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
 I	"key=value; other=thing"	[""]
-P	"((a))"	ok
+P	"((a))"	ok	nonempty
 I	""	null
 I	"abc"	["a","a","a"]
 I	"ABC abc 123"	["a","a","a"]
@@ -2196,7 +2196,7 @@ P	"(a"	error syntax
 P	"a)"	error syntax
 P	"(?"	error syntax
 P	"(?)"	error syntax
-P	"(?:)"	ok
+P	"(?:)"	ok	empty
 I	""	[""]
 I	"abc"	[""]
 I	"ABC abc 123"	[""]
@@ -2213,7 +2213,7 @@ I	"tab\there\u000bvt\fff"	[""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
 I	"key=value; other=thing"	[""]
-P	"(?i)"	ok
+P	"(?i)"	ok	empty
 I	""	[""]
 I	"abc"	[""]
 I	"ABC abc 123"	[""]
@@ -2234,7 +2234,7 @@ P	"(?i-)"	error syntax
 P	"(?--i)"	error syntax
 P	"(?ii)"	error syntax
 P	"(?z)"	error syntax
-P	"(?x) a b c # comment\n"	ok
+P	"(?x) a b c # comment\n"	ok	nonempty
 I	""	null
 I	"abc"	["abc"]
 I	"ABC abc 123"	["abc"]
@@ -2251,7 +2251,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?x)[ a b ]+"	ok
+P	"(?x)[ a b ]+"	ok	nonempty
 I	""	null
 I	"abc"	["ab"]
 I	"ABC abc 123"	["ab"]
@@ -2268,7 +2268,7 @@ I	"tab\there\u000bvt\fff"	["ab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["b"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["a"]
-P	"(?x)a{ 2 , 3 }"	ok
+P	"(?x)a{ 2 , 3 }"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -2285,7 +2285,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?x)\\x 4 1"	ok
+P	"(?x)\\x 4 1"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	["A"]
@@ -2302,7 +2302,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"a*"	ok
+P	"a*"	ok	empty
 I	""	[""]
 I	"abc"	["a"]
 I	"ABC abc 123"	[""]
@@ -2319,7 +2319,7 @@ I	"tab\there\u000bvt\fff"	[""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
 I	"key=value; other=thing"	[""]
-P	"a+?"	ok
+P	"a+?"	ok	nonempty
 I	""	null
 I	"abc"	["a"]
 I	"ABC abc 123"	["a"]
@@ -2336,7 +2336,7 @@ I	"tab\there\u000bvt\fff"	["a"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["a"]
-P	"a{2}"	ok
+P	"a{2}"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -2353,7 +2353,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"a{2,}"	ok
+P	"a{2,}"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -2370,7 +2370,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"a{2,3}"	ok
+P	"a{2,3}"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -2391,7 +2391,7 @@ P	"a{3,2}"	error syntax
 P	"a{,3}"	error syntax
 P	"a{"	error syntax
 P	"{"	error syntax
-P	"a{1001}"	ok
+P	"a{1001}"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -2408,7 +2408,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"a{1000}"	ok
+P	"a{1000}"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -2431,7 +2431,7 @@ P	"a++a"	error nested_repetition
 P	"a*+"	error nested_repetition
 P	"a?+"	error nested_repetition
 P	"a{2}+"	error nested_repetition
-P	"(a+)+"	ok
+P	"(a+)+"	ok	nonempty
 I	""	null
 I	"abc"	["a","a"]
 I	"ABC abc 123"	["a","a"]
@@ -2450,7 +2450,7 @@ I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["a","a"]
 P	"x|(b(c++))"	error nested_repetition
 P	"(?>a+)b"	error atomic_group
-P	"a{ 2 }"	ok
+P	"a{ 2 }"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -2467,7 +2467,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?U)a+"	ok
+P	"(?U)a+"	ok	nonempty
 I	""	null
 I	"abc"	["a"]
 I	"ABC abc 123"	["a"]
@@ -2484,7 +2484,7 @@ I	"tab\there\u000bvt\fff"	["a"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["a"]
-P	"(?U)a+?"	ok
+P	"(?U)a+?"	ok	nonempty
 I	""	null
 I	"abc"	["a"]
 I	"ABC abc 123"	["a"]
@@ -2501,7 +2501,7 @@ I	"tab\there\u000bvt\fff"	["a"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["a"]
-P	"\\d{2,3}?"	ok
+P	"\\d{2,3}?"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	["12"]
@@ -2519,7 +2519,7 @@ I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["20"]
 I	"key=value; other=thing"	null
 P	"a{4294967296}"	error syntax
-P	"(?:(?:(?:a{10}){10}){10})"	ok
+P	"(?:(?:(?:a{10}){10}){10})"	ok	nonempty
 I	""	null
 I	"abc"	null
 I	"ABC abc 123"	null
@@ -2536,7 +2536,160 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((a))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"	ok
+P	"a{0}"	ok	empty
+I	""	[""]
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"a{0,2}b"	ok	nonempty
+I	""	null
+I	"abc"	["ab"]
+I	"ABC abc 123"	["ab"]
+I	"foo bar\nbaz qux\n"	["b"]
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["b"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["ab"]
+I	"nbsp here em　ideo"	["b"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	["b"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	["ab"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["b"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"a|"	ok	empty
+I	""	[""]
+I	"abc"	["a"]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"(?:a|b*)c"	ok	nonempty
+I	""	null
+I	"abc"	["bc"]
+I	"ABC abc 123"	["bc"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["c"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["c"]
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["c"]
+I	"snake_case kebab-case CamelCase"	["c"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["ac"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?:a|b*)c?"	ok	empty
+I	""	[""]
+I	"abc"	["a"]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	["a"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["c"]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"[^\\s\\S]*"	ok	empty
+I	""	[""]
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"[^\\s\\S]"	ok	nonempty
+I	""	null
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"(?i)(?-i)"	ok	empty
+I	""	[""]
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"\\A\\z"	ok	empty
+I	""	[""]
+I	"abc"	null
+I	"ABC abc 123"	null
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	null
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	null
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	null
+I	"nbsp here em　ideo"	null
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	null
+I	"snake_case kebab-case CamelCase"	null
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	null
+I	"tab\there\u000bvt\fff"	null
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
+I	"2026-12-04T05:58:46Z GET /index.html 200"	null
+I	"key=value; other=thing"	null
+P	"((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((a))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"	ok	nonempty
 I	""	null
 I	"abc"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]
 I	"ABC abc 123"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]
@@ -2554,7 +2707,7 @@ I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a","a","a","a","a","a","a
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]
 P	"(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((a)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"	error syntax
-P	"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[a]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"	ok
+P	"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[a]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"	ok	nonempty
 I	""	null
 I	"abc"	["a"]
 I	"ABC abc 123"	["a"]
@@ -2571,7 +2724,7 @@ I	"tab\there\u000bvt\fff"	["a"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["a"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	["a"]
-P	"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[a]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"	ok
+P	"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[a]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"	ok	nonempty
 I	""	null
 I	"abc"	["a"]
 I	"ABC abc 123"	["a"]

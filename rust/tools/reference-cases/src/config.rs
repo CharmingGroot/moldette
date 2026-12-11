@@ -293,7 +293,7 @@ mapper:
     - target: status
       from: status
       via:
-        - replace: {pairs: {paid: settled, open: pending}}
+        - relabel: {pairs: {paid: settled, open: pending}}
         - upper
 resp:
   schema: {name: order, version: 1}
@@ -531,7 +531,7 @@ impl Op for Replace {
     }
 
     fn name(&self) -> &str {
-        "replace"
+        "relabel"
     }
 }
 
@@ -585,7 +585,7 @@ fn registry() -> Registry {
             Ok(Arc::new(Pad { width, fill }) as Arc<dyn Op>)
         })
         .and_then(|registry| {
-            registry.op("replace", |arguments: &mut Arguments| {
+            registry.op("relabel", |arguments: &mut Arguments| {
                 let pairs = arguments
                     .map("pairs")?
                     .into_iter()

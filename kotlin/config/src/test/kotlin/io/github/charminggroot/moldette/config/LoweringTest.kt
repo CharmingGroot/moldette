@@ -289,6 +289,21 @@ parser:
                     "mapper.rules[0].via[0].timestamp.offset",
                 ),
                 Triple(
+                    "    - target: id\n      from: id\n      via: [trim, {replace: {pattern: '(', with: x}}]\n",
+                    invalidPattern("replace.pattern", "("),
+                    "mapper.rules[0].via[1].replace.pattern",
+                ),
+                Triple(
+                    "    - target: id\n      from: id\n      via: [{replace: {pattern: ',*', with: ''}}]\n",
+                    invalidArgument("replace.pattern", ",*"),
+                    "mapper.rules[0].via[0].replace.pattern",
+                ),
+                Triple(
+                    "    - target: id\n      from: id\n      via: [trim, {replace: {pattern: '(\\d)', with: '$1'}}]\n",
+                    invalidArgument("replace.with", "$1"),
+                    "mapper.rules[0].via[1].replace.with",
+                ),
+                Triple(
                     "    - target: placed_at\n      from: time\n" +
                         "      via: [trim, {timestamp: {formats: ['[month repr:short] [day]'], time_zone: '+09:00'}}]\n",
                     invalidArgument("timestamp.time_zone", "+09:00"),

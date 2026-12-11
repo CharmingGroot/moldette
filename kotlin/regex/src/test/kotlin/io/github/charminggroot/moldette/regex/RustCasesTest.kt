@@ -14,6 +14,7 @@ class RustCasesTest {
     private class Case(
         val pattern: String,
         val error: String?,
+        val canMatchEmpty: Boolean?,
         val inputs: MutableList<Pair<String, List<String?>?>> = ArrayList(),
     )
 
@@ -33,7 +34,14 @@ class RustCasesTest {
         for (line in text.lines().filter { it.isNotEmpty() }) {
             val fields = line.split('\t')
             when (fields[0]) {
-                "P" -> cases.add(Case(JsonText(fields[1]).string(), fields[2].removePrefix("error ").takeIf { it != "ok" }))
+                "P" ->
+                    cases.add(
+                        Case(
+                            JsonText(fields[1]).string(),
+                            fields[2].removePrefix("error ").takeIf { it != "ok" },
+                            fields.getOrNull(3)?.let { it == "empty" },
+                        ),
+                    )
                 "I" -> cases.last().inputs.add(JsonText(fields[1]).string() to JsonText(fields[2]).captures())
                 else -> error("line `$line`")
             }
@@ -64,6 +72,9 @@ class RustCasesTest {
                 continue
             }
             if (case.pattern in untranslatable) failures.add("${show(case.pattern)}: expected to be rejected")
+            if (compiled.canMatchEmpty != case.canMatchEmpty) {
+                failures.add("${show(case.pattern)}: can match empty ${compiled.canMatchEmpty}, Rust ${case.canMatchEmpty}")
+            }
             for ((input, expected) in case.inputs) {
                 val matcher = compiled.compiled.matcher(input)
                 val actual = if (matcher.find()) (0..matcher.groupCount()).map { matcher.group(it) } else null

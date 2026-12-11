@@ -1,0 +1,4 @@
+{"status":"ok","fields":{"id":"1","amount":1234567,"placed":"2026-11-18","contact":"example.com (me)","price":"$12.50"},"emptied":[]}
+{"status":"ok","fields":{"id":"2","amount":42,"placed":"2026-11-18","contact":"b (a) and d (c)","price":"$12 or $3"},"emptied":[]}
+{"status":"ok","fields":{"id":"3","placed":"18/11/26","contact":"no address","price":"EUR 5"},"emptied":["amount"]}
+{"status":"ok","fields":{"id":"4","placed":"","contact":"é (😀)","price":""},"emptied":["amount"]}

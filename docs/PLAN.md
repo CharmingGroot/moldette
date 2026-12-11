@@ -78,7 +78,7 @@ serialization dependency (#84).
 | Layer | Components |
 |---|---|
 | parser | `json`, `delimited`, `regex`, `kv`, header + body composition; `empty_as_none`, `none_values` (#95) |
-| mapper | rule keys `target`, `from`, `coalesce`, `constant`, `via`, `fallback` (#14), `default` (#95); ops `trim`, `split`, `extract`, `lookup` (`default`, `keep_unmatched`), `timestamp` (`year`, `offset`, `time_zone` #208, the caller's reference time #149), `classify` (`default`, #151), `empty_as_none`; implicit coercion to string, int, float, bool, timestamp, ip; `explain` (#6, #39) |
+| mapper | rule keys `target`, `from`, `coalesce`, `constant`, `via`, `fallback` (#14), `default` (#95); ops `trim`, `split`, `extract`, `replace` (#209), `lookup` (`default`, `keep_unmatched`), `timestamp` (`year`, `offset`, `time_zone` #208, the caller's reference time #149), `classify` (`default`, #151), `empty_as_none`; implicit coercion to string, int, float, bool, timestamp, ip; `explain` (#6, #39) |
 | resp | statuses `Ok`, `Malformed`, `MissingRequired`, `Emptied` (strict mode, #5); strict mode |
 
 Custom parsers and ops are registered as Rust types. Configuration has no

@@ -93,8 +93,9 @@ error: order.yaml: parser: unknown key `separator` at line 10, column 3
 | ``deprecated field `x` is mapped`` (warning) | a field marked `deprecated` still gets a value | stop mapping it when readers no longer need it |
 
 Op arguments are checked too: an `extract` pattern needs exactly one capture
-group, a `timestamp` format must be valid, and a `default` must convert to the
-field type.
+group, a `replace` pattern must not match the empty text and its `with` may
+refer only to groups the pattern has, as `${1}` or `${name}`, a `timestamp`
+format must be valid, and a `default` must convert to the field type.
 
 A regular expression that is rejected names its kind after the pattern, such
 as ``argument `extract.pattern` has pattern `a++`: a repetition of a

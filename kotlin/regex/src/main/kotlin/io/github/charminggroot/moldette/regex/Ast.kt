@@ -116,6 +116,17 @@ internal sealed interface ClassSetItem {
     class Union(val items: List<ClassSetItem>) : ClassSetItem
 }
 
+/** `can_match_empty` of `moldette-core`: whether the pattern has a match of the empty text in some text (#209). */
+internal fun Ast.canMatchEmpty(): Boolean =
+    when (this) {
+        Ast.Empty, is Ast.SetFlags, is Ast.Assertion -> true
+        is Ast.Literal, Ast.Dot, is Ast.ClassUnicode, is Ast.ClassPerl, is Ast.ClassBracketed -> false
+        is Ast.Repetition -> min == 0 || ast.canMatchEmpty()
+        is Ast.Group -> ast.canMatchEmpty()
+        is Ast.Alternation -> asts.any { it.canMatchEmpty() }
+        is Ast.Concat -> asts.all { it.canMatchEmpty() }
+    }
+
 internal fun concatAst(asts: MutableList<Ast>): Ast =
     when (asts.size) {
         0 -> Ast.Empty

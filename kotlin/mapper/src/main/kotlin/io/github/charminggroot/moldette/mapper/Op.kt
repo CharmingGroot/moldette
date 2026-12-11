@@ -42,6 +42,8 @@ internal sealed interface DeclaredOp {
 
     data class Extract(val pattern: String) : DeclaredOp
 
+    data class Replace(val pattern: String, val with: String) : DeclaredOp
+
     data class Lookup(val table: List<Pair<String, String>>, val unmatched: Unmatched) : DeclaredOp
 
     data class Timestamp(val formats: List<String>, val defaults: TimestampDefaults) : DeclaredOp
@@ -65,6 +67,11 @@ internal sealed interface DeclaredOp {
                 val regex = compileRegex(pattern, "extract.pattern")
                 if (regex.captureCount != 2) throw invalidArgument("extract.pattern", pattern)
                 CompiledOp.Extract(regex)
+            }
+            is Replace -> {
+                val regex = compileRegex(pattern, "replace.pattern")
+                if (regex.canMatchEmpty) throw invalidArgument("replace.pattern", pattern)
+                CompiledOp.Replace(regex, replacement(with, regex) ?: throw invalidArgument("replace.with", with))
             }
             is Lookup -> {
                 val compiled = LinkedHashMap<String, String>()
@@ -104,6 +111,45 @@ private fun compileRegex(
     } catch (e: RegexSyntaxException) {
         throw SpecException.InvalidPattern(name, pattern, e.kind)
     }
+
+/** A piece of the replacement of `replace`: a [String], or the index of a capture group as an [Int]. */
+private fun replacement(
+    with: String,
+    regex: RustRegex,
+): List<Any>? {
+    val pieces = ArrayList<Any>()
+    val text = StringBuilder()
+    var i = 0
+    while (i < with.length) {
+        val at = with.indexOf('$', i)
+        if (at < 0) break
+        text.append(with, i, at)
+        if (with.startsWith("$$", at)) {
+            text.append('$')
+            i = at + 2
+            continue
+        }
+        if (!with.startsWith("\${", at)) return null
+        val end = with.indexOf('}', at + 2)
+        if (end < 0) return null
+        val name = with.substring(at + 2, end)
+        val index =
+            if (name.isNotEmpty() && name.all { it in '0'..'9' }) {
+                name.toBigInteger().takeIf { it < regex.captureCount.toBigInteger() }?.toInt() ?: return null
+            } else {
+                regex.captureNames.indexOf(name).takeIf { it >= 0 } ?: return null
+            }
+        if (text.isNotEmpty()) {
+            pieces.add(text.toString())
+            text.setLength(0)
+        }
+        pieces.add(index)
+        i = end + 1
+    }
+    text.append(with, i, with.length)
+    if (text.isNotEmpty()) pieces.add(text.toString())
+    return pieces
+}
 
 internal fun invalidArgument(
     name: String,
@@ -171,6 +217,36 @@ internal sealed interface CompiledOp {
         ): String? {
             val matcher = regex.compiled.matcher(text)
             return if (matcher.find()) matcher.group(1) else null
+        }
+    }
+
+    class Replace(
+        private val regex: RustRegex,
+        private val with: List<Any>,
+    ) : CompiledOp {
+        override val name: String get() = "replace"
+
+        override fun apply(
+            text: String,
+            context: Context,
+        ): String {
+            val matcher = regex.compiled.matcher(text)
+            if (!matcher.find()) return text
+            val out = StringBuilder()
+            var last = 0
+            do {
+                out.append(text, last, matcher.start())
+                for (piece in with) {
+                    if (piece is String) {
+                        out.append(piece)
+                    } else {
+                        val group: String? = matcher.group(piece as Int)
+                        if (group != null) out.append(group)
+                    }
+                }
+                last = matcher.end()
+            } while (matcher.find())
+            return out.append(text, last, text.length).toString()
         }
     }
 

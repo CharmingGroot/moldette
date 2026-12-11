@@ -104,6 +104,19 @@ impl Rule {
         self.push(DeclaredOp::Extract(pattern.into()))
     }
 
+    /// Replaces each match of `pattern`, from the left and without overlap,
+    /// with `with`, where `${1}` or `${name}` is the text of a capture group
+    /// (empty when the group took no part in the match) and `$$` is `$`. A
+    /// text without a match is kept. The build fails on an invalid pattern,
+    /// on a pattern that can match the empty text, and on any other `$` in
+    /// `with` or a reference to a group the pattern does not have (#209).
+    pub fn replace(self, pattern: impl Into<String>, with: impl Into<String>) -> Self {
+        self.push(DeclaredOp::Replace {
+            pattern: pattern.into(),
+            with: with.into(),
+        })
+    }
+
     /// Replaces the text with its value in `table`. The first entry wins when
     /// a key repeats. A text not in the table yields no value.
     pub fn lookup(

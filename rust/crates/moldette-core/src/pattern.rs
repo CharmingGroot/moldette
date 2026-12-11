@@ -1,7 +1,7 @@
 use std::fmt;
 
 use regex_syntax::ast::parse::Parser;
-use regex_syntax::ast::{Ast, ErrorKind};
+use regex_syntax::ast::{Ast, ErrorKind, RepetitionKind, RepetitionRange};
 
 /// Why a regular expression was rejected (#194).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,6 +80,43 @@ pub fn check_pattern(pattern: &str) -> Result<(), PatternErrorKind> {
     Ok(())
 }
 
+/// Whether `pattern` has a match of the empty text in some text: an empty
+/// pattern, a flag group or an assertion can match it, a literal or a class
+/// cannot, a repetition can when its minimum is zero or its expression can,
+/// a concatenation when all its parts can and an alternation when one of
+/// them can (#209). `false` for a pattern that does not parse.
+pub fn can_match_empty(pattern: &str) -> bool {
+    Parser::new()
+        .parse(pattern)
+        .is_ok_and(|ast| matches_empty(&ast))
+}
+
+fn matches_empty(ast: &Ast) -> bool {
+    match ast {
+        Ast::Empty(_) | Ast::Flags(_) | Ast::Assertion(_) => true,
+        Ast::Literal(_)
+        | Ast::Dot(_)
+        | Ast::ClassUnicode(_)
+        | Ast::ClassPerl(_)
+        | Ast::ClassBracketed(_) => false,
+        Ast::Repetition(repetition) => {
+            let minimum = match &repetition.op.kind {
+                RepetitionKind::ZeroOrOne | RepetitionKind::ZeroOrMore => 0,
+                RepetitionKind::OneOrMore => 1,
+                RepetitionKind::Range(
+                    RepetitionRange::Exactly(min)
+                    | RepetitionRange::AtLeast(min)
+                    | RepetitionRange::Bounded(min, _),
+                ) => *min,
+            };
+            minimum == 0 || matches_empty(&repetition.ast)
+        }
+        Ast::Group(group) => matches_empty(&group.ast),
+        Ast::Alternation(alternation) => alternation.asts.iter().any(matches_empty),
+        Ast::Concat(concat) => concat.asts.iter().all(matches_empty),
+    }
+}
+
 fn has_nested_repetition(ast: &Ast) -> bool {
     match ast {
         Ast::Repetition(repetition) => {
@@ -121,6 +158,34 @@ mod tests {
         ];
         for (pattern, expected) in cases {
             assert_eq!(check_pattern(pattern), expected, "{pattern}");
+        }
+    }
+
+    #[test]
+    fn finds_patterns_with_an_empty_match() {
+        let cases = [
+            ("", true),
+            ("a*", true),
+            ("a?", true),
+            ("a{0,3}", true),
+            ("a{0}", true),
+            (r"\b", true),
+            ("^", true),
+            ("(?i)", true),
+            ("a|", true),
+            ("(?:a|b*)", true),
+            (r"[^\s\S]*", true),
+            ("^a*$", true),
+            ("a", false),
+            ("a+", false),
+            ("a{1,3}", false),
+            ("(?:a|b)c*", false),
+            (r"\b\w+\b", false),
+            (r"[^\s\S]", false),
+            ("(", false),
+        ];
+        for (pattern, expected) in cases {
+            assert_eq!(can_match_empty(pattern), expected, "{pattern}");
         }
     }
 }

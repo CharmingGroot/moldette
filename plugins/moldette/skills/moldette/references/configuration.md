@@ -351,7 +351,13 @@ resp:
 ### Ops
 
 `via` applies ops in order to the text before it converts: `trim`, `split`,
-`extract`, `lookup`, `timestamp`, `classify` and `empty_as_none`.
+`extract`, `replace`, `lookup`, `timestamp`, `classify` and `empty_as_none`.
+
+`replace` rewrites each match of `pattern` with `with`, such as the thousands
+separators of `1,250`. In `with`, `${1}` or `${name}` is the text of a capture
+group and `$$` is `$`; `$1` without braces is rejected. A pattern that can
+match the empty text, such as `,*`, is rejected as well, because where it
+matches differs between regex engines.
 
 A `timestamp` format that reads no year takes `year`, or the year that puts
 the time closest to the reference time of the records, such as when they were
@@ -377,6 +383,7 @@ schemas:
       - {name: region, type: string}
       - {name: number, type: int}
       - {name: status, type: string}
+      - {name: total, type: int}
       - {name: placed_at, type: timestamp}
       - {name: note, type: string}
       - {name: wrapped, type: bool}
@@ -388,6 +395,7 @@ parser:
   fields:
     id: id
     status: status
+    total: total
     placed: placed
     note: note
 
@@ -409,6 +417,10 @@ mapper:
         - lookup:
             table: {P: paid, H: on hold}
             default: unknown
+    - target: total
+      from: total
+      via:
+        - replace: {pattern: ",", with: ""}
     - target: placed_at
       from: placed
       via:
@@ -429,13 +441,13 @@ resp:
 ```
 
 ```text input
-id=EU-1001 status=P placed="18/11/2026 09:30" note="  gift  "
-id=US-1002 status=X placed=yesterday note="   "
+id=EU-1001 status=P total="1,250" placed="18/11/2026 09:30" note="  gift  "
+id=US-1002 status=X total=80 placed=yesterday note="   "
 ```
 
 ```json output
-{"status":"ok","fields":{"id":"EU-1001","region":"EU","number":1001,"status":"paid","placed_at":"2026-11-18T09:30:00+01:00","note":"gift","wrapped":true},"emptied":[]}
-{"status":"ok","fields":{"id":"US-1002","region":"US","number":1002,"status":"unknown","wrapped":false},"emptied":["placed_at","note"]}
+{"status":"ok","fields":{"id":"EU-1001","region":"EU","number":1001,"status":"paid","total":1250,"placed_at":"2026-11-18T09:30:00+01:00","note":"gift","wrapped":true},"emptied":[]}
+{"status":"ok","fields":{"id":"US-1002","region":"US","number":1002,"status":"unknown","total":80,"wrapped":false},"emptied":["placed_at","note"]}
 ```
 
 ### Lists

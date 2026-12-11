@@ -1,14 +1,14 @@
 # Regular expressions
 
 Status: Draft\
-Version: 0.10\
-Date: 2026-12-10
+Version: 0.11\
+Date: 2026-12-11
 
 ## Scope
 
 This document defines the regular expressions of a configuration: the
-`pattern` of the `regex` format, the patterns of the `extract` and `classify`
-ops, and the start pattern of multi-line records.
+`pattern` of the `regex` format, the patterns of the `extract`, `replace` and
+`classify` ops, and the start pattern of multi-line records.
 
 ## Out of scope
 
@@ -82,10 +82,27 @@ The kind of a pattern with one of these problems is the same in every
 implementation; the message is not. When a pattern has more than one problem,
 an implementation MAY report any of their kinds.
 
+## Patterns that can match the empty text
+
+The pattern of a `replace` op MUST be rejected when it can match the empty
+text (#209). Whether a pattern can is decided on its syntax, without regard
+to the text or to what its assertions require:
+
+- An empty pattern, a group or item that only sets flags, such as `(?i)`, and
+  an assertion, such as `^`, `$` or `\b`, can.
+- A literal, `.` and a class cannot, a class that matches no character, such
+  as `[^\s\S]`, included.
+- A repetition can when its minimum count is zero, as in `a*`, `a?` and
+  `a{0,3}`, or when the expression it repeats can.
+- A group can when its expression can, a concatenation when each of its parts
+  can, and an alternation when one of its branches can, as in `a|`.
+
+So `\b\w+\b` cannot, and `[^\s\S]*` and `(?:a|b*)c?` can.
+
 ## Reference cases
 
 `../reference-cases/regex.tsv` holds patterns, the kind of the error for a
-rejected one, texts, and the matches and capture groups the reference
+rejected one, whether an accepted one can match the empty text, texts, and the matches and capture groups the reference
 implementation finds; it decides the cases this
 document leaves open.
 

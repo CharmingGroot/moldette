@@ -57,13 +57,13 @@ fn reads_caller_defined_arguments_with_key_path_and_position() {
         (
             FIXED_ORDERS.replace("paid: settled", "paid: [settled]"),
             LoadErrorKind::TypeMismatch(ValueKind::String),
-            "mapper.rules[1].via[0].replace.pairs.paid",
+            "mapper.rules[1].via[0].relabel.pairs.paid",
             Some((24, 35)),
         ),
         (
             FIXED_ORDERS.replace("{pairs: {paid: settled, open: pending}}", "{pairs: [paid]}"),
             LoadErrorKind::TypeMismatch(ValueKind::Map),
-            "mapper.rules[1].via[0].replace.pairs",
+            "mapper.rules[1].via[0].relabel.pairs",
             Some((24, 28)),
         ),
     ];

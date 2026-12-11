@@ -3,6 +3,7 @@ package io.github.charminggroot.moldette.mapper
 import io.github.charminggroot.moldette.core.Field
 import io.github.charminggroot.moldette.core.FieldRecord
 import io.github.charminggroot.moldette.core.OutputSchema
+import io.github.charminggroot.moldette.core.SpecException
 import io.github.charminggroot.moldette.core.Type
 import io.github.charminggroot.moldette.core.Value
 import java.net.Inet4Address
@@ -11,7 +12,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * Compares conversions and `trim` with the Rust mapper, as written by
+ * Compares conversions, `trim` and `replace` with the Rust mapper, as written by
  * `rust/tools/reference-cases`.
  */
 class RustCasesTest {
@@ -37,6 +38,10 @@ class RustCasesTest {
         assertTrue(lines.size > 150, "cases were read")
         val failures = ArrayList<String>()
         for (line in lines) {
+            if (line.startsWith("replace\t")) {
+                replaceCase(line.split('\t'))?.let(failures::add)
+                continue
+            }
             val (kind, text, expected) = line.split('\t')
             val input = unescape(text)
             val record = FieldRecord().apply { insert("v", input) }
@@ -44,6 +49,20 @@ class RustCasesTest {
             if (actual != expected) failures.add("$kind $text: $actual, Rust $expected")
         }
         if (failures.isNotEmpty()) fail("${failures.size} differences:\n" + failures.joinToString("\n"))
+    }
+
+    private fun replaceCase(fields: List<String>): String? {
+        val (_, pattern, with, text, expected) = fields
+        val actual =
+            try {
+                val spec = spec(Type.STRING, Rule("v", "v").replace(unescape(pattern), unescape(with)))
+                describe(spec.map(FieldRecord().apply { insert("v", unescape(text)) }).get("v"))
+            } catch (e: SpecException.InvalidArgument) {
+                "error argument ${e.name}"
+            } catch (e: SpecException.InvalidPattern) {
+                "error pattern ${e.name} ${e.kind.name.lowercase()}"
+            }
+        return if (actual == expected) null else "replace $pattern $with $text: $actual, Rust $expected"
     }
 
     private fun describe(value: Value?): String =

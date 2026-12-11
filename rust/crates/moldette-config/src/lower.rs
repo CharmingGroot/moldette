@@ -362,6 +362,7 @@ fn rule(entry: &RuleEntry, registry: &Registry) -> Result<Rule, LoadError> {
                 index: None,
             } => rule.split_all(*separator),
             OpEntry::Extract { pattern } => rule.extract(pattern),
+            OpEntry::Replace { pattern, with } => rule.replace(pattern, with),
             OpEntry::Lookup {
                 table,
                 default,
@@ -461,6 +462,12 @@ fn argument_path(rule: &RuleEntry, name: &str, value: &str) -> Option<String> {
                 Some(key_path(&op_path, "split"))
             }
             OpEntry::Extract { pattern } if name == "extract.pattern" && pattern == value => {
+                Some(argument)
+            }
+            OpEntry::Replace { pattern, .. } if name == "replace.pattern" && pattern == value => {
+                Some(argument)
+            }
+            OpEntry::Replace { with, .. } if name == "replace.with" && with == value => {
                 Some(argument)
             }
             OpEntry::Timestamp {

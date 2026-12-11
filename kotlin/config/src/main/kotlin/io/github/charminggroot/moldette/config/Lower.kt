@@ -203,6 +203,7 @@ private fun rule(
                 OpEntry.Trim -> rule.trim()
                 is OpEntry.Split -> if (op.index != null) rule.split(op.separator, op.index) else rule.splitAll(op.separator)
                 is OpEntry.Extract -> rule.extract(op.pattern)
+                is OpEntry.Replace -> rule.replace(op.pattern, op.with)
                 is OpEntry.Lookup -> {
                     val unmatched =
                         when {
@@ -285,6 +286,8 @@ private fun argumentPath(
             when {
                 op is OpEntry.Split && op.index == null && name == "split.index" -> keyPath(opPath, "split")
                 op is OpEntry.Extract && name == "extract.pattern" && op.pattern == value -> argument
+                op is OpEntry.Replace && name == "replace.pattern" && op.pattern == value -> argument
+                op is OpEntry.Replace && name == "replace.with" && op.with == value -> argument
                 op is OpEntry.Timestamp && op.year != null && name == "timestamp.year" && op.year.toString() == value -> argument
                 op is OpEntry.Timestamp && op.offset != null && name == "timestamp.offset" && op.offset == value -> argument
                 op is OpEntry.Timestamp && op.timeZone != null && name == "timestamp.time_zone" && op.timeZone == value -> argument

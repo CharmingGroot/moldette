@@ -235,6 +235,13 @@ public sealed interface OpEntry {
         public val pattern: String,
     ) : OpEntry
 
+    /** Every match of [pattern] replaced with [with] (#209). */
+    @ConsistentCopyVisibility
+    public data class Replace internal constructor(
+        public val pattern: String,
+        public val with: String,
+    ) : OpEntry
+
     /**
      * Entries in declared order. A text not in the table takes [default],
      * stays as it is with [isKeepUnmatched], or yields no value (#95).
@@ -304,6 +311,7 @@ internal val BUILT_IN_OPS: List<Pair<String, List<String>>> =
         "trim" to listOf(),
         "split" to listOf("separator", "index"),
         "extract" to listOf("pattern"),
+        "replace" to listOf("pattern", "with"),
         "lookup" to listOf("table", "default", "keep_unmatched"),
         "timestamp" to listOf("formats", "year", "offset", "time_zone"),
         "classify" to listOf("rules", "default"),
@@ -536,6 +544,7 @@ private fun opWithArguments(
                 index = map.get("index")?.integer(Int.MAX_VALUE.toLong())?.toInt(),
             )
         "extract" -> OpEntry.Extract(map.require("pattern").string())
+        "replace" -> OpEntry.Replace(map.require("pattern").string(), map.require("with").string())
         "lookup" -> {
             val unmatched = map.atMostOneOf(listOf("default", "keep_unmatched"))
             OpEntry.Lookup(

@@ -6,8 +6,8 @@ next to it in the table leaves open.
 
 | File | Content | Document |
 |---|---|---|
-| `regex.tsv` | patterns, texts, and the matches and capture groups found | `../syntax/regex.md` |
-| `mapper.tsv` | texts and what each field type converts them to | `../syntax/values.md`, `../syntax/timestamps.md` |
+| `regex.tsv` | patterns, whether they can match the empty text, texts, and the matches and capture groups found | `../syntax/regex.md` |
+| `mapper.tsv` | texts and what each field type converts them to, and what the `replace` op writes | `../syntax/values.md`, `../syntax/timestamps.md`, `../mapper.md` |
 | `timestamp.tsv` | formats of the `timestamp` op, texts and the times read | `../syntax/timestamps.md` |
 | `parser.tsv` | parser specs, records and the fields read | `../parser.md`, `../syntax/json.md` |
 | `spec.tsv` | values and the JSON text written for them | `../syntax/values.md`, `../syntax/timestamps.md`, `../syntax/json.md` |

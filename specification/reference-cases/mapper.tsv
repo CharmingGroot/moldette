@@ -206,3 +206,51 @@ trim	"\u001ca\u001f"	str:"\u001ca\u001f"
 trim	"﻿a"	str:"﻿a"
 trim	"a b"	str:"a b"
 trim	"   "	str:""
+replace	","	""	"1,234,567"	str:"1234567"
+replace	","	""	""	str:""
+replace	","	""	"no commas"	str:"no commas"
+replace	"(\\d+)-(\\d+)"	"${2}/${1}"	"10-20 and 3-4"	str:"20/10 and 4/3"
+replace	"(\\d+)-(\\d+)"	"${2}/${1}"	"x-1"	str:"x-1"
+replace	"(?P<user>\\w+)@(?P<host>[\\w.]+)"	"${host}:${user}"	"me@example.com"	str:"example.com:me"
+replace	"(?P<user>\\w+)@(?P<host>[\\w.]+)"	"${host}:${user}"	"a@b c@d"	str:"b:a d:c"
+replace	"(?P<n>a)"	"${n}${1}${01}"	"a"	str:"aaa"
+replace	"(a)|(b)"	"[${1}${2}]"	"abc"	str:"[a][b]c"
+replace	"(a)|(b)"	"[${1}${2}]"	"xyz"	str:"xyz"
+replace	"(x)?y"	"[${1}]"	"y"	str:"[]"
+replace	"(x)?y"	"[${1}]"	"xy"	str:"[x]"
+replace	"a"	"${0}${0}"	"banana"	str:"baanaanaa"
+replace	"x"	"$$"	"axb"	str:"a$b"
+replace	"x"	"$${1}"	"x"	str:"${1}"
+replace	"é"	"e"	"café"	str:"cafe"
+replace	"é"	"e"	"CAFÉ"	str:"CAFÉ"
+replace	"(?i)é"	"e"	"CAFÉ"	str:"CAFe"
+replace	"\\s+"	" "	"a \t\n b"	str:"a b"
+replace	"\\s+"	" "	" x　y"	str:" x y"
+replace	"aa"	"b"	"aaa"	str:"ba"
+replace	"aa"	"b"	"aaaa"	str:"bb"
+replace	"a|ab"	"x"	"ab"	str:"xb"
+replace	"ab|a"	"x"	"ab"	str:"x"
+replace	"(?-u:\\b)x"	"y"	"x x"	str:"y y"
+replace	"(?-u:\\b)x"	"y"	"xx"	str:"yx"
+replace	"^a"	"b"	"aaa"	str:"baa"
+replace	"(?m)^a"	"b"	"a\na"	str:"b\nb"
+replace	"."	"_"	"😀é\n"	str:"__\n"
+replace	"😀"	":)"	"a😀b"	str:"a:)b"
+replace	"a*"	"x"	-	error argument replace.pattern
+replace	"(?-u:\\b)"	"x"	-	error argument replace.pattern
+replace	"a|"	"x"	-	error argument replace.pattern
+replace	"^"	"x"	-	error argument replace.pattern
+replace	"[^\\s\\S]*"	"x"	-	error argument replace.pattern
+replace	"(?:a|b*)c?"	"x"	-	error argument replace.pattern
+replace	"("	"x"	-	error pattern replace.pattern syntax
+replace	"(?=a)"	"x"	-	error pattern replace.pattern look_around
+replace	"(a)"	"$1"	-	error argument replace.with
+replace	"(a)"	"${2}"	-	error argument replace.with
+replace	"(a)"	"${name}"	-	error argument replace.with
+replace	"(a)"	"${1"	-	error argument replace.with
+replace	"(a)"	"a$"	-	error argument replace.with
+replace	"(a)"	"${}"	-	error argument replace.with
+replace	"(a)"	"$x"	-	error argument replace.with
+replace	"(a)"	"${-1}"	-	error argument replace.with
+replace	"(a)"	"${ 1}"	-	error argument replace.with
+replace	"(a)"	"${99999999999999999999999}"	-	error argument replace.with

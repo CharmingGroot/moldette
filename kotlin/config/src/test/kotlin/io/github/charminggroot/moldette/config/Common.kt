@@ -81,7 +81,7 @@ mapper:
     - target: status
       from: status
       via:
-        - replace: {pairs: {paid: settled, open: pending}}
+        - relabel: {pairs: {paid: settled, open: pending}}
         - upper
 resp:
   schema: {name: order, version: 1}
@@ -153,15 +153,15 @@ object Upper : Op {
     override fun apply(text: String): String = text.uppercase()
 }
 
-class Replace(
+class Relabel(
     private val pairs: List<Pair<String, String>>,
 ) : Op {
-    override val name: String get() = "replace"
+    override val name: String get() = "relabel"
 
     override fun apply(text: String): String = pairs.find { it.first == text }?.second ?: text
 }
 
-fun replace(arguments: Arguments): Op = Replace(arguments.map("pairs").map { (from, to) -> from to to.string() })
+fun relabel(arguments: Arguments): Op = Relabel(arguments.map("pairs").map { (from, to) -> from to to.string() })
 
 class FixedWidth(
     private val columns: List<IntRange>,
@@ -200,6 +200,6 @@ fun fixedWidth(arguments: Arguments): FixedWidth {
 fun registry(): Registry =
     Registry()
         .op("pad", ::pad)
-        .op("replace", ::replace)
+        .op("relabel", ::relabel)
         .op("upper") { Upper }
         .format("fixed_width", ::fixedWidth)

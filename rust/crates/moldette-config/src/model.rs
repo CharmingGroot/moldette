@@ -217,6 +217,11 @@ pub enum OpEntry {
     Extract {
         pattern: String,
     },
+    /// Every match of `pattern` replaced with `with` (#209).
+    Replace {
+        pattern: String,
+        with: String,
+    },
     /// Entries in declared order. A text not in the table takes `default`,
     /// stays as it is with `keep_unmatched`, or yields no value (#95).
     Lookup {
@@ -262,10 +267,11 @@ pub(crate) const BUILT_IN_FORMATS: [(&str, &[&str]); 4] = [
     ("kv", &["pair_delimiter", "key_value_delimiter"]),
 ];
 
-pub(crate) const BUILT_IN_OPS: [(&str, &[&str]); 7] = [
+pub(crate) const BUILT_IN_OPS: [(&str, &[&str]); 8] = [
     ("trim", &[]),
     ("split", &["separator", "index"]),
     ("extract", &["pattern"]),
+    ("replace", &["pattern", "with"]),
     ("lookup", &["table", "default", "keep_unmatched"]),
     ("timestamp", &["formats", "year", "offset", "time_zone"]),
     ("classify", &["rules", "default"]),
@@ -557,6 +563,10 @@ fn op_with_arguments(name: &str, cursor: Cursor<'_>) -> Result<OpEntry, LoadErro
         },
         "extract" => OpEntry::Extract {
             pattern: map.require("pattern")?.string()?,
+        },
+        "replace" => OpEntry::Replace {
+            pattern: map.require("pattern")?.string()?,
+            with: map.require("with")?.string()?,
         },
         "lookup" => {
             let unmatched = map.at_most_one_of(&["default", "keep_unmatched"])?;

@@ -1113,6 +1113,46 @@ mod tests {
             ),
             (Rule::coalesce("quantity", empty), "coalesce.from", ""),
             (
+                Rule::new("order_id", "raw").replace("a*", "x"),
+                "replace.pattern",
+                "a*",
+            ),
+            (
+                Rule::new("order_id", "raw").replace(r"\b", "x"),
+                "replace.pattern",
+                r"\b",
+            ),
+            (
+                Rule::new("order_id", "raw").replace("(a)", "$1"),
+                "replace.with",
+                "$1",
+            ),
+            (
+                Rule::new("order_id", "raw").replace("(a)", "${2}"),
+                "replace.with",
+                "${2}",
+            ),
+            (
+                Rule::new("order_id", "raw").replace("(a)", "${name}"),
+                "replace.with",
+                "${name}",
+            ),
+            (
+                Rule::new("order_id", "raw").replace("(a)", "${1"),
+                "replace.with",
+                "${1",
+            ),
+            (
+                Rule::new("order_id", "raw").replace("(a)", "a$"),
+                "replace.with",
+                "a$",
+            ),
+            (
+                Rule::new("order_id", "raw").replace("(a)", "${}"),
+                "replace.with",
+                "${}",
+            ),
+            (
                 Rule::new("order_id", "raw").classify([("", ""); 0]),
                 "classify.rules",
                 "",
@@ -1486,6 +1526,41 @@ mod tests {
     }
 
     #[test]
+    fn replace_substitutes_every_match_with_its_groups() {
+        let cases = [
+            (",", "", "1,234,567", "1234567"),
+            (
+                r"(\d+)-(\d+)",
+                "${2}/${1}",
+                "10-20 and 3-4",
+                "20/10 and 4/3",
+            ),
+            (
+                r"(?P<user>\w+)@(?P<host>\w+)",
+                "${host}:${user}",
+                "me@here",
+                "here:me",
+            ),
+            ("(a)|(b)", "[${1}${2}]", "abc", "[a][b]c"),
+            ("a", "${0}${0}", "banana", "baanaanaa"),
+            ("x", "$$", "axb", "a$b"),
+            ("é", "e", "café", "cafe"),
+            ("zz", "y", "abc", "abc"),
+        ];
+        for (pattern, with, text, expected) in cases {
+            assert_eq!(
+                map_with(
+                    Rule::new("order_id", "raw").replace(pattern, with),
+                    &[("raw", text)]
+                )
+                .get("order_id"),
+                Some(&Value::Str(Cow::Borrowed(expected))),
+                "{pattern} {with} {text}"
+            );
+        }
+    }
+
+    #[test]
     fn regex_size_limit_bounds_extract_and_classify_patterns() {
         const PATTERN: &str = r"(\w{500})";
         let build = |rule: Rule, limit: Option<usize>| {
@@ -1555,6 +1630,12 @@ mod tests {
                 "classify.pattern",
                 "t(?=x)",
                 PatternErrorKind::LookAround,
+            ),
+            (
+                Rule::new("order_id", "raw").replace("(A-", ""),
+                "replace.pattern",
+                "(A-",
+                PatternErrorKind::Syntax,
             ),
         ];
         for (rule, name, pattern, kind) in cases {
