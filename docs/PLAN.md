@@ -105,8 +105,9 @@ improvements are tagged `v0.2.0`, the first public release `v0.3.0`, the
 CLI release `v0.4.0`, the configuration and parallel CLI release `v0.5.0`
 the first users, input shapes and sidecar release `v0.6.0`, the sidecar
 configurations and metrics release `v0.7.0`, the configuration source and
-user guide release `v0.8.0` and the reference time, classification and lists
-release `v0.9.0`.
+user guide release `v0.8.0`, the reference time, classification and lists
+release `v0.9.0` and the specification and regular expression limits release
+`v0.10.0`.
 
 ### M0 core
 
@@ -233,12 +234,20 @@ release `v0.9.0`.
 3. lists of one scalar type as output fields: `list` and `max_items` on schema fields, `split` without `index`, failed items reported as `name[index]`; JSON array paths in the parser (#150)
 4. `CHANGELOG.md` and the plugin version updated; release 0.9.0, confirmed by the maintainer first
 
-## After v0.9
+### v0.10 specification and regular expression limits
+
+1. the specification in `specification/`, which every implementation follows, with the conformance cases and the reference results (#197)
+2. the `limits` section for the compiled size and caches of regular expressions (#193)
+3. the kinds of pattern errors, and the rejection of a repetition of a repetition (#194)
+4. `CHANGELOG.md` and the plugin version updated; release 0.10.0, confirmed by the maintainer first
+
+## After v0.10
 
 | Item | Content |
 |---|---|
 | Parallel batch | library API, decided from the CLI measurements (#95) |
 | Ports | gRPC for the sidecar, Python (#115), sandboxed WASM user ops |
+| Specification 0.11 | input encodings and invalid bytes (#195, #207), time zones (#208), `lowercase`, `uppercase`, `replace` and `template` (#209) |
 | Input | CSV column names as field paths and skipping the header row (#125); records split from an array inside an object (#151) |
 | Sidecar | `https` configuration source (#140) |
 | Distribution | the plugin in Anthropic's plugin directory (#141) |
