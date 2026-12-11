@@ -3,36 +3,56 @@ use std::fmt;
 use moldette_core::{PatternErrorKind, SpecError, check_pattern};
 use regex::Regex;
 
-/// The default of [`Framer::max_record_len`].
+/// The default of [`FramerBuilder::max_record_len`].
 pub const DEFAULT_MAX_RECORD_LEN: usize = 16 << 20;
 
-/// Splits an input stream, fed in chunks of bytes, into raw records (#103).
-///
-/// The input is decoded as UTF-8 before it is split, and a byte order mark at
-/// its start is dropped (#195). A chunk may end anywhere, even inside a UTF-8
-/// sequence. After an error the framer stops and returns that error again.
+/// How an input stream is decoded and split into raw records (#103). A
+/// [`Framer`] built from it splits one stream.
 #[derive(Debug, Clone)]
+pub struct FramerBuilder {
+    split: Split,
+    max_len: usize,
+    invalid_bytes: InvalidBytes,
+    #[cfg(feature = "encoding")]
+    encoding: Option<&'static encoding_rs::Encoding>,
+}
+
+#[derive(Debug, Clone)]
+enum Split {
+    Lines,
+    Multiline(Regex),
+    Json,
+}
+
+/// Splits one input stream, fed in chunks of bytes, into raw records.
+///
+/// The input is decoded before it is split, and a byte order mark of its
+/// encoding at its start is dropped (#195). A chunk may end anywhere, even
+/// inside an encoded character. After an error the framer stops and returns
+/// that error again.
+#[derive(Debug)]
 pub struct Framer {
     mode: Mode,
     max_len: usize,
-    decoder: Utf8Decoder,
+    decoder: Decoder,
     pending: String,
     emitted: usize,
     error: Option<FrameError>,
 }
 
-/// What a [`Framer`] does with bytes that are not valid UTF-8 (#195).
+/// What a [`Framer`] does with bytes that its encoding cannot decode (#195).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum InvalidBytes {
-    /// Stops with [`FrameErrorKind::InvalidUtf8`].
+    /// Stops with [`FrameErrorKind::InvalidUtf8`] or
+    /// [`FrameErrorKind::InvalidEncoding`].
     #[default]
     Error,
-    /// Replaces each maximal invalid sequence with U+FFFD.
+    /// Replaces each invalid sequence with U+FFFD.
     Replace,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 enum Mode {
     Lines,
     Multiline {
@@ -42,10 +62,10 @@ enum Mode {
     Json(JsonScanner),
 }
 
-impl Framer {
+impl FramerBuilder {
     /// One record per line, without its `\n` or `\r\n`.
     pub fn lines() -> Self {
-        Self::new(Mode::Lines)
+        Self::new(Split::Lines)
     }
 
     /// A record starts at a line matching `start`, and each following line
@@ -65,43 +85,90 @@ impl Framer {
                 _ => PatternErrorKind::Syntax,
             })
         })?;
-        Ok(Self::new(Mode::Multiline {
-            start,
-            current: None,
-        }))
+        Ok(Self::new(Split::Multiline(start)))
     }
 
     /// One record per JSON value, the values separated by whitespace, or one
     /// record per element when the input is a single top-level array. Only the
     /// boundaries of values are found; their content is left to the parser.
     pub fn json() -> Self {
-        Self::new(Mode::Json(JsonScanner::default()))
+        Self::new(Split::Json)
     }
 
-    fn new(mode: Mode) -> Self {
+    fn new(split: Split) -> Self {
         Self {
-            mode,
+            split,
             max_len: DEFAULT_MAX_RECORD_LEN,
-            decoder: Utf8Decoder::default(),
-            pending: String::new(),
-            emitted: 0,
-            error: None,
+            invalid_bytes: InvalidBytes::default(),
+            #[cfg(feature = "encoding")]
+            encoding: None,
         }
     }
 
-    /// Fails a record longer than `len` bytes instead of buffering it.
+    /// Fails a record longer than `len` bytes of UTF-8 text instead of
+    /// buffering it.
     pub fn max_record_len(mut self, len: usize) -> Self {
         self.max_len = len;
         self
     }
 
-    /// Sets what happens to bytes that are not valid UTF-8; the default is
-    /// [`InvalidBytes::Error`].
+    /// Sets what happens to bytes that the encoding cannot decode; the default
+    /// is [`InvalidBytes::Error`].
     pub fn invalid_bytes(mut self, invalid_bytes: InvalidBytes) -> Self {
-        self.decoder.invalid_bytes = invalid_bytes;
+        self.invalid_bytes = invalid_bytes;
         self
     }
 
+    /// Decodes the input in the encoding of `label`, a label of the WHATWG
+    /// Encoding Standard, instead of UTF-8 (#207). UTF-8, UTF-16BE, UTF-16LE
+    /// and the single-byte encodings are supported; the build fails for
+    /// another label.
+    #[cfg(feature = "encoding")]
+    pub fn encoding(mut self, label: &str) -> Result<Self, SpecError> {
+        use encoding_rs::{UTF_8, UTF_16BE, UTF_16LE};
+        let encoding = encoding_rs::Encoding::for_label(label.as_bytes())
+            .filter(|encoding| {
+                [UTF_8, UTF_16BE, UTF_16LE].contains(encoding) || encoding.is_single_byte()
+            })
+            .ok_or_else(|| SpecError::InvalidArgument {
+                name: "encoding".into(),
+                value: label.into(),
+            })?;
+        self.encoding = (encoding != UTF_8).then_some(encoding);
+        Ok(self)
+    }
+
+    /// A framer at the start of a new stream.
+    pub fn build(&self) -> Framer {
+        let mode = match &self.split {
+            Split::Lines => Mode::Lines,
+            Split::Multiline(start) => Mode::Multiline {
+                start: start.clone(),
+                current: None,
+            },
+            Split::Json => Mode::Json(JsonScanner::default()),
+        };
+        Framer {
+            mode,
+            max_len: self.max_len,
+            decoder: Decoder {
+                invalid_bytes: self.invalid_bytes,
+                replacements: 0,
+                incomplete: Vec::new(),
+                started: false,
+                #[cfg(feature = "encoding")]
+                other: self
+                    .encoding
+                    .map(|encoding| (encoding.name(), encoding.new_decoder_with_bom_removal())),
+            },
+            pending: String::new(),
+            emitted: 0,
+            error: None,
+        }
+    }
+}
+
+impl Framer {
     /// The number of invalid sequences replaced so far, with
     /// [`InvalidBytes::Replace`].
     pub fn replacements(&self) -> u64 {
@@ -228,18 +295,42 @@ fn frame_lines(
     Ok(start)
 }
 
-#[derive(Debug, Clone, Default)]
-struct Utf8Decoder {
+#[derive(Debug)]
+struct Decoder {
     invalid_bytes: InvalidBytes,
+    replacements: u64,
     incomplete: Vec<u8>,
     started: bool,
-    replacements: u64,
+    #[cfg(feature = "encoding")]
+    other: Option<(&'static str, encoding_rs::Decoder)>,
 }
 
-impl Utf8Decoder {
+impl Decoder {
     /// Appends the text of `chunk` to `text`, keeping a sequence cut at the end
     /// of the chunk for the next one.
     fn decode(&mut self, chunk: &[u8], end: bool, text: &mut String) -> Result<(), FrameErrorKind> {
+        #[cfg(feature = "encoding")]
+        if let Some((name, decoder)) = &mut self.other {
+            let name = *name;
+            return decode_other(
+                decoder,
+                chunk,
+                end,
+                text,
+                self.invalid_bytes,
+                &mut self.replacements,
+            )
+            .map_err(|()| FrameErrorKind::InvalidEncoding(name));
+        }
+        self.decode_utf8(chunk, end, text)
+    }
+
+    fn decode_utf8(
+        &mut self,
+        chunk: &[u8],
+        end: bool,
+        text: &mut String,
+    ) -> Result<(), FrameErrorKind> {
         let joined;
         let bytes = if self.incomplete.is_empty() {
             chunk
@@ -277,6 +368,41 @@ impl Utf8Decoder {
         }
         self.started = true;
         text.push_str(valid.strip_prefix('\u{feff}').unwrap_or(valid));
+    }
+}
+
+/// Decodes `chunk` with a decoder of the WHATWG Encoding Standard, which keeps
+/// a sequence cut at the end of the chunk itself.
+#[cfg(feature = "encoding")]
+fn decode_other(
+    decoder: &mut encoding_rs::Decoder,
+    chunk: &[u8],
+    end: bool,
+    text: &mut String,
+    invalid_bytes: InvalidBytes,
+    replacements: &mut u64,
+) -> Result<(), ()> {
+    use encoding_rs::DecoderResult;
+    let mut input = chunk;
+    loop {
+        text.reserve(
+            decoder
+                .max_utf8_buffer_length_without_replacement(input.len())
+                .unwrap_or(input.len()),
+        );
+        let (result, read) = decoder.decode_to_string_without_replacement(input, text, end);
+        input = &input[read..];
+        match result {
+            DecoderResult::InputEmpty => return Ok(()),
+            DecoderResult::OutputFull => {}
+            DecoderResult::Malformed(_, _) => {
+                if invalid_bytes == InvalidBytes::Error {
+                    return Err(());
+                }
+                text.push(char::REPLACEMENT_CHARACTER);
+                *replacements += 1;
+            }
+        }
     }
 }
 
@@ -488,6 +614,8 @@ impl std::error::Error for FrameError {}
 #[non_exhaustive]
 pub enum FrameErrorKind {
     InvalidUtf8,
+    /// The input is not valid in this encoding (#207).
+    InvalidEncoding(&'static str),
     /// The record is longer than this limit in bytes.
     TooLong(usize),
     /// A byte that cannot appear here: between JSON values, or a closing
@@ -501,6 +629,7 @@ impl fmt::Display for FrameErrorKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidUtf8 => f.write_str("not valid UTF-8"),
+            Self::InvalidEncoding(name) => write!(f, "not valid {name}"),
             Self::TooLong(limit) => write!(f, "longer than {limit} bytes"),
             Self::UnexpectedJson(byte) => {
                 write!(f, "unexpected `{}` between JSON values", char::from(*byte))
@@ -514,8 +643,12 @@ impl fmt::Display for FrameErrorKind {
 mod tests {
     use super::*;
 
-    fn frame_in(framer: &Framer, input: &[u8], chunk: usize) -> (Vec<String>, Option<FrameError>) {
-        let mut framer = framer.clone();
+    fn frame_in(
+        framer: &FramerBuilder,
+        input: &[u8],
+        chunk: usize,
+    ) -> (Vec<String>, Option<FrameError>) {
+        let mut framer = framer.build();
         let mut records = Vec::new();
         let mut emit = |record: &str| records.push(record.to_owned());
         let mut result = Ok(());
@@ -531,7 +664,7 @@ mod tests {
         (records, result.err())
     }
 
-    fn frame(framer: &Framer, input: &[u8]) -> (Vec<String>, Option<FrameError>) {
+    fn frame(framer: &FramerBuilder, input: &[u8]) -> (Vec<String>, Option<FrameError>) {
         let whole = frame_in(framer, input, input.len());
         for chunk in 1..input.len() {
             assert_eq!(frame_in(framer, input, chunk), whole, "chunks of {chunk}");
@@ -539,13 +672,13 @@ mod tests {
         whole
     }
 
-    fn records(framer: &Framer, input: &str) -> Vec<String> {
+    fn records(framer: &FramerBuilder, input: &str) -> Vec<String> {
         let (records, error) = frame(framer, input.as_bytes());
         assert_eq!(error, None, "{input:?}");
         records
     }
 
-    fn error(framer: &Framer, input: &[u8]) -> (Vec<String>, FrameErrorKind, usize) {
+    fn error(framer: &FramerBuilder, input: &[u8]) -> (Vec<String>, FrameErrorKind, usize) {
         let (records, error) = frame(framer, input);
         let error = error.expect("framing fails");
         (records, error.kind().clone(), error.record())
@@ -553,7 +686,7 @@ mod tests {
 
     #[test]
     fn lines_split_on_line_breaks_in_any_chunks() {
-        let lines = Framer::lines();
+        let lines = FramerBuilder::lines();
         assert_eq!(records(&lines, "a\nb\r\n\nc"), ["a", "b", "", "c"]);
         assert_eq!(records(&lines, "a\n"), ["a"]);
         assert_eq!(records(&lines, "é\n가나\n"), ["é", "가나"]);
@@ -562,7 +695,7 @@ mod tests {
 
     #[test]
     fn lines_stop_at_a_record_that_is_not_utf8() {
-        let lines = Framer::lines();
+        let lines = FramerBuilder::lines();
         assert_eq!(
             error(&lines, b"a\n\xff\nb\n"),
             (vec!["a".to_owned()], FrameErrorKind::InvalidUtf8, 2)
@@ -571,20 +704,20 @@ mod tests {
 
     #[test]
     fn records_before_an_invalid_sequence_are_kept() {
-        let lines = Framer::lines().max_record_len(3);
+        let lines = FramerBuilder::lines().max_record_len(3);
         assert_eq!(
             error(&lines, b"ab\xffcd\n"),
             (vec![], FrameErrorKind::InvalidUtf8, 1)
         );
         assert_eq!(
-            error(&Framer::json(), b"1 \"a\xc3"),
+            error(&FramerBuilder::json(), b"1 \"a\xc3"),
             (vec!["1".to_owned()], FrameErrorKind::InvalidUtf8, 2)
         );
     }
 
     #[test]
     fn replace_substitutes_each_maximal_invalid_sequence() {
-        let replace = Framer::lines().invalid_bytes(InvalidBytes::Replace);
+        let replace = FramerBuilder::lines().invalid_bytes(InvalidBytes::Replace);
         let input: &[u8] = b"a\n\xff\n\xe0\x80b\xf0\x9f\x98\xed\xa0\x80\nc\xf0\x9f";
         assert_eq!(
             frame(&replace, input),
@@ -599,7 +732,7 @@ mod tests {
             )
         );
         for chunk in 1..=input.len() {
-            let mut framer = replace.clone();
+            let mut framer = replace.build();
             let mut ignore = |_: &str| {};
             for part in input.chunks(chunk) {
                 framer.push(part, &mut ignore).expect("replaced");
@@ -611,18 +744,86 @@ mod tests {
 
     #[test]
     fn a_byte_order_mark_is_dropped_only_at_the_start() {
-        let lines = Framer::lines();
+        let lines = FramerBuilder::lines();
         assert_eq!(records(&lines, "\u{feff}a\n\u{feff}b"), ["a", "\u{feff}b"]);
-        let replace = Framer::lines().invalid_bytes(InvalidBytes::Replace);
+        let replace = FramerBuilder::lines().invalid_bytes(InvalidBytes::Replace);
         assert_eq!(
             frame(&replace, b"\xff\xef\xbb\xbfa"),
             (vec!["\u{fffd}\u{feff}a".to_owned()], None)
         );
     }
 
+    #[cfg(feature = "encoding")]
+    #[test]
+    fn single_byte_encodings_decode_each_byte() {
+        let latin1 = FramerBuilder::lines()
+            .encoding(" Latin1 ")
+            .expect("label of windows-1252");
+        assert_eq!(
+            frame(&latin1, b"caf\xe9\n\x80"),
+            (vec!["caf\u{e9}".to_owned(), "\u{20ac}".to_owned()], None)
+        );
+        let greek = FramerBuilder::lines()
+            .encoding("windows-1253")
+            .expect("label");
+        assert_eq!(
+            error(&greek, b"a\n\xaa\n"),
+            (
+                vec!["a".to_owned()],
+                FrameErrorKind::InvalidEncoding("windows-1253"),
+                2
+            )
+        );
+        let replace = greek.invalid_bytes(InvalidBytes::Replace);
+        assert_eq!(
+            frame(&replace, b"a\n\xaa\n"),
+            (vec!["a".to_owned(), "\u{fffd}".to_owned()], None)
+        );
+    }
+
+    #[cfg(feature = "encoding")]
+    #[test]
+    fn utf16_drops_its_byte_order_mark_and_replaces_lone_surrogates() {
+        let le = FramerBuilder::lines().encoding("utf-16le").expect("label");
+        assert_eq!(
+            frame(&le, b"\xff\xfea\x00\n\x00\xff\xfeb\x00"),
+            (vec!["a".to_owned(), "\u{feff}b".to_owned()], None)
+        );
+        let be = FramerBuilder::lines()
+            .encoding("UTF-16BE")
+            .expect("label")
+            .invalid_bytes(InvalidBytes::Replace);
+        assert_eq!(
+            frame(&be, b"\xd8\x00\x00a\x00\n\x00"),
+            (vec!["\u{fffd}a".to_owned(), "\u{fffd}".to_owned()], None)
+        );
+    }
+
+    #[cfg(feature = "encoding")]
+    #[test]
+    fn encoding_rejects_other_labels() {
+        for label in ["shift_jis", "euc-kr", "iso-2022-kr", "utf-7", ""] {
+            assert_eq!(
+                FramerBuilder::lines().encoding(label).err(),
+                Some(SpecError::InvalidArgument {
+                    name: "encoding".into(),
+                    value: label.into(),
+                }),
+                "{label}"
+            );
+        }
+        assert_eq!(
+            records(
+                &FramerBuilder::lines().encoding("utf8").expect("label"),
+                "\u{feff}a"
+            ),
+            ["a"]
+        );
+    }
+
     #[test]
     fn multiline_appends_lines_until_the_next_record_start() {
-        let multiline = Framer::multiline(r"^\d{4}-\d{2}-\d{2} ").expect("valid pattern");
+        let multiline = FramerBuilder::multiline(r"^\d{4}-\d{2}-\d{2} ").expect("valid pattern");
         assert_eq!(
             records(
                 &multiline,
@@ -642,7 +843,7 @@ mod tests {
     #[test]
     fn multiline_rejects_an_invalid_start_pattern() {
         assert_eq!(
-            Framer::multiline("(").err(),
+            FramerBuilder::multiline("(").err(),
             Some(SpecError::InvalidPattern {
                 name: "record_start".into(),
                 pattern: "(".into(),
@@ -650,7 +851,7 @@ mod tests {
             })
         );
         assert!(matches!(
-            Framer::multiline("a++").err(),
+            FramerBuilder::multiline("a++").err(),
             Some(SpecError::InvalidPattern {
                 kind: PatternErrorKind::NestedRepetition,
                 ..
@@ -660,7 +861,7 @@ mod tests {
 
     #[test]
     fn json_takes_each_value_of_a_stream() {
-        let json = Framer::json();
+        let json = FramerBuilder::json();
         assert_eq!(
             records(
                 &json,
@@ -680,7 +881,7 @@ mod tests {
 
     #[test]
     fn json_takes_each_element_of_a_top_level_array() {
-        let json = Framer::json();
+        let json = FramerBuilder::json();
         assert_eq!(
             records(&json, " [ {\"a\":[1,2]}, \"x\\\"]\" ,3 , null ]\n"),
             ["{\"a\":[1,2]}", "\"x\\\"]\"", "3", "null"]
@@ -690,7 +891,7 @@ mod tests {
 
     #[test]
     fn json_stops_at_a_broken_structure() {
-        let json = Framer::json();
+        let json = FramerBuilder::json();
         let one = || vec!["1".to_owned()];
         assert_eq!(
             error(&json, b"[1,]"),
@@ -720,7 +921,7 @@ mod tests {
 
     #[test]
     fn json_separates_adjacent_values_and_reads_escapes() {
-        let json = Framer::json();
+        let json = FramerBuilder::json();
         assert_eq!(
             records(&json, r#"{"a":1}{"b":2}"#),
             [r#"{"a":1}"#, r#"{"b":2}"#]
@@ -734,7 +935,7 @@ mod tests {
 
     #[test]
     fn json_stops_at_a_bracket_that_does_not_match() {
-        let json = Framer::json();
+        let json = FramerBuilder::json();
         assert_eq!(
             error(&json, b"{]"),
             (vec![], FrameErrorKind::UnexpectedJson(b']'), 1)
@@ -751,7 +952,7 @@ mod tests {
 
     #[test]
     fn json_fails_an_array_left_open() {
-        let json = Framer::json();
+        let json = FramerBuilder::json();
         let one = || vec!["1".to_owned()];
         assert_eq!(
             error(&json, b"["),
@@ -778,10 +979,10 @@ mod tests {
     #[test]
     fn records_longer_than_the_limit_fail() {
         assert_eq!(
-            error(&Framer::lines().max_record_len(3), b"abc\nabcd\n"),
+            error(&FramerBuilder::lines().max_record_len(3), b"abc\nabcd\n"),
             (vec!["abc".to_owned()], FrameErrorKind::TooLong(3), 2)
         );
-        let multiline = Framer::multiline("^S")
+        let multiline = FramerBuilder::multiline("^S")
             .expect("valid pattern")
             .max_record_len(5);
         assert_eq!(
@@ -789,7 +990,10 @@ mod tests {
             (vec![], FrameErrorKind::TooLong(5), 1)
         );
         assert_eq!(
-            error(&Framer::json().max_record_len(5), b"{\"a\":\"long\"}"),
+            error(
+                &FramerBuilder::json().max_record_len(5),
+                b"{\"a\":\"long\"}"
+            ),
             (vec![], FrameErrorKind::TooLong(5), 1)
         );
     }
@@ -798,6 +1002,7 @@ mod tests {
     fn public_types_are_send_and_sync() {
         fn assert_send_sync<T: Send + Sync>() {}
         assert_send_sync::<Framer>();
+        assert_send_sync::<FramerBuilder>();
         assert_send_sync::<FrameError>();
         assert_send_sync::<InvalidBytes>();
     }
@@ -805,16 +1010,16 @@ mod tests {
     #[test]
     fn an_unfinished_record_fails_once_it_passes_the_limit() {
         let mut ignore = |_: &str| {};
-        let unfinished: [(Framer, &[u8]); 3] = [
-            (Framer::lines(), b"abcdefgh"),
+        let unfinished: [(FramerBuilder, &[u8]); 3] = [
+            (FramerBuilder::lines(), b"abcdefgh"),
             (
-                Framer::multiline("^S").expect("valid pattern"),
+                FramerBuilder::multiline("^S").expect("valid pattern"),
                 b"S1\n 22\n 333\n",
             ),
-            (Framer::json(), br#"{"a":"xxxxxxxx"#),
+            (FramerBuilder::json(), br#"{"a":"xxxxxxxx"#),
         ];
         for (framer, input) in unfinished {
-            let mut framer = framer.max_record_len(5);
+            let mut framer = framer.max_record_len(5).build();
             let error = framer
                 .push(input, &mut ignore)
                 .expect_err("record over the limit");
@@ -824,7 +1029,7 @@ mod tests {
 
     #[test]
     fn a_framer_that_failed_returns_its_error_again() {
-        let mut framer = Framer::lines();
+        let mut framer = FramerBuilder::lines().build();
         let mut ignore = |_: &str| {};
         let first = framer
             .push(b"\xff\n", &mut ignore)

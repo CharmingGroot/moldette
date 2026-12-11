@@ -1,0 +1,3 @@
+{"status":"ok","fields":{"id":"B-1","name":"Café crème","quantity":2},"emptied":[]}
+{"status":"ok","fields":{"id":"B-2","name":"€ voucher","quantity":1},"emptied":[]}
+{"status":"ok","fields":{"id":"B-3","name":"Naïve"},"emptied":["quantity"]}

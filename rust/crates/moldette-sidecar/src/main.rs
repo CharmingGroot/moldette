@@ -23,7 +23,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use moldette::framing::Framer;
+use moldette::framing::FramerBuilder;
 
 use metrics::{ConfigMetrics, Metrics};
 use source::Source;
@@ -445,7 +445,7 @@ fn targets(
     })
 }
 
-fn target(path: &Path, framer: Framer, metrics: ConfigMetrics) -> Result<Target, ExitCode> {
+fn target(path: &Path, framer: FramerBuilder, metrics: ConfigMetrics) -> Result<Target, ExitCode> {
     Ok(Target::new(load::file(path)?, framer, metrics))
 }
 
@@ -482,11 +482,11 @@ fn per_config<'v>(
     Ok((per_config, default))
 }
 
-fn framer(records: Option<&str>, record_start: Option<&str>) -> Result<Framer, ExitCode> {
+fn framer(records: Option<&str>, record_start: Option<&str>) -> Result<FramerBuilder, ExitCode> {
     match (records, record_start) {
-        (None | Some("lines"), None) => Ok(Framer::lines()),
-        (Some("json"), None) => Ok(Framer::json()),
-        (Some("multiline"), Some(start)) => Framer::multiline(start).map_err(|err| {
+        (None | Some("lines"), None) => Ok(FramerBuilder::lines()),
+        (Some("json"), None) => Ok(FramerBuilder::json()),
+        (Some("multiline"), Some(start)) => FramerBuilder::multiline(start).map_err(|err| {
             eprintln!("error: --record-start: {err}");
             ExitCode::from(USAGE_ERROR)
         }),

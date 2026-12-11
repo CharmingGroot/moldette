@@ -14,6 +14,7 @@ next to it in the table leaves open.
 | `config.tsv` | configurations of the documentation, the examples and the conformance cases, changes to their lines, and the outcome of reading each | `../configuration.md` |
 | `framing.tsv` | random inputs and how they are split into records, whole and in chunks of three bytes | `../framing.md` |
 | `unicode/` | the Unicode tables of `regex-syntax` and the script that writes them | `../syntax/regex.md` |
+| `encoding/` | the labels and single-byte tables of the WHATWG Encoding Standard as `encoding_rs` decodes them, its version, and the license of the standard | `../framing.md` |
 
 The files are written from `../../rust` with `moldette-reference-cases`:
 
@@ -25,6 +26,13 @@ cargo run -p moldette-reference-cases -- parser > ../specification/reference-cas
 cargo run -p moldette-reference-cases -- spec > ../specification/reference-cases/spec.tsv
 cargo run -p moldette-reference-cases -- config > ../specification/reference-cases/config.tsv
 cargo run -p moldette-reference-cases -- framing > ../specification/reference-cases/framing.tsv
+```
+
+After a change of the `encoding_rs` version locked in `../../rust/Cargo.lock`,
+write the encoding tables again, then `framing.tsv`:
+
+```bash
+cargo run -p moldette-reference-cases -- encoding ~/.cargo/registry/src/*/encoding_rs-<version> ../specification/reference-cases/encoding
 ```
 
 After a change of the `regex-syntax` version locked in `../../rust/Cargo.lock`,

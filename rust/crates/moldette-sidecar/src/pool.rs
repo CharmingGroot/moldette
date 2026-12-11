@@ -235,7 +235,7 @@ mod tests {
     use std::borrow::Cow;
 
     use hyper::header::HeaderValue;
-    use moldette::framing::Framer;
+    use moldette::framing::FramerBuilder;
     use moldette::mapper::{MapperSpec, Op, Rule};
     use moldette::parser::{Format, ParserSpec};
     use moldette::resp::RespSpec;
@@ -311,7 +311,7 @@ mod tests {
         let metrics = Metrics::new();
         let target = Arc::new(Target {
             pipeline: Arc::new(panicking_pipeline()),
-            framer: Framer::lines(),
+            framer: FramerBuilder::lines(),
             digest: HeaderValue::from_static("sha256:test"),
             metrics: metrics.config("t"),
         });

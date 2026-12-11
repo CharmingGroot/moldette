@@ -28,15 +28,17 @@ class RustCasesTest {
     }
 
     private fun framer(label: String): Framer {
-        val name = label.substringBefore('+')
-        val framer =
+        val name = label.substringBefore('@').substringBefore('+')
+        var framer =
             when (name.substringBefore('/')) {
-                "lines" -> Framer.lines()
-                "json" -> Framer.json()
-                else -> Framer.multiline("^S")
+                "lines" -> FramerBuilder.lines()
+                "json" -> FramerBuilder.json()
+                else -> FramerBuilder.multiline("^S")
             }
-        if (label.endsWith("+replace")) framer.invalidBytes(InvalidBytes.REPLACE)
-        return if ('/' in name) framer.maxRecordLen(name.substringAfter('/').toInt()) else framer
+        if ("+replace" in label) framer = framer.invalidBytes(InvalidBytes.REPLACE)
+        if ('/' in name) framer = framer.maxRecordLen(name.substringAfter('/').toInt())
+        if ('@' in label) framer = framer.encoding(label.substringAfter('@'))
+        return framer.build()
     }
 
     private fun frame(
@@ -59,6 +61,7 @@ class RustCasesTest {
                 val kind =
                     when (val kind = err.kind) {
                         FrameErrorKind.InvalidUtf8 -> "invalid_utf8"
+                        is FrameErrorKind.InvalidEncoding -> "invalid_encoding ${kind.name}"
                         is FrameErrorKind.TooLong -> "too_long ${kind.limit}"
                         is FrameErrorKind.UnexpectedJson -> "unexpected %02x".format(kind.byte)
                         FrameErrorKind.UnterminatedJson -> "unterminated"

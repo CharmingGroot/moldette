@@ -8,8 +8,10 @@
 //! cargo run -p moldette-reference-cases -- spec > ../specification/reference-cases/spec.tsv
 //! cargo run -p moldette-reference-cases -- config > ../specification/reference-cases/config.tsv
 //! cargo run -p moldette-reference-cases -- framing > ../specification/reference-cases/framing.tsv
+//! cargo run -p moldette-reference-cases -- encoding <encoding_rs source> ../specification/reference-cases/encoding
 
 mod config;
+mod encoding;
 mod framing;
 mod mapper;
 mod parser;
@@ -18,7 +20,8 @@ mod spec;
 mod timestamp;
 
 fn main() {
-    match std::env::args().nth(1).as_deref() {
+    let args: Vec<String> = std::env::args().collect();
+    match args.get(1).map(String::as_str) {
         Some("regex") => regex::write(),
         Some("mapper") => mapper::write(),
         Some("timestamp") => timestamp::write(),
@@ -26,9 +29,13 @@ fn main() {
         Some("spec") => spec::write(),
         Some("config") => config::write(),
         Some("framing") => framing::write(),
+        Some("encoding") if args.len() == 4 => encoding::write(
+            std::path::Path::new(&args[2]),
+            std::path::Path::new(&args[3]),
+        ),
         _ => {
             eprintln!(
-                "usage: moldette-reference-cases <regex|mapper|timestamp|parser|spec|config|framing>"
+                "usage: moldette-reference-cases <regex|mapper|timestamp|parser|spec|config|framing|encoding>"
             );
             std::process::exit(2);
         }

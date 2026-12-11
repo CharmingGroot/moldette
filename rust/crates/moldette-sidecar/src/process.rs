@@ -141,7 +141,7 @@ async fn read(
     results: UnboundedSender<Message>,
 ) {
     let permits = Arc::new(Semaphore::new(state.threads.get() * 2));
-    let mut framer = target.framer.clone();
+    let mut framer = target.framer.build();
     let mut batcher = Batcher::new();
     let mut received = 0;
     let error = loop {

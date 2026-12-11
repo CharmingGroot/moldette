@@ -3,7 +3,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use hyper::header::HeaderValue;
 use moldette::Pipeline;
-use moldette::framing::Framer;
+use moldette::framing::FramerBuilder;
 
 use crate::load::Built;
 use crate::metrics::ConfigMetrics;
@@ -12,14 +12,14 @@ use crate::metrics::ConfigMetrics;
 /// sidecar only routes requests to it (#122).
 pub(crate) struct Target {
     pub(crate) pipeline: Arc<Pipeline>,
-    pub(crate) framer: Framer,
+    pub(crate) framer: FramerBuilder,
     /// The digest of the configuration, sent with each response.
     pub(crate) digest: HeaderValue,
     pub(crate) metrics: ConfigMetrics,
 }
 
 impl Target {
-    pub(crate) fn new(built: Built, framer: Framer, metrics: ConfigMetrics) -> Self {
+    pub(crate) fn new(built: Built, framer: FramerBuilder, metrics: ConfigMetrics) -> Self {
         Self {
             pipeline: Arc::new(built.pipeline),
             framer,

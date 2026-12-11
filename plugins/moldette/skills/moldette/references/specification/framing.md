@@ -21,24 +21,34 @@ decompresses it. What the parser does with a record, defined in `parser.md`.
   carriage return just before it. The bytes after the last line feed form a
   last line when there are any.
 - **chunk**: a part of the input as it arrives. A chunk may end anywhere, even
-  inside a UTF-8 sequence, and decoding and splitting MUST NOT depend on where
-  chunks end.
+  inside an encoded character, and decoding and splitting MUST NOT depend on
+  where chunks end.
 - **record limit**: the largest record, in bytes of UTF-8 text; 16 MiB
   (16777216 bytes) unless the caller gives another.
-- **invalid sequence**: a maximal subpart of an ill-formed UTF-8 byte sequence,
-  as defined by Unicode, Section 3.9, and found by the UTF-8 decoder of the
-  [WHATWG Encoding Standard]; a sequence cut by the end of the input is one
-  invalid sequence.
+- **invalid sequence**: the bytes for which the decoder of the encoding in the
+  [WHATWG Encoding Standard] returns an error. For UTF-8 it is a maximal subpart
+  of an ill-formed byte sequence, as defined by Unicode, Section 3.9. A
+  sequence cut by the end of the input is one invalid sequence.
 
 ## Decoding
 
-The input is decoded as UTF-8 before it is split. A byte order mark (U+FEFF)
-at the start of the input is dropped; one anywhere else is kept. The caller
-chooses what happens to an invalid sequence:
+The input is decoded before it is split, as UTF-8 unless the caller gives
+the label of another encoding. A label is matched as the "get an encoding"
+algorithm of the [WHATWG Encoding Standard] matches it: without leading and
+trailing ASCII whitespace and without regard to ASCII case. The supported
+encodings are UTF-8, UTF-16BE, UTF-16LE and the single-byte encodings of the
+standard, `x-user-defined` included; a label of another encoding, a label that
+names none, and the labels of the `replacement` encoding MUST be rejected
+before any input is read.
+
+A byte order mark of the encoding at the start of the input is dropped: the
+bytes of U+FEFF in UTF-8, UTF-16BE or UTF-16LE. The input is not decoded in
+the encoding a byte order mark names, and a byte order mark anywhere else is
+kept. The caller chooses what happens to an invalid sequence:
 
 | Choice | Result |
 |---|---|
-| `error` | splitting stops with the error "not valid UTF-8"; the default |
+| `error` | splitting stops with the error "not valid UTF-8", or "not valid" and the name of the encoding; the default |
 | `replace` | the sequence is replaced with U+FFFD and splitting goes on |
 
 With `replace`, an implementation MUST report the number of sequences replaced
@@ -77,13 +87,15 @@ are kept.
 
 | Error | When |
 |---|---|
-| not valid UTF-8 | the input holds an invalid sequence, with `error` |
+| not valid UTF-8 | the input holds an invalid sequence of UTF-8, with `error` |
+| not valid, with the name of the encoding | the input holds an invalid sequence of another encoding, with `error` |
 | too long | a record, or a line while it is read, is longer than the record limit |
 | unexpected JSON | a byte that cannot appear between JSON values, or a closing bracket that does not match the open one |
 | unterminated JSON | the input ends inside a JSON value or array |
 
 `reference-cases/framing.tsv` holds how the reference implementation splits
 random inputs, whole and in chunks of three bytes; it decides the cases this
-document leaves open.
+document leaves open. `reference-cases/encoding/` holds the labels and the
+single-byte tables the reference implementation decodes with.
 
-[WHATWG Encoding Standard]: https://encoding.spec.whatwg.org/#utf-8-decoder
+[WHATWG Encoding Standard]: https://encoding.spec.whatwg.org/
