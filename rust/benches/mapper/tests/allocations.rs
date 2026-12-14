@@ -20,7 +20,14 @@ mapper/json/batch/1MiB 1.00
 mapper/kv/record/100B 1.00
 mapper/kv/record/10KiB 1.00
 mapper/kv/record/1MiB 1.00
-mapper/kv/batch/1MiB 1.00";
+mapper/kv/batch/1MiB 1.00
+mapper/classify/ascii/10 3.07
+mapper/classify/ascii/100 3.70
+mapper/classify/unicode/10 3.07
+mapper/classify/unicode/100 3.70
+mapper/extract/1 4.00
+mapper/extract/5 16.00
+mapper/extract/20 61.00";
 
 #[test]
 fn allocations_per_record_match_the_recorded_counts() {

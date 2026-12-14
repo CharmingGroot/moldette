@@ -2,7 +2,7 @@ use std::hint::black_box;
 use std::iter;
 
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
-use moldette_bench_mapper::mapper_spec;
+use moldette_bench_mapper::{RULE_RECORDS, Rules, mapper_spec, message_bytes};
 use moldette_bench_support::{
     BATCHES, THREADS, Workload, borrowed, cases, on_threads, thread_case,
 };
@@ -48,5 +48,47 @@ fn map(c: &mut Criterion) {
     }
 }
 
-criterion_group!(benches, map);
+fn map_rules(c: &mut Criterion) {
+    let mut group = c.benchmark_group("mapper/rules");
+    for rules in Rules::ALL {
+        let spec = rules.spec();
+        let records = rules.records(RULE_RECORDS);
+        let bytes = message_bytes(&records);
+        group.throughput(Throughput::ElementsAndBytes {
+            elements: records.len() as u64,
+            bytes,
+        });
+        group.sample_size(30);
+        group.bench_function(rules.name(), |b| {
+            b.iter(|| {
+                for record in &records {
+                    black_box(spec.map(black_box(record)));
+                }
+            })
+        });
+        group.sample_size(10);
+        for threads in THREADS {
+            group.throughput(Throughput::ElementsAndBytes {
+                elements: (records.len() * threads) as u64,
+                bytes: bytes * threads as u64,
+            });
+            group.bench_with_input(
+                BenchmarkId::new(format!("{}/threads", rules.name()), threads),
+                &threads,
+                |b, &threads| {
+                    b.iter(|| {
+                        on_threads(iter::repeat_n(&records, threads), |records| {
+                            for record in records {
+                                black_box(spec.map(black_box(record)));
+                            }
+                        })
+                    })
+                },
+            );
+        }
+    }
+    group.finish();
+}
+
+criterion_group!(benches, map, map_rules);
 criterion_main!(benches);

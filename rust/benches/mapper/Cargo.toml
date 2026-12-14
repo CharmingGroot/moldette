@@ -9,6 +9,7 @@ publish = false
 
 [dependencies]
 moldette-bench-support = { path = "../support" }
+moldette-core = { path = "../../crates/moldette-core" }
 moldette-mapper = { path = "../../crates/moldette-mapper" }
 
 [dev-dependencies]
