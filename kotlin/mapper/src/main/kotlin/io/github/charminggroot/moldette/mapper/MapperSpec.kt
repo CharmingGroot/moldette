@@ -25,7 +25,21 @@ public data class MapperSpec private constructor(
     public fun mapWith(
         record: FieldRecord,
         context: Context,
-    ): Mapped = run(record, context, Discard)
+    ): Mapped = run(record, context, Discard, null)
+
+    /** The matchers [mapWithScratch] reuses. Used by `Pipeline`; not part of the stable API (#223). */
+    public fun scratch(): MapScratch = MapScratch(rules.flatMap { it?.matchers().orEmpty() })
+
+    /**
+     * Maps one record like [mapWith], reusing the matchers of `scratch`, which
+     * comes from [scratch] of this spec. Used by `Pipeline`; not part of the
+     * stable API (#223).
+     */
+    public fun mapWithScratch(
+        record: FieldRecord,
+        context: Context,
+        scratch: MapScratch,
+    ): Mapped = run(record, context, Discard, scratch)
 
     /**
      * Maps one record like [map] and records, for each field, the sources
@@ -39,7 +53,7 @@ public data class MapperSpec private constructor(
         context: Context,
     ): Pair<Mapped, Explain> {
         val recorder = ExplainRecorder(schema)
-        val mapped = run(record, context, recorder)
+        val mapped = run(record, context, recorder, null)
         return mapped to recorder.finish()
     }
 
@@ -47,11 +61,12 @@ public data class MapperSpec private constructor(
         record: FieldRecord,
         context: Context,
         recorder: Recorder,
+        scratch: MapScratch?,
     ): Mapped {
         val mapped = Mapped()
         for ((field, rule) in schema.fields.zip(rules)) {
             if (rule != null) {
-                rule.run(field, record, context, mapped, recorder)
+                rule.run(field, record, context, mapped, recorder, scratch)
             } else {
                 recorder.field(field.name)
             }
@@ -85,13 +100,15 @@ public data class MapperSpec private constructor(
                 if (schema.field(rule.target) == null) throw SpecException.UnknownField(rule.target)
                 if (rules.subList(0, i).any { it.target == rule.target }) throw SpecException.DuplicateRule(rule.target)
             }
+            var slots = 0
+            val nextSlot = { slots++ }
             val compiled =
                 schema.fields.map { field ->
                     val rule = rules.find { it.target == field.name }
                     when {
-                        rule != null -> rule.compile(field)
+                        rule != null -> rule.compile(field, nextSlot)
                         explicitRules -> null
-                        else -> Rule(field.name, field.name).compile(field)
+                        else -> Rule(field.name, field.name).compile(field, nextSlot)
                     }
                 }
             return MapperSpec(schema, compiled)

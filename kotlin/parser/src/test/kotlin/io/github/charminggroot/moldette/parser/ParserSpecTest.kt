@@ -145,4 +145,22 @@ class ParserSpecTest {
             pool.shutdown()
         }
     }
+
+    @Test
+    fun parseWithScratchParsesAsParse() {
+        val regex =
+            spec(
+                Format.Regex("""^(?P<method>[A-Z]+) (?P<path>[^?\s]*)(?:\?(?P<query>\S*))?$"""),
+                "path" to "path",
+                "query" to "query",
+            )
+        val json = spec(Format.Json, "path" to "/path", "query" to "/query")
+        for ((spec, raws) in listOf(
+            regex to listOf("GET /orders?page=2", "GET /items", "not a request"),
+            json to listOf("""{"path":"/orders","query":"page=2"}""", """{"path":"/items"}""", "{"),
+        )) {
+            val scratch = spec.scratch()
+            for (raw in raws) assertEquals(spec.parse(raw), spec.parseWithScratch(raw, scratch), raw)
+        }
+    }
 }
