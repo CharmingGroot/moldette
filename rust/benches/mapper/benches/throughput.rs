@@ -52,7 +52,8 @@ fn map_rules(c: &mut Criterion) {
     let mut group = c.benchmark_group("mapper/rules");
     for rules in Rules::ALL {
         let spec = rules.spec();
-        let records = rules.records(RULE_RECORDS);
+        let owned = rules.records(RULE_RECORDS);
+        let records: Vec<_> = owned.iter().map(borrowed).collect();
         let bytes = message_bytes(&records);
         group.throughput(Throughput::ElementsAndBytes {
             elements: records.len() as u64,
