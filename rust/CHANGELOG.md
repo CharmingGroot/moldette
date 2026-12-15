@@ -41,6 +41,10 @@ implements specification 0.10, and 0.11.0 implements specification 0.11.
 - `moldette-mapper`: the map methods run the ops of a rule on a borrow of an
   owned record value and copy only the result. A record whose owned field is
   read by five `extract` rules takes 11 allocations instead of 16 (#235).
+- `moldette-parser`: the `json` format reads a path below a nested object or
+  array in the same pass as the record instead of parsing that value again.
+  A record of the order benchmark takes one allocation instead of 3.75 on
+  average, and the count no longer grows with the nesting depth (#236).
 
 ## 0.11.0 (2026-12-12)
 
