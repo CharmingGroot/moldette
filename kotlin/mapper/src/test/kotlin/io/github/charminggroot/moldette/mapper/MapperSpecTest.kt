@@ -447,6 +447,27 @@ class MapperSpecTest {
         }
     }
 
+    @Test
+    fun mapWithScratchGivesEachExtractItsOwnBuffer() {
+        val spec =
+            MapperSpec
+                .builder(orderSchema())
+                .rule(Rule("order_id", "raw").extract("id=(?P<id>[\\w-]+)"))
+                .rule(Rule("quantity", "raw").extract("qty=(\\d+)"))
+                .rule(Rule("amount", "total").trim().extract("\\$?([\\d.]+)"))
+                .build()
+        val scratch = spec.scratch()
+        assertEquals(3, scratch.matchers.size)
+        for (fields in listOf(
+            listOf("raw" to "id=A-1 qty=3", "total" to " $9.5 "),
+            listOf("raw" to "qty=7 id=B2"),
+            listOf("raw" to "nothing", "total" to "free"),
+        )) {
+            val record = record(*fields.toTypedArray())
+            assertEquals(spec.map(record), spec.mapWithScratch(record, Context(), scratch), fields.toString())
+        }
+    }
+
     private class Events : Recorder {
         val events = ArrayList<String>()
 
@@ -506,7 +527,7 @@ class MapperSpecTest {
                 .build()
         val record = record("count" to " x pcs", "n" to "4")
         val events = Events()
-        val mapped = spec.run(record, Context(), events)
+        val mapped = spec.run(record, Context(), events, null)
         assertEquals(spec.map(record), mapped)
         assertEquals(
             listOf(

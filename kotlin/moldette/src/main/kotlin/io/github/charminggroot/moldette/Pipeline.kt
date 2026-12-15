@@ -37,6 +37,28 @@ public class Pipeline(
             is ParseResult.Malformed -> Response.Malformed(parsed.malformed)
         }
 
+    /**
+     * Processes each raw record in input order, as [processWith] does, reusing
+     * one set of regex matchers for all of them (#223). Each iteration of the
+     * sequence has its own matchers, so the pipeline stays safe to share.
+     */
+    public fun processIter(
+        raws: Iterable<String>,
+        context: Context,
+    ): Sequence<Response> =
+        Sequence {
+            val parse = parser.scratch()
+            val map = mapper.scratch()
+            raws
+                .asSequence()
+                .map { raw ->
+                    when (val parsed = parser.parseWithScratch(raw, parse)) {
+                        is ParseResult.Ok -> resp.respond(mapper.mapWithScratch(parsed.record, context, map))
+                        is ParseResult.Malformed -> Response.Malformed(parsed.malformed)
+                    }
+                }.iterator()
+        }
+
     /** Processes each raw record in input order, as [process] does, and counts the responses per status, malformed records included. */
     public fun processBatch(raws: Iterable<String>): Pair<List<Response>, StatusCounts> = processBatchWith(raws, Context())
 
@@ -45,7 +67,7 @@ public class Pipeline(
         raws: Iterable<String>,
         context: Context,
     ): Pair<List<Response>, StatusCounts> {
-        val responses = raws.map { processWith(it, context) }
+        val responses = processIter(raws, context).toList()
         return responses to StatusCounts.of(responses)
     }
 

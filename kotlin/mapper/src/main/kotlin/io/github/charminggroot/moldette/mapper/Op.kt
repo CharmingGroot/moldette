@@ -1,5 +1,6 @@
 package io.github.charminggroot.moldette.mapper
 
+import com.google.re2j.Matcher
 import io.github.charminggroot.moldette.core.Context
 import io.github.charminggroot.moldette.core.SpecException
 import io.github.charminggroot.moldette.regex.RegexSyntaxException
@@ -20,6 +21,15 @@ public interface Op {
     /** Returns the converted text, or `null` when the op cannot handle `text`. */
     public fun apply(text: String): String?
 }
+
+/**
+ * The matchers that [MapperSpec.mapWithScratch] reuses from one record to the
+ * next, one for each `extract` op. Used by `Pipeline`; not part of the stable
+ * API (#223).
+ */
+public class MapScratch internal constructor(
+    internal val matchers: List<Matcher>,
+)
 
 /** What the `lookup` op writes for a text that is not in its table (#95). */
 public sealed interface Unmatched {
@@ -59,7 +69,7 @@ internal sealed interface DeclaredOp {
     /** Equal only to itself, as each [Rule.via] call adds a new one. */
     class Custom(val op: Op) : DeclaredOp
 
-    fun compile(): CompiledOp =
+    fun compile(nextSlot: () -> Int): CompiledOp =
         when (this) {
             Trim -> CompiledOp.Trim
             Lowercase -> CompiledOp.Lowercase
@@ -72,7 +82,7 @@ internal sealed interface DeclaredOp {
             is Extract -> {
                 val regex = compileRegex(pattern, "extract.pattern")
                 if (regex.captureCount != 2) throw invalidArgument("extract.pattern", pattern)
-                CompiledOp.Extract(regex)
+                CompiledOp.Extract(regex, nextSlot())
             }
             is Replace -> {
                 val regex = compileRegex(pattern, "replace.pattern")
@@ -168,6 +178,7 @@ internal sealed interface CompiledOp {
     fun apply(
         text: String,
         context: Context,
+        scratch: MapScratch?,
     ): String?
 
     data object Trim : CompiledOp {
@@ -176,6 +187,7 @@ internal sealed interface CompiledOp {
         override fun apply(
             text: String,
             context: Context,
+            scratch: MapScratch?,
         ): String = rustTrim(text)
     }
 
@@ -188,6 +200,7 @@ internal sealed interface CompiledOp {
         override fun apply(
             text: String,
             context: Context,
+            scratch: MapScratch?,
         ): String? {
             var start = 0
             for (i in 0..<index) {
@@ -209,19 +222,24 @@ internal sealed interface CompiledOp {
         override fun apply(
             text: String,
             context: Context,
+            scratch: MapScratch?,
         ): String = text
     }
 
     class Extract(
         private val regex: RustRegex,
+        private val slot: Int,
     ) : CompiledOp {
         override val name: String get() = "extract"
+
+        fun matcher(): Matcher = regex.compiled.matcher("")
 
         override fun apply(
             text: String,
             context: Context,
+            scratch: MapScratch?,
         ): String? {
-            val matcher = regex.compiled.matcher(text)
+            val matcher = scratch?.matchers?.getOrNull(slot)?.reset(text) ?: regex.compiled.matcher(text)
             return if (matcher.find()) matcher.group(1) else null
         }
     }
@@ -235,6 +253,7 @@ internal sealed interface CompiledOp {
         override fun apply(
             text: String,
             context: Context,
+            scratch: MapScratch?,
         ): String {
             val matcher = regex.compiled.matcher(text)
             if (!matcher.find()) return text
@@ -265,6 +284,7 @@ internal sealed interface CompiledOp {
         override fun apply(
             text: String,
             context: Context,
+            scratch: MapScratch?,
         ): String? =
             table[text] ?: when (unmatched) {
                 Unmatched.Absent -> null
@@ -281,6 +301,7 @@ internal sealed interface CompiledOp {
         override fun apply(
             text: String,
             context: Context,
+            scratch: MapScratch?,
         ): String? = reader.read(text, context.reference)?.rfc3339()
     }
 
@@ -294,6 +315,7 @@ internal sealed interface CompiledOp {
         override fun apply(
             text: String,
             context: Context,
+            scratch: MapScratch?,
         ): String? {
             val index = patterns.indexOfFirst { it.compiled.matcher(text).find() }
             return if (index >= 0) values[index] else default
@@ -306,6 +328,7 @@ internal sealed interface CompiledOp {
         override fun apply(
             text: String,
             context: Context,
+            scratch: MapScratch?,
         ): String = Case.lowercase(text)
     }
 
@@ -315,6 +338,7 @@ internal sealed interface CompiledOp {
         override fun apply(
             text: String,
             context: Context,
+            scratch: MapScratch?,
         ): String = Case.uppercase(text)
     }
 
@@ -324,6 +348,7 @@ internal sealed interface CompiledOp {
         override fun apply(
             text: String,
             context: Context,
+            scratch: MapScratch?,
         ): String? = text.ifEmpty { null }
     }
 
@@ -335,6 +360,7 @@ internal sealed interface CompiledOp {
         override fun apply(
             text: String,
             context: Context,
+            scratch: MapScratch?,
         ): String? = op.apply(text)
     }
 }

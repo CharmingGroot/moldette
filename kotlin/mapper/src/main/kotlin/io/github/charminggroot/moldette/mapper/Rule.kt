@@ -1,5 +1,6 @@
 package io.github.charminggroot.moldette.mapper
 
+import com.google.re2j.Matcher
 import io.github.charminggroot.moldette.core.Context
 import io.github.charminggroot.moldette.core.Field
 import io.github.charminggroot.moldette.core.FieldRecord
@@ -152,7 +153,10 @@ public data class Rule private constructor(
 
     private fun push(op: DeclaredOp): Rule = copy(via = via + op)
 
-    internal fun compile(field: Field): CompiledRule {
+    internal fun compile(
+        field: Field,
+        nextSlot: () -> Int,
+    ): CompiledRule {
         if (source is Source.Coalesce && source.names.isEmpty()) throw invalidArgument("coalesce.from", "")
         val template =
             if (source is Source.Template) {
@@ -165,7 +169,7 @@ public data class Rule private constructor(
         }
         val listOps = via.indices.filter { via[it] is DeclaredOp.SplitAll }
         if (listOps.size > (if (field.isList) 1 else 0)) throw invalidArgument("split.index", "")
-        return CompiledRule(this, template, via.map(DeclaredOp::compile), listOps.firstOrNull())
+        return CompiledRule(this, template, via.map { it.compile(nextSlot) }, listOps.firstOrNull())
     }
 
     public companion object {
@@ -214,22 +218,25 @@ internal class CompiledRule(
         class Items(val items: List<String>) : Read
     }
 
+    fun matchers(): List<Matcher> = via.filterIsInstance<CompiledOp.Extract>().map { it.matcher() }
+
     fun run(
         field: Field,
         record: FieldRecord,
         context: Context,
         mapped: Mapped,
         recorder: Recorder,
+        scratch: MapScratch?,
     ) {
         recorder.field(field.name)
         val list = field.isList
         val primary = read(record, list, recorder)
         var found = primary != null
-        var value = primary?.let { convert(it, field, context, recorder) }
+        var value = primary?.let { convert(it, field, context, recorder, scratch) }
         if (value == null) {
             val fallback = declared.fallback?.let { readField(it, record, list, recorder) }
             found = found || fallback != null
-            value = fallback?.let { convert(it, field, context, recorder) }
+            value = fallback?.let { convert(it, field, context, recorder, scratch) }
         }
         val default = declared.default
         if (!found && default != null) {
@@ -306,11 +313,12 @@ internal class CompiledRule(
         field: Field,
         context: Context,
         recorder: Recorder,
+        scratch: MapScratch?,
     ): Pair<Value, List<Int>>? {
         val limit = field.itemLimit
         if (limit == null) {
             if (read !is Read.Text) return null
-            return convertText(via, read.text, field.type, context, recorder)?.let { it to emptyList() }
+            return convertText(via, read.text, field.type, context, recorder, scratch)?.let { it to emptyList() }
         }
         val items: List<String>
         val perItem: List<CompiledOp>
@@ -323,7 +331,7 @@ internal class CompiledRule(
                 val leading = if (listOp != null) via.subList(0, listOp) else emptyList()
                 val op = listOp?.let { via[it] }
                 perItem = if (listOp != null) via.subList(listOp + 1, via.size) else via
-                val text = applyOps(leading, read.text, context, recorder) ?: return null
+                val text = applyOps(leading, read.text, context, recorder, scratch) ?: return null
                 items = items(text, op)
             }
         }
@@ -332,7 +340,7 @@ internal class CompiledRule(
         val failed = ArrayList<Int>()
         for ((index, item) in items.withIndex()) {
             recorder.element(index, item)
-            val value = convertText(perItem, item, field.type, context, recorder)
+            val value = convertText(perItem, item, field.type, context, recorder, scratch)
             if (value != null) values.add(value) else failed.add(index)
         }
         return Value.List(values) to failed
@@ -344,16 +352,17 @@ internal class CompiledRule(
         type: Type,
         context: Context,
         recorder: Recorder,
+        scratch: MapScratch?,
     ): Value? {
         val last = ops.lastOrNull()
         val value =
             if (last is CompiledOp.Timestamp && type == Type.TIMESTAMP) {
-                val leading = applyOps(ops.subList(0, ops.size - 1), text, context, recorder) ?: return null
+                val leading = applyOps(ops.subList(0, ops.size - 1), text, context, recorder, scratch) ?: return null
                 val time = last.reader.readRfc3339(leading, context.reference)
                 recorder.step(last, time?.rfc3339())
                 (time ?: return null).toTimestamp()?.let(Value::Timestamp)
             } else {
-                coerce(applyOps(ops, text, context, recorder) ?: return null, type)
+                coerce(applyOps(ops, text, context, recorder, scratch) ?: return null, type)
             }
         recorder.coerced(value)
         return value
@@ -364,10 +373,11 @@ internal class CompiledRule(
         text: String,
         context: Context,
         recorder: Recorder,
+        scratch: MapScratch?,
     ): String? {
         var current = text
         for (op in ops) {
-            val output = op.apply(current, context)
+            val output = op.apply(current, context, scratch)
             recorder.step(op, output)
             current = output ?: return null
         }

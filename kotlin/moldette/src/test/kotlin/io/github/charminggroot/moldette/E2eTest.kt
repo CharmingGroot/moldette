@@ -206,6 +206,18 @@ class E2eTest {
     }
 
     @Test
+    fun iterRespondsAsProcessWithForEachRecordAndIteratesAgain() {
+        val pipeline = accessLog()
+        val context = Context()
+        val expected = lines(ACCESS_LOG).map { pipeline.processWith(it, context) }
+        assertIs<Response.Malformed>(expected[0])
+        val responses = pipeline.processIter(lines(ACCESS_LOG), context)
+        assertEquals(expected, responses.toList())
+        assertEquals(expected, responses.toList())
+        assertEquals(emptyList(), pipeline.processIter(emptyList(), context).toList())
+    }
+
+    @Test
     fun explainRespondsAsProcessAndSkipsMalformedRecords() {
         val pipeline = accessLog()
         for (line in lines(ACCESS_LOG)) {
@@ -236,11 +248,16 @@ class E2eTest {
     @Test
     fun sharesOnePipelineAcrossThreads() {
         val pipeline = accessLog()
-        val expected = pipeline.processBatch(lines(ACCESS_LOG))
+        val raws = List(64) { lines(ACCESS_LOG) }.flatten()
+        val expected = raws.map(pipeline::process)
+        val shared = pipeline.processIter(raws, Context())
         val executor = Executors.newFixedThreadPool(8)
         try {
-            val workers = (0 until 8).map { executor.submit(Callable { pipeline.processBatch(lines(ACCESS_LOG)) }) }
-            for (worker in workers) assertEquals(expected, worker.get())
+            val workers =
+                (0 until 8).map {
+                    executor.submit(Callable { listOf(pipeline.processBatch(raws).first, pipeline.processIter(raws, Context()).toList(), shared.toList()) })
+                }
+            for (worker in workers) assertEquals(List(3) { expected }, worker.get())
         } finally {
             executor.shutdown()
         }
@@ -487,6 +504,7 @@ class E2eTest {
 
         assertEquals(expected, lines.map { pipeline.processWith(it, context) })
         assertEquals(expected, pipeline.processBatchWith(lines, context).first)
+        assertEquals(expected, pipeline.processIter(lines, context).toList())
         assertEquals(expected, lines.map { pipeline.explainWith(it, context).first })
         assertEquals(missing("ordered_at"), pipeline.process(lines[0]))
     }

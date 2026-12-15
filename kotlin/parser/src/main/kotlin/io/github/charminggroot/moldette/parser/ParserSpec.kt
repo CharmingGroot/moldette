@@ -1,5 +1,6 @@
 package io.github.charminggroot.moldette.parser
 
+import com.google.re2j.Matcher
 import io.github.charminggroot.moldette.core.FieldRecord
 import io.github.charminggroot.moldette.core.Malformed
 import io.github.charminggroot.moldette.core.SpecException
@@ -19,10 +20,28 @@ public class ParserSpec private constructor(
     private val noneValues: List<String>,
 ) {
     /** Reads one record, or tells why it does not match the format. */
-    public fun parse(raw: String): ParseResult {
+    public fun parse(raw: String): ParseResult = parse(raw, null)
+
+    /** The matcher [parseWithScratch] reuses. Used by `Pipeline`; not part of the stable API (#223). */
+    public fun scratch(): ParseScratch = ParseScratch((paths as? Paths.Regex)?.groups?.matcher())
+
+    /**
+     * Reads one record like [parse], reusing the matcher of `scratch`, which
+     * comes from [scratch] of this spec. Used by `Pipeline`; not part of the
+     * stable API (#223).
+     */
+    public fun parseWithScratch(
+        raw: String,
+        scratch: ParseScratch,
+    ): ParseResult = parse(raw, scratch.matcher)
+
+    private fun parse(
+        raw: String,
+        matcher: Matcher?,
+    ): ParseResult {
         val record = FieldRecord()
         return try {
-            read(raw, record)
+            read(raw, record, matcher)
             ParseResult.Ok(record)
         } catch (e: MalformedException) {
             ParseResult.Malformed(Malformed(e.reason))
@@ -32,10 +51,11 @@ public class ParserSpec private constructor(
     private fun read(
         raw: String,
         record: FieldRecord,
+        matcher: Matcher?,
     ) {
         val values = arrayOfNulls<String>(fields.size + bodies.size)
         val items = arrayOfNulls<MutableList<String>>(paths.listCount())
-        paths.find(raw, values, items)
+        paths.find(raw, values, items, matcher)
         emit(values, items, record)
     }
 
@@ -55,7 +75,7 @@ public class ParserSpec private constructor(
         for ((j, body) in bodies.withIndex()) {
             val text = values[fields.size + j]?.takeUnless(::isNone) ?: continue
             try {
-                body.second.read(text, record)
+                body.second.read(text, record, null)
             } catch (e: MalformedException) {
                 malformed("body `${body.first}`: ${e.reason}")
             }
@@ -133,11 +153,20 @@ public class ParserSpec private constructor(
     }
 }
 
+/**
+ * The matcher that [ParserSpec.parseWithScratch] reuses from one record to the
+ * next. Used by `Pipeline`; not part of the stable API (#223).
+ */
+public class ParseScratch internal constructor(
+    internal val matcher: Matcher?,
+)
+
 private sealed interface Paths {
     fun find(
         raw: String,
         values: Array<String?>,
         items: Array<MutableList<String>?>,
+        matcher: Matcher?,
     )
 
     fun listCount(): Int = 0
@@ -149,6 +178,7 @@ private sealed interface Paths {
             raw: String,
             values: Array<String?>,
             items: Array<MutableList<String>?>,
+            matcher: Matcher?,
         ) = json.find(raw, values, items)
 
         override fun listCount(): Int = if (true in json.lists) json.lists.size else 0
@@ -161,6 +191,7 @@ private sealed interface Paths {
             raw: String,
             values: Array<String?>,
             items: Array<MutableList<String>?>,
+            matcher: Matcher?,
         ) = columns.find(raw, values)
     }
 
@@ -171,7 +202,8 @@ private sealed interface Paths {
             raw: String,
             values: Array<String?>,
             items: Array<MutableList<String>?>,
-        ) = groups.find(raw, values)
+            matcher: Matcher?,
+        ) = groups.find(raw, values, matcher)
     }
 
     class Kv(
@@ -181,6 +213,7 @@ private sealed interface Paths {
             raw: String,
             values: Array<String?>,
             items: Array<MutableList<String>?>,
+            matcher: Matcher?,
         ) = keys.find(raw, values)
     }
 
@@ -191,6 +224,7 @@ private sealed interface Paths {
             raw: String,
             values: Array<String?>,
             items: Array<MutableList<String>?>,
+            matcher: Matcher?,
         ) = resolved.find(raw, values)
     }
 

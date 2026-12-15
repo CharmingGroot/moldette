@@ -37,6 +37,9 @@ says so; 0.1.0 implements specification 0.9 (#197).
 - `mapper`: `Rule.lowercase` and `Rule.uppercase` with the case mappings of
   `../specification/reference-cases/unicode/case.tsv`; `config`: the
   `lowercase` and `uppercase` ops (#209).
+- `moldette`: `Pipeline.processIter` gives a `Sequence` of the responses of
+  raw records in input order, as `processWith` gives them, and reuses one set
+  of regex matchers for all records of an iteration (#223).
 
 ### Changed
 
@@ -54,6 +57,9 @@ says so; 0.1.0 implements specification 0.9 (#197).
   stops at the first invalid sequence instead of at the end of the record that
   holds it. A byte order mark at the start of the input is dropped (#195,
   #207).
+- `moldette`: `Pipeline.processBatch` and `processBatchWith` reuse their
+  regex matchers across the batch. The regex parser and the `extract` op reset
+  a matcher instead of creating one for each record (#223).
 
 ## 0.1.0 (2026-12-07)
 
