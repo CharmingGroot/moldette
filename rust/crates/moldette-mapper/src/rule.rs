@@ -6,6 +6,7 @@ use moldette_core::{
 };
 
 use crate::coerce::{coerce, to_timestamp};
+use crate::op::MapScratch;
 use crate::op::{
     self, CompiledOp, CustomOp, DeclaredOp, Op, TimestampDefaults, Unmatched, invalid_argument,
 };
@@ -301,12 +302,14 @@ impl CompiledRule {
         context: &Context,
         mapped: &mut Mapped<'a>,
         recorder: &mut R,
+        scratch: &mut MapScratch,
     ) {
         recorder.field(field.name());
         let list = field.is_list();
         let primary = self.read(record, list, recorder);
         let mut found = primary.is_some();
-        let mut value = primary.and_then(|read| self.convert(read, field, context, recorder));
+        let mut value =
+            primary.and_then(|read| self.convert(read, field, context, recorder, scratch));
         if value.is_none() {
             let fallback = self
                 .declared
@@ -314,7 +317,7 @@ impl CompiledRule {
                 .as_deref()
                 .and_then(|name| read_field(name, record, list, recorder));
             found |= fallback.is_some();
-            value = fallback.and_then(|read| self.convert(read, field, context, recorder));
+            value = fallback.and_then(|read| self.convert(read, field, context, recorder, scratch));
         }
         if let (false, Some(default)) = (found, &self.declared.default) {
             recorder.constant(default);
@@ -336,6 +339,22 @@ impl CompiledRule {
             }
             None => {}
         }
+    }
+
+    pub(crate) fn number_extracts(&mut self, next: &mut usize) {
+        for op in &mut self.via {
+            if let CompiledOp::Extract { slot, .. } = op {
+                *slot = *next;
+                *next += 1;
+            }
+        }
+    }
+
+    pub(crate) fn extract_locations(&self, locations: &mut Vec<regex::CaptureLocations>) {
+        locations.extend(self.via.iter().filter_map(|op| match op {
+            CompiledOp::Extract { regex, .. } => Some(regex.capture_locations()),
+            _ => None,
+        }));
     }
 
     fn read<'a, R: Recorder<'a>>(
@@ -379,12 +398,13 @@ impl CompiledRule {
         field: &Field,
         context: &Context,
         recorder: &mut R,
+        scratch: &mut MapScratch,
     ) -> Option<(Value<'a>, Vec<usize>)> {
         let Some(limit) = field.item_limit() else {
             let Read::Text(text) = read else {
                 return None;
             };
-            return convert_text(&self.via, text, field.ty(), context, recorder)
+            return convert_text(&self.via, text, field.ty(), context, recorder, scratch)
                 .map(|value| (value, Vec::new()));
         };
         let (items, per_item) = match read {
@@ -394,7 +414,7 @@ impl CompiledRule {
                     Some(i) => (&self.via[..i], self.via.get(i), &self.via[i + 1..]),
                     None => (&[][..], None, &self.via[..]),
                 };
-                let text = apply_ops(leading, text, context, recorder)?;
+                let text = apply_ops(leading, text, context, recorder, scratch)?;
                 (op::items(text, list_op), per_item)
             }
         };
@@ -405,7 +425,7 @@ impl CompiledRule {
         let mut failed = Vec::new();
         for (index, item) in items.into_iter().enumerate() {
             recorder.element(index, &item);
-            match convert_text(per_item, item, field.ty(), context, recorder) {
+            match convert_text(per_item, item, field.ty(), context, recorder, scratch) {
                 Some(value) => values.push(value),
                 None => failed.push(index),
             }
@@ -420,15 +440,16 @@ fn convert_text<'a, R: Recorder<'a>>(
     ty: Type,
     context: &Context,
     recorder: &mut R,
+    scratch: &mut MapScratch,
 ) -> Option<Value<'a>> {
     let value = match (ops.split_last(), ty) {
         (Some((last @ CompiledOp::Timestamp(reader), leading)), Type::Timestamp) => {
-            let text = apply_ops(leading, text, context, recorder)?;
+            let text = apply_ops(leading, text, context, recorder, scratch)?;
             let time = reader.read_rfc3339(&text, context.reference());
             recorder.step_time(last, time.as_ref());
             to_timestamp(time?).map(Value::Timestamp)
         }
-        _ => coerce(apply_ops(ops, text, context, recorder)?, ty),
+        _ => coerce(apply_ops(ops, text, context, recorder, scratch)?, ty),
     };
     recorder.coerced(value.as_ref());
     value
@@ -439,9 +460,10 @@ fn apply_ops<'a, R: Recorder<'a>>(
     text: Cow<'a, str>,
     context: &Context,
     recorder: &mut R,
+    scratch: &mut MapScratch,
 ) -> Option<Cow<'a, str>> {
     ops.iter().try_fold(text, |text, op| {
-        let output = op.apply(text, context);
+        let output = op.apply(text, context, scratch);
         recorder.step(op, output.as_ref());
         output
     })

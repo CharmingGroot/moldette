@@ -33,6 +33,16 @@ struct Batch {
     ends: Vec<usize>,
 }
 
+impl Batch {
+    fn records(&self) -> impl Iterator<Item = &str> {
+        self.ends.iter().scan(0, |start, &end| {
+            let record = &self.text[*start..end];
+            *start = end;
+            Some(record)
+        })
+    }
+}
+
 struct Processed {
     sequence: usize,
     output: Vec<u8>,
@@ -247,31 +257,29 @@ fn process_batches(
 fn process_batch(pipeline: &Pipeline, mode: &Mode, context: &Context, batch: &Batch) -> Processed {
     let mut output = Vec::with_capacity(batch.text.len() * 2);
     let mut counts = Counts::default();
-    let mut error = None;
-    let mut start = 0;
-    for (index, &end) in batch.ends.iter().enumerate() {
-        let record = &batch.text[start..end];
-        start = end;
-        let written = match mode {
-            Mode::Run => {
-                let response = pipeline.process_with(record, context);
+    let written = match mode {
+        Mode::Run => pipeline
+            .process_iter(batch.records(), context)
+            .map(|response| {
                 counts.add(&response);
                 write_line(&mut output, &response, None)
-            }
-            Mode::Explain => {
+            })
+            .enumerate()
+            .find_map(|(index, written)| written.err().map(|err| (index, err))),
+        Mode::Explain => batch
+            .records()
+            .map(|record| {
                 let (response, explain) = pipeline.explain_with(record, context);
                 counts.add(&response);
                 write_line(&mut output, &response, Some(explain.as_ref()))
-            }
-        };
-        if let Err(err) = written {
-            error = Some(InputError {
-                record: batch.first_record + index,
-                message: err.to_string(),
-            });
-            break;
-        }
-    }
+            })
+            .enumerate()
+            .find_map(|(index, written)| written.err().map(|err| (index, err))),
+    };
+    let error = written.map(|(index, err)| InputError {
+        record: batch.first_record + index,
+        message: err.to_string(),
+    });
     Processed {
         sequence: batch.sequence,
         output,

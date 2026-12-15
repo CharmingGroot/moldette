@@ -22,7 +22,7 @@ mod rule;
 mod spec;
 mod telemetry;
 
-pub use op::{Op, TimestampDefaults, Unmatched};
+pub use op::{MapScratch, Op, TimestampDefaults, Unmatched};
 pub use rule::Rule;
 pub use spec::{MapperSpec, MapperSpecBuilder};
 

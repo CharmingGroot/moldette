@@ -68,6 +68,12 @@ impl<'a> FieldRecord<'a> {
         self.fields.is_empty() && self.lists.is_empty()
     }
 
+    /// Removes every text and list, keeping the allocated capacity.
+    pub fn clear(&mut self) {
+        self.fields.clear();
+        self.lists.clear();
+    }
+
     pub fn into_owned(self) -> FieldRecord<'static> {
         FieldRecord {
             fields: self
