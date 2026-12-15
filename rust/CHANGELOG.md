@@ -23,6 +23,22 @@ implements specification 0.10, and 0.11.0 implements specification 0.11.
 
 ## Unreleased
 
+### Added
+
+- `moldette`: `Pipeline::process_iter` processes raw records in input order
+  as `process_with` does and reuses one set of parse and map buffers for all
+  of them (#223).
+- `moldette-core`: `FieldRecord::clear` removes every text and list and keeps
+  the allocated capacity (#223).
+
+### Changed
+
+- `moldette`: `Pipeline::process_batch` and `process_batch_with` reuse their
+  buffers across the batch. A regex record takes one allocation instead of
+  five (#223).
+- `moldette-cli` and `moldette-sidecar`: each batch is processed with
+  `Pipeline::process_iter` (#223).
+
 ## 0.11.0 (2026-12-12)
 
 This release implements specification 0.11.

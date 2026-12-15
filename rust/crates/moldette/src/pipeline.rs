@@ -3,9 +3,9 @@ use std::fmt;
 
 #[cfg(feature = "config")]
 use moldette_config::Specs;
-use moldette_core::{Context, Explain, Malformed, Response, StatusCounts};
-use moldette_mapper::MapperSpec;
-use moldette_parser::ParserSpec;
+use moldette_core::{Context, Explain, FieldRecord, Malformed, Mapped, Response, StatusCounts};
+use moldette_mapper::{MapScratch, MapperSpec};
+use moldette_parser::{ParseScratch, ParserSpec};
 use moldette_resp::RespSpec;
 
 /// A parser, mapper and resp spec run in turn on each raw record. Immutable
@@ -67,6 +67,28 @@ impl Pipeline {
         }
     }
 
+    /// Processes each raw record in input order, as
+    /// [`process_with`](Self::process_with) does, reusing one set of buffers
+    /// for all of them (#223). The buffers are dropped with the iterator, also
+    /// when processing a record panics.
+    pub fn process_iter<'a, I>(
+        &'a self,
+        raws: I,
+        context: &'a Context,
+    ) -> impl Iterator<Item = Response<'a>> + 'a
+    where
+        I: IntoIterator<Item = &'a str>,
+        I::IntoIter: 'a,
+    {
+        let mut workspace = self.workspace();
+        raws.into_iter().map(
+            move |raw| match self.parse_map(raw, context, &mut workspace) {
+                Ok(mapped) => self.resp.respond(mapped),
+                Err(malformed) => Response::Malformed(malformed),
+            },
+        )
+    }
+
     /// Processes each raw record in input order, as [`process`](Self::process)
     /// does, and counts the responses per status, malformed records included.
     pub fn process_batch<'a, I>(&'a self, raws: I) -> (Vec<Response<'a>>, StatusCounts)
@@ -87,16 +109,16 @@ impl Pipeline {
         I: IntoIterator<Item = &'a str>,
     {
         let mut malformed: Vec<(usize, Malformed)> = Vec::new();
-        let mapped =
-            raws.into_iter()
-                .enumerate()
-                .filter_map(|(index, raw)| match self.parser.parse(raw) {
-                    Ok(record) => Some(self.mapper.map_with(&record, context)),
-                    Err(reason) => {
-                        malformed.push((index, reason));
-                        None
-                    }
-                });
+        let mut workspace = self.workspace();
+        let mapped = raws.into_iter().enumerate().filter_map(|(index, raw)| {
+            match self.parse_map(raw, context, &mut workspace) {
+                Ok(mapped) => Some(mapped),
+                Err(reason) => {
+                    malformed.push((index, reason));
+                    None
+                }
+            }
+        });
         let (responded, _) = self.resp.respond_batch(mapped);
         let mut responses = Vec::with_capacity(responded.len() + malformed.len());
         let mut responded = responded.into_iter();
@@ -131,6 +153,34 @@ impl Pipeline {
             Err(malformed) => (Response::Malformed(malformed), None),
         }
     }
+
+    fn workspace<'a>(&self) -> Workspace<'a> {
+        Workspace {
+            record: FieldRecord::new(),
+            parse: self.parser.scratch(),
+            map: self.mapper.scratch(),
+        }
+    }
+
+    fn parse_map<'a>(
+        &'a self,
+        raw: &'a str,
+        context: &Context,
+        workspace: &mut Workspace<'a>,
+    ) -> Result<Mapped<'a>, Malformed> {
+        self.parser
+            .parse_into(raw, &mut workspace.record, &mut workspace.parse)?;
+        Ok(self
+            .mapper
+            .map_with_scratch(&workspace.record, context, &mut workspace.map))
+    }
+}
+
+/// The buffers one run of records reuses (#223).
+struct Workspace<'a> {
+    record: FieldRecord<'a>,
+    parse: ParseScratch,
+    map: MapScratch,
 }
 
 /// The configuration sections that [`Pipeline::from_specs`] needs and the

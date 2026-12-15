@@ -1,6 +1,7 @@
 use moldette_core::{Context, Explain, FieldRecord, Mapped, OutputSchema, RegexLimits, SpecError};
 
 use crate::Rule;
+use crate::op::MapScratch;
 use crate::recorder::{Discard, ExplainRecorder, Recorder};
 use crate::rule::CompiledRule;
 use crate::telemetry;
@@ -40,7 +41,28 @@ impl MapperSpec {
     /// Maps one record like [`MapperSpec::map`] with what `context` tells
     /// about it.
     pub fn map_with<'a>(&'a self, record: &FieldRecord<'a>, context: &Context) -> Mapped<'a> {
-        self.run(record, context, &mut Discard)
+        self.run(record, context, &mut Discard, &mut MapScratch::default())
+    }
+
+    #[doc(hidden)]
+    pub fn scratch(&self) -> MapScratch {
+        let mut locations = Vec::new();
+        for rule in self.rules.iter().flatten() {
+            rule.extract_locations(&mut locations);
+        }
+        MapScratch { locations }
+    }
+
+    /// Maps one record like [`MapperSpec::map_with`], reusing the buffers of
+    /// `scratch`.
+    #[doc(hidden)]
+    pub fn map_with_scratch<'a>(
+        &'a self,
+        record: &FieldRecord<'a>,
+        context: &Context,
+        scratch: &mut MapScratch,
+    ) -> Mapped<'a> {
+        self.run(record, context, &mut Discard, scratch)
     }
 
     /// Maps one record like [`MapperSpec::map`] and records, for each field,
@@ -57,7 +79,7 @@ impl MapperSpec {
         context: &Context,
     ) -> (Mapped<'a>, Explain<'a>) {
         let mut recorder = ExplainRecorder::new(&self.schema);
-        let mapped = self.run(record, context, &mut recorder);
+        let mapped = self.run(record, context, &mut recorder, &mut MapScratch::default());
         (mapped, recorder.finish())
     }
 
@@ -66,12 +88,13 @@ impl MapperSpec {
         record: &FieldRecord<'a>,
         context: &Context,
         recorder: &mut R,
+        scratch: &mut MapScratch,
     ) -> Mapped<'a> {
         telemetry::map_span(&self.schema).in_scope(|| {
             let mut mapped = Mapped::with_capacity(self.schema.fields().len());
             for (field, rule) in self.schema.fields().iter().zip(&self.rules) {
                 match rule {
-                    Some(rule) => rule.run(field, record, context, &mut mapped, recorder),
+                    Some(rule) => rule.run(field, record, context, &mut mapped, recorder, scratch),
                     None => recorder.field(field.name()),
                 }
             }
@@ -139,7 +162,7 @@ impl MapperSpecBuilder {
             }
         }
         let mut declared = self.rules;
-        let rules = self
+        let mut rules = self
             .schema
             .fields()
             .iter()
@@ -155,7 +178,11 @@ impl MapperSpecBuilder {
                         .map(Some),
                 },
             )
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut next = 0;
+        for rule in rules.iter_mut().flatten() {
+            rule.number_extracts(&mut next);
+        }
         Ok(MapperSpec {
             schema: self.schema,
             rules,
@@ -1328,7 +1355,12 @@ mod tests {
         let record = record(&[("count", " x pcs"), ("n", "4")]);
 
         let mut events = Events::default();
-        let mapped = spec.run(&record, &Context::default(), &mut events);
+        let mapped = spec.run(
+            &record,
+            &Context::default(),
+            &mut events,
+            &mut MapScratch::default(),
+        );
 
         assert_eq!(mapped, spec.map(&record));
         assert_eq!(
@@ -1665,6 +1697,30 @@ mod tests {
                 .get("order_id"),
                 Some(&Value::Str(Cow::Borrowed(expected))),
                 "{pattern} {with} {text}"
+            );
+        }
+    }
+
+    #[test]
+    fn map_with_scratch_gives_each_extract_its_own_buffer() {
+        let spec = MapperSpec::builder(order_schema())
+            .rule(Rule::new("order_id", "raw").extract(r"id=(?P<id>[\w-]+)"))
+            .rule(Rule::new("quantity", "raw").extract(r"qty=(\d+)"))
+            .rule(Rule::new("amount", "total").trim().extract(r"\$?([\d.]+)"))
+            .build()
+            .expect("valid rules");
+        let mut scratch = spec.scratch();
+        assert_eq!(scratch.locations.len(), 3);
+        for fields in [
+            &[("raw", "id=A-1 qty=3"), ("total", " $9.5 ")][..],
+            &[("raw", "qty=7 id=B2")],
+            &[("raw", "nothing"), ("total", "free")],
+        ] {
+            let record = record(fields);
+            assert_eq!(
+                spec.map_with_scratch(&record, &Context::default(), &mut scratch),
+                spec.map(&record),
+                "{fields:?}"
             );
         }
     }

@@ -122,35 +122,33 @@ fn process(
     counts: &mut RecordCounts,
 ) -> (Vec<u8>, Option<RecordError>) {
     let mut output = Vec::with_capacity(batch.text.len() * 2);
-    let mut error = None;
-    let mut start = 0;
-    for (index, &end) in batch.ends.iter().enumerate() {
-        let raw = &batch.text[start..end];
-        start = end;
-        let line_start = output.len();
-        let written = panic::catch_unwind(AssertUnwindSafe(|| {
-            let response = pipeline.process_with(raw, context);
+    let mut written = 0;
+    let mut complete = 0;
+    let processed = panic::catch_unwind(AssertUnwindSafe(|| {
+        for response in pipeline.process_iter(batch.records(), context) {
             counts.count(&response);
-            serde_json::to_writer(&mut output, &JsonResponse::new(&response))
-        }));
-        let message = match written {
-            Ok(Ok(())) => {
-                output.push(b'\n');
-                continue;
-            }
-            Ok(Err(err)) => err.to_string(),
-            Err(payload) => format!(
-                "processing the record panicked: {}",
-                panic_message(&*payload)
-            ),
-        };
-        output.truncate(line_start);
-        error = Some(RecordError {
-            record: batch.first_record + index,
+            serde_json::to_writer(&mut output, &JsonResponse::new(&response))?;
+            output.push(b'\n');
+            complete = output.len();
+            written += 1;
+        }
+        Ok::<(), serde_json::Error>(())
+    }));
+    let message = match processed {
+        Ok(Ok(())) => None,
+        Ok(Err(err)) => Some(err.to_string()),
+        Err(payload) => Some(format!(
+            "processing the record panicked: {}",
+            panic_message(&*payload)
+        )),
+    };
+    let error = message.map(|message| {
+        output.truncate(complete);
+        RecordError {
+            record: batch.first_record + written,
             message,
-        });
-        break;
-    }
+        }
+    });
     // The budget counts lengths, and the output waits for the client.
     output.shrink_to_fit();
     (output, error)
@@ -168,6 +166,14 @@ impl Batch {
     /// The bytes of its records.
     pub(crate) fn len(&self) -> usize {
         self.text.len()
+    }
+
+    fn records(&self) -> impl Iterator<Item = &str> {
+        self.ends.iter().scan(0, |start, &end| {
+            let record = &self.text[*start..end];
+            *start = end;
+            Some(record)
+        })
     }
 }
 

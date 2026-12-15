@@ -90,7 +90,7 @@ mod regex {
     use std::thread;
 
     use moldette::config::{Config, Lineage, Registry, Specs};
-    use moldette::{Pipeline, Response, StatusCounts, Value};
+    use moldette::{Context, Pipeline, Response, StatusCounts, Value};
 
     use crate::{
         ACCESS_LOG, ACCESS_LOG_JSON, ACCESS_LOG_YAML, assert_responses, counts, ip, malformed,
@@ -220,6 +220,11 @@ mod regex {
             .map(|line| pipeline.process(line))
             .collect();
         assert_eq!(responses, expected);
+        let context = Context::default();
+        let iterated: Vec<Response<'_>> = pipeline
+            .process_iter(ACCESS_LOG.lines(), &context)
+            .collect();
+        assert_eq!(iterated, expected);
 
         let (responses, status_counts) = pipeline.process_batch([MALFORMED_LINE]);
         assert!(matches!(responses[..], [Response::Malformed(_)]));

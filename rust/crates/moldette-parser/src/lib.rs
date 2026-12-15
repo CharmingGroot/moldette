@@ -25,4 +25,4 @@ mod telemetry;
 mod text;
 
 pub use custom::{CustomFormat, Parser};
-pub use spec::{Format, ParserSpec, ParserSpecBuilder};
+pub use spec::{Format, ParseScratch, ParserSpec, ParserSpecBuilder};
