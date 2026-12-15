@@ -22,12 +22,19 @@ mapper/kv/record/10KiB 1.00
 mapper/kv/record/1MiB 1.00
 mapper/kv/batch/1MiB 1.00
 mapper/classify/ascii/10 2.07
+mapper/classify/ascii/10/owned 3.00
 mapper/classify/ascii/100 2.70
+mapper/classify/ascii/100/owned 3.00
 mapper/classify/unicode/10 2.07
+mapper/classify/unicode/10/owned 3.00
 mapper/classify/unicode/100 2.70
+mapper/classify/unicode/100/owned 3.00
 mapper/extract/1 2.00
+mapper/extract/1/owned 3.00
 mapper/extract/5 6.00
-mapper/extract/20 21.00";
+mapper/extract/5/owned 11.00
+mapper/extract/20 21.00
+mapper/extract/20/owned 41.00";
 
 #[test]
 fn allocations_per_record_match_the_recorded_counts() {

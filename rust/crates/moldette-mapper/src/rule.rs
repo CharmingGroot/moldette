@@ -10,7 +10,7 @@ use crate::op::MapScratch;
 use crate::op::{
     self, CompiledOp, CustomOp, DeclaredOp, Op, TimestampDefaults, Unmatched, invalid_argument,
 };
-use crate::recorder::Recorder;
+use crate::recorder::{Discard, Recorder};
 use crate::telemetry;
 
 /// Where one output field takes its value from, and the ops applied to it.
@@ -309,7 +309,7 @@ impl CompiledRule {
         let primary = self.read(record, list, recorder);
         let mut found = primary.is_some();
         let mut value =
-            primary.and_then(|read| self.convert(read, field, context, recorder, scratch));
+            primary.and_then(|got| self.convert_got(got, field, context, recorder, scratch));
         if value.is_none() {
             let fallback = self
                 .declared
@@ -317,7 +317,8 @@ impl CompiledRule {
                 .as_deref()
                 .and_then(|name| read_field(name, record, list, recorder));
             found |= fallback.is_some();
-            value = fallback.and_then(|read| self.convert(read, field, context, recorder, scratch));
+            value =
+                fallback.and_then(|got| self.convert_got(got, field, context, recorder, scratch));
         }
         if let (false, Some(default)) = (found, &self.declared.default) {
             recorder.constant(default);
@@ -357,12 +358,38 @@ impl CompiledRule {
         }));
     }
 
-    fn read<'a, R: Recorder<'a>>(
+    fn convert_got<'a, R: Recorder<'a>>(
         &'a self,
-        record: &FieldRecord<'a>,
+        got: Got<'a, '_>,
+        field: &Field,
+        context: &Context,
+        recorder: &mut R,
+        scratch: &mut MapScratch,
+    ) -> Option<(Value<'a>, Vec<usize>)> {
+        match got {
+            Got::Read(read) => self.convert(read, field, context, recorder, scratch),
+            Got::Detached(text) => self.detached(text, field, context, scratch),
+        }
+    }
+
+    fn detached(
+        &self,
+        text: &str,
+        field: &Field,
+        context: &Context,
+        scratch: &mut MapScratch,
+    ) -> Option<(Value<'static>, Vec<usize>)> {
+        let read = Read::Text(Cow::Borrowed(text));
+        let (value, failed) = self.convert(read, field, context, &mut Discard, scratch)?;
+        Some((value.into_owned(), failed))
+    }
+
+    fn read<'a, 'r, R: Recorder<'a>>(
+        &'a self,
+        record: &'r FieldRecord<'a>,
         list: bool,
         recorder: &mut R,
-    ) -> Option<Read<'a>> {
+    ) -> Option<Got<'a, 'r>> {
         match &self.declared.source {
             Source::Field(name) => read_field(name, record, list, recorder),
             Source::Coalesce(names) => names
@@ -370,7 +397,7 @@ impl CompiledRule {
                 .find_map(|name| read_field(name, record, list, recorder)),
             Source::Const(value) => {
                 recorder.constant(value);
-                Some(Read::Text(Cow::Borrowed(value.as_str())))
+                Some(Got::Read(Read::Text(Cow::Borrowed(value.as_str()))))
             }
             Source::Template(template) => {
                 let mut text = String::new();
@@ -387,7 +414,7 @@ impl CompiledRule {
                 }
                 let text = Cow::Owned(text);
                 recorder.template(template, &text);
-                Some(Read::Text(text))
+                Some(Got::Read(Read::Text(text)))
             }
         }
     }
@@ -474,17 +501,29 @@ enum Read<'a> {
     Items(Vec<Cow<'a, str>>),
 }
 
-fn read_field<'a, R: Recorder<'a>>(
+// An owned record value is borrowed for the rule and only the result copied; see #235.
+enum Got<'a, 'r> {
+    Read(Read<'a>),
+    Detached(&'r str),
+}
+
+fn read_field<'a, 'r, R: Recorder<'a>>(
     name: &'a str,
-    record: &FieldRecord<'a>,
+    record: &'r FieldRecord<'a>,
     list: bool,
     recorder: &mut R,
-) -> Option<Read<'a>> {
+) -> Option<Got<'a, 'r>> {
     if list && let Some(items) = record.get_list(name) {
         recorder.items(name);
-        return Some(Read::Items(items.to_vec()));
+        return Some(Got::Read(Read::Items(items.to_vec())));
     }
-    let text = record.get_cow(name).cloned();
+    let text = record.get_cow(name);
+    if !R::RECORDS
+        && let Some(Cow::Owned(text)) = text
+    {
+        return Some(Got::Detached(text));
+    }
+    let text = text.cloned();
     recorder.read(name, text.as_ref());
-    text.map(Read::Text)
+    text.map(|text| Got::Read(Read::Text(text)))
 }
