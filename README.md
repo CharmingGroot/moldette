@@ -121,7 +121,9 @@ let pipeline = Pipeline::from_specs(&specs)?;
 let response = pipeline.process(raw);
 ```
 
-The built pipeline is immutable and can be shared across threads. Each layer
+The built pipeline is immutable and can be shared across threads. A program
+built for a musl target that processes records on several threads should set
+a global allocator; the crate documentation explains why. Each layer
 is also usable on its own: a program can parse records without mapping them,
 or check required fields of records produced elsewhere.
 

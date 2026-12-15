@@ -19,6 +19,24 @@
 //! and mapper spans of each record are children of the
 //! `moldette.resp.respond_batch` span (#7).
 //!
+//! # Threads and allocators
+//!
+//! A shared [`Pipeline`] scales with threads when each thread passes its
+//! records to [`Pipeline::process_iter`] or [`Pipeline::process_batch`],
+//! which reuse their parse and map buffers from one record to the next.
+//! [`Pipeline::process`] allocates them again for every record (#223).
+//!
+//! Each record still allocates its [`Response`]. The default allocator of
+//! musl serializes allocations across threads, so a program built for a
+//! musl target can process records more slowly on eight threads than on one
+//! (#222). Such a program should set a global allocator, as the `moldette`
+//! command and the sidecar do with `mimalloc` (#224):
+//!
+//! ```ignore
+//! #[global_allocator]
+//! static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+//! ```
+//!
 //! ```
 //! # #[cfg(feature = "config")]
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
