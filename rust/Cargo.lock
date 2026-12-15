@@ -863,6 +863,7 @@ version = "0.11.0"
 dependencies = [
  "criterion",
  "moldette-bench-support",
+ "moldette-core",
  "moldette-mapper",
 ]
 
