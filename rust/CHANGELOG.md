@@ -46,6 +46,11 @@ implements specification 0.10, and 0.11.0 implements specification 0.11.
   A record of the order benchmark takes one allocation instead of 3.75 on
   average, and the count no longer grows with the nesting depth (#236).
 
+### Fixed
+
+- `moldette-core`: `check_pattern` reports `\k<name>`, `\k'name'`, `\k{name}`
+  and `\g1` as `PatternErrorKind::Backreference` instead of `Syntax` (#221).
+
 ## 0.11.0 (2026-12-12)
 
 This release implements specification 0.11.

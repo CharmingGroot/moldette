@@ -2,7 +2,7 @@
 
 Status: Draft\
 Version: 0.11\
-Date: 2026-12-11
+Date: 2026-12-16
 
 ## Scope
 
@@ -73,7 +73,7 @@ A rejected pattern is a configuration error of one of these kinds (#194):
 |---|---|
 | `syntax` | not valid in the syntax above |
 | `look_around` | look-ahead or look-behind, such as `foo(?=bar)` |
-| `backreference` | a backreference, such as `(\w+) \1` |
+| `backreference` | a backreference: `\1`, `\g1`, `\k<name>`, `\k'name'` or `\k{name}` |
 | `atomic_group` | an atomic group, `(?>...)` |
 | `nested_repetition` | a repetition applied to a repetition without a group |
 | `limit` | a pattern beyond a limit of the implementation (Limits) |

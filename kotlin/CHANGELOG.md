@@ -61,6 +61,11 @@ says so; 0.1.0 implements specification 0.9 (#197).
   regex matchers across the batch. The regex parser and the `extract` op reset
   a matcher instead of creating one for each record (#223).
 
+### Fixed
+
+- `regex`: `\k<name>`, `\k'name'`, `\k{name}` and `\g1` are reported as
+  `PatternErrorKind.BACKREFERENCE` instead of `SYNTAX` (#221).
+
 ## 0.1.0 (2026-12-07)
 
 The first release. The modules target Java 17 and are published to Maven
