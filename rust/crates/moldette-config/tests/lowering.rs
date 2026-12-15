@@ -837,4 +837,36 @@ mod limits {
             .expect("valid rules");
         assert_eq!(specs.mapper(), Some(&mapper));
     }
+
+    #[test]
+    fn locates_the_classify_rule_that_exceeds_the_size_limit() {
+        let yaml = r"limits: {regex_size_mib: 1}
+schemas:
+  - name: words
+    version: 1
+    fields:
+      - {name: first, type: string}
+      - {name: second, type: string}
+mapper:
+  schema: {name: words, version: 1}
+  rules:
+    - target: first
+      from: word
+      via: [{classify: {rules: [{pattern: '\w{15}', value: long}]}}]
+    - target: second
+      from: word
+      via:
+        - classify:
+            rules:
+              - {pattern: '\w{15}', value: long}
+              - {pattern: a, value: a}
+              - {pattern: '\w{15}', value: again}
+";
+        let err = build_yaml(yaml, &Registry::new()).expect_err("too large together");
+        assert_eq!(
+            err.path(),
+            "mapper.rules[1].via[0].classify.rules[2].pattern"
+        );
+        assert!(err.to_string().contains(r"pattern `\w{15}`"), "{err}");
+    }
 }

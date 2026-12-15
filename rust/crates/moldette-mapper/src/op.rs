@@ -358,11 +358,7 @@ impl DeclaredOp {
                     compile(pattern, "classify.pattern", limits.size, limits.cache)?;
                 }
                 CompiledOp::Classify {
-                    patterns: RegexSetBuilder::new(rules.iter().map(|(pattern, _)| pattern))
-                        .size_limit(limits.size)
-                        .dfa_size_limit(limits.classify_cache)
-                        .build()
-                        .map_err(|err| invalid_pattern("classify.rules", "", &err))?,
+                    patterns: compile_set(rules, limits)?,
                     values: rules.iter().map(|(_, value)| value.clone()).collect(),
                     default: default.clone(),
                 }
@@ -384,6 +380,21 @@ fn compile(pattern: &str, name: &str, size: usize, cache: usize) -> Result<Regex
         .dfa_size_limit(cache)
         .build()
         .map_err(|err| invalid_pattern(name, pattern, &err))
+}
+
+fn compile_set(rules: &[(String, String)], limits: &RegexLimits) -> Result<RegexSet, SpecError> {
+    let build = |count: usize| {
+        RegexSetBuilder::new(rules.iter().take(count).map(|(pattern, _)| pattern))
+            .size_limit(limits.size)
+            .dfa_size_limit(limits.classify_cache)
+            .build()
+    };
+    build(rules.len()).map_err(|err| {
+        let shorter: Vec<usize> = (1..rules.len()).collect();
+        let rule = shorter.partition_point(|&count| build(count).is_ok());
+        let pattern = rules.get(rule).map_or("", |(pattern, _)| pattern);
+        invalid_pattern(&format!("classify.rules[{rule}].pattern"), pattern, &err)
+    })
 }
 
 #[derive(Debug, Clone)]

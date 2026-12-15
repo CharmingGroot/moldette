@@ -109,7 +109,7 @@ repetition needs a group``:
 | backreferences are not supported | capture both parts and compare them outside moldette |
 | atomic groups are not supported | write the pattern without the group, and check it on sample records: `(?>a+)a` never matches in a backtracking engine, while `a+a` matches `aa` |
 | a repetition of a repetition needs a group | `a++` from other engines means `a+` here; write `a+`, or `(a+)+` to repeat a repetition |
-| exceeds a limit | use ASCII classes such as `(?-u:\w)`, or raise `limits.regex_size_mib` |
+| exceeds a limit | use ASCII classes such as `(?-u:\w)`, or raise `limits.regex_size_mib`; the patterns of a `classify` op share the limit, and the error names the first rule that takes them over it |
 
 ## The sidecar
 

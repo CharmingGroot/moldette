@@ -491,13 +491,13 @@ fn argument_path(rule: &RuleEntry, name: &str, value: &str) -> Option<String> {
             OpEntry::Classify { rules, .. } if name == "classify.rules" && rules.is_empty() => {
                 Some(key_path(&op_path, "classify.rules"))
             }
-            OpEntry::Classify { rules, .. } if name == "classify.pattern" => rules
-                .iter()
-                .position(|(pattern, _)| pattern == value)
-                .map(|k| {
-                    let rule = index_path(&key_path(&op_path, "classify.rules"), k);
-                    key_path(&rule, "pattern")
-                }),
+            OpEntry::Classify { rules, .. } => {
+                rules.iter().enumerate().find_map(|(k, (pattern, _))| {
+                    let rule = key_path(&index_path("classify.rules", k), "pattern");
+                    (pattern == value && (name == "classify.pattern" || name == rule))
+                        .then(|| key_path(&op_path, &rule))
+                })
+            }
             OpEntry::Timestamp { formats, .. } if name == "timestamp.formats" => {
                 if formats.is_empty() {
                     Some(argument)
