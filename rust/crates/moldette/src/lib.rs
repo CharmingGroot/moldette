@@ -67,4 +67,4 @@ pub use moldette_resp as resp;
 #[cfg(feature = "config")]
 pub use pipeline::MissingSectionError;
 #[cfg(all(feature = "parser", feature = "mapper", feature = "resp"))]
-pub use pipeline::Pipeline;
+pub use pipeline::{Pipeline, Workspace};

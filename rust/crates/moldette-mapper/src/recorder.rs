@@ -10,6 +10,10 @@ use crate::op::CompiledOp;
 
 // One execution path for map and explain; see #39.
 pub(crate) trait Recorder<'a> {
+    /// Whether the recorder keeps what it is given; a discarding recorder
+    /// lets a rule read an owned value without copying it (#223).
+    const RECORDS: bool = true;
+
     fn field(&mut self, name: &'a str);
 
     fn read(&mut self, field: &'a str, text: Option<&Cow<'a, str>>);
@@ -43,6 +47,8 @@ pub(crate) trait Recorder<'a> {
 pub(crate) struct Discard;
 
 impl<'a> Recorder<'a> for Discard {
+    const RECORDS: bool = false;
+
     fn field(&mut self, _name: &'a str) {}
 
     fn read(&mut self, _field: &'a str, _text: Option<&Cow<'a, str>>) {}

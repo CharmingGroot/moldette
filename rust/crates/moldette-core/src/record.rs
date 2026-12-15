@@ -68,6 +68,30 @@ impl<'a> FieldRecord<'a> {
         self.fields.is_empty() && self.lists.is_empty()
     }
 
+    /// Removes every text and list, keeping the allocated capacity.
+    pub fn clear(&mut self) {
+        self.fields.clear();
+        self.lists.clear();
+    }
+
+    /// Clears the record and gives its capacity a new lifetime, so that one
+    /// record can be filled from raw records of different lifetimes (#223).
+    pub fn recycle<'b>(mut self) -> FieldRecord<'b> {
+        self.clear();
+        FieldRecord {
+            fields: self
+                .fields
+                .into_iter()
+                .map(|_| -> (Cow<'b, str>, Cow<'b, str>) { unreachable!() })
+                .collect(),
+            lists: self
+                .lists
+                .into_iter()
+                .map(|_| -> (Cow<'b, str>, Vec<Cow<'b, str>>) { unreachable!() })
+                .collect(),
+        }
+    }
+
     pub fn into_owned(self) -> FieldRecord<'static> {
         FieldRecord {
             fields: self

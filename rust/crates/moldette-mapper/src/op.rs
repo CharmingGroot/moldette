@@ -10,7 +10,7 @@ use jiff::tz::AmbiguousOffset;
 use moldette_core::{
     Context, PatternErrorKind, RegexLimits, SpecError, Timestamp, can_match_empty, check_pattern,
 };
-use regex::{Captures, Regex, RegexBuilder, RegexSet, RegexSetBuilder};
+use regex::{CaptureLocations, Captures, Regex, RegexBuilder, RegexSet, RegexSetBuilder};
 
 use crate::case;
 use time::error::TryFromParsed;
@@ -44,6 +44,14 @@ impl<T: Op + ?Sized> Op for Arc<T> {
     fn name(&self) -> &str {
         (**self).name()
     }
+}
+
+/// Buffers that [`MapperSpec::map_scratch`](crate::MapperSpec::map_scratch)
+/// reuses from one record to the next. A scratch belongs to the spec that
+/// made it (#223).
+#[derive(Debug, Clone, Default)]
+pub struct MapScratch {
+    pub(crate) locations: Vec<CaptureLocations>,
 }
 
 #[derive(Debug, Clone)]
@@ -259,7 +267,10 @@ pub(crate) enum CompiledOp {
         index: usize,
     },
     SplitAll(char),
-    Extract(Regex),
+    Extract {
+        regex: Regex,
+        slot: usize,
+    },
     Replace {
         regex: Regex,
         with: Vec<Piece>,
@@ -296,7 +307,7 @@ impl DeclaredOp {
                 if regex.captures_len() != 2 {
                     return Err(invalid_argument("extract.pattern", pattern));
                 }
-                CompiledOp::Extract(regex)
+                CompiledOp::Extract { regex, slot: 0 }
             }
             Self::Replace { pattern, with } => {
                 let regex = compile(pattern, "replace.pattern", limits.size, limits.cache)?;
@@ -475,7 +486,7 @@ impl CompiledOp {
         match self {
             Self::Trim => "trim",
             Self::Split { .. } | Self::SplitAll(_) => "split",
-            Self::Extract(_) => "extract",
+            Self::Extract { .. } => "extract",
             Self::Replace { .. } => "replace",
             Self::Lowercase => "lowercase",
             Self::Uppercase => "uppercase",
@@ -491,6 +502,7 @@ impl CompiledOp {
         &'a self,
         text: Cow<'a, str>,
         context: &Context,
+        scratch: &mut MapScratch,
     ) -> Option<Cow<'a, str>> {
         match self {
             Self::Trim => substring(text, |text| Some(text.trim())),
@@ -498,9 +510,14 @@ impl CompiledOp {
                 substring(text, |text| text.split(*separator).nth(*index))
             }
             Self::SplitAll(_) => Some(text),
-            Self::Extract(regex) => {
-                substring(text, |text| Some(regex.captures(text)?.get(1)?.as_str()))
-            }
+            Self::Extract { regex, slot } => match scratch.locations.get_mut(*slot) {
+                Some(locations) => substring(text, |text| {
+                    regex.captures_read(locations, text)?;
+                    let (start, end) = locations.get(1)?;
+                    Some(&text[start..end])
+                }),
+                None => substring(text, |text| Some(regex.captures(text)?.get(1)?.as_str())),
+            },
             Self::Replace { regex, with } => replace_all(regex, with, text),
             Self::Lowercase => Some(case::lowercase(text)),
             Self::Uppercase => Some(case::uppercase(text)),

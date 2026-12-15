@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use moldette_core::{Malformed, PatternErrorKind, RegexLimits, SpecError, check_pattern};
-use regex::{Regex, RegexBuilder};
+use regex::{CaptureLocations, Regex, RegexBuilder};
 
 use crate::text::without_line_break;
 
@@ -40,19 +40,32 @@ impl RegexGroups {
         Ok(Self { regex, groups })
     }
 
+    pub(crate) fn capture_locations(&self) -> CaptureLocations {
+        self.regex.capture_locations()
+    }
+
     pub(crate) fn find<'a>(
         &self,
         raw: &'a str,
         values: &mut [Option<Cow<'a, str>>],
+        locations: Option<&mut CaptureLocations>,
     ) -> Result<(), Malformed> {
-        let captures = self
-            .regex
-            .captures(without_line_break(raw))
+        let text = without_line_break(raw);
+        let mut fresh;
+        let locations = match locations {
+            Some(locations) => locations,
+            None => {
+                fresh = self.regex.capture_locations();
+                &mut fresh
+            }
+        };
+        self.regex
+            .captures_read(locations, text)
             .ok_or_else(|| Malformed::new("record does not match the pattern"))?;
         for (value, &group) in values.iter_mut().zip(&self.groups) {
-            *value = captures
+            *value = locations
                 .get(group)
-                .map(|found| Cow::Borrowed(found.as_str()));
+                .map(|(start, end)| Cow::Borrowed(&text[start..end]));
         }
         Ok(())
     }

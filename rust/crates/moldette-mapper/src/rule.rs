@@ -6,10 +6,11 @@ use moldette_core::{
 };
 
 use crate::coerce::{coerce, to_timestamp};
+use crate::op::MapScratch;
 use crate::op::{
     self, CompiledOp, CustomOp, DeclaredOp, Op, TimestampDefaults, Unmatched, invalid_argument,
 };
-use crate::recorder::Recorder;
+use crate::recorder::{Discard, Recorder};
 use crate::telemetry;
 
 /// Where one output field takes its value from, and the ops applied to it.
@@ -301,12 +302,14 @@ impl CompiledRule {
         context: &Context,
         mapped: &mut Mapped<'a>,
         recorder: &mut R,
+        scratch: &mut MapScratch,
     ) {
         recorder.field(field.name());
         let list = field.is_list();
         let primary = self.read(record, list, recorder);
         let mut found = primary.is_some();
-        let mut value = primary.and_then(|read| self.convert(read, field, context, recorder));
+        let mut value =
+            primary.and_then(|got| self.convert_got(got, field, context, recorder, scratch));
         if value.is_none() {
             let fallback = self
                 .declared
@@ -314,7 +317,8 @@ impl CompiledRule {
                 .as_deref()
                 .and_then(|name| read_field(name, record, list, recorder));
             found |= fallback.is_some();
-            value = fallback.and_then(|read| self.convert(read, field, context, recorder));
+            value =
+                fallback.and_then(|got| self.convert_got(got, field, context, recorder, scratch));
         }
         if let (false, Some(default)) = (found, &self.declared.default) {
             recorder.constant(default);
@@ -338,12 +342,56 @@ impl CompiledRule {
         }
     }
 
-    fn read<'a, R: Recorder<'a>>(
+    pub(crate) fn number_extracts(&mut self, next: &mut usize) {
+        for op in &mut self.via {
+            if let CompiledOp::Extract { slot, .. } = op {
+                *slot = *next;
+                *next += 1;
+            }
+        }
+    }
+
+    pub(crate) fn extract_locations(&self, out: &mut Vec<regex::CaptureLocations>) {
+        out.extend(self.via.iter().filter_map(|op| match op {
+            CompiledOp::Extract { regex, .. } => Some(regex.capture_locations()),
+            _ => None,
+        }));
+    }
+
+    fn convert_got<'a, 'r, R: Recorder<'a>>(
         &'a self,
-        record: &FieldRecord<'a>,
+        got: Got<'a, 'r>,
+        field: &Field,
+        context: &Context,
+        recorder: &mut R,
+        scratch: &mut MapScratch,
+    ) -> Option<(Value<'a>, Vec<usize>)> {
+        match got {
+            Got::Read(read) => self.convert(read, field, context, recorder, scratch),
+            Got::Detached(text) => self.detached(text, field, context, scratch),
+        }
+    }
+
+    /// Converts an owned record value through a borrow of the record and
+    /// copies only the result (#223).
+    fn detached<'r>(
+        &'r self,
+        text: &'r str,
+        field: &Field,
+        context: &Context,
+        scratch: &mut MapScratch,
+    ) -> Option<(Value<'static>, Vec<usize>)> {
+        let read = Read::Text(Cow::Borrowed(text));
+        let (value, failed) = self.convert(read, field, context, &mut Discard, scratch)?;
+        Some((value.into_owned(), failed))
+    }
+
+    fn read<'a, 'r, R: Recorder<'a>>(
+        &'a self,
+        record: &'r FieldRecord<'a>,
         list: bool,
         recorder: &mut R,
-    ) -> Option<Read<'a>> {
+    ) -> Option<Got<'a, 'r>> {
         match &self.declared.source {
             Source::Field(name) => read_field(name, record, list, recorder),
             Source::Coalesce(names) => names
@@ -351,7 +399,7 @@ impl CompiledRule {
                 .find_map(|name| read_field(name, record, list, recorder)),
             Source::Const(value) => {
                 recorder.constant(value);
-                Some(Read::Text(Cow::Borrowed(value.as_str())))
+                Some(Got::Read(Read::Text(Cow::Borrowed(value.as_str()))))
             }
             Source::Template(template) => {
                 let mut text = String::new();
@@ -368,7 +416,7 @@ impl CompiledRule {
                 }
                 let text = Cow::Owned(text);
                 recorder.template(template, &text);
-                Some(Read::Text(text))
+                Some(Got::Read(Read::Text(text)))
             }
         }
     }
@@ -379,12 +427,13 @@ impl CompiledRule {
         field: &Field,
         context: &Context,
         recorder: &mut R,
+        scratch: &mut MapScratch,
     ) -> Option<(Value<'a>, Vec<usize>)> {
         let Some(limit) = field.item_limit() else {
             let Read::Text(text) = read else {
                 return None;
             };
-            return convert_text(&self.via, text, field.ty(), context, recorder)
+            return convert_text(&self.via, text, field.ty(), context, recorder, scratch)
                 .map(|value| (value, Vec::new()));
         };
         let (items, per_item) = match read {
@@ -394,7 +443,7 @@ impl CompiledRule {
                     Some(i) => (&self.via[..i], self.via.get(i), &self.via[i + 1..]),
                     None => (&[][..], None, &self.via[..]),
                 };
-                let text = apply_ops(leading, text, context, recorder)?;
+                let text = apply_ops(leading, text, context, recorder, scratch)?;
                 (op::items(text, list_op), per_item)
             }
         };
@@ -405,7 +454,7 @@ impl CompiledRule {
         let mut failed = Vec::new();
         for (index, item) in items.into_iter().enumerate() {
             recorder.element(index, &item);
-            match convert_text(per_item, item, field.ty(), context, recorder) {
+            match convert_text(per_item, item, field.ty(), context, recorder, scratch) {
                 Some(value) => values.push(value),
                 None => failed.push(index),
             }
@@ -420,15 +469,16 @@ fn convert_text<'a, R: Recorder<'a>>(
     ty: Type,
     context: &Context,
     recorder: &mut R,
+    scratch: &mut MapScratch,
 ) -> Option<Value<'a>> {
     let value = match (ops.split_last(), ty) {
         (Some((last @ CompiledOp::Timestamp(reader), leading)), Type::Timestamp) => {
-            let text = apply_ops(leading, text, context, recorder)?;
+            let text = apply_ops(leading, text, context, recorder, scratch)?;
             let time = reader.read_rfc3339(&text, context.reference());
             recorder.step_time(last, time.as_ref());
             to_timestamp(time?).map(Value::Timestamp)
         }
-        _ => coerce(apply_ops(ops, text, context, recorder)?, ty),
+        _ => coerce(apply_ops(ops, text, context, recorder, scratch)?, ty),
     };
     recorder.coerced(value.as_ref());
     value
@@ -439,9 +489,10 @@ fn apply_ops<'a, R: Recorder<'a>>(
     text: Cow<'a, str>,
     context: &Context,
     recorder: &mut R,
+    scratch: &mut MapScratch,
 ) -> Option<Cow<'a, str>> {
     ops.iter().try_fold(text, |text, op| {
-        let output = op.apply(text, context);
+        let output = op.apply(text, context, scratch);
         recorder.step(op, output.as_ref());
         output
     })
@@ -452,17 +503,29 @@ enum Read<'a> {
     Items(Vec<Cow<'a, str>>),
 }
 
-fn read_field<'a, R: Recorder<'a>>(
+/// A read, or an owned record value borrowed for the rule only (#223).
+enum Got<'a, 'r> {
+    Read(Read<'a>),
+    Detached(&'r str),
+}
+
+fn read_field<'a, 'r, R: Recorder<'a>>(
     name: &'a str,
-    record: &FieldRecord<'a>,
+    record: &'r FieldRecord<'a>,
     list: bool,
     recorder: &mut R,
-) -> Option<Read<'a>> {
+) -> Option<Got<'a, 'r>> {
     if list && let Some(items) = record.get_list(name) {
         recorder.items(name);
-        return Some(Read::Items(items.to_vec()));
+        return Some(Got::Read(Read::Items(items.to_vec())));
     }
-    let text = record.get_cow(name).cloned();
+    let text = record.get_cow(name);
+    if !R::RECORDS
+        && let Some(Cow::Owned(text)) = text
+    {
+        return Some(Got::Detached(text.as_str()));
+    }
+    let text = text.cloned();
     recorder.read(name, text.as_ref());
-    text.map(Read::Text)
+    text.map(|text| Got::Read(Read::Text(text)))
 }

@@ -9,6 +9,7 @@ use crate::kv::KvKeys;
 use crate::regex::RegexGroups;
 use crate::slots::with_slots;
 use crate::telemetry;
+use regex::CaptureLocations;
 
 /// The format of the raw records a spec parses.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,6 +85,12 @@ pub struct ParserSpec {
     regex_limits: RegexLimits,
 }
 
+/// Buffers reused by [`ParserSpec::parse_into`]; see [`ParserSpec::scratch`].
+#[derive(Debug, Clone, Default)]
+pub struct ParseScratch {
+    locations: Option<CaptureLocations>,
+}
+
 #[derive(Debug, Clone)]
 enum Paths {
     Json(JsonPaths),
@@ -134,13 +141,49 @@ impl ParserSpec {
     /// missing or null value is left absent. A JSON path that reads every
     /// element of an array gives a list (#150).
     pub fn parse<'a>(&'a self, raw: &'a str) -> Result<FieldRecord<'a>, Malformed> {
+        let mut record = FieldRecord::with_capacity(self.field_count);
+        self.fill(raw, &mut record, None)?;
+        Ok(record)
+    }
+
+    /// Buffers that [`ParserSpec::parse_into`] reuses from one record to the
+    /// next. A scratch belongs to the spec that made it (#223).
+    pub fn scratch(&self) -> ParseScratch {
+        ParseScratch {
+            locations: match &self.paths {
+                Paths::Regex(groups) => Some(groups.capture_locations()),
+                _ => None,
+            },
+        }
+    }
+
+    /// Parses one raw record like [`ParserSpec::parse`] into `record`, which
+    /// is cleared first, reusing the buffers of `scratch` (#223).
+    pub fn parse_into<'a>(
+        &'a self,
+        raw: &'a str,
+        record: &mut FieldRecord<'a>,
+        scratch: &mut ParseScratch,
+    ) -> Result<(), Malformed> {
+        record.clear();
+        self.fill(raw, record, scratch.locations.as_mut())
+    }
+
+    fn fill<'a>(
+        &'a self,
+        raw: &'a str,
+        record: &mut FieldRecord<'a>,
+        locations: Option<&mut CaptureLocations>,
+    ) -> Result<(), Malformed> {
         telemetry::parse_span(|| self.format.name()).in_scope(|| {
-            let mut record = FieldRecord::with_capacity(self.field_count);
-            self.read(raw, &mut |name, value| match value {
-                Emitted::Text(text) => record.insert(name, text),
-                Emitted::List(items) => record.insert_list(name, items),
-            })?;
-            Ok(record)
+            self.read(
+                raw,
+                &mut |name, value| match value {
+                    Emitted::Text(text) => record.insert(name, text),
+                    Emitted::List(items) => record.insert_list(name, items),
+                },
+                locations,
+            )
         })
     }
 
@@ -148,11 +191,12 @@ impl ParserSpec {
         &'s self,
         raw: &'t str,
         sink: &mut dyn FnMut(&'s str, Emitted<'t>),
+        locations: Option<&mut CaptureLocations>,
     ) -> Result<(), Malformed> {
         let mut items = vec![None; self.paths.list_count()];
         with_slots(self.fields.len() + self.bodies.len(), |values| {
             self.paths
-                .find(raw, values, &mut items)
+                .find(raw, values, &mut items, locations)
                 .inspect_err(|_| telemetry::malformed(|| self.format.name()))?;
             self.emit(values, &mut items, sink)
         })
@@ -181,10 +225,14 @@ impl ParserSpec {
             let Some(text) = text else { continue };
             telemetry::body_span(&body.path, || body.spec.format.name())
                 .in_scope(|| match text {
-                    Cow::Borrowed(text) => body.spec.read(text, sink),
-                    Cow::Owned(text) => body.spec.read(&text, &mut |name, value| {
-                        sink(name, value.into_owned());
-                    }),
+                    Cow::Borrowed(text) => body.spec.read(text, sink, None),
+                    Cow::Owned(text) => body.spec.read(
+                        &text,
+                        &mut |name, value| {
+                            sink(name, value.into_owned());
+                        },
+                        None,
+                    ),
                 })
                 .map_err(|err| Malformed::new(format!("body `{}`: {err}", body.path)))?;
         }
@@ -245,11 +293,12 @@ impl Paths {
         raw: &'t str,
         values: &mut [Option<Cow<'t, str>>],
         items: &mut [Option<Vec<Cow<'t, str>>>],
+        locations: Option<&mut CaptureLocations>,
     ) -> Result<(), Malformed> {
         match self {
             Self::Json(paths) => paths.find(raw, values, items),
             Self::Delimited(columns) => columns.find(raw, values),
-            Self::Regex(groups) => groups.find(raw, values),
+            Self::Regex(groups) => groups.find(raw, values, locations),
             Self::Kv(keys) => keys.find(raw, values),
             Self::Custom(paths) => paths.find(raw, values),
         }

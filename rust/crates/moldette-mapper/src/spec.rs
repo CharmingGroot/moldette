@@ -1,6 +1,7 @@
 use moldette_core::{Context, Explain, FieldRecord, Mapped, OutputSchema, RegexLimits, SpecError};
 
 use crate::Rule;
+use crate::op::MapScratch;
 use crate::recorder::{Discard, ExplainRecorder, Recorder};
 use crate::rule::CompiledRule;
 use crate::telemetry;
@@ -40,7 +41,28 @@ impl MapperSpec {
     /// Maps one record like [`MapperSpec::map`] with what `context` tells
     /// about it.
     pub fn map_with<'a>(&'a self, record: &FieldRecord<'a>, context: &Context) -> Mapped<'a> {
-        self.run(record, context, &mut Discard)
+        self.run(record, context, &mut Discard, &mut MapScratch::default())
+    }
+
+    /// Buffers that [`MapperSpec::map_scratch`] reuses from one record to
+    /// the next. A scratch belongs to the spec that made it (#223).
+    pub fn scratch(&self) -> MapScratch {
+        let mut locations = Vec::new();
+        for rule in self.rules.iter().flatten() {
+            rule.extract_locations(&mut locations);
+        }
+        MapScratch { locations }
+    }
+
+    /// Maps one record like [`MapperSpec::map_with`], reusing the buffers of
+    /// `scratch` (#223).
+    pub fn map_scratch<'a>(
+        &'a self,
+        record: &FieldRecord<'a>,
+        context: &Context,
+        scratch: &mut MapScratch,
+    ) -> Mapped<'a> {
+        self.run(record, context, &mut Discard, scratch)
     }
 
     /// Maps one record like [`MapperSpec::map`] and records, for each field,
@@ -57,7 +79,7 @@ impl MapperSpec {
         context: &Context,
     ) -> (Mapped<'a>, Explain<'a>) {
         let mut recorder = ExplainRecorder::new(&self.schema);
-        let mapped = self.run(record, context, &mut recorder);
+        let mapped = self.run(record, context, &mut recorder, &mut MapScratch::default());
         (mapped, recorder.finish())
     }
 
@@ -66,12 +88,13 @@ impl MapperSpec {
         record: &FieldRecord<'a>,
         context: &Context,
         recorder: &mut R,
+        scratch: &mut MapScratch,
     ) -> Mapped<'a> {
         telemetry::map_span(&self.schema).in_scope(|| {
             let mut mapped = Mapped::with_capacity(self.schema.fields().len());
             for (field, rule) in self.schema.fields().iter().zip(&self.rules) {
                 match rule {
-                    Some(rule) => rule.run(field, record, context, &mut mapped, recorder),
+                    Some(rule) => rule.run(field, record, context, &mut mapped, recorder, scratch),
                     None => recorder.field(field.name()),
                 }
             }
@@ -155,7 +178,12 @@ impl MapperSpecBuilder {
                         .map(Some),
                 },
             )
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<Vec<Option<CompiledRule>>, _>>()?;
+        let mut rules = rules;
+        let mut next = 0;
+        for rule in rules.iter_mut().flatten() {
+            rule.number_extracts(&mut next);
+        }
         Ok(MapperSpec {
             schema: self.schema,
             rules,
@@ -1328,7 +1356,12 @@ mod tests {
         let record = record(&[("count", " x pcs"), ("n", "4")]);
 
         let mut events = Events::default();
-        let mapped = spec.run(&record, &Context::default(), &mut events);
+        let mapped = spec.run(
+            &record,
+            &Context::default(),
+            &mut events,
+            &mut MapScratch::default(),
+        );
 
         assert_eq!(mapped, spec.map(&record));
         assert_eq!(
