@@ -38,6 +38,9 @@ implements specification 0.10, and 0.11.0 implements specification 0.11.
   five (#223).
 - `moldette-cli` and `moldette-sidecar`: each batch is processed with
   `Pipeline::process_iter` (#223).
+- `moldette-mapper`: the map methods run the ops of a rule on a borrow of an
+  owned record value and copy only the result. A record whose owned field is
+  read by five `extract` rules takes 11 allocations instead of 16 (#235).
 
 ## 0.11.0 (2026-12-12)
 

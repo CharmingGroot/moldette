@@ -374,6 +374,61 @@ mod tests {
     }
 
     #[test]
+    fn owned_values_map_as_borrowed_values_do() {
+        let schema = OutputSchema::builder("order", 1)
+            .field(Field::new("order_id", Type::String))
+            .field(Field::new("quantity", Type::Int))
+            .field(Field::new("amount", Type::Float))
+            .field(Field::new("ordered_at", Type::Timestamp))
+            .field(Field::new("channel", Type::String))
+            .field(Field::new("addresses", Type::Ip).list())
+            .build()
+            .expect("valid schema");
+        let spec = MapperSpec::builder(schema)
+            .rule(
+                Rule::new("order_id", "ref")
+                    .extract(r"id=([\w-]+)")
+                    .fallback("order_no"),
+            )
+            .rule(
+                Rule::coalesce("quantity", ["qty", "count"])
+                    .trim()
+                    .split(' ', 0),
+            )
+            .rule(Rule::new("amount", "total").trim().via(StripPrefix('$')))
+            .rule(Rule::new("ordered_at", "at").timestamp([LOCAL_TIME]))
+            .rule(Rule::new("channel", "ch").lookup_with([("w", "web")], Unmatched::Keep))
+            .rule(Rule::new("addresses", "ips").split_all(',').trim())
+            .build()
+            .expect("valid rules");
+        for fields in [
+            &[
+                ("ref", "id=A-1 via web"),
+                ("qty", " 3 pcs"),
+                ("total", " $12.5"),
+                ("at", "2026-12-15 10:00:00"),
+                ("ch", "w"),
+                ("ips", "10.0.0.1, ::1"),
+            ][..],
+            &[
+                ("ref", "none"),
+                ("order_no", "B-2"),
+                ("count", "x"),
+                ("total", "free"),
+                ("at", "noon"),
+                ("ch", "store"),
+                ("ips", "::1,bad"),
+            ],
+        ] {
+            let borrowed = record(fields);
+            let owned = borrowed.clone().into_owned();
+            let mapped = spec.map(&borrowed);
+            assert_eq!(spec.map(&owned), mapped, "{fields:?}");
+            assert_eq!(spec.explain(&owned).0, mapped, "{fields:?}");
+        }
+    }
+
+    #[test]
     fn explain_records_a_read_per_list_item() {
         let spec = host_spec();
         let record = record(&[("ips", " 10.0.0.1,bad ")]);

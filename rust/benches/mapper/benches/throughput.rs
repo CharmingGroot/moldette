@@ -67,6 +67,13 @@ fn map_rules(c: &mut Criterion) {
                 }
             })
         });
+        group.bench_function(format!("{}/owned", rules.name()), |b| {
+            b.iter(|| {
+                for record in &owned {
+                    black_box(spec.map(black_box(record)));
+                }
+            })
+        });
         group.sample_size(10);
         for threads in THREADS {
             group.throughput(Throughput::ElementsAndBytes {

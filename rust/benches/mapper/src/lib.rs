@@ -134,10 +134,10 @@ impl Rules {
             .expect("valid mapper spec")
     }
 
-    /// `count` records with one `message` field of 80 to 250 bytes, which a
-    /// case borrows with `borrowed` as a parser output does. A
-    /// quarter of the messages hold a non-ASCII word, and a third of the
-    /// `classify` messages match no rule.
+    /// `count` records with one owned `message` field of 80 to 250 bytes,
+    /// which a case maps as they are or borrows with `borrowed` as a parser
+    /// output does. A quarter of the messages hold a non-ASCII word, and a
+    /// third of the `classify` messages match no rule.
     pub fn records(self, count: usize) -> Vec<FieldRecord<'static>> {
         (0..count)
             .map(|i| {
@@ -201,6 +201,10 @@ pub fn allocations_per_record() -> Vec<String> {
             black_box(spec.map(record));
         });
         rows.push(format!("mapper/{} {count:.2}", rules.name()));
+        let count = per_input(&owned, |record| {
+            black_box(spec.map(record));
+        });
+        rows.push(format!("mapper/{}/owned {count:.2}", rules.name()));
     }
     rows
 }
