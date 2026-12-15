@@ -2,8 +2,11 @@
 
 use std::hint::black_box;
 
-use moldette_bench_support::{BATCHES, Workload, cases, per_input};
+use moldette_bench_support::{BATCHES, Size, Workload, cases, per_input};
 use moldette_parser::{Format, ParserSpec};
+
+/// Nesting depths of the `json/depth` cases (#236).
+pub const DEPTHS: [usize; 4] = [1, 2, 4, 8];
 
 const ACCESS_LOG_PATTERN: &str = r#"^(?P<remote_addr>\S+) \S+ \S+ \[(?P<time_local>[^\]]+)\] "(?P<method>\S+) (?P<uri>\S+) (?P<protocol>[^"]+)" (?P<status>\d{3}) (?P<bytes>\d+|-) "(?P<referer>[^"]*)" "(?P<agent>[^"]*)" "(?P<forwarded_for>[^"]*)"$"#;
 
@@ -87,6 +90,32 @@ pub fn parser_spec(workload: Workload) -> ParserSpec {
     builder.build().expect("valid parser spec")
 }
 
+/// A spec reading `/id` and the `id` of an object nested `depth` levels below
+/// the root, with `Small`-size records in which every level also holds an
+/// array of objects that the parser skips.
+pub fn nested_json(depth: usize) -> (ParserSpec, Vec<String>) {
+    let path = "/a".repeat(depth) + "/id";
+    let spec = ParserSpec::builder(Format::Json)
+        .field("id", "/id")
+        .field("nested_id", path)
+        .build()
+        .expect("valid parser spec");
+    let records = Size::Small
+        .indices()
+        .map(|i| {
+            (0..=depth).rev().fold(String::new(), |inner, level| {
+                let child = if inner.is_empty() {
+                    String::new()
+                } else {
+                    format!(",\"a\":{inner}")
+                };
+                format!("{{\"id\":\"L{level}-{i}\",\"items\":[{{\"sku\":\"B-{i}\"}}]{child}}}")
+            })
+        })
+        .collect();
+    (spec, records)
+}
+
 /// Mean allocations per record of each case, at most the first batch size,
 /// as `<layer>/<format>/<case>` and a count rounded to two decimals. Counts
 /// are zero unless the calling binary uses `CountingAllocator` (#64).
@@ -105,6 +134,13 @@ pub fn allocations_per_record() -> Vec<String> {
             ));
         }
     }
+    for depth in DEPTHS {
+        let (spec, records) = nested_json(depth);
+        let count = per_input(&records, |raw| {
+            let _ = black_box(spec.parse(raw));
+        });
+        rows.push(format!("parser/json/depth/{depth} {count:.2}"));
+    }
     rows
 }
 
@@ -112,7 +148,7 @@ pub fn allocations_per_record() -> Vec<String> {
 mod tests {
     use moldette_bench_support::{Size, Workload, same_fields};
 
-    use super::parser_spec;
+    use super::{DEPTHS, nested_json, parser_spec};
 
     #[test]
     fn parses_raw_records_into_the_workload_fields() {
@@ -127,6 +163,22 @@ mod tests {
                         "{workload:?} {size:?} {i}: {parsed:?}"
                     );
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn nested_json_reads_the_innermost_id() {
+        for depth in DEPTHS {
+            let (spec, records) = nested_json(depth);
+            for (i, raw) in records.iter().enumerate() {
+                let parsed = spec.parse(raw).expect("record parses");
+                let (outer, inner) = (format!("L0-{i}"), format!("L{depth}-{i}"));
+                assert_eq!(
+                    parsed.iter().collect::<Vec<_>>(),
+                    [("id", outer.as_str()), ("nested_id", inner.as_str())],
+                    "{raw}"
+                );
             }
         }
     }

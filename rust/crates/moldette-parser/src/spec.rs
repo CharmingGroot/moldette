@@ -791,6 +791,125 @@ mod tests {
         ));
     }
 
+    const NESTED: &str = r#"{
+        "order": {
+            "customer": {"id": "C\u002d9", "tags": ["vip", "new"],
+                         "addr\u0065ss": {"city": "Seoul", "zip": null}},
+            "lines": [[1, 2], [3]],
+            "label": "plain",
+            "count": 12,
+            "empty": {}
+        },
+        "items": [{"sku": "B-7", "size": {"w": 2}}, {"sku": "C-3", "size": {"w": 5}},
+                  {"size": null}, {"size": {"w": 7}}, 4],
+        "order": {"customer": {"id": "C-10", "tags": ["late"]}}
+    }"#;
+
+    fn list<'r>(record: &'r FieldRecord<'_>, name: &str) -> Option<Vec<&'r str>> {
+        record
+            .get_list(name)
+            .map(|items| items.iter().map(AsRef::as_ref).collect())
+    }
+
+    #[test]
+    fn nested_paths_read_values_under_objects_and_arrays() {
+        let spec = ParserSpec::builder(Format::Json)
+            .field("customer_id", "/order/customer/id")
+            .field("city", "/order/customer/address/city")
+            .field("zip", "/order/customer/address/zip")
+            .field("country", "/order/customer/address/country")
+            .field("tags", "/order/customer/tags/-")
+            .field("first_line", "/order/lines/0")
+            .field("second_line_first", "/order/lines/1/0")
+            .field("through_text", "/order/label/x")
+            .field("through_number", "/order/count/x")
+            .field("through_empty", "/order/empty/x")
+            .field("widths", "/items/-/size/w")
+            .field("first_width", "/items/0/size/w")
+            .field("second_sku", "/items/1/sku")
+            .build()
+            .expect("valid spec");
+        let record = spec.parse(NESTED).expect("valid record");
+        assert_eq!(
+            fields(&record),
+            [
+                ("customer_id", "C-9"),
+                ("city", "Seoul"),
+                ("first_line", "[1, 2]"),
+                ("second_line_first", "3"),
+                ("first_width", "2"),
+                ("second_sku", "C-3"),
+            ]
+        );
+        assert_eq!(list(&record, "tags"), Some(vec!["vip", "new", "late"]));
+        assert_eq!(list(&record, "widths"), Some(vec!["2", "5", "7"]));
+        assert!(matches!(record.get_cow("customer_id"), Some(Cow::Owned(_))));
+        for name in ["city", "first_line", "second_sku"] {
+            assert!(
+                matches!(record.get_cow(name), Some(Cow::Borrowed(_))),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_path_to_an_object_keeps_its_text_beside_paths_below_it() {
+        let spec = spec(
+            Format::Json,
+            &[
+                ("customer", "/order/customer"),
+                ("customer_id", "/order/customer/id"),
+                ("city", "/order/customer/address/city"),
+                ("first_item", "/items/0"),
+                ("first_sku", "/items/0/sku"),
+            ],
+        );
+        let record = spec.parse(NESTED).expect("valid record");
+        assert_eq!(
+            fields(&record),
+            [
+                (
+                    "customer",
+                    r#"{"id": "C\u002d9", "tags": ["vip", "new"],
+                         "addr\u0065ss": {"city": "Seoul", "zip": null}}"#
+                ),
+                ("customer_id", "C-9"),
+                ("city", "Seoul"),
+                ("first_item", r#"{"sku": "B-7", "size": {"w": 2}}"#),
+                ("first_sku", "B-7"),
+            ]
+        );
+        assert!(matches!(record.get_cow("customer"), Some(Cow::Borrowed(_))));
+    }
+
+    #[test]
+    fn malformed_values_under_a_nested_path_reject_the_record() {
+        let spec = spec(Format::Json, &[("id", "/order/customer/id")]);
+        for raw in [
+            r#"{"order": {"customer": {"id": "C-1"}"#,
+            r#"{"order": {"customer": {"id": }}}"#,
+            r#"{"order": {"customer": {"id": "\x"}}}"#,
+            r#"{"order": {"customer": [1,]}}"#,
+        ] {
+            assert!(spec.parse(raw).is_err(), "{raw:?}");
+        }
+    }
+
+    #[test]
+    fn a_scalar_where_a_path_expects_an_object_keeps_the_record() {
+        let spec = spec(
+            Format::Json,
+            &[("x", "/order/x"), ("y", "/items/0/y"), ("id", "/id")],
+        );
+        for raw in [
+            r#"{"order": 1e400, "items": [1e400], "id": "A-1"}"#,
+            r#"{"order": "\ud800", "items": ["\udc00"], "id": "A-1"}"#,
+        ] {
+            let record = spec.parse(raw).expect("valid record");
+            assert_eq!(fields(&record), [("id", "A-1")], "{raw:?}");
+        }
+    }
+
     #[test]
     fn first_value_wins_for_repeated_keys() {
         let spec = spec(Format::Json, &[("id", "/id")]);

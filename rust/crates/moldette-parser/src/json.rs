@@ -67,15 +67,13 @@ impl JsonPaths {
         values: &mut [Option<Cow<'a, str>>],
         items: &mut [Option<Vec<Cow<'a, str>>>],
     ) -> Result<(), Malformed> {
-        let mut deserializer = serde_json::Deserializer::from_str(raw);
-        deserializer
-            .deserialize_map(Walk {
-                node: &self.root,
-                texts: values,
-                items,
-                listing: false,
+        // Retried in two passes so that a scalar where a path expects an object is kept; see #236.
+        self.walk(raw, values, items, true)
+            .or_else(|_| {
+                values.fill(None);
+                items.fill(None);
+                self.walk(raw, values, items, false)
             })
-            .and_then(|()| deserializer.end())
             .map_err(malformed)?;
         let document = raw.trim_matches([' ', '\t', '\n', '\r']);
         for &field in &self.root.fields {
@@ -101,6 +99,24 @@ impl JsonPaths {
             *list = texts;
         }
         Ok(())
+    }
+
+    fn walk<'a>(
+        &self,
+        raw: &'a str,
+        values: &mut [Option<Cow<'a, str>>],
+        items: &mut [Option<Vec<Cow<'a, str>>>],
+        one_pass: bool,
+    ) -> Result<(), serde_json::Error> {
+        let mut deserializer = serde_json::Deserializer::from_str(raw);
+        deserializer.deserialize_map(Walk {
+            node: &self.root,
+            texts: values,
+            items,
+            listing: false,
+            one_pass,
+        })?;
+        deserializer.end()
     }
 }
 
@@ -165,6 +181,10 @@ impl Node {
     fn element(&self, index: usize) -> Option<&Child> {
         self.children.iter().find(|c| c.index == Some(index))
     }
+
+    fn is_descended(&self) -> bool {
+        self.fields.is_empty() && !self.children.is_empty()
+    }
 }
 
 struct Walk<'s, 'a> {
@@ -172,6 +192,7 @@ struct Walk<'s, 'a> {
     texts: &'s mut [Option<Cow<'a, str>>],
     items: &'s mut [Option<Vec<Cow<'a, str>>>],
     listing: bool,
+    one_pass: bool,
 }
 
 impl<'a> Walk<'_, 'a> {
@@ -195,18 +216,31 @@ impl<'a> Walk<'_, 'a> {
             return Ok(());
         }
         let mut deserializer = serde_json::Deserializer::from_str(text);
-        let walk = Walk {
-            node,
-            texts: self.texts,
-            items: self.items,
-            listing,
-        };
+        let walk = self.descend(node, listing);
         match text.as_bytes().first() {
             Some(b'{') => deserializer.deserialize_map(walk),
             Some(b'[') => deserializer.deserialize_seq(walk),
             _ => Ok(()),
         }
         .map_err(E::custom)
+    }
+
+    fn descend<'w>(&'w mut self, node: &'w Node, listing: bool) -> Walk<'w, 'a> {
+        Walk {
+            node,
+            texts: self.texts,
+            items: self.items,
+            listing,
+            one_pass: self.one_pass,
+        }
+    }
+}
+
+impl<'de> DeserializeSeed<'de> for Walk<'_, 'de> {
+    type Value = ();
+
+    fn deserialize<D: de::Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        deserializer.deserialize_any(self)
     }
 }
 
@@ -221,6 +255,9 @@ impl<'de> Visitor<'de> for Walk<'_, 'de> {
         let node = self.node;
         while let Some(child) = map.next_key_seed(KeySeed(node))? {
             match child {
+                Some(child) if self.one_pass && child.node.is_descended() => {
+                    map.next_value_seed(self.descend(&child.node, self.listing))?;
+                }
                 Some(child) => {
                     let value = map.next_value()?;
                     self.take(&child.node, value, self.listing)?;
@@ -245,22 +282,56 @@ impl<'de> Visitor<'de> for Walk<'_, 'de> {
         }
         for index in 0.. {
             let child = node.element(index);
-            if child.is_none() && every.is_none() {
-                if seq.next_element::<IgnoredAny>()?.is_none() {
-                    break;
+            let read = match (child, every) {
+                (None, None) => seq.next_element::<IgnoredAny>()?.is_some(),
+                (Some(target), None) | (None, Some(target))
+                    if self.one_pass && target.node.is_descended() =>
+                {
+                    let listing = self.listing || every.is_some();
+                    seq.next_element_seed(self.descend(&target.node, listing))?
+                        .is_some()
                 }
-                continue;
-            }
-            let Some(value) = seq.next_element()? else {
-                break;
+                _ => match seq.next_element()? {
+                    Some(value) => {
+                        if let Some(child) = child {
+                            self.take(&child.node, value, self.listing)?;
+                        }
+                        if let Some(every) = every {
+                            self.take(&every.node, value, true)?;
+                        }
+                        true
+                    }
+                    None => false,
+                },
             };
-            if let Some(child) = child {
-                self.take(&child.node, value, self.listing)?;
-            }
-            if let Some(every) = every {
-                self.take(&every.node, value, true)?;
+            if !read {
+                break;
             }
         }
+        Ok(())
+    }
+
+    fn visit_unit<E>(self) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_bool<E>(self, _: bool) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_i64<E>(self, _: i64) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_u64<E>(self, _: u64) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_f64<E>(self, _: f64) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_str<E>(self, _: &str) -> Result<(), E> {
         Ok(())
     }
 }
