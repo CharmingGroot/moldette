@@ -402,7 +402,7 @@ resp:
   schema: {name: order, version: 1}
 "#;
 
-const YAML: [&str; 94] = [
+const YAML: [&str; 104] = [
     "schemas: &a [x, {y\n",
     "schemas: !!seq [x, y\n  z: 1\n",
     "schemas: &a [x]\nparser: {format: json}\n",
@@ -426,6 +426,16 @@ const YAML: [&str; 94] = [
     "parser: {format: json, fields: {a: a}}\n",
     "parser: {format: delimited, delimiter: ',', fields: {a: a}}\n",
     "parser: {format: regex, pattern: '(?P<a>.)', fields: {a: b}}\n",
+    "parser: {format: delimited, delimiter: ',', columns: [a, b], header: true, fields: {x: b}}\n",
+    "parser: {format: delimited, delimiter: ',', columns: [a, b], none_values: [x], fields: {x: a}}\n",
+    "parser: {format: delimited, delimiter: ',', header: true, fields: {x: '1'}}\n",
+    "parser: {format: delimited, delimiter: ',', columns: [a, b], fields: {x: '1'}}\n",
+    "parser: {format: delimited, delimiter: ',', columns: [a, b, a]}\n",
+    "parser: {format: delimited, delimiter: ',', columns: ['']}\n",
+    "parser: {format: delimited, delimiter: ',', columns: a}\n",
+    "parser: {format: delimited, delimiter: ',', header: 1}\n",
+    "parser: {format: json, columns: [a]}\n",
+    "parser: {format: json, header: true}\n",
     "parser: {format: json, fields: {a: b: c}}\n",
     "parser:\n  format: json\n  fields: {a: [b, c}\n",
     "parser: {[a, b]: c}\n",

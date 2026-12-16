@@ -160,6 +160,18 @@ impl Pipeline {
         self.parser.unknown_fields(raw)
     }
 
+    /// Whether the first record of an input is a header, which goes to
+    /// [`check_header`](Self::check_header) instead of a processing method
+    /// (#125).
+    pub fn has_header(&self) -> bool {
+        self.parser.has_header()
+    }
+
+    /// Checks a header as [`ParserSpec::check_header`] does.
+    pub fn check_header(&self, raw: &str) -> Result<Vec<String>, Malformed> {
+        self.parser.check_header(raw)
+    }
+
     fn workspace<'a>(&self) -> Workspace<'a> {
         Workspace {
             record: FieldRecord::new(),

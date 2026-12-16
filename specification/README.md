@@ -1,7 +1,7 @@
 # moldette specification
 
 Status: Draft\
-Version: 0.12\
+Version: 0.13\
 Date: 2026-12-16
 
 This directory defines what every implementation of moldette does: which
@@ -46,6 +46,7 @@ version.
 | 0.10 | the behavior of the Rust crates 0.10: the `limits` section of a configuration (#193), the kinds of pattern errors and the rejection of nested repetitions (#194) |
 | 0.11 | the behavior of the Rust crates 0.11: the decoding of the input before it is split, in UTF-8 or another encoding of the WHATWG Encoding Standard, the choice between an error and U+FFFD for invalid sequences, and the byte order mark at its start (#195, #207); the `time_zone` argument of the `timestamp` op (#208); the `replace`, `lowercase` and `uppercase` ops and the `template` source of a rule (#209) |
 | 0.12 | the `emptied` member of a `missing_required` response and the `record` number of a response other than `ok` (#250); the `ignored` paths of the parser (#252) |
+| 0.13 | the `columns` and `header` of the `delimited` format (#125) |
 
 Each implementation records the specification version it implements in its
 README and CHANGELOG. A release of an implementation that fixes a difference

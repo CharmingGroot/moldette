@@ -88,7 +88,6 @@ warning: order.yaml: parser.fields.totl: no rule reads field `totl` at line 12, 
   나온다
 - 데이터를 가져오고 저장하는 일까지 한 도구로 하려 한다. moldette는 파일, 표준
   입력, HTTP 요청을 읽고 필드가 평평한 JSON Lines를 쓴다
-- CSV 파일에 헤더 행이 있다. 열은 번호로 지정하고, 헤더는 먼저 제거해야 한다
 
 ## 시작하기
 
@@ -119,7 +118,7 @@ nginx access log, syslog, JSON API 응답, CSV 내보내기의 설정 예시는
 
 | | |
 |---|---|
-| 입력 | JSON, 구분자 텍스트, `key=value` 쌍, 정규식으로 읽는 텍스트. 필드 안에 다른 형식의 본문이 있어도 된다 |
+| 입력 | JSON, 헤더 행이 있거나 없는 CSV와 그 밖의 구분자 텍스트, `key=value` 쌍, 정규식으로 읽는 텍스트. 필드 안에 다른 형식의 본문이 있어도 된다 |
 | op | trim, split, extract, replace, 대소문자 변환, 표 조회, 패턴에 따른 분류, timestamp 파싱, template으로 필드 조합 |
 | 필드 채우기 | 필드 하나 또는 여러 필드 중 처음 나오는 값, fallback, 기본값, 상수 |
 | 출력 타입 | string, int, float, bool, timestamp, IP 주소와 각 타입의 목록 |

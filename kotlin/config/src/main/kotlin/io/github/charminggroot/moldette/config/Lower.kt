@@ -143,21 +143,28 @@ private fun parserSpec(
     if (section.isEmptyAsNone) builder.emptyAsNone()
     if (section.noneValues.isNotEmpty()) builder.noneValues(section.noneValues)
     if (section.ignored.isNotEmpty()) builder.ignored(section.ignored)
+    if (section.columns.isNotEmpty()) builder.columns(section.columns)
+    if (section.hasHeader) builder.header()
     return try {
         builder.build()
     } catch (err: SpecException) {
-        throw LoadException(LoadErrorKind.Spec(err), parserErrorPath(section, path, err), null, pathHint(section.format, err))
+        throw LoadException(LoadErrorKind.Spec(err), parserErrorPath(section, path, err), null, pathHint(section, err))
     }
 }
 
 private fun pathHint(
-    format: FormatEntry,
+    section: ParserSection,
     err: SpecException,
 ): String? {
     if (err !is SpecException.InvalidPath) return null
-    return when (format) {
+    return when (section.format) {
         FormatEntry.Json -> "a path is a JSON Pointer, such as `/id`".takeUnless { err.path.startsWith("/") }
-        is FormatEntry.Delimited -> "a path is the number of a column, counted from `0`"
+        is FormatEntry.Delimited ->
+            if (section.columns.isEmpty()) {
+                "a path is the number of a column, counted from `0`, or a name with `columns`"
+            } else {
+                "a path is one of the names in `columns`"
+            }
         is FormatEntry.Regex -> "a path is the name of a group in the pattern"
         else -> null
     }

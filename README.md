@@ -87,8 +87,6 @@ It does not fit when
   gives one result out
 - you want one tool that also fetches and stores the data: moldette reads files,
   standard input or HTTP requests and writes JSON lines with flat fields
-- your CSV files have a header row: columns are given by number, and the header
-  has to be removed first
 
 ## Getting started
 
@@ -122,7 +120,7 @@ syslog, a JSON API response and a CSV export are in
 
 | | |
 |---|---|
-| Input | JSON, delimited text, `key=value` pairs, and text read with a regular expression; a field can hold a body in another of these formats |
+| Input | JSON, CSV and other delimited text with or without a header row, `key=value` pairs, and text read with a regular expression; a field can hold a body in another of these formats |
 | Operations | trim, split, extract, replace, change case, look up in a table, classify by pattern, parse timestamps, combine fields with a template |
 | Filling a field | from one field or the first of several, with a fallback, a default or a constant |
 | Output types | string, int, float, bool, timestamp, IP address, and lists of them |

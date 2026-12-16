@@ -107,9 +107,13 @@ public class ParserSection internal constructor(
     public val noneValues: List<String>,
     /** Paths of fields that are known but not read (#252). */
     public val ignored: List<String>,
+    /** The names of the columns of a `delimited` record (#125). */
+    public val columns: List<String>,
+    /** Whether a `delimited` input starts with a header. */
+    public val hasHeader: Boolean,
     internal val fieldPositions: List<Position?>,
 ) {
-    private fun key(): List<Any?> = listOf(format, fields, bodies, isEmptyAsNone, noneValues, ignored)
+    private fun key(): List<Any?> = listOf(format, fields, bodies, isEmptyAsNone, noneValues, ignored, columns, hasHeader)
 
     override fun equals(other: Any?): Boolean = other is ParserSection && key() == other.key()
 
@@ -117,7 +121,7 @@ public class ParserSection internal constructor(
 
     override fun toString(): String =
         "ParserSection(format=$format, fields=$fields, bodies=$bodies, isEmptyAsNone=$isEmptyAsNone, " +
-            "noneValues=$noneValues, ignored=$ignored)"
+            "noneValues=$noneValues, ignored=$ignored, columns=$columns, hasHeader=$hasHeader)"
 }
 
 /** The `format` key with its sibling argument keys. */
@@ -314,7 +318,7 @@ private val PARSER_KEYS = listOf("format", "fields", "bodies", "empty_as_none", 
 internal val BUILT_IN_FORMATS: List<Pair<String, List<String>>> =
     listOf(
         "json" to listOf("ignored"),
-        "delimited" to listOf("delimiter"),
+        "delimited" to listOf("delimiter", "columns", "header"),
         "regex" to listOf("pattern"),
         "kv" to listOf("pair_delimiter", "key_value_delimiter", "ignored"),
     )
@@ -450,6 +454,8 @@ private fun parserSection(
                 FormatEntry.Json, is FormatEntry.Kv -> map.get("ignored")?.list(Cursor::string).orEmpty().readOnly()
                 else -> emptyList()
             },
+        columns = if (format is FormatEntry.Delimited) map.get("columns")?.list(Cursor::string).orEmpty().readOnly() else emptyList(),
+        hasHeader = format is FormatEntry.Delimited && map.flag("header"),
     )
 }
 

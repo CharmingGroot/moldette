@@ -1,7 +1,7 @@
 # Parser
 
 Status: Draft\
-Version: 0.12\
+Version: 0.13\
 Date: 2026-12-16
 
 ## Scope
@@ -63,14 +63,27 @@ has none.
 ## delimited
 
 One line per record, split into columns. A path is a zero-based column index
-such as `"0"`.
+such as `"0"`, or with `columns` one of its names.
 
 | Key | Value | Required |
 |---|---|---|
 | `delimiter` | one character other than `"`, line feed and carriage return | yes |
+| `columns` | the names of the columns, in their order | no |
+| `header` | `true` when the first record of an input is a header | no, `false` |
 
 A column starting with `"` is quoted: it may contain the delimiter, and `""`
 inside it stands for one quote.
+
+The names of `columns` MUST be unique and not empty. With `columns`, a path
+that is an index and not a name MUST be rejected.
+
+With `header`, a program that splits an input into records MUST NOT process
+the first one and MUST check it before it processes any other: the header,
+split into columns as a record is, MUST have the names of `columns` at their
+positions. Otherwise the input is an error at record 1 and gives no response.
+Columns after the last name are accepted, and the program SHOULD report them.
+Without `columns`, any header is accepted. The header counts as record 1
+(`core.md`), so the record after it is record 2.
 
 ## regex
 
@@ -119,5 +132,5 @@ body paths, while each body applies its own settings to its fields.
 
 | Error | When |
 |---|---|
-| configuration rejected | a path the format cannot read, `ignored` with another format than `json` and `kv`, a missing or invalid format argument, a pattern that does not compile, a repeated field name |
+| configuration rejected | a path the format cannot read, an empty or repeated name in `columns`, `ignored` with another format than `json` and `kv`, a missing or invalid format argument, a pattern that does not compile, a repeated field name |
 | `malformed` | the format cannot read the record, a `regex` record does not match, a `kv` pair has an empty key, or a body cannot be read |

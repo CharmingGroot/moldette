@@ -71,8 +71,8 @@ impl Format {
 /// built.
 ///
 /// Two specs are equal when they are built from equal formats, fields, bodies,
-/// `empty_as_none`, `none_values` and `ignored` settings and regex limits, so
-/// a custom format must share its parser.
+/// `empty_as_none`, `none_values`, `ignored`, `columns` and `header` settings
+/// and regex limits, so a custom format must share its parser.
 #[derive(Debug, Clone)]
 pub struct ParserSpec {
     format: Format,
@@ -86,6 +86,8 @@ pub struct ParserSpec {
     /// The paths of the fields, the bodies and `ignored`, when there are any
     /// of the last.
     known: Option<Paths>,
+    columns: Vec<String>,
+    header: bool,
     regex_limits: RegexLimits,
 }
 
@@ -140,12 +142,32 @@ impl ParserSpec {
             empty_as_none: false,
             none_values: Vec::new(),
             ignored: Vec::new(),
+            columns: Vec::new(),
+            header: false,
             regex_limits: RegexLimits::default(),
         }
     }
 
     pub fn format(&self) -> &Format {
         &self.format
+    }
+
+    /// Whether the first record of an input is a header rather than a record
+    /// (#125). The caller, which splits the input, gives that record to
+    /// [`check_header`](Self::check_header) instead of
+    /// [`parse`](Self::parse).
+    pub fn has_header(&self) -> bool {
+        self.header
+    }
+
+    /// Checks that the header `raw` starts with the names of `columns`, in
+    /// their order, and returns the names of the columns that follow them.
+    /// Without `columns`, any header is accepted.
+    pub fn check_header(&self, raw: &str) -> Result<Vec<String>, Malformed> {
+        match &self.paths {
+            Paths::Delimited(columns) => columns.check_header(raw),
+            _ => Ok(Vec::new()),
+        }
     }
 
     /// Parses one raw record. Values borrow from `raw` where possible, and a
@@ -307,6 +329,8 @@ impl PartialEq for ParserSpec {
             && self.empty_as_none == other.empty_as_none
             && self.none_values == other.none_values
             && self.ignored == other.ignored
+            && self.columns == other.columns
+            && self.header == other.header
             && self.regex_limits == other.regex_limits
     }
 }
@@ -314,11 +338,16 @@ impl PartialEq for ParserSpec {
 impl Eq for ParserSpec {}
 
 impl Paths {
-    fn new(format: Format, paths: &[String], limits: RegexLimits) -> Result<Self, SpecError> {
+    fn new(
+        format: Format,
+        paths: &[String],
+        columns: &[String],
+        limits: RegexLimits,
+    ) -> Result<Self, SpecError> {
         Ok(match format {
             Format::Json => Self::Json(JsonPaths::new(paths)?),
             Format::Delimited { delimiter } => {
-                Self::Delimited(DelimitedColumns::new(delimiter, paths)?)
+                Self::Delimited(DelimitedColumns::new(delimiter, paths, columns)?)
             }
             Format::Regex { pattern } => Self::Regex(RegexGroups::new(&pattern, paths, limits)?),
             Format::Kv {
@@ -368,6 +397,8 @@ pub struct ParserSpecBuilder {
     empty_as_none: bool,
     none_values: Vec<String>,
     ignored: Vec<String>,
+    columns: Vec<String>,
+    header: bool,
     regex_limits: RegexLimits,
 }
 
@@ -410,6 +441,20 @@ impl ParserSpecBuilder {
         self
     }
 
+    /// Names the columns of a `delimited` record in their order, so that a
+    /// path is one of `names` instead of the number of a column (#125).
+    pub fn columns(mut self, names: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.columns = names.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Marks the first record of a `delimited` input as a header; see
+    /// [`ParserSpec::has_header`].
+    pub fn header(mut self) -> Self {
+        self.header = true;
+        self
+    }
+
     /// Fails a `regex` pattern whose compiled form is larger than `bytes`;
     /// 10 MiB by default (#193).
     pub fn regex_size_limit(mut self, bytes: usize) -> Self {
@@ -444,7 +489,24 @@ impl ParserSpecBuilder {
             .chain(self.bodies.iter().map(|(path, _)| path))
             .cloned()
             .collect();
-        let paths_spec = Paths::new(self.format.clone(), &paths, self.regex_limits)?;
+        if !matches!(self.format, Format::Delimited { .. }) {
+            let argument = match self.columns.first() {
+                Some(name) => Some(("columns", name.clone())),
+                None => self.header.then(|| ("header", "true".to_owned())),
+            };
+            if let Some((name, value)) = argument {
+                return Err(SpecError::InvalidArgument {
+                    name: name.into(),
+                    value,
+                });
+            }
+        }
+        let paths_spec = Paths::new(
+            self.format.clone(),
+            &paths,
+            &self.columns,
+            self.regex_limits,
+        )?;
         if let Paths::Json(json) = &paths_spec
             && let Some(i) =
                 (self.fields.len()..paths.len()).find(|&i| json.lists().get(i) == Some(&true))
@@ -455,7 +517,12 @@ impl ParserSpecBuilder {
             None => None,
             Some(_) if matches!(self.format, Format::Json | Format::Kv { .. }) => {
                 let known = [paths, self.ignored.clone()].concat();
-                Some(Paths::new(self.format.clone(), &known, self.regex_limits)?)
+                Some(Paths::new(
+                    self.format.clone(),
+                    &known,
+                    &[],
+                    self.regex_limits,
+                )?)
             }
             Some(path) => {
                 return Err(SpecError::InvalidArgument {
@@ -478,6 +545,8 @@ impl ParserSpecBuilder {
             none_values: self.none_values,
             ignored: self.ignored,
             known,
+            columns: self.columns,
+            header: self.header,
             regex_limits: self.regex_limits,
         })
     }
@@ -2248,5 +2317,79 @@ mod tests {
         ] {
             assert_eq!(spec.parse(record), Err(Malformed::new(reason)), "{record}");
         }
+    }
+
+    fn named_columns(names: &[&str]) -> ParserSpecBuilder {
+        ParserSpec::builder(Format::Delimited { delimiter: ',' })
+            .columns(names.iter().copied())
+            .header()
+    }
+
+    #[test]
+    fn columns_are_read_by_name() {
+        let spec = named_columns(&["id", "note", "total"])
+            .field("total", "total")
+            .field("order", "id")
+            .build()
+            .expect("valid spec");
+        let record = spec.parse("A-1,x,2").expect("record");
+        assert_eq!(record.get("order"), Some("A-1"));
+        assert_eq!(record.get("total"), Some("2"));
+        assert!(spec.has_header());
+        for path in ["0", "Total", ""] {
+            assert_eq!(
+                named_columns(&["id", "total"]).field("f", path).build(),
+                Err(SpecError::InvalidPath(path.into()))
+            );
+        }
+    }
+
+    #[test]
+    fn a_header_has_the_names_of_the_columns_at_their_positions() {
+        let spec = named_columns(&["id", "net, total"])
+            .build()
+            .expect("valid spec");
+        assert_eq!(spec.check_header("id,\"net, total\"\r\n"), Ok(vec![]));
+        assert_eq!(
+            spec.check_header("id,\"net, total\",tax,"),
+            Ok(vec!["tax".to_owned(), String::new()])
+        );
+        for (header, reason) in [
+            (
+                "\"net, total\",id",
+                "header column 0 is `net, total`, not `id`",
+            ),
+            ("id", "the header has no column 1, `net, total`"),
+            ("", "header column 0 is ``, not `id`"),
+            ("id,\"x", "quoted field is not closed"),
+        ] {
+            assert_eq!(spec.check_header(header), Err(Malformed::new(reason)));
+        }
+        let unnamed = named_columns(&[]).field("id", "0").build().expect("spec");
+        assert_eq!(unnamed.check_header("a,b"), Ok(vec![]));
+    }
+
+    #[test]
+    fn column_names_are_unique_and_for_delimited_records_only() {
+        let invalid = |name: &str, value: &str| {
+            Err(SpecError::InvalidArgument {
+                name: name.into(),
+                value: value.into(),
+            })
+        };
+        assert_eq!(
+            named_columns(&["a", "b", "a"]).build(),
+            invalid("columns", "a")
+        );
+        assert_eq!(named_columns(&["a", ""]).build(), invalid("columns", ""));
+        let json = || ParserSpec::builder(Format::Json);
+        assert_eq!(json().columns(["a"]).build(), invalid("columns", "a"));
+        assert_eq!(json().header().build(), invalid("header", "true"));
+        assert_ne!(
+            named_columns(&["a"]).build(),
+            ParserSpec::builder(Format::Delimited { delimiter: ',' })
+                .columns(["a"])
+                .build()
+        );
     }
 }

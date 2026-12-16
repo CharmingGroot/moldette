@@ -36,6 +36,10 @@ The container image `ghcr.io/charminggroot/moldette-sidecar` runs on
 A response line other than `ok` has the number of its record in the request
 body, counted from 1, in `record`.
 
+With `header: true` in a `delimited` parser, each request body starts with the
+header. A header that does not match `columns` ends the response with an error
+at record 1 before any record is processed.
+
 Each processing response carries the digest of its configuration in the
 `moldette-config-digest` header.
 

@@ -89,6 +89,10 @@ pub struct ParserSection {
     pub none_values: Vec<String>,
     /// Paths of fields that are known but not read (#252).
     pub ignored: Vec<String>,
+    /// The names of the columns of a `delimited` record (#125).
+    pub columns: Vec<String>,
+    /// Whether a `delimited` input starts with a header.
+    pub header: bool,
     pub(crate) field_positions: Vec<Option<Position>>,
 }
 
@@ -101,6 +105,8 @@ impl PartialEq for ParserSection {
             self.empty_as_none,
             &self.none_values,
             &self.ignored,
+            &self.columns,
+            self.header,
         ) == (
             &other.format,
             &other.fields,
@@ -108,6 +114,8 @@ impl PartialEq for ParserSection {
             other.empty_as_none,
             &other.none_values,
             &other.ignored,
+            &other.columns,
+            other.header,
         )
     }
 }
@@ -271,7 +279,7 @@ const PARSER_KEYS: [&str; 5] = ["format", "fields", "bodies", "empty_as_none", "
 
 pub(crate) const BUILT_IN_FORMATS: [(&str, &[&str]); 4] = [
     ("json", &["ignored"]),
-    ("delimited", &["delimiter"]),
+    ("delimited", &["delimiter", "columns", "header"]),
     ("regex", &["pattern"]),
     ("kv", &["pair_delimiter", "key_value_delimiter", "ignored"]),
 ];
@@ -425,17 +433,26 @@ fn parser_section(map: &MapReader<'_>, format: FormatEntry) -> Result<ParserSect
         .unwrap_or_default()
         .into_iter()
         .unzip();
-    let ignored = match format {
-        FormatEntry::Json | FormatEntry::Kv { .. } => map
-            .get("ignored")
+    let texts = |key| {
+        map.get(key)
             .map(|cursor| cursor.list(|item| item.string()))
-            .transpose()?
-            .unwrap_or_default(),
+            .transpose()
+            .map(Option::unwrap_or_default)
+    };
+    let is_delimited = matches!(format, FormatEntry::Delimited { .. });
+    let ignored = match format {
+        FormatEntry::Json | FormatEntry::Kv { .. } => texts("ignored")?,
         _ => Vec::new(),
     };
     Ok(ParserSection {
         format,
         ignored,
+        columns: if is_delimited {
+            texts("columns")?
+        } else {
+            Vec::new()
+        },
+        header: is_delimited && map.flag("header")?,
         fields,
         field_positions,
         bodies: map
@@ -444,11 +461,7 @@ fn parser_section(map: &MapReader<'_>, format: FormatEntry) -> Result<ParserSect
             .transpose()?
             .unwrap_or_default(),
         empty_as_none: map.flag("empty_as_none")?,
-        none_values: map
-            .get("none_values")
-            .map(|cursor| cursor.list(|item| item.string()))
-            .transpose()?
-            .unwrap_or_default(),
+        none_values: texts("none_values")?,
     })
 }
 

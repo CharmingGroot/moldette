@@ -10,10 +10,12 @@ import io.github.charminggroot.moldette.core.Timestamp
 import io.github.charminggroot.moldette.framing.FrameException
 import io.github.charminggroot.moldette.framing.FramerBuilder
 import io.github.charminggroot.moldette.framing.InvalidBytes
+import io.github.charminggroot.moldette.parser.HeaderResult
 import io.github.charminggroot.moldette.spec.JsonResponse
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -37,9 +39,12 @@ class ConformanceTest {
             options["reference_time"]?.let { text ->
                 Context.withReference(Timestamp.parseRfc3339(text) ?: fail("$name: reference_time `$text` is not RFC 3339"))
             } ?: Context()
+        val records = records(options, file(case, "input").readBytes(), name)
+        val header = if (pipeline.hasHeader) 1 else 0
+        for (record in records.take(header)) assertIs<HeaderResult.Ok>(pipeline.checkHeader(record), name)
         val actual =
-            records(options, file(case, "input").readBytes(), name).mapIndexed { index, raw ->
-                JsonResponse(pipeline.processWith(raw, context)).record(index + 1L).toJson()
+            records.drop(header).mapIndexed { index, raw ->
+                JsonResponse(pipeline.processWith(raw, context)).record(index + header + 1L).toJson()
             }
         val expected = File(case, "expected.ndjson").readText().lines().dropLastWhile { it.isEmpty() }
         actual.zip(expected).forEachIndexed { index, (actual, expected) ->

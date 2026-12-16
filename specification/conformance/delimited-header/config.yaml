@@ -1,0 +1,19 @@
+schemas:
+  - name: item
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: total, type: float, required: true}
+
+parser:
+  format: delimited
+  delimiter: ";"
+  columns: [item, "net; total", note]
+  header: true
+  fields: {id: item, total: "net; total"}
+
+mapper:
+  schema: {name: item, version: 1}
+
+resp:
+  schema: {name: item, version: 1}

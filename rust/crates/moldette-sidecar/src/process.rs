@@ -142,7 +142,8 @@ async fn read(
 ) {
     let permits = Arc::new(Semaphore::new(state.threads.get() * 2));
     let mut framer = target.framer.build();
-    let mut batcher = Batcher::new();
+    let pipeline = &target.pipeline;
+    let mut batcher = Batcher::new(pipeline.has_header().then(|| Arc::clone(pipeline)));
     let mut received = 0;
     let mut replaced = 0;
     let error = loop {
@@ -171,6 +172,9 @@ async fn read(
         let replacements = framer.replacements();
         target.metrics.replaced.inc_by(replacements - replaced);
         replaced = replacements;
+        if let Some(reason) = batcher.take_header_error() {
+            break Some((Some(1), reason));
+        }
         if let Err(err) = framed {
             break Some((Some(err.record()), err.kind().to_string()));
         }

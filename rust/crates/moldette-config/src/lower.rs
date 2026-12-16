@@ -265,6 +265,12 @@ fn parser_spec(
     if !section.ignored.is_empty() {
         builder = builder.ignored(&section.ignored);
     }
+    if !section.columns.is_empty() {
+        builder = builder.columns(&section.columns);
+    }
+    if section.header {
+        builder = builder.header();
+    }
     if let Some(mib) = limits.and_then(|limits| limits.regex_size_mib) {
         builder = builder.regex_size_limit(bytes(mib));
     }
@@ -273,7 +279,7 @@ fn parser_spec(
     }
     builder.build().map_err(|err| {
         let located = parser_error_path(section, path, &err);
-        let hint = path_hint(&section.format, &err);
+        let hint = path_hint(section, &err);
         let error = spec_error(err, located);
         match hint {
             Some(hint) => error.with_hint(hint),
@@ -282,15 +288,18 @@ fn parser_spec(
     })
 }
 
-fn path_hint(format: &FormatEntry, err: &SpecError) -> Option<&'static str> {
+fn path_hint(section: &ParserSection, err: &SpecError) -> Option<&'static str> {
     let SpecError::InvalidPath(path) = err else {
         return None;
     };
-    match format {
+    match &section.format {
         FormatEntry::Json if !path.starts_with('/') => {
             Some("a path is a JSON Pointer, such as `/id`")
         }
-        FormatEntry::Delimited { .. } => Some("a path is the number of a column, counted from `0`"),
+        FormatEntry::Delimited { .. } if section.columns.is_empty() => {
+            Some("a path is the number of a column, counted from `0`, or a name with `columns`")
+        }
+        FormatEntry::Delimited { .. } => Some("a path is one of the names in `columns`"),
         FormatEntry::Regex { .. } => Some("a path is the name of a group in the pattern"),
         _ => None,
     }

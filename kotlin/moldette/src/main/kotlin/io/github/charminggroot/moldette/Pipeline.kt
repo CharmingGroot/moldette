@@ -6,6 +6,7 @@ import io.github.charminggroot.moldette.core.Explain
 import io.github.charminggroot.moldette.core.Response
 import io.github.charminggroot.moldette.core.StatusCounts
 import io.github.charminggroot.moldette.mapper.MapperSpec
+import io.github.charminggroot.moldette.parser.HeaderResult
 import io.github.charminggroot.moldette.parser.ParseResult
 import io.github.charminggroot.moldette.parser.ParserSpec
 import io.github.charminggroot.moldette.resp.RespSpec
@@ -24,6 +25,15 @@ public class Pipeline(
     private val mapper: MapperSpec,
     private val resp: RespSpec,
 ) {
+    /**
+     * Whether the first record of an input is a header, which goes to
+     * [checkHeader] instead of a processing method (#125).
+     */
+    public val hasHeader: Boolean get() = parser.hasHeader
+
+    /** Checks a header as [ParserSpec.checkHeader] does. */
+    public fun checkHeader(raw: String): HeaderResult = parser.checkHeader(raw)
+
     /** Parses, maps and responds to one raw record with an empty [Context]. A record the parser cannot read gives [Response.Malformed]. */
     public fun process(raw: String): Response = processWith(raw, Context())
 

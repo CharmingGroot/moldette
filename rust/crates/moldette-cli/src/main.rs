@@ -71,7 +71,8 @@ configuration, the input or the output, 2 on an invalid command line.
 
 A configuration file whose name ends in `.json` is read as JSON, any other as
 YAML. Only built-in formats and ops are available. An input file whose name
-ends in `.gz` is decompressed. With `lines`, a CSV header row is a record too.";
+ends in `.gz` is decompressed. A CSV header row needs `header: true` in the
+parser section.";
 
 const USAGE_ERROR: u8 = 2;
 

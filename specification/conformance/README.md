@@ -31,7 +31,9 @@ The keys of `case.json` are:
 1. Load the configuration. Its check must report no error; warnings are
    allowed. Build it without custom formats or ops.
 2. Split the input into records as `case.json` says.
-3. Process each record, with the reference time if there is one.
+3. With a parser that has a `header`, check the first record as the header,
+   which must fit, and leave it out of the next steps. Process each of the
+   other records, with the reference time if there is one.
 4. Write each response in the JSON form of `moldette-spec`, with the number of
    its record counted from 1, and compare it with
    the line of `expected.ndjson` at the same position. The two must have the

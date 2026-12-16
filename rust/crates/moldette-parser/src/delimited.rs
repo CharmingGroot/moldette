@@ -10,28 +10,91 @@ const QUOTE: char = '"';
 #[derive(Debug, Clone)]
 pub(crate) struct DelimitedColumns {
     delimiter: char,
+    names: Vec<String>,
     targets: Vec<(usize, usize)>,
 }
 
 impl DelimitedColumns {
-    pub(crate) fn new(delimiter: char, columns: &[String]) -> Result<Self, SpecError> {
+    /// `names` are the names of the columns; without them, a path is the
+    /// number of a column.
+    pub(crate) fn new(
+        delimiter: char,
+        paths: &[String],
+        names: &[String],
+    ) -> Result<Self, SpecError> {
         if matches!(delimiter, QUOTE | '\n' | '\r') {
             return Err(SpecError::InvalidArgument {
                 name: "delimiter".into(),
                 value: delimiter.into(),
             });
         }
-        let mut targets = columns
+        if let Some((_, name)) = names
             .iter()
             .enumerate()
-            .map(|(field, column)| {
-                array_index(column)
+            .find(|(i, name)| name.is_empty() || names.iter().take(*i).any(|other| other == *name))
+        {
+            return Err(SpecError::InvalidArgument {
+                name: "columns".into(),
+                value: name.clone(),
+            });
+        }
+        let column = |path: &String| {
+            if names.is_empty() {
+                array_index(path)
+            } else {
+                names.iter().position(|name| name == path)
+            }
+        };
+        let mut targets = paths
+            .iter()
+            .enumerate()
+            .map(|(field, path)| {
+                column(path)
                     .map(|index| (index, field))
-                    .ok_or_else(|| SpecError::InvalidPath(column.clone()))
+                    .ok_or_else(|| SpecError::InvalidPath(path.clone()))
             })
             .collect::<Result<Vec<_>, _>>()?;
         targets.sort_by_key(|&(column, _)| column);
-        Ok(Self { delimiter, targets })
+        Ok(Self {
+            delimiter,
+            names: names.to_vec(),
+            targets,
+        })
+    }
+
+    /// Compares the columns of `raw` with the names and returns the columns
+    /// after the last name.
+    pub(crate) fn check_header(&self, raw: &str) -> Result<Vec<String>, Malformed> {
+        if self.names.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut columns = Vec::new();
+        let mut rest = Some(without_line_break(raw));
+        while let Some(text) = rest {
+            let (column, next) = self.split_column(text)?;
+            columns.push(column);
+            rest = next;
+        }
+        for (i, name) in self.names.iter().enumerate() {
+            match columns.get(i) {
+                Some(column) if column == name => {}
+                Some(column) => {
+                    return Err(Malformed::new(format!(
+                        "header column {i} is `{column}`, not `{name}`"
+                    )));
+                }
+                None => {
+                    return Err(Malformed::new(format!(
+                        "the header has no column {i}, `{name}`"
+                    )));
+                }
+            }
+        }
+        Ok(columns
+            .into_iter()
+            .skip(self.names.len())
+            .map(Cow::into_owned)
+            .collect())
     }
 
     pub(crate) fn find<'a>(

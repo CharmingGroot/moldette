@@ -19,7 +19,25 @@ public class ParserSpec private constructor(
     private val emptyAsNone: Boolean,
     private val noneValues: List<String>,
     private val ignored: List<String>,
+    private val columns: List<String>,
+    /**
+     * Whether the first record of an input is a header rather than a record
+     * (#125). The caller, which splits the input, gives that record to
+     * [checkHeader] instead of [parse].
+     */
+    public val hasHeader: Boolean,
 ) {
+    /**
+     * Checks that the header `raw` starts with the names of `columns`, in
+     * their order. Without `columns`, any header is accepted.
+     */
+    public fun checkHeader(raw: String): HeaderResult =
+        try {
+            HeaderResult.Ok((paths as? Paths.Delimited)?.columns?.checkHeader(raw).orEmpty())
+        } catch (e: MalformedException) {
+            HeaderResult.Malformed(Malformed(e.reason))
+        }
+
     /** Reads one record, or tells why it does not match the format. */
     public fun parse(raw: String): ParseResult = parse(raw, null)
 
@@ -97,9 +115,11 @@ public class ParserSpec private constructor(
             bodies == other.bodies &&
             emptyAsNone == other.emptyAsNone &&
             noneValues == other.noneValues &&
-            ignored == other.ignored
+            ignored == other.ignored &&
+            columns == other.columns &&
+            hasHeader == other.hasHeader
 
-    override fun hashCode(): Int = listOf(format, fields, bodies, emptyAsNone, noneValues, ignored).hashCode()
+    override fun hashCode(): Int = listOf(format, fields, bodies, emptyAsNone, noneValues, ignored, columns, hasHeader).hashCode()
 
     override fun toString(): String = "ParserSpec(format=${format.name}, fields=$fields, bodies=${bodies.map { it.first }})"
 
@@ -111,6 +131,8 @@ public class ParserSpec private constructor(
         private var emptyAsNone = false
         private var noneValues: List<String> = emptyList()
         private var ignored: List<String> = emptyList()
+        private var columns: List<String> = emptyList()
+        private var header = false
 
         public fun field(
             name: String,
@@ -137,6 +159,15 @@ public class ParserSpec private constructor(
         public fun ignored(paths: List<String>): Builder = apply { ignored = paths.toList() }
 
         /**
+         * Names the columns of a `delimited` record in their order, so that a
+         * path is one of `names` instead of the number of a column (#125).
+         */
+        public fun columns(names: List<String>): Builder = apply { columns = names.toList() }
+
+        /** Marks the first record of a `delimited` input as a header; see [ParserSpec.hasHeader]. */
+        public fun header(): Builder = apply { header = true }
+
+        /**
          * Fails on an empty or repeated field name across this spec and its
          * bodies, and on a path or argument that is not valid for the format.
          *
@@ -147,7 +178,11 @@ public class ParserSpec private constructor(
             for ((_, spec) in bodies) spec.collectNames(names)
             validateFieldNames(names)
             val allPaths = fields.map { it.second } + bodies.map { it.first }
-            val paths = Paths.of(format, allPaths)
+            if (format !is Format.Delimited) {
+                if (columns.isNotEmpty()) throw SpecException.InvalidArgument("columns", columns.first())
+                if (header) throw SpecException.InvalidArgument("header", "true")
+            }
+            val paths = Paths.of(format, allPaths, columns)
             if (paths is Paths.Json) {
                 for (i in fields.size..<allPaths.size) {
                     if (paths.json.lists[i]) throw SpecException.InvalidPath(allPaths[i])
@@ -157,7 +192,7 @@ public class ParserSpec private constructor(
                 if (format != Format.Json && format !is Format.Kv) throw SpecException.InvalidArgument("ignored", ignored.first())
                 Paths.of(format, ignored)
             }
-            return ParserSpec(format, fields.toList(), paths, bodies.toList(), emptyAsNone, noneValues, ignored)
+            return ParserSpec(format, fields.toList(), paths, bodies.toList(), emptyAsNone, noneValues, ignored, columns, header)
         }
     }
 
@@ -165,6 +200,14 @@ public class ParserSpec private constructor(
         @JvmStatic
         public fun builder(format: Format): Builder = Builder(format)
     }
+}
+
+/** What [ParserSpec.checkHeader] found. */
+public sealed interface HeaderResult {
+    /** The header fits; `added` holds the columns after those the spec names. */
+    public data class Ok(public val added: List<String>) : HeaderResult
+
+    public data class Malformed(public val malformed: io.github.charminggroot.moldette.core.Malformed) : HeaderResult
 }
 
 /**
@@ -246,10 +289,11 @@ private sealed interface Paths {
         fun of(
             format: Format,
             paths: List<String>,
+            columns: List<String> = emptyList(),
         ): Paths =
             when (format) {
                 Format.Json -> Json(JsonPaths(paths))
-                is Format.Delimited -> Delimited(DelimitedColumns(format.delimiter, paths))
+                is Format.Delimited -> Delimited(DelimitedColumns(format.delimiter, paths, columns))
                 is Format.Regex -> Regex(RegexGroups(format.pattern, paths))
                 is Format.Kv -> Kv(KvKeys(format.pairDelimiter, format.keyValueDelimiter, paths))
                 is Format.Custom -> Custom(resolve(format.parser, paths))

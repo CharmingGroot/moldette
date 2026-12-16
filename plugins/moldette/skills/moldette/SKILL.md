@@ -33,7 +33,7 @@ emptying fields that looked fine on paper.
    | Record | Format | Field path |
    |---|---|---|
    | one JSON object | `json` | JSON Pointer: `/customer/id`, `/items/0/sku` |
-   | CSV or other delimited line | `delimited` with `delimiter` | column index as text: `"0"`, `"1"` |
+   | CSV or other delimited line | `delimited` with `delimiter` | column index as text: `"0"`, `"1"`; or the names in `columns` |
    | log line with a fixed layout (nginx, syslog) | `regex` with `pattern` | name of a capture group |
    | `key=value` pairs, logfmt | `kv` with `pair_delimiter`, `key_value_delimiter` | the key |
 
@@ -128,9 +128,12 @@ version is unknown.
 - **JSON values keep their JSON text.** A JSON number `40` reaches the mapper as
   the text `40`, and an array or object as its JSON text, which a `string`
   field keeps as is.
-- **One record at a time.** Header rows, joins, aggregation and lookups against
-  external data are the caller's. A CSV header line is read as a record, so
-  remove it before the records reach moldette.
+- **One record at a time.** Joins, aggregation and lookups against external
+  data are the caller's.
+- **A CSV header row** needs `header: true` and `columns: [a, b, c]` in a
+  `delimited` parser, from moldette 0.15. Paths are then column names, and an
+  input whose header differs from `columns` is refused. On an older version,
+  remove the header row and use column indexes.
 - **In YAML, quote what YAML would misread**: column indexes and lookup keys
   that look like numbers are text in moldette, and regular expressions are
   safest in single quotes.

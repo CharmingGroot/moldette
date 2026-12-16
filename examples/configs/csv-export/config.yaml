@@ -1,4 +1,4 @@
-# Order lines exported as CSV, without the header row.
+# Order lines exported as CSV with a header row.
 schemas:
   - name: order_line
     version: 1
@@ -15,15 +15,17 @@ schemas:
 parser:
   format: delimited
   delimiter: ","
+  header: true
+  columns: [line_id, placed_at, customer_id, product, qty, unit_price, gift, note]
   fields:
-    id: "0"
-    placed_at: "1"
-    customer: "2"
-    product: "3"
-    quantity: "4"
-    unit_price: "5"
-    gift: "6"
-    note: "7"
+    id: line_id
+    placed_at: placed_at
+    customer: customer_id
+    product: product
+    quantity: qty
+    unit_price: unit_price
+    gift: gift
+    note: note
   empty_as_none: true
 
 mapper:

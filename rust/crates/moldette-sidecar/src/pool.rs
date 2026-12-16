@@ -176,6 +176,9 @@ impl Batch {
 
 /// Collects framed records of one request into batches.
 pub(crate) struct Batcher {
+    /// The pipeline that checks the header until the header has been read.
+    header: Option<Arc<Pipeline>>,
+    header_error: Option<String>,
     sequence: usize,
     next_record: usize,
     text: String,
@@ -184,8 +187,10 @@ pub(crate) struct Batcher {
 }
 
 impl Batcher {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(header: Option<Arc<Pipeline>>) -> Self {
         Self {
+            header,
+            header_error: None,
             sequence: 0,
             next_record: 1,
             text: String::new(),
@@ -195,6 +200,16 @@ impl Batcher {
     }
 
     pub(crate) fn add(&mut self, record: &str) {
+        if self.header_error.is_some() {
+            return;
+        }
+        if let Some(pipeline) = self.header.take() {
+            self.next_record += 1;
+            if let Err(err) = pipeline.check_header(record) {
+                self.header_error = Some(err.reason().to_owned());
+            }
+            return;
+        }
         self.text.push_str(record);
         self.ends.push(self.text.len());
         if self.ends.len() >= BATCH_RECORDS || self.text.len() >= BATCH_BYTES {
@@ -216,6 +231,11 @@ impl Batcher {
         self.sequence += 1;
         self.next_record += batch.ends.len();
         self.full.push(batch);
+    }
+
+    /// Why the header, record 1, does not fit the configuration.
+    pub(crate) fn take_header_error(&mut self) -> Option<String> {
+        self.header_error.take()
     }
 
     pub(crate) fn take_full(&mut self) -> Vec<Batch> {
@@ -280,7 +300,7 @@ mod tests {
     }
 
     fn run(pool: &Pool, target: &Arc<Target>, records: &[&str]) -> Processed {
-        let mut batcher = Batcher::new();
+        let mut batcher = Batcher::new(None);
         for record in records {
             batcher.add(record);
         }
@@ -341,7 +361,7 @@ mod tests {
     }
 
     fn sizes(records: &[&str]) -> Vec<(usize, usize)> {
-        let mut batcher = Batcher::new();
+        let mut batcher = Batcher::new(None);
         for record in records {
             batcher.add(record);
         }
@@ -374,7 +394,7 @@ mod tests {
 
     #[test]
     fn the_next_record_counts_the_batch_being_filled() {
-        let mut batcher = Batcher::new();
+        let mut batcher = Batcher::new(None);
         batcher.add("a");
         batcher.add("b");
         assert_eq!((batcher.batches(), batcher.next_record()), (0, 3));
