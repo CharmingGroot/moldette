@@ -74,7 +74,7 @@ impl JsonPaths {
                 items.fill(None);
                 self.walk(raw, values, items, false)
             })
-            .map_err(malformed)?;
+            .map_err(|err| unreadable(raw, err))?;
         let document = raw.trim_matches([' ', '\t', '\n', '\r']);
         for &field in &self.root.fields {
             if let Some(value) = values.get_mut(field) {
@@ -180,7 +180,24 @@ fn unescape(token: &str) -> Option<String> {
 }
 
 fn malformed(err: serde_json::Error) -> Malformed {
-    Malformed::new(err.to_string())
+    Malformed::new(format!("invalid JSON: {err}"))
+}
+
+fn unreadable(raw: &str, err: serde_json::Error) -> Malformed {
+    let found = match raw
+        .trim_start_matches([' ', '\t', '\n', '\r'])
+        .as_bytes()
+        .first()
+    {
+        None => return Malformed::new("the record is empty"),
+        Some(b'[') => "an array",
+        Some(b'"') if err.is_data() => "a string",
+        Some(b't' | b'f') if err.is_data() => "a bool",
+        Some(b'n') if err.is_data() => "null",
+        Some(b'-' | b'0'..=b'9') if err.is_data() => "a number",
+        _ => return malformed(err),
+    };
+    Malformed::new(format!("expected a JSON object, found {found}"))
 }
 
 impl Node {

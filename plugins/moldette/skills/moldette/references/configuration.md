@@ -66,7 +66,7 @@ not json
 {"status":"ok","fields":{"id":"A-1","status":"paid","total":25.5,"paid":true,"created_at":"2026-11-18T09:30:00Z"},"emptied":[]}
 {"status":"missing_required","fields":["total"],"emptied":["total"],"record":2}
 {"status":"missing_required","fields":["total","created_at"],"emptied":[],"record":3}
-{"status":"malformed","reason":"expected ident at line 1 column 2","record":4}
+{"status":"malformed","reason":"invalid JSON: expected ident at line 1 column 2","record":4}
 ```
 
 The same configuration in JSON starts as follows:
@@ -337,7 +337,7 @@ resp:
 
 ```json output
 {"status":"ok","fields":{"received_at":"2026-11-18T09:30:00Z","topic":"orders","order_id":"A-1","total":25.5},"emptied":[]}
-{"status":"malformed","reason":"body `2`: expected ident at line 1 column 2","record":2}
+{"status":"malformed","reason":"body `2`: invalid JSON: expected ident at line 1 column 2","record":2}
 ```
 
 ## mapper

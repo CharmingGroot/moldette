@@ -24,6 +24,19 @@ specification 0.11, and 0.13.0 implements specification 0.12.
 
 ## Unreleased
 
+### Added
+
+- `moldette-parser`: `ParserSpec::format` (#260).
+
+### Changed
+
+- `moldette-parser`: the reason of a `malformed` `json` record tells an empty
+  record, a JSON value other than an object and invalid JSON apart (#260).
+- `moldette-config`: an invalid path shows the notation of the paths of its
+  format, and an unknown field type the types there are (#260).
+- `moldette-cli`: `run` and `explain` point to `--records json` when a `json`
+  input that is read by lines starts with an array (#260).
+
 ## 0.13.0 (2026-12-16)
 
 This release implements specification 0.12.

@@ -402,7 +402,7 @@ resp:
   schema: {name: order, version: 1}
 "#;
 
-const YAML: [&str; 91] = [
+const YAML: [&str; 94] = [
     "schemas: &a [x, {y\n",
     "schemas: !!seq [x, y\n  z: 1\n",
     "schemas: &a [x]\nparser: {format: json}\n",
@@ -423,6 +423,9 @@ const YAML: [&str; 91] = [
     "parser: {format: kv, pair_delimiter: ' ', key_value_delimiter: '=', ignored: [a]}\n",
     "parser: {format: delimited, delimiter: ',', ignored: ['1']}\n",
     "parser: {format: regex, pattern: a, ignored: [b]}\n",
+    "parser: {format: json, fields: {a: a}}\n",
+    "parser: {format: delimited, delimiter: ',', fields: {a: a}}\n",
+    "parser: {format: regex, pattern: '(?P<a>.)', fields: {a: b}}\n",
     "parser: {format: json, fields: {a: b: c}}\n",
     "parser:\n  format: json\n  fields: {a: [b, c}\n",
     "parser: {[a, b]: c}\n",

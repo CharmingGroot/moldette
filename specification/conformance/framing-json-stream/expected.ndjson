@@ -2,6 +2,6 @@
 {"status":"ok","fields":{"id":"A-2","note":"quote \" and backslash \\"},"emptied":[]}
 {"status":"ok","fields":{"id":"A-3"},"emptied":[]}
 {"status":"ok","fields":{"id":"A-4","note":"line\nbreak"},"emptied":[]}
-{"status":"malformed","reason":"invalid type: integer `5`, expected a JSON object at line 1 column 1","record":5}
-{"status":"malformed","reason":"invalid type: string \"text\", expected a JSON object at line 1 column 6","record":6}
-{"status":"malformed","reason":"invalid type: sequence, expected a JSON object at line 1 column 0","record":7}
+{"status":"malformed","reason":"expected a JSON object, found a number","record":5}
+{"status":"malformed","reason":"expected a JSON object, found a string","record":6}
+{"status":"malformed","reason":"expected a JSON object, found an array","record":7}
