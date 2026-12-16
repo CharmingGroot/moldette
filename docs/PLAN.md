@@ -108,7 +108,8 @@ configurations and metrics release `v0.7.0`, the configuration source and
 user guide release `v0.8.0`, the reference time, classification and lists
 release `v0.9.0`, the specification and regular expression limits release
 `v0.10.0`, the encodings, time zones and text ops release `v0.11.0`, the
-record buffers release `v0.12.0` and the rejection reasons release `v0.13.0`.
+record buffers release `v0.12.0`, the rejection reasons release `v0.13.0` and
+the error messages release `v0.14.0`.
 
 ### M0 core
 
@@ -264,7 +265,12 @@ record buffers release `v0.12.0` and the rejection reasons release `v0.13.0`.
 4. README rewritten around an example and when to use moldette
 5. `CHANGELOG.md` and the plugin version updated; release 0.13.0, confirmed by the maintainer first
 
-## After v0.13
+### v0.14 error messages
+
+1. reasons that tell an empty record, another JSON value and invalid JSON apart, the notation of a path and the field types in configuration errors, and a hint at `--records json` (#260)
+2. `CHANGELOG.md` and the plugin version updated; release 0.14.0, confirmed by the maintainer first
+
+## After v0.14
 
 | Item | Content |
 |---|---|
