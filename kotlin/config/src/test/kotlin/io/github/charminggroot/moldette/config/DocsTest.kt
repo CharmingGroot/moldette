@@ -94,7 +94,7 @@ class DocsTest {
                     val records = input ?: fail("$at: no input")
                     input = null
                     val expected = block.text.lines().filter { it.isNotEmpty() }.map(::tree)
-                    val actual = records.lines().filter { it.isNotEmpty() }.mapIndexed { index, raw -> respond(built, raw, index + 1L) }
+                    val actual = records.lines().filter { it.isNotEmpty() }.mapIndexed { index, raw -> respond(built, raw, index + 1L) }.drop(if (built.parser?.hasHeader == true) 1 else 0)
                     assertEquals(expected, actual, at)
                     outputs++
                 }

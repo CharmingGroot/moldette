@@ -10,6 +10,11 @@ use flate2::write::GzEncoder;
 use super::run::responses;
 use super::{CONFIG_FIXTURES, DATA, FIXTURES, moldette, moldette_with_input, stderr};
 
+const CONFORMANCE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../../specification/conformance"
+);
+
 fn config() -> String {
     format!("{CONFIG_FIXTURES}/order_api.yaml")
 }
@@ -265,4 +270,38 @@ fn hints_at_json_records_when_a_json_input_starts_with_an_array() {
         assert!(output.status.success(), "{args:?}");
         assert_eq!(stderr(&output).ends_with(hint), hinted, "{args:?} {input}");
     }
+}
+
+#[test]
+fn a_header_is_checked_before_any_record_and_gives_no_response() {
+    let config = format!("{CONFORMANCE}/delimited-header/config.yaml");
+    let header = "item;\"net; total\";note";
+    let run = |input: &str| moldette_with_input(&["run", &config], input.as_bytes());
+
+    let fits = run(&format!("{header}\nS-1;2;x\nS-2;many;x\n"));
+    assert!(fits.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&fits.stdout),
+        "{\"status\":\"ok\",\"fields\":{\"id\":\"S-1\",\"total\":2.0},\"emptied\":[]}\n\
+         {\"status\":\"missing_required\",\"fields\":[\"total\"],\"emptied\":[\"total\"],\"record\":3}\n"
+    );
+
+    let added = run(&format!("{header};tax\nS-1;2;x;1\n"));
+    assert!(added.status.success());
+    assert!(
+        stderr(&added).starts_with(
+            "warning: standard input: header column `tax` is not in `parser.columns`\n"
+        )
+    );
+
+    let rows = "S-1;x;2\n".repeat(5000);
+    let moved = run(&format!("item;note;\"net; total\"\n{rows}"));
+    assert_eq!(moved.status.code(), Some(1));
+    assert!(moved.stdout.is_empty());
+    assert_eq!(
+        stderr(&moved),
+        "error: standard input: record 1: header column 1 is `note`, not `net; total`\n"
+    );
+
+    assert!(run("").status.success());
 }

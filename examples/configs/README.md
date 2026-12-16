@@ -17,5 +17,6 @@ number, or a quantity that is not an integer.
 
 BSD syslog lines carry no year and no offset. The `syslog` configuration gives
 the offset to the `timestamp` op, and `--reference-time` gives the year that
-puts each line closest to that time. The CSV input has no header row, because a
-header row would be read as a record.
+puts each line closest to that time. The `csv-export`
+configuration names the columns, and `header: true` checks them against the
+header row.

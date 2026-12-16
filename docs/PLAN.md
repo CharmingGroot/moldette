@@ -77,7 +77,7 @@ serialization dependency (#84).
 
 | Layer | Components |
 |---|---|
-| parser | `json`, `delimited`, `regex`, `kv`, header + body composition; `empty_as_none`, `none_values` (#95), `ignored` (#252) |
+| parser | `json`, `delimited`, `regex`, `kv`, header + body composition; `empty_as_none`, `none_values` (#95), `ignored` (#252), `columns` and `header` (#125) |
 | mapper | rule keys `target`, `from`, `coalesce`, `constant`, `template` (#209), `via`, `fallback` (#14), `default` (#95); ops `trim`, `split`, `extract`, `replace`, `lowercase`, `uppercase` (#209), `lookup` (`default`, `keep_unmatched`), `timestamp` (`year`, `offset`, `time_zone` #208, the caller's reference time #149), `classify` (`default`, #151), `empty_as_none`; implicit coercion to string, int, float, bool, timestamp, ip; `explain` (#6, #39) |
 | resp | statuses `Ok`, `Malformed`, `MissingRequired`, `Emptied` (strict mode, #5); strict mode |
 
@@ -276,7 +276,7 @@ the error messages release `v0.14.0`.
 |---|---|
 | Parallel batch | library API, decided from the CLI measurements (#95) |
 | Ports | gRPC for the sidecar, Python (#115), sandboxed WASM user ops |
-| Input | CSV column names as field paths and skipping the header row (#125); records split from an array inside an object (#151); XML (#254) |
+| Input | records split from an array inside an object (#151); XML (#254) |
 | Sidecar | `https` configuration source (#140) |
 | Distribution | the plugin in Anthropic's plugin directory (#141), a page that runs configurations in the browser (#253) |
 

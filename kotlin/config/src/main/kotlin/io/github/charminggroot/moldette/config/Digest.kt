@@ -106,9 +106,11 @@ private class Encoder {
         tag(
             (if (section.isEmptyAsNone) 1 else 0) +
                 (if (section.noneValues.isEmpty()) 0 else 2) +
-                (if (section.ignored.isEmpty()) 0 else 4),
+                (if (section.ignored.isEmpty()) 0 else 4) +
+                (if (section.columns.isEmpty()) 0 else 8) +
+                (if (section.hasHeader) 16 else 0),
         )
-        for (texts in listOf(section.noneValues, section.ignored)) {
+        for (texts in listOf(section.noneValues, section.ignored, section.columns)) {
             if (texts.isNotEmpty()) list(texts, ::text)
         }
     }

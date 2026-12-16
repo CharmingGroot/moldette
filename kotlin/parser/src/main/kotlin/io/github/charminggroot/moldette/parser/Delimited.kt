@@ -7,7 +7,9 @@ private const val QUOTE = '"'.code
 
 internal class DelimitedColumns(
     delimiter: Int,
-    columns: List<String>,
+    paths: List<String>,
+    /** The names of the columns; without them, a path is the number of a column. */
+    private val names: List<String>,
 ) {
     private val delimiter = codePointText(delimiter)
 
@@ -18,10 +20,33 @@ internal class DelimitedColumns(
         if (delimiter == QUOTE || delimiter == '\n'.code || delimiter == '\r'.code) {
             throw SpecException.InvalidArgument("delimiter", codePointText(delimiter))
         }
+        names.withIndex().find { (i, name) -> name.isEmpty() || names.indexOf(name) < i }?.let {
+            throw SpecException.InvalidArgument("columns", it.value)
+        }
         targets =
-            columns
-                .mapIndexed { field, column -> (arrayIndex(column) ?: throw SpecException.InvalidPath(column)) to field }
+            paths
+                .mapIndexed { field, path -> (column(path) ?: throw SpecException.InvalidPath(path)) to field }
                 .sortedBy { it.first }
+    }
+
+    private fun column(path: String): BigInteger? =
+        if (names.isEmpty()) arrayIndex(path) else names.indexOf(path).takeIf { it >= 0 }?.toBigInteger()
+
+    /** Compares the columns of `raw` with the names and gives the columns after the last name. */
+    fun checkHeader(raw: String): List<String> {
+        if (names.isEmpty()) return emptyList()
+        val columns = ArrayList<String>()
+        var rest: String? = withoutLineBreak(raw)
+        while (rest != null) {
+            val (column, after) = splitColumn(rest)
+            columns.add(column)
+            rest = after
+        }
+        names.forEachIndexed { i, name ->
+            val column = columns.getOrNull(i) ?: malformed("the header has no column $i, `$name`")
+            if (column != name) malformed("header column $i is `$column`, not `$name`")
+        }
+        return columns.drop(names.size)
     }
 
     fun find(

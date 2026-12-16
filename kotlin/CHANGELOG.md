@@ -10,7 +10,7 @@ specification 0.11.
 
 ## Unreleased
 
-This release implements specification 0.12.
+This release implements specification 0.13.
 
 ### Added
 
@@ -19,6 +19,10 @@ This release implements specification 0.12.
 - `parser`: `ParserSpec.Builder.ignored`; `config`: the key `ignored` of a
   `json` or `kv` parser section, which is checked and part of the digest. No
   Kotlin module reports unknown fields (#252).
+- `config`: the keys `columns` and `header` of a `delimited` parser section;
+  `parser`: `ParserSpec.Builder.columns` and `header`, `ParserSpec.hasHeader`
+  and `checkHeader` with `HeaderResult`; `moldette`: `Pipeline.hasHeader` and
+  `checkHeader`. The caller gives the first record to `checkHeader` (#125).
 
 ### Changed
 

@@ -127,6 +127,11 @@ renamed field looks the same as an absent one. `moldette run
 names in `parser.ignored`, with the number of records that have them and the
 first of those records. See `docs/CONFIGURATION.md`.
 
+A CSV file whose header does not match `columns` stops with
+``record 1: header column 1 is `qty`, not `item_name` ``: the columns were
+moved, renamed or removed. Change `columns`, and `fields` if a name changed,
+to the new header. Columns are counted from `0`.
+
 ## The sidecar
 
 | Symptom | Cause |

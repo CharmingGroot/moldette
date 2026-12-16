@@ -24,6 +24,22 @@ specification 0.11, and 0.13.0 and 0.14.0 implement specification 0.12.
 
 ## Unreleased
 
+This release implements specification 0.13.
+
+### Added
+
+- `moldette-config`: the keys `columns` and `header` of a `delimited` parser
+  section. `columns` names the columns, which paths then use instead of
+  indexes, and `header: true` marks the first record of an input as a header
+  (#125).
+- `moldette-cli` and `moldette-sidecar`: a header gives no response and is
+  compared with `columns` before any record is processed. A difference is an
+  error at record 1; the command warns about columns after the named ones
+  (#125).
+- `moldette-parser`: `ParserSpecBuilder::columns` and `header`,
+  `ParserSpec::has_header` and `check_header`; `moldette`:
+  `Pipeline::has_header` and `check_header` (#125).
+
 ## 0.14.0 (2026-12-16)
 
 This release implements specification 0.12, as 0.13.0 does.

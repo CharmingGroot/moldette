@@ -1,7 +1,7 @@
 # Core: schemas, values and responses
 
 Status: Draft\
-Version: 0.12\
+Version: 0.13\
 Date: 2026-12-16
 
 ## Scope
@@ -91,7 +91,8 @@ without a value; a field only in `fields` had no source text.
 
 A program that splits an input into records (`framing.md`) and writes their
 responses adds `record` to each response other than `ok`: the number of the
-record in that input, counted from 1, as framing errors count it.
+record in that input, counted from 1, as framing errors count it. A header
+(`parser.md`) is counted too.
 
 The `reason` of `malformed` describes the error for people, and
 implementations MAY word it differently.

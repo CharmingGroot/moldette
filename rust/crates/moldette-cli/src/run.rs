@@ -114,8 +114,10 @@ pub(crate) fn run(
         let (batch_sender, batch_receiver) = sync_channel(threads.get() * 2);
         let (processed_sender, processed_receiver) = sync_channel(threads.get() * 2);
         let batch_receiver = Arc::new(Mutex::new(batch_receiver));
+        let (header, input) = (pipeline.has_header().then_some(&pipeline), &name);
         let reader = scope.spawn(move || {
-            let (error, starts_with_array) = read_batches(reader, &mut framer, &batch_sender);
+            let batcher = Batcher::new(&batch_sender, header);
+            let (error, starts_with_array) = read_batches(reader, &mut framer, batcher, input);
             (error, framer.replacements(), starts_with_array)
         });
         for _ in 0..threads.get() {
@@ -181,10 +183,13 @@ pub(crate) fn run(
 fn read_batches(
     mut reader: Box<dyn Read + Send>,
     framer: &mut Framer,
-    sender: &SyncSender<Batch>,
+    mut batcher: Batcher<'_>,
+    input: &str,
 ) -> (Option<InputError>, bool) {
-    let mut batcher = Batcher::new(sender);
     let error = fill_batches(&mut reader, framer, &mut batcher);
+    for column in &batcher.added_columns {
+        eprintln!("warning: {input}: header column `{column}` is not in `parser.columns`");
+    }
     (error, batcher.starts_with_array)
 }
 
@@ -205,6 +210,9 @@ fn fill_batches(
         } else {
             framer.push(&chunk[..read], &mut |record| batcher.add(record))
         };
+        if let Some(reason) = batcher.header_error.take() {
+            return batcher.fail(Some(1), reason);
+        }
         if batcher.closed {
             return None;
         }
@@ -220,6 +228,10 @@ fn fill_batches(
 
 struct Batcher<'a> {
     sender: &'a SyncSender<Batch>,
+    /// The pipeline that checks the header until the header has been read.
+    header: Option<&'a Pipeline>,
+    header_error: Option<String>,
+    added_columns: Vec<String>,
     sequence: usize,
     next_record: usize,
     text: String,
@@ -229,9 +241,12 @@ struct Batcher<'a> {
 }
 
 impl<'a> Batcher<'a> {
-    fn new(sender: &'a SyncSender<Batch>) -> Self {
+    fn new(sender: &'a SyncSender<Batch>, header: Option<&'a Pipeline>) -> Self {
         Self {
             sender,
+            header,
+            header_error: None,
+            added_columns: Vec::new(),
             sequence: 0,
             next_record: 1,
             text: String::new(),
@@ -242,7 +257,15 @@ impl<'a> Batcher<'a> {
     }
 
     fn add(&mut self, record: &str) {
-        if self.closed {
+        if self.closed || self.header_error.is_some() {
+            return;
+        }
+        if let Some(pipeline) = self.header.take() {
+            self.next_record += 1;
+            match pipeline.check_header(record) {
+                Ok(added) => self.added_columns = added,
+                Err(err) => self.header_error = Some(err.reason().to_owned()),
+            }
             return;
         }
         if self.next_record == 1 && self.ends.is_empty() {
@@ -429,7 +452,7 @@ mod tests {
 
     fn batch_sizes(records: &[&str]) -> Vec<(usize, usize)> {
         let (sender, receiver) = sync_channel(records.len() + 1);
-        let mut batcher = Batcher::new(&sender);
+        let mut batcher = Batcher::new(&sender, None);
         for record in records {
             batcher.add(record);
         }

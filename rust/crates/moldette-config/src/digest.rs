@@ -149,6 +149,8 @@ impl Encoder {
             empty_as_none,
             none_values,
             ignored,
+            columns,
+            header,
             field_positions: _,
         } = section;
         self.format(format);
@@ -157,9 +159,11 @@ impl Encoder {
         self.tag(
             u8::from(*empty_as_none)
                 + 2 * u8::from(!none_values.is_empty())
-                + 4 * u8::from(!ignored.is_empty()),
+                + 4 * u8::from(!ignored.is_empty())
+                + 8 * u8::from(!columns.is_empty())
+                + 16 * u8::from(*header),
         );
-        for texts in [none_values, ignored] {
+        for texts in [none_values, ignored, columns] {
             if !texts.is_empty() {
                 self.list(texts, |encoder, text| encoder.text(text));
             }

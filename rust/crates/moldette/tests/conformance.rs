@@ -50,9 +50,17 @@ fn run_case(case: &Path) {
         None => Context::default(),
     };
     let input = fs::read(file(case, "input", &name)).expect("input");
-    let actual: Vec<String> = records(&options, &input, &name)
+    let records = records(&options, &input, &name);
+    let header = usize::from(pipeline.has_header());
+    for record in records.iter().take(header) {
+        pipeline
+            .check_header(record)
+            .unwrap_or_else(|err| panic!("{name}: {err}"));
+    }
+    let actual: Vec<String> = records
         .iter()
         .zip(1..)
+        .skip(header)
         .map(|(raw, record)| {
             let response = pipeline.process_with(raw, &context);
             serde_json::to_string(&JsonResponse::new(&response).record(record))

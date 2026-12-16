@@ -201,6 +201,9 @@ fn run_examples(path: &str, document: &str) -> usize {
                 let actual: Vec<serde_json::Value> = records
                     .lines()
                     .zip(1..)
+                    .skip(usize::from(
+                        specs.parser().is_some_and(|spec| spec.has_header()),
+                    ))
                     .map(|(raw, record)| respond(specs, raw, record))
                     .collect();
                 assert_eq!(actual, expected, "{at}");

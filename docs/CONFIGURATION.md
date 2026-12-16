@@ -154,6 +154,55 @@ S-3,"The ""Big"" box",
 The empty last column of the third record is not an integer, so `quantity` is
 listed in `emptied`.
 
+A CSV file with a header row needs two more keys. `columns` names the columns,
+in their order, so that a path is a name instead of an index, and
+`header: true` says that the first record is the header:
+
+```yaml
+schemas:
+  - name: export
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: quantity, type: int}
+
+parser:
+  format: delimited
+  delimiter: ","
+  columns: [item_id, item_name, qty]
+  header: true
+  fields: {id: item_id, quantity: qty}
+
+mapper:
+  schema: {name: export, version: 1}
+
+resp:
+  schema: {name: export, version: 1}
+```
+
+```text input
+item_id,item_name,qty
+S-1,Desk lamp,3
+S-2,"Chair, oak",many
+```
+
+```json output
+{"status":"ok","fields":{"id":"S-1","quantity":3},"emptied":[]}
+{"status":"ok","fields":{"id":"S-2"},"emptied":["quantity"]}
+```
+
+The header gives no response. It is compared with `columns` before any record
+is processed, so a file whose columns moved stops instead of filling the wrong
+fields:
+
+```text
+error: export.csv: record 1: header column 1 is `qty`, not `item_name`
+```
+
+A column added after the named ones is accepted, and the `moldette` command
+warns about it. Without `columns`, the header is skipped unchecked. The
+sidecar expects the header at the start of every request body.
+
 ### regex
 
 A path is the name of a capture group. The pattern may match anywhere in the

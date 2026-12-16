@@ -1169,3 +1169,27 @@ fn the_reference_time_header_or_the_arrival_time_gives_the_year() {
         invalid.text()
     );
 }
+
+#[test]
+fn a_header_is_checked_at_the_start_of_every_request() {
+    let sidecar = Sidecar::start_with(&[concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../specification/conformance/delimited-header/config.yaml"
+    )]);
+    for _ in 0..2 {
+        let reply =
+            sidecar.post_chunked(&[b"item;\"net; ", b"total\";note\n", b"S-1;2;x\nS-2;a;x"]);
+        assert_eq!(reply.status, 200);
+        let lines = reply.lines();
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0]["status"], "ok");
+        assert_eq!(lines[1]["record"], 3);
+    }
+    let rows = "S-1;x;2\n".repeat(2000);
+    let moved = sidecar.post(format!("item;note;\"net; total\"\n{rows}").as_bytes());
+    assert_eq!(
+        moved.lines(),
+        [error(1, "header column 1 is `note`, not `net; total`")]
+    );
+    assert!(sidecar.post(b"").lines().is_empty());
+}
