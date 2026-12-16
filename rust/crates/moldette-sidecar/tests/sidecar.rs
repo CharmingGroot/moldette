@@ -1177,7 +1177,6 @@ fn a_header_is_checked_at_the_start_of_every_request() {
         "/../../../specification/conformance/delimited-header/config.yaml"
     )]);
     for _ in 0..2 {
-        // The header arrives in two chunks and without a record.
         let reply =
             sidecar.post_chunked(&[b"item;\"net; ", b"total\";note\n", b"S-1;2;x\nS-2;a;x"]);
         assert_eq!(reply.status, 200);
