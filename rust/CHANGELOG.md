@@ -30,6 +30,9 @@ This release implements specification 0.12.
 
 - `moldette-spec`: `JsonResponse::record` adds the number of the record to a
   response other than `ok` (#250).
+- `moldette-cli`: `--require-ok` makes `run` and `explain` exit with status 3
+  when a response is not `ok`. The output and the status counts are the same
+  (#251).
 
 ### Changed
 

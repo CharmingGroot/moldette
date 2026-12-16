@@ -208,3 +208,35 @@ fn reference_time_gives_the_year_of_timestamps_without_one() {
         "error: --reference-time: `2027-01-01` is not an RFC 3339 time\n"
     );
 }
+
+#[test]
+fn require_ok_exits_with_its_own_status_and_keeps_the_output() {
+    let strict = "../../../specification/conformance/resp/config.yaml";
+    let cases = [
+        (strict, r#"{"id":"A-1","total":1}"#, 0),
+        (strict, "", 0),
+        (strict, r#"{"total":1}"#, 3),
+        (strict, r#"{"id":"A-1","total":"n/a"}"#, 3),
+        (strict, "not json", 3),
+    ];
+    for (config, input, code) in cases {
+        for command in ["run", "explain"] {
+            let required =
+                moldette_with_input(&[command, "--require-ok", config], input.as_bytes());
+            let plain = moldette_with_input(&[command, config], input.as_bytes());
+            assert_eq!(required.status.code(), Some(code), "{command} {input}");
+            assert_eq!(plain.status.code(), Some(0), "{command} {input}");
+            assert_eq!(required.stdout, plain.stdout, "{command} {input}");
+            assert_eq!(required.stderr, plain.stderr, "{command} {input}");
+        }
+    }
+}
+
+#[test]
+fn require_ok_reports_input_and_configuration_errors_as_before() {
+    let config = format!("{CONFIG_FIXTURES}/order_api.yaml");
+    let invalid = moldette_with_input(&["run", "--require-ok", &config], b"not json\n\xff\n");
+    assert_eq!(invalid.status.code(), Some(1));
+    let missing = moldette(&["run", "--require-ok", "missing.yaml"]);
+    assert_eq!(missing.status.code(), Some(1));
+}

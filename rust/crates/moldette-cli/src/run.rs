@@ -20,10 +20,19 @@ use crate::load;
 const BATCH_RECORDS: usize = 256;
 const BATCH_BYTES: usize = 1 << 20;
 const READ_BYTES: usize = 64 << 10;
+const RECORDS_NOT_OK: u8 = 3;
 
 pub(crate) enum Mode {
     Run,
     Explain,
+}
+
+pub(crate) struct Options {
+    pub(crate) mode: Mode,
+    pub(crate) threads: NonZeroUsize,
+    pub(crate) context: Context,
+    pub(crate) report_replacements: bool,
+    pub(crate) require_ok: bool,
 }
 
 struct Batch {
@@ -59,11 +68,15 @@ pub(crate) fn run(
     config: &Path,
     input: Option<&Path>,
     mut framer: Framer,
-    report_replacements: bool,
-    mode: Mode,
-    threads: NonZeroUsize,
-    context: Context,
+    options: Options,
 ) -> ExitCode {
+    let Options {
+        mode,
+        threads,
+        context,
+        report_replacements,
+        require_ok,
+    } = options;
     let specs = match load::specs(config) {
         Ok(specs) => specs,
         Err(code) => return code,
@@ -118,7 +131,7 @@ pub(crate) fn run(
     });
     let (counts, processing_error) = match written {
         Ok(written) => written,
-        Err(err) => return write_failure(&err),
+        Err(err) => return write_failure(&err, require_ok),
     };
     let (error, replacements) = match read {
         Ok((read_error, replacements)) => (processing_error.or(read_error), replacements),
@@ -127,20 +140,19 @@ pub(crate) fn run(
             return ExitCode::FAILURE;
         }
     };
-    match error {
-        None if report_replacements => {
-            eprintln!("{counts}; {replacements} invalid byte sequences replaced");
-            ExitCode::SUCCESS
-        }
-        None => {
-            eprintln!("{counts}");
-            ExitCode::SUCCESS
-        }
-        Some(InputError { record, message }) => {
-            eprintln!("error: {name}: record {record}: {message}");
-            ExitCode::FAILURE
-        }
+    if let Some(InputError { record, message }) = error {
+        eprintln!("error: {name}: record {record}: {message}");
+        return ExitCode::FAILURE;
     }
+    if report_replacements {
+        eprintln!("{counts}; {replacements} invalid byte sequences replaced");
+    } else {
+        eprintln!("{counts}");
+    }
+    if require_ok && counts.failed() > 0 {
+        return ExitCode::from(RECORDS_NOT_OK);
+    }
+    ExitCode::SUCCESS
 }
 
 fn read_batches(
@@ -318,8 +330,8 @@ fn write_in_order(
     Ok((counts, None))
 }
 
-fn write_failure(err: &io::Error) -> ExitCode {
-    if err.kind() == ErrorKind::BrokenPipe {
+fn write_failure(err: &io::Error, require_ok: bool) -> ExitCode {
+    if err.kind() == ErrorKind::BrokenPipe && !require_ok {
         return ExitCode::SUCCESS;
     }
     eprintln!("error: standard output: {err}");
@@ -344,6 +356,10 @@ impl Counts {
         }
     }
 
+    fn failed(&self) -> u64 {
+        self.malformed + self.missing_required + self.emptied
+    }
+
     fn merge(&mut self, other: &Self) {
         self.ok += other.ok;
         self.malformed += other.malformed;
@@ -354,7 +370,7 @@ impl Counts {
 
 impl fmt::Display for Counts {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let records = self.ok + self.malformed + self.missing_required + self.emptied;
+        let records = self.ok + self.failed();
         write!(
             f,
             "{records} records: {} ok, {} malformed, {} missing_required, {} emptied",
