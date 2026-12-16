@@ -12,6 +12,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # A workflow must use one version of codeql-action; see #228.
+    groups:
+      codeql-action:
+        patterns:
+          - github/codeql-action/*
     labels:
       - area:supply-chain
     commit-message:
