@@ -245,7 +245,7 @@ impl RecordCounts {
         let index = match response {
             Response::Ok(_) => 0,
             Response::Malformed(_) => 1,
-            Response::MissingRequired(_) => 2,
+            Response::MissingRequired { .. } => 2,
             Response::Emptied(_) => 3,
         };
         self.0[index] += 1;

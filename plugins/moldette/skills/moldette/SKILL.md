@@ -59,7 +59,9 @@ emptying fields that looked fine on paper.
 
 6. **Iterate** until every sample gives the expected status. An `emptied`
    field means a text was read but did not survive the ops or the type
-   conversion; a `missing_required` field means nothing was read for it.
+   conversion. A field of `missing_required` is also in `emptied` when its
+   text was rejected; otherwise nothing was read for it. `record` is the
+   number of the record in the input.
 
 7. **Choose how it runs**: in a Rust program through the `moldette` crate,
    over files and pipes with the `moldette` command, or next to an application
@@ -173,7 +175,7 @@ resp:
 
 ```json output
 {"status":"ok","fields":{"id":"A-1","customer":"C-100","total":25.5,"created_at":"2026-11-18T09:30:00Z"},"emptied":[]}
-{"status":"missing_required","fields":["total"]}
+{"status":"missing_required","fields":["total"],"emptied":["total"],"record":2}
 ```
 
 The second record's `total` is a text that is not a number, so the field has

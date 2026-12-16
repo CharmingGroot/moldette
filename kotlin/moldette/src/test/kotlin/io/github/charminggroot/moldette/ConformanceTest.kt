@@ -37,7 +37,10 @@ class ConformanceTest {
             options["reference_time"]?.let { text ->
                 Context.withReference(Timestamp.parseRfc3339(text) ?: fail("$name: reference_time `$text` is not RFC 3339"))
             } ?: Context()
-        val actual = records(options, file(case, "input").readBytes(), name).map { JsonResponse(pipeline.processWith(it, context)).toJson() }
+        val actual =
+            records(options, file(case, "input").readBytes(), name).mapIndexed { index, raw ->
+                JsonResponse(pipeline.processWith(raw, context)).record(index + 1L).toJson()
+            }
         val expected = File(case, "expected.ndjson").readText().lines().dropLastWhile { it.isEmpty() }
         actual.zip(expected).forEachIndexed { index, (actual, expected) ->
             val record = index + 1

@@ -30,8 +30,8 @@ Commands:
   check  Report what the configuration gets wrong, then print its digest and
          lineage as JSON
   run    Process each record of the input file, or of standard input, and
-         print one JSON response per line; status counts follow on standard
-         error
+         print one JSON response per line, with the number of the record
+         unless it is `ok`; status counts follow on standard error
   explain  Same as run, with how each output field was filled added to every
            response
 

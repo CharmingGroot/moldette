@@ -24,6 +24,25 @@ specification 0.11.
 
 ## Unreleased
 
+This release implements specification 0.12.
+
+### Added
+
+- `moldette-spec`: `JsonResponse::record` adds the number of the record to a
+  response other than `ok` (#250).
+
+### Changed
+
+- `moldette-core`: `Response::MissingRequired` has the fields `fields` and
+  `emptied` instead of one list. `emptied` names the fields whose text was
+  rejected, so a required field in both lists held text that does not convert
+  (#250).
+- `moldette-spec`: a `missing_required` response has `emptied` after `fields`
+  (#250).
+- `moldette-cli` and `moldette-sidecar`: each response other than `ok` ends
+  with `record`, the number of its record in the input file or the request
+  body, counted from 1 (#250).
+
 ## 0.12.0 (2026-12-16)
 
 This release implements specification 0.11, as 0.11.0 does.

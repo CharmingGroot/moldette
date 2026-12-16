@@ -50,8 +50,12 @@ fn ok(
     Response::Ok(mapped)
 }
 
-fn missing(fields: &[&'static str]) -> Response<'static> {
-    Response::MissingRequired(fields.iter().map(|field| Cow::Borrowed(*field)).collect())
+fn missing(fields: &[&'static str], emptied: &[&'static str]) -> Response<'static> {
+    let names = |names: &[&'static str]| names.iter().map(|name| Cow::Borrowed(*name)).collect();
+    Response::MissingRequired {
+        fields: names(fields),
+        emptied: names(emptied),
+    }
 }
 
 fn malformed(reason: &'static str) -> Response<'static> {
@@ -184,8 +188,8 @@ mod regex {
                         ],
                         &[],
                     ),
-                    missing(&["client"]),
-                    missing(&["time"]),
+                    missing(&["client"], &["client"]),
+                    missing(&["time"], &["time"]),
                     malformed("record does not match the pattern"),
                     ok(
                         [
@@ -367,7 +371,10 @@ mod delimited {
         let pipeline = order_export(ORDER_EXPORT_YAML);
         assert_eq!(
             pipeline.process(HEADER),
-            missing(&["placed_at", "quantity"])
+            missing(
+                &["placed_at", "quantity"],
+                &["placed_at", "quantity", "unit_price", "gift"]
+            )
         );
 
         let (responses, status_counts) = pipeline.process_batch(rows().lines());
@@ -420,10 +427,10 @@ mod delimited {
                     ],
                     &["unit_price", "gift"],
                 ),
-                missing(&["quantity"]),
-                missing(&["id"]),
-                missing(&["placed_at"]),
-                missing(&["quantity"]),
+                missing(&["quantity"], &["quantity"]),
+                missing(&["id"], &[]),
+                missing(&["placed_at"], &["placed_at"]),
+                missing(&["quantity"], &[]),
                 ok(
                     [
                         ("id", text("A-2009")),
@@ -538,8 +545,8 @@ mod json {
                     ],
                     &["first_quantity", "paid"],
                 ),
-                missing(&["total"]),
-                missing(&["id", "created_at"]),
+                missing(&["total"], &[]),
+                missing(&["id", "created_at"], &["created_at"]),
                 any_malformed(),
                 any_malformed(),
                 any_malformed(),
@@ -582,7 +589,10 @@ mod kv {
         assert_eq!(mapped.get("amount"), Some(&Value::Float(12.5)));
         assert_eq!(
             pipeline.process("amount=3"),
-            Response::MissingRequired(vec!["id".into()])
+            Response::MissingRequired {
+                fields: vec!["id".into()],
+                emptied: vec![],
+            }
         );
         assert!(matches!(pipeline.process("=3"), Response::Malformed(_)));
     }
@@ -631,7 +641,10 @@ mod kv {
         }
         assert_eq!(
             pipeline.process(lines[0]),
-            Response::MissingRequired(vec!["ordered_at".into()])
+            Response::MissingRequired {
+                fields: vec!["ordered_at".into()],
+                emptied: vec!["ordered_at".into()],
+            }
         );
     }
 }

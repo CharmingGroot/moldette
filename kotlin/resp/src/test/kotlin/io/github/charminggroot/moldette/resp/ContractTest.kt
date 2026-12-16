@@ -51,15 +51,15 @@ class ContractTest {
     @Test
     fun missingRequiredListsAbsentRequiredFieldsInSchemaOrder() {
         val spec = RespSpec.builder(order()).build()
-        assertEquals(Response.MissingRequired(listOf("id", "amount")), spec.respond(Mapped()))
+        assertEquals(Response.MissingRequired(listOf("id", "amount"), emptyList()), spec.respond(Mapped()))
         val withoutAmount = Mapped().apply { insert("id", Value.Str("A-1")) }
-        assertEquals(Response.MissingRequired(listOf("amount")), spec.respond(withoutAmount))
+        assertEquals(Response.MissingRequired(listOf("amount"), emptyList()), spec.respond(withoutAmount))
         val emptiedAmount =
             Mapped().apply {
                 markEmptied("amount")
                 insert("coupon", Value.Str("WELCOME"))
             }
-        assertEquals(Response.MissingRequired(listOf("id", "amount")), spec.respond(emptiedAmount))
+        assertEquals(Response.MissingRequired(listOf("id", "amount"), listOf("amount")), spec.respond(emptiedAmount))
     }
 
     @Test
@@ -80,7 +80,7 @@ class ContractTest {
             strict.respond(withEmptied(complete(), "discount", "note")),
         )
         assertEquals(
-            Response.MissingRequired(listOf("id", "amount")),
+            Response.MissingRequired(listOf("id", "amount"), listOf("note")),
             strict.respond(withEmptied(Mapped(), "note")),
         )
     }

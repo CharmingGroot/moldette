@@ -10,10 +10,10 @@ class ResponseTest {
             listOf(
                 Response.Ok(Mapped()),
                 Response.Malformed(Malformed("unterminated quote")),
-                Response.MissingRequired(listOf("order_id")),
+                Response.MissingRequired(listOf("order_id"), emptyList()),
                 Response.Ok(Mapped()),
                 Response.Emptied(listOf("status")),
-                Response.MissingRequired(listOf("amount")),
+                Response.MissingRequired(listOf("amount"), listOf("amount")),
                 Response.Ok(Mapped()),
             )
         assertEquals(StatusCounts(ok = 3, malformed = 1, missingRequired = 2, emptied = 1), StatusCounts.of(responses))

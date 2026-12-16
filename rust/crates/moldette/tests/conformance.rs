@@ -52,9 +52,11 @@ fn run_case(case: &Path) {
     let input = fs::read(file(case, "input", &name)).expect("input");
     let actual: Vec<String> = records(&options, &input, &name)
         .iter()
-        .map(|record| {
-            let response = pipeline.process_with(record, &context);
-            serde_json::to_string(&JsonResponse::new(&response)).expect("response JSON")
+        .zip(1..)
+        .map(|(raw, record)| {
+            let response = pipeline.process_with(raw, &context);
+            serde_json::to_string(&JsonResponse::new(&response).record(record))
+                .expect("response JSON")
         })
         .collect();
     let expected = fs::read_to_string(case.join("expected.ndjson")).expect("expected.ndjson");

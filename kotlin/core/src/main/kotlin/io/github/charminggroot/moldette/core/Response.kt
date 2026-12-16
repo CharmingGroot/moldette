@@ -6,7 +6,14 @@ public sealed interface Response {
 
     public data class Malformed(public val malformed: io.github.charminggroot.moldette.core.Malformed) : Response
 
-    public data class MissingRequired(public val fields: List<String>) : Response
+    /**
+     * Required fields without a value, and every field the mapper emptied. A
+     * field in both held text that was rejected (#250).
+     */
+    public data class MissingRequired(
+        public val fields: List<String>,
+        public val emptied: List<String>,
+    ) : Response
 
     /** Fields emptied by the mapper while strict mode is on (#5). */
     public data class Emptied(public val fields: List<String>) : Response

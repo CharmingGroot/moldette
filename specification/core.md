@@ -1,8 +1,8 @@
 # Core: schemas, values and responses
 
 Status: Draft\
-Version: 0.9\
-Date: 2026-12-10
+Version: 0.12\
+Date: 2026-12-16
 
 ## Scope
 
@@ -78,13 +78,20 @@ A response has one of these statuses:
 | Status | Members |
 |---|---|
 | `ok` | `fields`: the fields that have a value, with their values, in schema order; `emptied`: the emptied fields |
-| `missing_required` | `fields`: the missing fields in schema order |
+| `missing_required` | `fields`: the missing fields in schema order; `emptied`: the emptied fields, required or not |
 | `emptied` | `fields`: the emptied fields |
 | `malformed` | `reason`: why the record could not be read |
 
 An emptied field is named by its name. An emptied item of a list field is
 named `name[index]`, with its zero-based position among the parts the rule
 made.
+
+A field in both lists of `missing_required` held a source text that ended
+without a value; a field only in `fields` had no source text.
+
+A program that splits an input into records (`framing.md`) and writes their
+responses adds `record` to each response other than `ok`: the number of the
+record in that input, counted from 1, as framing errors count it.
 
 The `reason` of `malformed` describes the error for people, and
 implementations MAY word it differently.

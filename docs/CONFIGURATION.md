@@ -64,9 +64,9 @@ not json
 
 ```json output
 {"status":"ok","fields":{"id":"A-1","status":"paid","total":25.5,"paid":true,"created_at":"2026-11-18T09:30:00Z"},"emptied":[]}
-{"status":"missing_required","fields":["total"]}
-{"status":"missing_required","fields":["total","created_at"]}
-{"status":"malformed","reason":"expected ident at line 1 column 2"}
+{"status":"missing_required","fields":["total"],"emptied":["total"],"record":2}
+{"status":"missing_required","fields":["total","created_at"],"emptied":[],"record":3}
+{"status":"malformed","reason":"expected ident at line 1 column 2","record":4}
 ```
 
 The same configuration in JSON starts as follows:
@@ -199,7 +199,7 @@ garbage
 ```json output
 {"status":"ok","fields":{"client":"10.0.0.1","user":"alice","method":"GET","path":"/orders","status":200,"bytes":512},"emptied":[]}
 {"status":"ok","fields":{"client":"10.0.0.2","method":"POST","path":"/orders","status":201},"emptied":[]}
-{"status":"malformed","reason":"record does not match the pattern"}
+{"status":"malformed","reason":"record does not match the pattern","record":3}
 ```
 
 With `none_values: ["-"]`, the `-` of the second record leaves `user` and
@@ -287,7 +287,7 @@ resp:
 
 ```json output
 {"status":"ok","fields":{"received_at":"2026-11-18T09:30:00Z","topic":"orders","order_id":"A-1","total":25.5},"emptied":[]}
-{"status":"malformed","reason":"body `2`: expected ident at line 1 column 2"}
+{"status":"malformed","reason":"body `2`: expected ident at line 1 column 2","record":2}
 ```
 
 ## mapper
@@ -549,7 +549,8 @@ resp:
 
 `resp` checks the mapped record against the schema and gives it one status:
 `ok`, `missing_required`, `emptied` in strict mode, or `malformed`. The keys
-and the statuses are in [resp.md](../specification/resp.md).
+and the statuses are in [resp.md](../specification/resp.md). A response other
+than `ok` names its record with `record`, counted from 1.
 
 ```yaml
 schemas:
@@ -581,7 +582,7 @@ resp:
 
 ```json output
 {"status":"ok","fields":{"id":"A-1","total":25.5},"emptied":[]}
-{"status":"emptied","fields":["total"]}
+{"status":"emptied","fields":["total"],"record":2}
 {"status":"ok","fields":{"id":"A-3"},"emptied":[]}
 ```
 

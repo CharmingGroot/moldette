@@ -1,8 +1,8 @@
 # JSON
 
 Status: Draft\
-Version: 0.9\
-Date: 2026-12-10
+Version: 0.12\
+Date: 2026-12-16
 
 ## Scope
 
@@ -33,17 +33,18 @@ lists this in its README.
 ## Responses
 
 A response is one JSON object without whitespace between tokens. Its members
-are, in this order, `status` and then the members of its status (`../core.md`):
+are, in this order, `status`, the members of its status and `record` when it
+is given (`../core.md`):
 
 ```json
 {"status":"ok","fields":{"id":"A-1","total":25.5},"emptied":[]}
-{"status":"missing_required","fields":["total"]}
-{"status":"emptied","fields":["total"]}
-{"status":"malformed","reason":"record does not match the pattern"}
+{"status":"missing_required","fields":["id","total"],"emptied":["total"],"record":2}
+{"status":"emptied","fields":["total"],"record":3}
+{"status":"malformed","reason":"record does not match the pattern","record":4}
 ```
 
 The `fields` of `ok` is an object of the fields with a value, in schema order.
-The other lists are arrays of names.
+The other lists are arrays of names, and `record` is a number.
 
 ## Values in a response
 

@@ -12,7 +12,7 @@ use std::thread;
 
 use flate2::bufread::MultiGzDecoder;
 use moldette::framing::Framer;
-use moldette::{Context, Explain, Pipeline, Response};
+use moldette::{Context, Pipeline, Response};
 use moldette_spec::json::JsonResponse;
 
 use crate::load;
@@ -260,24 +260,25 @@ fn process_batch(pipeline: &Pipeline, mode: &Mode, context: &Context, batch: &Ba
     let written = match mode {
         Mode::Run => pipeline
             .process_iter(batch.records(), context)
-            .map(|response| {
+            .zip(batch.first_record..)
+            .find_map(|(response, record)| {
                 counts.add(&response);
-                write_line(&mut output, &response, None)
-            })
-            .enumerate()
-            .find_map(|(index, written)| written.err().map(|err| (index, err))),
+                let written = write_line(&mut output, JsonResponse::new(&response).record(record));
+                written.err().map(|err| (record, err))
+            }),
         Mode::Explain => batch
             .records()
-            .map(|record| {
-                let (response, explain) = pipeline.explain_with(record, context);
+            .zip(batch.first_record..)
+            .find_map(|(raw, record)| {
+                let (response, explain) = pipeline.explain_with(raw, context);
                 counts.add(&response);
-                write_line(&mut output, &response, Some(explain.as_ref()))
-            })
-            .enumerate()
-            .find_map(|(index, written)| written.err().map(|err| (index, err))),
+                let json = JsonResponse::with_explain(&response, explain.as_ref()).record(record);
+                let written = write_line(&mut output, json);
+                written.err().map(|err| (record, err))
+            }),
     };
-    let error = written.map(|(index, err)| InputError {
-        record: batch.first_record + index,
+    let error = written.map(|(record, err)| InputError {
+        record,
         message: err.to_string(),
     });
     Processed {
@@ -288,16 +289,8 @@ fn process_batch(pipeline: &Pipeline, mode: &Mode, context: &Context, batch: &Ba
     }
 }
 
-fn write_line(
-    output: &mut Vec<u8>,
-    response: &Response<'_>,
-    explain: Option<Option<&Explain<'_>>>,
-) -> serde_json::Result<()> {
-    let json = match explain {
-        Some(explain) => JsonResponse::with_explain(response, explain),
-        None => JsonResponse::new(response),
-    };
-    serde_json::to_writer(&mut *output, &json)?;
+fn write_line(output: &mut Vec<u8>, response: JsonResponse<'_, '_>) -> serde_json::Result<()> {
+    serde_json::to_writer(&mut *output, &response)?;
     output.push(b'\n');
     Ok(())
 }
@@ -346,7 +339,7 @@ impl Counts {
         match response {
             Response::Ok(_) => self.ok += 1,
             Response::Malformed(_) => self.malformed += 1,
-            Response::MissingRequired(_) => self.missing_required += 1,
+            Response::MissingRequired { .. } => self.missing_required += 1,
             Response::Emptied(_) => self.emptied += 1,
         }
     }

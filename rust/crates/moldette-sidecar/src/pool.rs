@@ -122,15 +122,15 @@ fn process(
     counts: &mut RecordCounts,
 ) -> (Vec<u8>, Option<RecordError>) {
     let mut output = Vec::with_capacity(batch.text.len() * 2);
-    let mut written = 0;
+    let mut record = batch.first_record;
     let mut complete = 0;
     let processed = panic::catch_unwind(AssertUnwindSafe(|| {
         for response in pipeline.process_iter(batch.records(), context) {
             counts.count(&response);
-            serde_json::to_writer(&mut output, &JsonResponse::new(&response))?;
+            serde_json::to_writer(&mut output, &JsonResponse::new(&response).record(record))?;
             output.push(b'\n');
             complete = output.len();
-            written += 1;
+            record += 1;
         }
         Ok::<(), serde_json::Error>(())
     }));
@@ -144,10 +144,7 @@ fn process(
     };
     let error = message.map(|message| {
         output.truncate(complete);
-        RecordError {
-            record: batch.first_record + written,
-            message,
-        }
+        RecordError { record, message }
     });
     // The budget counts lengths, and the output waits for the client.
     output.shrink_to_fit();

@@ -63,7 +63,7 @@ class RespSpecTest {
         mapped.markEmptied("status")
         mapped.markEmptied("ordered_at")
         assertEquals(
-            Response.MissingRequired(listOf("order_id", "ordered_at")),
+            Response.MissingRequired(listOf("order_id", "ordered_at"), listOf("status", "ordered_at")),
             orderBuilder().strict().build().respond(mapped),
         )
     }

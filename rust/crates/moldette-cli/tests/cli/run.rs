@@ -41,7 +41,7 @@ fn prints_one_response_per_input_line_and_status_counts() {
     assert_eq!(responses[3]["emptied"], json!(["first_quantity", "paid"]));
     assert_eq!(
         responses[4],
-        json!({ "status": "missing_required", "fields": ["total"] })
+        json!({ "status": "missing_required", "fields": ["total"], "emptied": [], "record": 5 })
     );
     assert_eq!(responses[6]["status"], "malformed");
     assert!(responses[6]["reason"].is_string());
@@ -69,8 +69,13 @@ fn processes_a_csv_header_row_as_a_record() {
     let with_header = moldette_with_input(&["run", &config], csv.as_bytes());
     let rows = csv.split_once('\n').expect("header row").1;
     let without_header = moldette_with_input(&["run", &config], rows.as_bytes());
-    let (with_header, without_header) = (responses(&with_header), responses(&without_header));
+    let (with_header, mut without_header) = (responses(&with_header), responses(&without_header));
     assert_eq!(with_header.len(), without_header.len() + 1);
+    for response in &mut without_header {
+        if let Some(record) = response.get_mut("record") {
+            *record = json!(record.as_u64().expect("record number") + 1);
+        }
+    }
     assert_eq!(with_header[1..], without_header[..]);
 }
 
@@ -186,8 +191,15 @@ fn reference_time_gives_the_year_of_timestamps_without_one() {
     );
 
     let without = moldette_with_input(&["run", config], input);
-    let missing = json!({ "status": "missing_required", "fields": ["time"] });
-    assert_eq!(responses(&without), [missing.clone(), missing]);
+    let missing = |record: u32| {
+        json!({
+            "status": "missing_required",
+            "fields": ["time"],
+            "emptied": ["time"],
+            "record": record,
+        })
+    };
+    assert_eq!(responses(&without), [missing(1), missing(2)]);
 
     let invalid = moldette(&["run", "--reference-time", "2027-01-01", config]);
     assert_eq!(invalid.status.code(), Some(2));

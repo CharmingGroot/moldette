@@ -13,11 +13,15 @@ Every record ends with one status:
 |---|---|---|
 | `ok` | the record maps onto the schema | `emptied` lists the fields whose text was read but did not survive |
 | `emptied` | strict mode is on and a field was emptied | the fields listed |
-| `missing_required` | a required field has no value | why nothing was read for the field, or why its text was rejected |
+| `missing_required` | the required fields in `fields` have no value | `emptied`: a field in both lists held text that was rejected, a field only in `fields` had no text |
 | `malformed` | the parser could not read the record | `reason`, and the record itself |
 
 A required field whose text is rejected has no value, so the record is
-`missing_required` rather than `ok` with the field in `emptied`.
+`missing_required` rather than `ok`, with the field in `emptied` too.
+
+The `moldette` command and the sidecar add `record` to every response but
+`ok`: the number of the record in the input file or the request body, counted
+from 1. With `--records lines` it is the line number.
 
 ## Why a field has no value
 

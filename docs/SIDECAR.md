@@ -33,6 +33,9 @@ The container image `ghcr.io/charminggroot/moldette-sidecar` runs on
 | `GET /readyz` | 200 once the configurations are loaded and the address is open; with `--config-source`, once the list has been read |
 | `GET /metrics` | only on the `--metrics-listen` address |
 
+A response line other than `ok` has the number of its record in the request
+body, counted from 1, in `record`.
+
 Each processing response carries the digest of its configuration in the
 `moldette-config-digest` header.
 
