@@ -1806,6 +1806,33 @@ mod tests {
     }
 
     #[test]
+    fn classify_names_the_rule_that_takes_its_patterns_over_the_limit() {
+        const WIDE: &str = r"\w{10}";
+        let build = |patterns: &[&'static str]| {
+            MapperSpec::builder(order_schema())
+                .rule(Rule::new("order_id", "message").classify(patterns.iter().map(|&p| (p, "v"))))
+                .regex_size_limit(700_000)
+                .build()
+        };
+        assert!(build(&[WIDE]).is_ok());
+        for (patterns, rule) in [
+            (&["a", WIDE, WIDE, "b"][..], 2),
+            (&[WIDE, WIDE], 1),
+            (&[WIDE, "a", "b", "c", WIDE], 4),
+        ] {
+            assert_eq!(
+                build(patterns),
+                Err(SpecError::InvalidPattern {
+                    name: format!("classify.rules[{rule}].pattern"),
+                    pattern: WIDE.into(),
+                    kind: PatternErrorKind::Limit,
+                }),
+                "{patterns:?}"
+            );
+        }
+    }
+
+    #[test]
     fn specs_with_other_regex_limits_differ() {
         let build = |builder: MapperSpecBuilder| {
             builder

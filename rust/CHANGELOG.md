@@ -45,6 +45,10 @@ implements specification 0.10, and 0.11.0 implements specification 0.11.
   array in the same pass as the record instead of parsing that value again.
   A record of the order benchmark takes one allocation instead of 3.75 on
   average, and the count no longer grows with the nesting depth (#236).
+- `moldette-mapper` and `moldette-config`: when the patterns of a `classify`
+  op exceed the size limit together, the error names the first rule that
+  takes them over it, as `classify.rules[N].pattern`, and its key path points
+  at that rule. It named no pattern before (#220).
 
 ## 0.11.0 (2026-12-12)
 
