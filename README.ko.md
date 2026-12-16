@@ -1,29 +1,19 @@
 # moldette
 
-[English](README.md) | 한국어
+[English](https://github.com/CharmingGroot/moldette/blob/main/README.md) | 한국어
 
 이 문서는 `README.md`의 번역이다. 내용이 다르면 영어판을 따른다.
 
-moldette는 원본 레코드를 사용자가 선언한 스키마의 레코드로 변환한다. YAML
-또는 JSON 파일 하나에 레코드를 읽는 방법(JSON, CSV를 비롯한 구분자 텍스트,
-정규식으로 읽는 로그 줄, `key=value` 쌍), 출력 필드마다 값을 채우는 방법,
-필수 필드를 기술한다. moldette는 이 파일을 한 번 검사한 뒤 레코드를 하나씩
-처리하고, 레코드마다 스키마에 맞는지와 맞지 않는 이유를 알려 준다.
+moldette는 들어오는 레코드를 사용자가 선언한 스키마와 대조하고, 레코드마다
+스키마에 맞는지와 무엇이 잘못됐는지 알려 준다.
 
-한 번에 레코드 하나만 처리한다. 데이터 수집, 저장, 중복 제거, 외부 데이터
-조회, 여러 레코드에 걸친 처리(집계, 조인)는 호출하는 쪽에서 한다.
+데이터가 약속한 형식과 다르게 들어오기 시작해도, 한참 뒤 테이블의 빈 필드로
+드러나는 경우가 많다. 그때는 어느 레코드가 잘못됐는지 찾기 어렵다. moldette는
+데이터가 들어오는 지점에서 레코드마다 결과를 알려 준다.
 
-## 빠른 시작
+## 예시
 
-`moldette` 명령은 [GitHub Release](https://github.com/CharmingGroot/moldette/releases)에
-첨부된 바이너리로 설치하거나 Cargo로 설치한다.
-
-```bash
-cargo install moldette-cli
-```
-
-설정 파일 `order.yaml`을 작성한다. 출력 스키마를 선언하고, JSON 레코드에서
-필드 네 개를 읽어 이름이 같은 스키마 필드를 채운다.
+받으려는 형식과, 필드마다 값을 읽을 위치를 선언한다.
 
 ```yaml
 schemas:
@@ -33,15 +23,11 @@ schemas:
       - {name: id, type: string, required: true}
       - {name: status, type: string}
       - {name: total, type: float, required: true}
-      - {name: created_at, type: timestamp, required: true}
+      - {name: paid_at, type: timestamp}
 
 parser:
   format: json
-  fields:
-    id: /id
-    status: /status
-    total: /total
-    created_at: /created_at
+  fields: {id: /id, status: /status, total: /total, paid_at: /paid_at}
 
 mapper:
   schema: {name: order, version: 1}
@@ -50,148 +36,155 @@ resp:
   schema: {name: order, version: 1}
 ```
 
-설정을 검사한 뒤, 한 줄에 하나씩 있는 레코드에 실행한다.
+다음 레코드가 들어온다고 하자.
+
+```text input
+{"id":"A-1","status":"paid","total":25.5,"paid_at":"2026-11-18T09:30:00Z"}
+{"id":"A-2","status":"paid","total":12,"paid_at":"yesterday"}
+{"id":"A-3","status":"open","total":"n/a"}
+not json
+```
+
+`moldette run order.yaml orders.ndjson`은 레코드마다 결과를 하나씩 낸다.
+
+```json output
+{"status":"ok","fields":{"id":"A-1","status":"paid","total":25.5,"paid_at":"2026-11-18T09:30:00Z"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2","status":"paid","total":12.0},"emptied":["paid_at"]}
+{"status":"missing_required","fields":["total"],"emptied":["total"],"record":3}
+{"status":"malformed","reason":"expected ident at line 1 column 2","record":4}
+```
+
+| 결과 | 알 수 있는 것 |
+|---|---|
+| `ok` | 레코드가 스키마에 맞고, 필드가 선언한 타입을 갖는다 |
+| `ok`이고 `emptied`에 필드가 있음 | 레코드는 맞지만, 선택 필드에 변환할 수 없는 텍스트가 있었다. 예시에서는 `"yesterday"`다 |
+| `missing_required` | 값이 없는 필수 필드. `emptied`에도 있으면 변환할 수 없는 텍스트가 있었고, 없으면 읽을 텍스트가 없었다 |
+| `malformed` | 레코드를 읽지 못한 이유 |
+
+`record`는 입력에서 몇 번째 레코드인지 나타낸다.
+
+설정은 레코드를 읽기 전에 검사한다. parser 절에 `total` 대신 `totl`을 쓰면
+`moldette check order.yaml`은 다음 오류를 내고 멈춘다.
+
+```text
+error: order.yaml: schemas[0].fields[2]: required field `total` has no source in any record at line 7, column 9
+warning: order.yaml: parser.fields.totl: no rule reads field `totl` at line 12, column 44
+```
+
+## 맞는 경우와 맞지 않는 경우
+
+다음과 같은 경우에 맞는다.
+
+- 여러 출처가 같은 대상을 서로 다른 형식으로 보내고, 하나의 스키마로 맞춰야
+  한다
+- 거부한 레코드마다 저장하거나, 세거나, 보낸 쪽에 돌려줄 이유가 필요하다
+- 규칙을 코드가 아니라 검토하고 검사할 수 있는 파일로 관리하려 한다
+
+다음과 같은 경우에는 맞지 않는다.
+
+- 규칙에 조건문이나 계산이 필요하다. 설정에는 정해진 op만 있고, 그 밖의 처리는
+  Rust나 Kotlin 타입으로 작성한다
+- 레코드를 조인, 집계, 중복 제거하거나 나눠야 한다. 레코드 하나에 결과 하나가
+  나온다
+- 데이터를 가져오고 저장하는 일까지 한 도구로 하려 한다. moldette는 파일, 표준
+  입력, HTTP 요청을 읽고 필드가 평평한 JSON Lines를 쓴다
+- CSV 파일에 헤더 행이 있다. 열은 번호로 지정하고, 헤더는 먼저 제거해야 한다
+
+## 시작하기
+
+[GitHub Release](https://github.com/CharmingGroot/moldette/releases)에서
+`moldette` 명령을 내려받거나 Cargo로 설치한다.
+
+```bash
+cargo install moldette-cli
+```
+
+위의 설정을 `order.yaml`로, 레코드를 `orders.ndjson`으로 저장한 뒤 실행한다.
 
 ```bash
 moldette check order.yaml
 moldette run order.yaml orders.ndjson
+moldette explain order.yaml orders.ndjson
 ```
 
-```text input
-{"id":"A-1","status":"paid","total":25.5,"created_at":"2026-11-18T09:30:00Z"}
-{"id":"A-2","total":"n/a","created_at":"2026-11-18T10:00:00+09:00"}
-not json
-```
+스크립트에서는 `moldette run --require-ok`를 사용한다. 스키마에 맞지 않는
+레코드가 있으면 종료 코드 3을 반환한다. `moldette run --report-unknown`은
+설정에 없는 필드를 나열하므로, 원본이 새 필드를 보내기 시작하면 알 수 있다.
 
-```json output
-{"status":"ok","fields":{"id":"A-1","status":"paid","total":25.5,"created_at":"2026-11-18T09:30:00Z"},"emptied":[]}
-{"status":"missing_required","fields":["total"],"emptied":["total"],"record":2}
-{"status":"malformed","reason":"expected ident at line 1 column 2","record":3}
-```
+`explain`은 필드마다 읽은 텍스트, op별 출력, 변환한 값을 결과에 추가한다.
+nginx access log, syslog, JSON API 응답, CSV 내보내기의 설정 예시는
+[`examples/configs`](https://github.com/CharmingGroot/moldette/tree/main/examples/configs)에 있다.
 
-두 번째 레코드의 `total`은 숫자가 아니어서 필수 필드에 값이 없다. 세 번째는
-JSON이 아니다. `moldette explain order.yaml orders.ndjson`은 필드마다 무엇을
-읽었고 어떻게 변환했는지 보여 준다.
+## 지원 범위
 
-## 동작 방식
+| | |
+|---|---|
+| 입력 | JSON, 구분자 텍스트, `key=value` 쌍, 정규식으로 읽는 텍스트. 필드 안에 다른 형식의 본문이 있어도 된다 |
+| op | trim, split, extract, replace, 대소문자 변환, 표 조회, 패턴에 따른 분류, timestamp 파싱, template으로 필드 조합 |
+| 필드 채우기 | 필드 하나 또는 여러 필드 중 처음 나오는 값, fallback, 기본값, 상수 |
+| 출력 타입 | string, int, float, bool, timestamp, IP 주소와 각 타입의 목록 |
+| 인코딩 | UTF-8과 EUC-KR, Shift_JIS 등 WHATWG Encoding Standard의 인코딩 |
 
-레코드는 세 레이어를 거친다. 세 레이어 모두 설정 파일로 기술한다.
+## 실행 방법
 
-- **parser**는 원본 레코드를 이름 붙은 텍스트 필드로 읽는다. 다른 형식의
-  텍스트를 담은 필드, 예를 들어 구분자 헤더 뒤의 JSON 본문은 한 번 더 파싱할
-  수 있다.
-- **mapper**는 그 필드들로 출력 스키마의 필드를 채운다. fallback, 기본값,
-  상수, 작은 op 집합(trim, split, extract, lookup, timestamp 파싱, 패턴에
-  따른 분류)을 쓸 수 있고, 텍스트를 string, int, float, bool, timestamp, IP 주소로 변환한다.
-- **resp**는 결과를 스키마와 대조해 레코드에 상태 하나를 붙인다. `ok`,
-  `malformed`, `missing_required`, strict 모드에서는 `emptied`다.
+같은 설정을 어느 방법에서나 사용한다. Kotlin 라이브러리는 다른 방법에서
+사용할 수 있는 정규식 일부를 거부하며, 목록은 Kotlin README에 있다.
 
-설정은 읽을 때 검사한다. 알 수 없는 키, 레이어 사이의 참조, 규칙 오류는 레코드를
-처리하기 전에 위치와 함께 보고한다. 표현식 언어는 없고, 사용자 정의 parser와
-op는 Rust 타입으로 등록한다. 설정에서 출력 필드마다 어느 입력 필드에서 왔는지,
-즉 리니지(lineage)도 얻을 수 있다.
+| | 용도 | 설치 |
+|---|---|---|
+| `moldette` 명령 | 파일과 표준 입력. 모든 코어를 사용하고 입력 순서를 유지한다 | Linux, macOS, Windows용 [릴리스 바이너리](https://github.com/CharmingGroot/moldette/releases) 또는 `cargo install moldette-cli` |
+| `moldette-sidecar` | 어떤 언어의 애플리케이션이든 HTTP로 사용한다. [사이드카 안내](https://github.com/CharmingGroot/moldette/blob/main/docs/SIDECAR.md) 참고 | 이미지 `ghcr.io/charminggroot/moldette-sidecar` 또는 `cargo install moldette-sidecar` |
+| Rust 라이브러리 | Rust 프로그램에서 호출한다 | `cargo add moldette` |
+| Kotlin 라이브러리 | Java 17 이상의 JVM에서 호출한다. [Kotlin README](https://github.com/CharmingGroot/moldette/blob/main/kotlin/README.md) 참고 | Maven Central의 `io.github.charminggroot:moldette` |
 
-## 사용하는 세 가지 방법
-
-**`moldette` 명령**은 설정을 검사하고, 파일이나 표준 입력에 실행한다. 입력
-순서를 유지하면서 모든 코어를 사용한다. `--records json`은 JSON 값 또는
-최상위 배열의 원소를 레코드로 읽고, `--records multiline`은 여러 줄을 레코드
-하나로 합친다. `.gz` 파일은 압축을 풀어 읽는다. `--encoding`은 EUC-KR이나
-Shift_JIS처럼 UTF-8이 아닌 인코딩의 입력을 읽는다.
-
-**`moldette-sidecar`**는 애플리케이션과 같은 Pod나 호스트에서 설정을 실행한다.
-애플리케이션은 레코드를 HTTP로 보내고, 응답이 만들어지는 대로 읽는다. 사이드카
-하나로 이름 붙은 설정 여러 개를 실행할 수 있고, 설정이 바뀌면 HTTP 주소에서
-다시 읽는다. 상태 확인(probe)과 Prometheus 메트릭을 제공하며, 컨테이너 이미지와
-Kubernetes 예시가 있다. `docs/SIDECAR.md`를 참고한다.
-
-**`moldette` crate**는 같은 파이프라인을 Rust 프로그램에 제공한다. `yaml`에
-설정이, `raw`에 레코드 하나가 있을 때 다음과 같이 쓴다.
+Rust에서는 다음과 같이 사용한다.
 
 ```rust
-use moldette::Pipeline;
+use moldette::{Context, Pipeline};
 use moldette::config::{Config, Registry};
 
 let specs = Config::from_yaml(yaml)?.build(&Registry::new())?;
 let pipeline = Pipeline::from_specs(&specs)?;
-let response = pipeline.process(raw);
+for response in pipeline.process_iter(records, &Context::default()) {
+    // Ok, Malformed, MissingRequired or Emptied
+}
 ```
 
-빌드한 파이프라인은 변경되지 않으므로 여러 스레드가 공유할 수 있다. musl
+빌드한 파이프라인은 변경되지 않으며 여러 스레드가 공유할 수 있다. musl
 대상으로 빌드해 여러 스레드에서 레코드를 처리하는 프로그램은 전역 할당기를
-지정해야 한다. 이유는 crate 문서에 있다. 레이어는 각각 따로 쓸 수도 있다.
-예를 들어 레코드를 매핑하지 않고 파싱만 하거나, 다른 곳에서 만든 레코드의
-필수 필드만 검사할 수 있다.
+지정해야 한다. 이유는 [crate 문서](https://docs.rs/moldette)에 있다.
 
-## 설치
-
-| 대상 | 방법 |
-|---|---|
-| 라이브러리 | `cargo add moldette` |
-| 명령 | `cargo install moldette-cli`, 또는 GitHub Release의 바이너리(Linux x86_64·aarch64, macOS x86_64·aarch64, Windows x86_64) |
-| 사이드카 | `cargo install moldette-sidecar`, 또는 이미지 `ghcr.io/charminggroot/moldette-sidecar`(`linux/amd64`, `linux/arm64`) |
-| Claude Code skill | `/plugin marketplace add CharmingGroot/moldette` 후 `/plugin install moldette@moldette` |
-
-릴리스 바이너리에는 `SHA256SUMS` 파일이 함께 있고, 바이너리와 이미지에는 빌드
-출처 증명(build provenance attestation)이 있다.
+릴리스 바이너리와 이미지에는 빌드 출처 증명이 있다.
 
     gh attestation verify moldette-cli-0.12.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
 
-`moldette` crate의 기본 feature인 `config`는 모든 레이어를 켠다. 설정 파일 없이
-레이어 하나만 쓰려면 `moldette-parser`처럼 그 레이어의 crate에 의존하거나, 기본
-feature를 끄고 레이어 feature를 고른다.
-
 ## 문서
 
-문서는 영어로 제공한다.
+README 외의 문서는 영어로 되어 있다.
 
-- `specification`: 모든 moldette 구현이 따르는 동작. 모든 설정 키, 형식, op와
-  적합성 사례, 기준 구현의 결과.
-- `docs/CONFIGURATION.md`: 형식과 op마다 예제. 예제는 테스트로 실행한다.
-- `docs/TROUBLESHOOTING.md`: 응답 상태, 필드에 값이 없는 이유를 찾는 방법,
-  `moldette check` 메시지.
-- `docs/SIDECAR.md`: 사이드카 실행, 여러 설정, URL에서 읽는 설정, 상한, 메트릭,
-  Kubernetes.
-- `examples/configs`: nginx access log, syslog, JSON API 응답, CSV 내보내기의
-  설정과 입력, 출력.
-- `rust/examples/otlp`: 파이프라인의 span을 OpenTelemetry collector로 보내는 예시.
-- `plugins/moldette`: 설정 작성, 검사, 배포를 돕는 Claude Code skill. 위 문서를
-  바탕으로 한다.
-- `rust/CHANGELOG.md`: 릴리스별 변경과 호환성 규칙.
-
-## Crates
-
-| Crate | 내용 |
-|---|---|
-| `moldette` | 파이프라인. 레이어마다 같은 이름의 feature로 고른다. 레코드 구분(framing) |
-| `moldette-config` | 설정 파일, 섹션 사이의 검사, 리니지 |
-| `moldette-parser`, `moldette-mapper`, `moldette-resp` | 레이어 하나씩 |
-| `moldette-core` | 레이어가 주고받는 타입 |
-| `moldette-cli` | `moldette` 명령 |
-| `moldette-sidecar` | HTTP 사이드카 |
-| `moldette-spec` | `serde`를 이용한 응답 출력 형식 |
-
-crate는 `rust/crates`에 있다.
-
-레이어 crate는 `moldette-core`에만 의존한다. 라이브러리 crate는 I/O를 하지
-않고 전역 상태를 두지 않으며, 모두 `wasm32-unknown-unknown`으로 빌드된다.
-`tracing` feature를 켜면 레이어가 `tracing` span과 event를 내보내고, 내보낸
-신호의 수집은 호출하는 쪽에서 한다.
+- [설정 안내](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md): 형식과 op별 예시
+- [문제 해결](https://github.com/CharmingGroot/moldette/blob/main/docs/TROUBLESHOOTING.md): 필드가 비어 있는 이유와
+  `moldette check` 메시지의 의미
+- [사이드카 안내](https://github.com/CharmingGroot/moldette/blob/main/docs/SIDECAR.md): 여러 설정, 상한, 메트릭, Kubernetes
+- [명세](https://github.com/CharmingGroot/moldette/tree/main/specification): 모든 설정 키와 정확한 동작, 각 구현이 통과해야 하는
+  사례
+- [Claude Code 플러그인](https://github.com/CharmingGroot/moldette/tree/main/plugins/moldette): 설정 작성과 검사를 돕는다.
+  `/plugin marketplace add CharmingGroot/moldette`를 실행한 뒤
+  `/plugin install moldette@moldette`를 실행한다
+- [변경 기록](https://github.com/CharmingGroot/moldette/blob/main/rust/CHANGELOG.md)과 [계획](https://github.com/CharmingGroot/moldette/blob/main/docs/PLAN.md)
 
 ## 상태
 
-moldette는 0.x 버전이고 Rust 1.88 이상이 필요하다. minor 릴리스는 공개 API,
-설정 형식, 명령과 사이드카의 출력을 바꿀 수 있고, patch 릴리스는 바꾸지 않는다.
-변경은 `rust/CHANGELOG.md`에, 범위와 레이어, 마일스톤은 `docs/PLAN.md`에 있다.
-동작은 `specification/`의 명세가 정한다. Rust crate 0.12는 명세 0.11을 구현하고
-명세의 기준 구현이다(#197).
+moldette는 0.x 버전이고 한 사람이 관리한다. minor 릴리스에서는 설정 형식, 출력,
+공개 API가 바뀔 수 있고, patch 릴리스에서는 바뀌지 않는다. Rust crate 0.12와
+Kotlin 모듈 0.2는 명세 0.11을 구현한다. crate는 Rust 1.88 이상이 필요하다.
 
 ## 기여
 
-이슈는 환영한다. pull request는 유지자가 할당한 이슈에 대해서만 받는다.
-`CONTRIBUTING.md`를 참고한다. 취약점은 `SECURITY.md`에 따라 신고한다. 참여는
-`CODE_OF_CONDUCT.md`를 따른다.
+이슈는 영어와 한국어로 등록할 수 있다. pull request는 유지자가 배정한 이슈에
+대해서만 받는다. 자세한 내용은 [CONTRIBUTING.md](https://github.com/CharmingGroot/moldette/blob/main/CONTRIBUTING.md)에 있다.
+취약점은 [SECURITY.md](https://github.com/CharmingGroot/moldette/blob/main/SECURITY.md)에 따라 알린다.
 
 ## 라이선스
 
-Apache-2.0. `LICENSE`를 참고한다.
+Apache-2.0. [LICENSE](https://github.com/CharmingGroot/moldette/blob/main/LICENSE) 참고.

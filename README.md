@@ -1,30 +1,17 @@
 # moldette
 
-English | [한국어](README.ko.md)
+English | [한국어](https://github.com/CharmingGroot/moldette/blob/main/README.ko.md)
 
-moldette turns raw records into records of the schema you declare. You
-describe, in one YAML or JSON file, how to read a record (JSON, CSV and other
-delimited text, log lines read with a regular expression, `key=value` pairs),
-how to fill each output field and which fields are required. moldette checks
-that file once, then processes each record on its own and tells you, for every
-record, whether it fits the schema and why not.
+moldette checks incoming records against a schema you declare and tells you,
+for every record, whether it fits and what is wrong with it.
 
-It handles one record at a time. Fetching data, storage, deduplication,
-lookups against external data and anything spanning more than one record
-(aggregation, joins) are left to the caller.
+When a source stops sending data in the agreed format, it often shows up much
+later, as an empty field in a table. By then it is hard to tell which records
+went wrong. moldette reports it for each record, where the data comes in.
 
-## Quick start
+## Example
 
-Install the `moldette` command, from the binaries attached to each
-[GitHub Release](https://github.com/CharmingGroot/moldette/releases) or with
-Cargo:
-
-```bash
-cargo install moldette-cli
-```
-
-Write a configuration, `order.yaml`. It declares the output schema, reads four
-fields from each JSON record, and fills the schema fields of the same name:
+Declare the format you expect, and where each field is read from:
 
 ```yaml
 schemas:
@@ -34,15 +21,11 @@ schemas:
       - {name: id, type: string, required: true}
       - {name: status, type: string}
       - {name: total, type: float, required: true}
-      - {name: created_at, type: timestamp, required: true}
+      - {name: paid_at, type: timestamp}
 
 parser:
   format: json
-  fields:
-    id: /id
-    status: /status
-    total: /total
-    created_at: /created_at
+  fields: {id: /id, status: /status, total: /total, paid_at: /paid_at}
 
 mapper:
   schema: {name: order, version: 1}
@@ -51,155 +34,162 @@ resp:
   schema: {name: order, version: 1}
 ```
 
-Check it, then run it over records, one per line:
+Suppose these records arrive:
+
+```text input
+{"id":"A-1","status":"paid","total":25.5,"paid_at":"2026-11-18T09:30:00Z"}
+{"id":"A-2","status":"paid","total":12,"paid_at":"yesterday"}
+{"id":"A-3","status":"open","total":"n/a"}
+not json
+```
+
+`moldette run order.yaml orders.ndjson` gives one result for each of them:
+
+```json output
+{"status":"ok","fields":{"id":"A-1","status":"paid","total":25.5,"paid_at":"2026-11-18T09:30:00Z"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2","status":"paid","total":12.0},"emptied":["paid_at"]}
+{"status":"missing_required","fields":["total"],"emptied":["total"],"record":3}
+{"status":"malformed","reason":"expected ident at line 1 column 2","record":4}
+```
+
+| Result | What it tells you |
+|---|---|
+| `ok` | the record fits the schema, and its fields have the declared types |
+| `ok` with a field in `emptied` | the record fits, but an optional field held text that does not convert, here `"yesterday"` |
+| `missing_required` | the required fields without a value; one that is also in `emptied` held text that does not convert, the others had no text |
+| `malformed` | why the record could not be read |
+
+`record` is the number of the record in the input.
+
+The configuration is checked before any record is read. With `totl` written
+instead of `total` in the parser section, `moldette check order.yaml` stops
+with:
+
+```text
+error: order.yaml: schemas[0].fields[2]: required field `total` has no source in any record at line 7, column 9
+warning: order.yaml: parser.fields.totl: no rule reads field `totl` at line 12, column 44
+```
+
+## When to use it
+
+moldette fits when
+
+- several sources describe the same thing in different formats and you need one
+  schema for all of them
+- rejected records need a reason you can store, count or send back
+- the rules should live in a file that is reviewed and checked, not in code
+
+It does not fit when
+
+- a rule needs conditionals or arithmetic: the configuration has a fixed set of
+  operations, and anything else is written as a Rust or Kotlin type
+- records have to be joined, aggregated, deduplicated or split: one record in
+  gives one result out
+- you want one tool that also fetches and stores the data: moldette reads files,
+  standard input or HTTP requests and writes JSON lines with flat fields
+- your CSV files have a header row: columns are given by number, and the header
+  has to be removed first
+
+## Getting started
+
+Download the `moldette` command from a
+[GitHub Release](https://github.com/CharmingGroot/moldette/releases), or
+install it with Cargo:
+
+```bash
+cargo install moldette-cli
+```
+
+Save the configuration above as `order.yaml` and the records as
+`orders.ndjson`, then:
 
 ```bash
 moldette check order.yaml
 moldette run order.yaml orders.ndjson
+moldette explain order.yaml orders.ndjson
 ```
 
-```text input
-{"id":"A-1","status":"paid","total":25.5,"created_at":"2026-11-18T09:30:00Z"}
-{"id":"A-2","total":"n/a","created_at":"2026-11-18T10:00:00+09:00"}
-not json
-```
+In a script, `moldette run --require-ok` exits with status 3 when a record does
+not fit. `moldette run --report-unknown` lists the fields that the configuration
+does not know, which shows when a source starts to send something new.
 
-```json output
-{"status":"ok","fields":{"id":"A-1","status":"paid","total":25.5,"created_at":"2026-11-18T09:30:00Z"},"emptied":[]}
-{"status":"missing_required","fields":["total"],"emptied":["total"],"record":2}
-{"status":"malformed","reason":"expected ident at line 1 column 2","record":3}
-```
+`explain` adds, for each field, the text that was read, the output of each
+operation and the converted value. Configurations for an nginx access log,
+syslog, a JSON API response and a CSV export are in
+[`examples/configs`](https://github.com/CharmingGroot/moldette/tree/main/examples/configs).
 
-The second record's `total` is not a number, so the required field has no
-value; the third is not JSON. `moldette explain order.yaml orders.ndjson`
-shows, for each field, what was read and how it was converted.
+## What it supports
 
-## How it works
+| | |
+|---|---|
+| Input | JSON, delimited text, `key=value` pairs, and text read with a regular expression; a field can hold a body in another of these formats |
+| Operations | trim, split, extract, replace, change case, look up in a table, classify by pattern, parse timestamps, combine fields with a template |
+| Filling a field | from one field or the first of several, with a fallback, a default or a constant |
+| Output types | string, int, float, bool, timestamp, IP address, and lists of them |
+| Encodings | UTF-8 and the others of the WHATWG Encoding Standard, such as EUC-KR and Shift_JIS |
 
-A record passes through three layers, all described by the configuration:
+## Ways to run it
 
-- **parser** reads the raw record into named text fields. A field that holds
-  text in another format, such as a JSON body after a delimited header, can be
-  parsed in turn.
-- **mapper** fills each field of the output schema from those fields, with
-  fallbacks, defaults, constants and a small set of operations (trim, split,
-  extract, lookup, timestamp parsing, classification by pattern), then converts
-  the text to string, int, float, bool, timestamp or IP address.
-- **resp** checks the result against the schema and gives the record one
-  status: `ok`, `malformed`, `missing_required`, or `emptied` in strict mode.
+The same configuration runs in each of them. The Kotlin library rejects a few
+regular expressions that the others accept; its README lists them.
 
-The configuration is checked when it is loaded: unknown keys, references
-between layers and rule errors are reported with their location before any
-record is processed. It has no expression language; custom parsers and
-operations are registered as Rust types. The configuration also yields
-lineage, which input field each output field comes from.
+| | Use it for | Get it |
+|---|---|---|
+| `moldette` command | files and standard input, on every core, in input order | a [release binary](https://github.com/CharmingGroot/moldette/releases) for Linux, macOS or Windows, or `cargo install moldette-cli` |
+| `moldette-sidecar` | an application in any language, over HTTP; see the [sidecar guide](https://github.com/CharmingGroot/moldette/blob/main/docs/SIDECAR.md) | the image `ghcr.io/charminggroot/moldette-sidecar`, or `cargo install moldette-sidecar` |
+| Rust library | calling it from a Rust program | `cargo add moldette` |
+| Kotlin library | calling it on the JVM, Java 17 or later; see its [README](https://github.com/CharmingGroot/moldette/blob/main/kotlin/README.md) | `io.github.charminggroot:moldette` on Maven Central |
 
-## Three ways to use it
-
-**The `moldette` command** checks a configuration and runs it over files or
-standard input, on every core while keeping the input order. `--records json`
-reads JSON values or the elements of a top-level array, `--records multiline`
-joins lines into records, and `.gz` files are decompressed. `--encoding` reads
-input in an encoding other than UTF-8, such as EUC-KR or Shift_JIS.
-
-**`moldette-sidecar`** runs configurations next to an application, in the same
-pod or host. The application posts records over HTTP and reads the responses as
-they are produced. One sidecar can run several named configurations, read
-them from an HTTP URL as they change, serves probes and Prometheus metrics,
-and comes as a container image with a Kubernetes example. See
-`docs/SIDECAR.md`.
-
-**The `moldette` crate** gives the same pipeline to Rust programs. With `yaml`
-holding a configuration and `raw` one record:
+In Rust:
 
 ```rust
-use moldette::Pipeline;
+use moldette::{Context, Pipeline};
 use moldette::config::{Config, Registry};
 
 let specs = Config::from_yaml(yaml)?.build(&Registry::new())?;
 let pipeline = Pipeline::from_specs(&specs)?;
-let response = pipeline.process(raw);
+for response in pipeline.process_iter(records, &Context::default()) {
+    // Ok, Malformed, MissingRequired or Emptied
+}
 ```
 
 The built pipeline is immutable and can be shared across threads. A program
-built for a musl target that processes records on several threads should set
-a global allocator; the crate documentation explains why. Each layer
-is also usable on its own: a program can parse records without mapping them,
-or check required fields of records produced elsewhere.
+for a musl target that processes records on several threads should set a global
+allocator; the [crate documentation](https://docs.rs/moldette) explains why.
 
-## Installation
-
-| What | How |
-|---|---|
-| the library | `cargo add moldette` |
-| the command | `cargo install moldette-cli`, or a binary from a GitHub Release (Linux x86_64 and aarch64, macOS x86_64 and aarch64, Windows x86_64) |
-| the sidecar | `cargo install moldette-sidecar`, or the image `ghcr.io/charminggroot/moldette-sidecar` (`linux/amd64`, `linux/arm64`) |
-| a Claude Code skill | `/plugin marketplace add CharmingGroot/moldette`, then `/plugin install moldette@moldette` |
-
-Release binaries come with a `SHA256SUMS` file, and binaries and images carry
-build provenance attestations:
+Release binaries and images carry build provenance attestations:
 
     gh attestation verify moldette-cli-0.12.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
 
-The default `config` feature of the `moldette` crate turns on every layer. To
-use one layer without configuration files, depend on its crate, such as
-`moldette-parser`, or turn off the default features and select the layer
-feature.
-
 ## Documentation
 
-- `specification`: what every implementation of moldette does, with every
-  configuration key, format and operation, the conformance cases and the
-  results of the reference implementation.
-- `docs/CONFIGURATION.md`: an example of each format and operation, run by
-  the tests.
-- `docs/TROUBLESHOOTING.md`: response statuses, finding why a field is empty,
-  and the messages of `moldette check`.
-- `docs/SIDECAR.md`: running the sidecar, several configurations,
-  configurations read from a URL, limits, metrics and Kubernetes.
-- `examples/configs`: configurations for an nginx access log, syslog, a JSON
-  API response and a CSV export, each with an input and its output.
-- `rust/examples/otlp`: sending the spans of a pipeline to an OpenTelemetry
-  collector.
-- `plugins/moldette`: a Claude Code skill that helps write, check and deploy
-  configurations, built on the documents above.
-- `rust/CHANGELOG.md`: changes per release, and the compatibility rule.
-
-## Crates
-
-| Crate | Content |
-|---|---|
-| `moldette` | the pipeline, with each layer selected by a feature of the same name; record framing |
-| `moldette-config` | configuration files, checks between sections, lineage |
-| `moldette-parser`, `moldette-mapper`, `moldette-resp` | one layer each |
-| `moldette-core` | the types the layers exchange |
-| `moldette-cli` | the `moldette` command |
-| `moldette-sidecar` | the HTTP sidecar |
-| `moldette-spec` | output formats of responses, through `serde` |
-
-The crates are in `rust/crates`.
-
-Each layer crate depends only on `moldette-core`. No library crate performs
-I/O or keeps global state, and each builds for `wasm32-unknown-unknown`. With
-the `tracing` feature, the layers emit `tracing` spans and events; exporting
-them is left to the caller.
+- [Configuration guide](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md): an example of each format and
+  operation
+- [Troubleshooting](https://github.com/CharmingGroot/moldette/blob/main/docs/TROUBLESHOOTING.md): why a field is empty, and what
+  the messages of `moldette check` mean
+- [Sidecar guide](https://github.com/CharmingGroot/moldette/blob/main/docs/SIDECAR.md): several configurations, limits, metrics and
+  Kubernetes
+- [Specification](https://github.com/CharmingGroot/moldette/tree/main/specification): every configuration key and the exact
+  behavior, with the cases each implementation must pass
+- [Claude Code plugin](https://github.com/CharmingGroot/moldette/tree/main/plugins/moldette): helps write and check
+  configurations; `/plugin marketplace add CharmingGroot/moldette`, then
+  `/plugin install moldette@moldette`
+- [Changelog](https://github.com/CharmingGroot/moldette/blob/main/rust/CHANGELOG.md) and [plan](https://github.com/CharmingGroot/moldette/blob/main/docs/PLAN.md)
 
 ## Status
 
-moldette is at version 0.x and requires Rust 1.88 or later. A minor release
-may change the public API, the configuration format and the output of the
-command and the sidecar; a patch release does not. Changes are listed in
-`rust/CHANGELOG.md`, and the scope, layers and milestones are described in
-`docs/PLAN.md`. The behavior is defined by the specification in
-`specification/`; the Rust crates 0.12 implement its version 0.11 and are its
-reference implementation (#197).
+moldette is at version 0.x and maintained by one person. A minor release may
+change the configuration format, the output and the public API; a patch release
+does not. The Rust crates 0.12 and the Kotlin modules 0.2 implement version
+0.11 of the specification. The crates require Rust 1.88 or later.
 
 ## Contributing
 
-Issues are welcome. Pull requests are accepted only for issues assigned by the
-maintainer; see `CONTRIBUTING.md`. Report vulnerabilities as described in
-`SECURITY.md`. Participation is governed by `CODE_OF_CONDUCT.md`.
+Issues are welcome, in English or Korean. Pull requests are accepted only for
+issues assigned by the maintainer; see
+[CONTRIBUTING.md](https://github.com/CharmingGroot/moldette/blob/main/CONTRIBUTING.md). Report vulnerabilities as described in
+[SECURITY.md](https://github.com/CharmingGroot/moldette/blob/main/SECURITY.md).
 
 ## License
 
-Apache-2.0. See `LICENSE`.
+Apache-2.0. See [LICENSE](https://github.com/CharmingGroot/moldette/blob/main/LICENSE).
