@@ -825,7 +825,7 @@ dependencies = [
 
 [[package]]
 name = "moldette"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "encoding_rs",
  "moldette-config",
@@ -842,7 +842,7 @@ dependencies = [
 
 [[package]]
 name = "moldette-bench-config"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "criterion",
  "moldette-bench-support",
@@ -851,7 +851,7 @@ dependencies = [
 
 [[package]]
 name = "moldette-bench-core"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "criterion",
  "moldette-bench-support",
@@ -860,7 +860,7 @@ dependencies = [
 
 [[package]]
 name = "moldette-bench-mapper"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "criterion",
  "moldette-bench-support",
@@ -870,7 +870,7 @@ dependencies = [
 
 [[package]]
 name = "moldette-bench-parser"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "criterion",
  "moldette-bench-support",
@@ -879,7 +879,7 @@ dependencies = [
 
 [[package]]
 name = "moldette-bench-pipeline"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "criterion",
  "moldette",
@@ -888,7 +888,7 @@ dependencies = [
 
 [[package]]
 name = "moldette-bench-resp"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "criterion",
  "moldette-bench-support",
@@ -898,14 +898,14 @@ dependencies = [
 
 [[package]]
 name = "moldette-bench-support"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "moldette-core",
 ]
 
 [[package]]
 name = "moldette-cli"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "flate2",
  "mimalloc",
@@ -916,7 +916,7 @@ dependencies = [
 
 [[package]]
 name = "moldette-config"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "moldette-core",
  "moldette-mapper",
@@ -931,14 +931,14 @@ dependencies = [
 
 [[package]]
 name = "moldette-core"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "regex-syntax",
 ]
 
 [[package]]
 name = "moldette-mapper"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "jiff",
  "moldette-core",
@@ -950,7 +950,7 @@ dependencies = [
 
 [[package]]
 name = "moldette-otlp-example"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "moldette",
  "opentelemetry",
@@ -962,7 +962,7 @@ dependencies = [
 
 [[package]]
 name = "moldette-parser"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "moldette-core",
  "moldette-test-tracing",
@@ -974,7 +974,7 @@ dependencies = [
 
 [[package]]
 name = "moldette-reference-cases"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "encoding_rs",
  "moldette",
@@ -989,7 +989,7 @@ dependencies = [
 
 [[package]]
 name = "moldette-resp"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "moldette-core",
  "moldette-test-tracing",
@@ -998,7 +998,7 @@ dependencies = [
 
 [[package]]
 name = "moldette-sidecar"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "http-body-util",
  "hyper",
@@ -1013,7 +1013,7 @@ dependencies = [
 
 [[package]]
 name = "moldette-spec"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "moldette-core",
  "serde_core",
@@ -1023,7 +1023,7 @@ dependencies = [
 
 [[package]]
 name = "moldette-test-tracing"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "tracing",
 ]

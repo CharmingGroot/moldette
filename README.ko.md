@@ -156,7 +156,7 @@ for response in pipeline.process_iter(records, &Context::default()) {
 
 릴리스 바이너리와 이미지에는 빌드 출처 증명이 있다.
 
-    gh attestation verify moldette-cli-0.12.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
+    gh attestation verify moldette-cli-0.13.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
 
 ## 문서
 
@@ -176,8 +176,9 @@ README 외의 문서는 영어로 되어 있다.
 ## 상태
 
 moldette는 0.x 버전이고 한 사람이 관리한다. minor 릴리스에서는 설정 형식, 출력,
-공개 API가 바뀔 수 있고, patch 릴리스에서는 바뀌지 않는다. Rust crate 0.12와
-Kotlin 모듈 0.2는 명세 0.11을 구현한다. crate는 Rust 1.88 이상이 필요하다.
+공개 API가 바뀔 수 있고, patch 릴리스에서는 바뀌지 않는다. Rust crate 0.13은
+명세 0.12를, Kotlin 모듈 0.2는 명세 0.11을 구현한다. crate는 Rust 1.88 이상이
+필요하다.
 
 ## 기여
 

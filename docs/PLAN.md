@@ -77,7 +77,7 @@ serialization dependency (#84).
 
 | Layer | Components |
 |---|---|
-| parser | `json`, `delimited`, `regex`, `kv`, header + body composition; `empty_as_none`, `none_values` (#95) |
+| parser | `json`, `delimited`, `regex`, `kv`, header + body composition; `empty_as_none`, `none_values` (#95), `ignored` (#252) |
 | mapper | rule keys `target`, `from`, `coalesce`, `constant`, `template` (#209), `via`, `fallback` (#14), `default` (#95); ops `trim`, `split`, `extract`, `replace`, `lowercase`, `uppercase` (#209), `lookup` (`default`, `keep_unmatched`), `timestamp` (`year`, `offset`, `time_zone` #208, the caller's reference time #149), `classify` (`default`, #151), `empty_as_none`; implicit coercion to string, int, float, bool, timestamp, ip; `explain` (#6, #39) |
 | resp | statuses `Ok`, `Malformed`, `MissingRequired`, `Emptied` (strict mode, #5); strict mode |
 
@@ -107,8 +107,8 @@ the first users, input shapes and sidecar release `v0.6.0`, the sidecar
 configurations and metrics release `v0.7.0`, the configuration source and
 user guide release `v0.8.0`, the reference time, classification and lists
 release `v0.9.0`, the specification and regular expression limits release
-`v0.10.0`, the encodings, time zones and text ops release `v0.11.0` and the
-record buffers release `v0.12.0`.
+`v0.10.0`, the encodings, time zones and text ops release `v0.11.0`, the
+record buffers release `v0.12.0` and the rejection reasons release `v0.13.0`.
 
 ### M0 core
 
@@ -256,15 +256,23 @@ record buffers release `v0.12.0`.
 3. pattern errors that name the `classify` rule over the size limit (#220) and the named backreferences (#221)
 4. `CHANGELOG.md` and the plugin version updated; release 0.12.0, confirmed by the maintainer first
 
-## After v0.12
+### v0.13 rejection reasons and unknown fields
+
+1. `emptied` in a `missing_required` response and the record number in every response but `ok` (#250)
+2. `--require-ok`, an exit status for records that are not `ok` (#251)
+3. `--report-unknown` and the parser key `ignored`, the fields that a configuration does not name (#252)
+4. README rewritten around an example and when to use moldette
+5. `CHANGELOG.md` and the plugin version updated; release 0.13.0, confirmed by the maintainer first
+
+## After v0.13
 
 | Item | Content |
 |---|---|
 | Parallel batch | library API, decided from the CLI measurements (#95) |
 | Ports | gRPC for the sidecar, Python (#115), sandboxed WASM user ops |
-| Input | CSV column names as field paths and skipping the header row (#125); records split from an array inside an object (#151) |
+| Input | CSV column names as field paths and skipping the header row (#125); records split from an array inside an object (#151); XML (#254) |
 | Sidecar | `https` configuration source (#140) |
-| Distribution | the plugin in Anthropic's plugin directory (#141) |
+| Distribution | the plugin in Anthropic's plugin directory (#141), a page that runs configurations in the browser (#253) |
 
 ## Kotlin implementation
 
