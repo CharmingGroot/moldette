@@ -244,7 +244,7 @@ parser:
             }
 
             #[test]
-            fn builds_none_values_of_a_section_and_its_bodies() {
+            fn builds_none_values_and_ignored_paths_of_a_section_and_its_bodies() {
                 let specs = build_yaml(
                     r#"
 parser:
@@ -253,8 +253,9 @@ parser:
   key_value_delimiter: "="
   fields: {id: id}
   none_values: ["-", "n/a"]
+  ignored: [level]
   bodies:
-    - {path: detail, format: json, fields: {sku: /sku}, none_values: [""]}
+    - {path: detail, format: json, fields: {sku: /sku}, none_values: [""], ignored: [/qty]}
 "#,
                     &Registry::new(),
                 )
@@ -262,6 +263,7 @@ parser:
                 let body = ParserSpec::builder(Format::Json)
                     .field("sku", "/sku")
                     .none_values([""])
+                    .ignored(["/qty"])
                     .build()
                     .expect("valid spec");
                 let expected = ParserSpec::builder(Format::Kv {
@@ -271,6 +273,7 @@ parser:
                 .field("id", "id")
                 .body("detail", body)
                 .none_values(["-", "n/a"])
+                .ignored(["level"])
                 .build()
                 .expect("valid spec");
                 assert_eq!(specs.parser(), Some(&expected));

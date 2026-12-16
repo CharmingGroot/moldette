@@ -1,0 +1,13 @@
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+parser:
+  format: json
+  fields: {id: /id}
+  ignored: [/meta]
+mapper:
+  schema: {name: order, version: 1}
+resp:
+  schema: {name: order, version: 1}

@@ -101,6 +101,27 @@ impl JsonPaths {
         Ok(())
     }
 
+    /// The pointers of the object members that no path names, in the order of
+    /// the record, or none when `raw` is not a JSON object.
+    pub(crate) fn unknown(&self, raw: &str) -> Vec<String> {
+        let mut unknown = Vec::new();
+        if !self.root.fields.is_empty() {
+            return unknown;
+        }
+        let mut deserializer = serde_json::Deserializer::from_str(raw);
+        let walked = deserializer
+            .deserialize_map(Unknown {
+                nodes: vec![&self.root],
+                pointer: String::new(),
+                unknown: &mut unknown,
+            })
+            .and_then(|()| deserializer.end());
+        match walked {
+            Ok(()) => unknown,
+            Err(_) => Vec::new(),
+        }
+    }
+
     fn walk<'a>(
         &self,
         raw: &'a str,
@@ -358,5 +379,116 @@ impl<'de, 's> Visitor<'de> for KeySeed<'s> {
 
     fn visit_str<E: de::Error>(self, key: &str) -> Result<Self::Value, E> {
         Ok(self.0.children.iter().find(|c| c.token == key))
+    }
+}
+
+/// Walks a record along the paths of every node in `nodes` at once, since an
+/// array element can be named by its index and by `-`.
+struct Unknown<'s, 'u> {
+    nodes: Vec<&'s Node>,
+    pointer: String,
+    unknown: &'u mut Vec<String>,
+}
+
+impl<'s> Unknown<'s, '_> {
+    fn children(&self, names: impl Fn(&Child) -> bool) -> Vec<&'s Node> {
+        self.nodes
+            .iter()
+            .flat_map(|node| &node.children)
+            .filter(|child| names(child))
+            .map(|child| &child.node)
+            .collect()
+    }
+
+    fn descend(&mut self, nodes: Vec<&'s Node>, token: &str) -> Unknown<'s, '_> {
+        let token = token.replace('~', "~0").replace('/', "~1");
+        Unknown {
+            nodes,
+            pointer: format!("{}/{token}", self.pointer),
+            unknown: self.unknown,
+        }
+    }
+}
+
+fn is_read_whole(nodes: &[&Node]) -> bool {
+    nodes.iter().any(|node| !node.fields.is_empty())
+}
+
+impl<'de> DeserializeSeed<'de> for Unknown<'_, '_> {
+    type Value = ();
+
+    fn deserialize<D: de::Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        deserializer.deserialize_any(self)
+    }
+}
+
+impl<'de> Visitor<'de> for Unknown<'_, '_> {
+    type Value = ();
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a JSON object")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(mut self, mut map: A) -> Result<(), A::Error> {
+        while let Some(key) = map.next_key::<Cow<'de, str>>()? {
+            let nodes = self.children(|child| child.token == key);
+            if nodes.is_empty() {
+                let pointer = self.descend(nodes, &key).pointer;
+                self.unknown.push(pointer);
+                map.next_value::<IgnoredAny>()?;
+            } else if is_read_whole(&nodes) {
+                map.next_value::<IgnoredAny>()?;
+            } else {
+                map.next_value_seed(self.descend(nodes, &key))?;
+            }
+        }
+        Ok(())
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(mut self, mut seq: A) -> Result<(), A::Error> {
+        for index in 0.. {
+            let nodes =
+                self.children(|child| child.index == Some(index) || child.token == EVERY_ELEMENT);
+            let read = if nodes.is_empty() || is_read_whole(&nodes) {
+                seq.next_element::<IgnoredAny>()?.is_some()
+            } else {
+                let by_index = self.nodes.iter().any(|node| node.element(index).is_some());
+                let token = if by_index {
+                    index.to_string()
+                } else {
+                    EVERY_ELEMENT.to_owned()
+                };
+                seq.next_element_seed(self.descend(nodes, &token))?
+                    .is_some()
+            };
+            if !read {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    fn visit_unit<E>(self) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_bool<E>(self, _: bool) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_i64<E>(self, _: i64) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_u64<E>(self, _: u64) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_f64<E>(self, _: f64) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_str<E>(self, _: &str) -> Result<(), E> {
+        Ok(())
     }
 }

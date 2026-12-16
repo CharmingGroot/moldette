@@ -262,6 +262,9 @@ fn parser_spec(
     if !section.none_values.is_empty() {
         builder = builder.none_values(&section.none_values);
     }
+    if !section.ignored.is_empty() {
+        builder = builder.ignored(&section.ignored);
+    }
     if let Some(mib) = limits.and_then(|limits| limits.regex_size_mib) {
         builder = builder.regex_size_limit(bytes(mib));
     }
@@ -287,6 +290,13 @@ fn parser_error_path(section: &ParserSection, path: &str, err: &SpecError) -> St
                     .iter()
                     .position(|body| &body.path == invalid)
                     .map(|i| key_path(&body_path(path, i), "path"))
+            })
+            .or_else(|| {
+                section
+                    .ignored
+                    .iter()
+                    .position(|ignored| ignored == invalid)
+                    .map(|i| index_path(&key_path(path, "ignored"), i))
             }),
         SpecError::InvalidArgument { name, .. } | SpecError::InvalidPattern { name, .. } => {
             Some(key_path(path, name))

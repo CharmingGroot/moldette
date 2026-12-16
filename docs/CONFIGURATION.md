@@ -245,6 +245,56 @@ level=warn msg="retry \"A-2\"" duration_ms=
 {"status":"ok","fields":{"level":"warn","message":"retry \"A-2\""},"emptied":["duration_ms"]}
 ```
 
+### ignored
+
+`moldette run --report-unknown` lists, after the run, the fields of the
+records that the configuration does not name, which shows when a source starts
+to send something new. `ignored` names the fields that are known but not
+needed, so that they are left out of the list:
+
+```yaml
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: city, type: string}
+
+parser:
+  format: json
+  fields: {id: /id, city: /customer/city}
+  ignored: [/meta, /customer/tags]
+
+mapper:
+  schema: {name: order, version: 1}
+
+resp:
+  schema: {name: order, version: 1}
+```
+
+```text input
+{"id":"A-1","customer":{"city":"Oslo","tags":["new"]},"meta":{"source":"web"}}
+{"id":"A-2","customer":{"city":"Bergen","tier":"gold"},"coupon":"WELCOME"}
+```
+
+```json output
+{"status":"ok","fields":{"id":"A-1","city":"Oslo"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2","city":"Bergen"},"emptied":[]}
+```
+
+The responses are the same with and without the option. The list follows the
+status counts on standard error:
+
+```text
+2 records: 2 ok, 0 malformed, 0 missing_required, 0 emptied
+unknown field: /coupon in 1 record, first in record 2
+unknown field: /customer/tier in 1 record, first in record 2
+```
+
+A path also covers everything below it. `ignored` is for `json` and `kv`,
+whose fields have names. The option reads each record once more, so a run
+with it takes longer.
+
 ### bodies
 
 A body is the text at one path of the record, such as a JSON payload in a

@@ -105,16 +105,19 @@ public class ParserSection internal constructor(
     public val isEmptyAsNone: Boolean,
     /** Texts read as absent, such as `-` (#95). */
     public val noneValues: List<String>,
+    /** Paths of fields that are known but not read (#252). */
+    public val ignored: List<String>,
     internal val fieldPositions: List<Position?>,
 ) {
-    private fun key(): List<Any?> = listOf(format, fields, bodies, isEmptyAsNone, noneValues)
+    private fun key(): List<Any?> = listOf(format, fields, bodies, isEmptyAsNone, noneValues, ignored)
 
     override fun equals(other: Any?): Boolean = other is ParserSection && key() == other.key()
 
     override fun hashCode(): Int = key().hashCode()
 
     override fun toString(): String =
-        "ParserSection(format=$format, fields=$fields, bodies=$bodies, isEmptyAsNone=$isEmptyAsNone, noneValues=$noneValues)"
+        "ParserSection(format=$format, fields=$fields, bodies=$bodies, isEmptyAsNone=$isEmptyAsNone, " +
+            "noneValues=$noneValues, ignored=$ignored)"
 }
 
 /** The `format` key with its sibling argument keys. */
@@ -310,10 +313,10 @@ private val PARSER_KEYS = listOf("format", "fields", "bodies", "empty_as_none", 
 
 internal val BUILT_IN_FORMATS: List<Pair<String, List<String>>> =
     listOf(
-        "json" to listOf(),
+        "json" to listOf("ignored"),
         "delimited" to listOf("delimiter"),
         "regex" to listOf("pattern"),
-        "kv" to listOf("pair_delimiter", "key_value_delimiter"),
+        "kv" to listOf("pair_delimiter", "key_value_delimiter", "ignored"),
     )
 
 internal val BUILT_IN_OPS: List<Pair<String, List<String>>> =
@@ -442,6 +445,11 @@ private fun parserSection(
         bodies = map.get("bodies")?.list(::body).orEmpty().readOnly(),
         isEmptyAsNone = map.flag("empty_as_none"),
         noneValues = map.get("none_values")?.list(Cursor::string).orEmpty().readOnly(),
+        ignored =
+            when (format) {
+                FormatEntry.Json, is FormatEntry.Kv -> map.get("ignored")?.list(Cursor::string).orEmpty().readOnly()
+                else -> emptyList()
+            },
     )
 }
 

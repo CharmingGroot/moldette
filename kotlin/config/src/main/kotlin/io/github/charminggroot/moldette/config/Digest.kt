@@ -103,11 +103,13 @@ private class Encoder {
         format(section.format)
         pairs(section.fields)
         list(section.bodies, ::body)
-        if (section.noneValues.isEmpty()) {
-            flag(section.isEmptyAsNone)
-        } else {
-            tag((if (section.isEmptyAsNone) 1 else 0) + 2)
-            list(section.noneValues, ::text)
+        tag(
+            (if (section.isEmptyAsNone) 1 else 0) +
+                (if (section.noneValues.isEmpty()) 0 else 2) +
+                (if (section.ignored.isEmpty()) 0 else 4),
+        )
+        for (texts in listOf(section.noneValues, section.ignored)) {
+            if (texts.isNotEmpty()) list(texts, ::text)
         }
     }
 

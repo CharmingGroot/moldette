@@ -402,7 +402,7 @@ resp:
   schema: {name: order, version: 1}
 "#;
 
-const YAML: [&str; 82] = [
+const YAML: [&str; 91] = [
     "schemas: &a [x, {y\n",
     "schemas: !!seq [x, y\n  z: 1\n",
     "schemas: &a [x]\nparser: {format: json}\n",
@@ -414,6 +414,15 @@ const YAML: [&str; 82] = [
     "parser: !!map {format: x\n",
     "parser: {format: json, none_values: [-, '']}\n",
     "parser: {format: json, none_values: [- a]}\n",
+    "parser: {format: json, fields: {a: /a}, ignored: [/b, /c/-/d]}\n",
+    "parser: {format: json, empty_as_none: true, none_values: [x], ignored: [/b]}\n",
+    "parser: {format: json, bodies: [{path: /a, format: json, ignored: [/b, c]}]}\n",
+    "parser: {format: json, fields: {a: /a}, ignored: [/a/-/-]}\n",
+    "parser: {format: json, ignored: /b}\n",
+    "parser: {format: kv, pair_delimiter: ' ', key_value_delimiter: '=', ignored: [a, b=c]}\n",
+    "parser: {format: kv, pair_delimiter: ' ', key_value_delimiter: '=', ignored: [a]}\n",
+    "parser: {format: delimited, delimiter: ',', ignored: ['1']}\n",
+    "parser: {format: regex, pattern: a, ignored: [b]}\n",
     "parser: {format: json, fields: {a: b: c}}\n",
     "parser:\n  format: json\n  fields: {a: [b, c}\n",
     "parser: {[a, b]: c}\n",

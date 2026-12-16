@@ -184,8 +184,9 @@ parser:
   key_value_delimiter: "="
   fields: {id: id}
   none_values: ["-", "n/a"]
+  ignored: [level]
   bodies:
-    - {path: detail, format: json, fields: {sku: /sku}, none_values: [""]}
+    - {path: detail, format: json, fields: {sku: /sku}, none_values: [""], ignored: [/qty]}
 """,
                 Registry(),
             )
@@ -194,6 +195,7 @@ parser:
                 .builder(Format.Json)
                 .field("sku", "/sku")
                 .noneValues(listOf(""))
+                .ignored(listOf("/qty"))
                 .build()
         val expected =
             ParserSpec
@@ -201,6 +203,7 @@ parser:
                 .field("id", "id")
                 .body("detail", body)
                 .noneValues(listOf("-", "n/a"))
+                .ignored(listOf("level"))
                 .build()
         assertEquals(expected, specs.parser)
     }

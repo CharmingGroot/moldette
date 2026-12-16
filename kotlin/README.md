@@ -85,6 +85,10 @@ The message and position of a syntax error come from each reader and differ.
 A JSON number that is not a 64-bit integer keeps the text Rust writes for an
 `f64` with `{:?}`.
 
+The `ignored` paths of a parser section are read and checked, and they are part
+of the digest. No module reports the fields a configuration does not name; the
+`moldette` command does.
+
 Two differences follow from the JVM types. `max_items` and the `index` of
 `split` hold an `Int`, so values above 2147483647, which the Rust
 implementation takes as `usize`, are out of range. The generic `integer` of

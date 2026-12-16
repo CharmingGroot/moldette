@@ -240,3 +240,31 @@ fn require_ok_reports_input_and_configuration_errors_as_before() {
     let missing = moldette(&["run", "--require-ok", "missing.yaml"]);
     assert_eq!(missing.status.code(), Some(1));
 }
+
+#[test]
+fn report_unknown_lists_fields_after_the_counts_and_keeps_the_output() {
+    let config = format!("{FIXTURES}/ignored.yaml");
+    let mut input = String::new();
+    for i in 1..=700 {
+        input.push_str(if i % 2 == 0 {
+            "bad\n"
+        } else {
+            "{\"id\":\"A\",\"meta\":1,\"note\":2}\n"
+        });
+    }
+    input.push_str("{\"id\":\"B\",\"coupon\":\"x\"}\n");
+    for threads in ["1", "4"] {
+        let args = ["run", "--threads", threads, &config];
+        let plain = moldette_with_input(&args, input.as_bytes());
+        let args = ["run", "--report-unknown", "--threads", threads, &config];
+        let output = moldette_with_input(&args, input.as_bytes());
+        assert!(output.status.success());
+        assert_eq!(output.stdout, plain.stdout);
+        assert_eq!(
+            stderr(&output),
+            stderr(&plain)
+                + "unknown field: /note in 350 records, first in record 1\n\
+                   unknown field: /coupon in 1 record, first in record 701\n"
+        );
+    }
+}

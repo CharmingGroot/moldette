@@ -33,6 +33,14 @@ This release implements specification 0.12.
 - `moldette-cli`: `--require-ok` makes `run` and `explain` exit with status 3
   when a response is not `ok`. The output and the status counts are the same
   (#251).
+- `moldette-cli`: `--report-unknown` makes `run` and `explain` list, after the
+  status counts, the fields of `json` and `kv` records that the configuration
+  does not name, with the number of records that have them and the first of
+  those records (#252).
+- `moldette-config`: the key `ignored` of a `json` or `kv` parser section names
+  the fields that `--report-unknown` leaves out (#252).
+- `moldette-parser`: `ParserSpecBuilder::ignored` and
+  `ParserSpec::unknown_fields`; `moldette`: `Pipeline::unknown_fields` (#252).
 
 ### Changed
 

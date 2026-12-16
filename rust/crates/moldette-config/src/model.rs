@@ -87,6 +87,8 @@ pub struct ParserSection {
     pub empty_as_none: bool,
     /// Texts read as absent, such as `-` (#95).
     pub none_values: Vec<String>,
+    /// Paths of fields that are known but not read (#252).
+    pub ignored: Vec<String>,
     pub(crate) field_positions: Vec<Option<Position>>,
 }
 
@@ -98,12 +100,14 @@ impl PartialEq for ParserSection {
             &self.bodies,
             self.empty_as_none,
             &self.none_values,
+            &self.ignored,
         ) == (
             &other.format,
             &other.fields,
             &other.bodies,
             other.empty_as_none,
             &other.none_values,
+            &other.ignored,
         )
     }
 }
@@ -266,10 +270,10 @@ pub struct RespSection {
 const PARSER_KEYS: [&str; 5] = ["format", "fields", "bodies", "empty_as_none", "none_values"];
 
 pub(crate) const BUILT_IN_FORMATS: [(&str, &[&str]); 4] = [
-    ("json", &[]),
+    ("json", &["ignored"]),
     ("delimited", &["delimiter"]),
     ("regex", &["pattern"]),
-    ("kv", &["pair_delimiter", "key_value_delimiter"]),
+    ("kv", &["pair_delimiter", "key_value_delimiter", "ignored"]),
 ];
 
 pub(crate) const BUILT_IN_OPS: [(&str, &[&str]); 10] = [
@@ -421,8 +425,17 @@ fn parser_section(map: &MapReader<'_>, format: FormatEntry) -> Result<ParserSect
         .unwrap_or_default()
         .into_iter()
         .unzip();
+    let ignored = match format {
+        FormatEntry::Json | FormatEntry::Kv { .. } => map
+            .get("ignored")
+            .map(|cursor| cursor.list(|item| item.string()))
+            .transpose()?
+            .unwrap_or_default(),
+        _ => Vec::new(),
+    };
     Ok(ParserSection {
         format,
+        ignored,
         fields,
         field_positions,
         bodies: map

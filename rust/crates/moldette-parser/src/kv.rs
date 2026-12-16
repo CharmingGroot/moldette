@@ -82,6 +82,26 @@ impl KvKeys {
         Ok(())
     }
 
+    /// The keys that no path names, in the order of the record, or none when
+    /// `raw` is not a record of this format.
+    pub(crate) fn unknown(&self, raw: &str) -> Vec<String> {
+        let mut unknown = Vec::new();
+        let mut rest = without_line_break(raw);
+        loop {
+            rest = rest.trim_start_matches(self.pair_delimiter);
+            if rest.is_empty() {
+                return unknown;
+            }
+            let Ok((key, _, next)) = self.split_pair(rest) else {
+                return Vec::new();
+            };
+            if !self.keys.iter().any(|path| path == key) {
+                unknown.push(key.to_owned());
+            }
+            rest = next;
+        }
+    }
+
     fn split_pair<'a>(
         &self,
         text: &'a str,

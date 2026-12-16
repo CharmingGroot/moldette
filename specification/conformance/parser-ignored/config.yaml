@@ -1,0 +1,17 @@
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: city, type: string}
+
+parser:
+  format: json
+  fields: {id: /id, city: /customer/city}
+  ignored: [/meta, /customer/tags, /city]
+
+mapper:
+  schema: {name: order, version: 1}
+
+resp:
+  schema: {name: order, version: 1}
