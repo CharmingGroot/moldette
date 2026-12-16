@@ -11,7 +11,7 @@ The crates implement the specification in `../specification/`. A release
 that implements another specification version than the release before it
 says so; 0.9.0 and 0.9.1 implement specification 0.9 (#197), 0.10.0
 implements specification 0.10, 0.11.0 and 0.12.0 implement
-specification 0.11, and 0.13.0 implements specification 0.12.
+specification 0.11, and 0.13.0 and 0.14.0 implement specification 0.12.
 
 - A minor release (0.5 to 0.6) may change the public Rust API, the
   configuration format, the output of the `moldette` command and the HTTP
@@ -23,6 +23,10 @@ specification 0.11, and 0.13.0 implements specification 0.12.
   (#78).
 
 ## Unreleased
+
+## 0.14.0 (2026-12-16)
+
+This release implements specification 0.12, as 0.13.0 does.
 
 ### Added
 
