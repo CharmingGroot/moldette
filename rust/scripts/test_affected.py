@@ -1,6 +1,6 @@
 import unittest
 
-from affected import Workspace, lock_changes, plan, runs_deny, runs_fuzz, shared_module_warnings
+from affected import Workspace, lock_changes, plan, runs_deny, runs_fuzz, runs_playground, shared_module_warnings
 
 CORE, PARSER, MAPPER, RESP = "moldette-core", "moldette-parser", "moldette-mapper", "moldette-resp"
 CONFIG, FACADE, TEST_TRACING = "moldette-config", "moldette", "moldette-test-tracing"
@@ -225,6 +225,13 @@ class RunsFuzzTest(unittest.TestCase):
         for path in ("rust/crates/moldette-cli/src/run.rs", "rust/crates/moldette-test-tracing/src/lib.rs",
                      "rust/examples/otlp/src/main.rs", "rust/benches/pipeline/src/lib.rs", "docs/PLAN.md"):
             self.assertFalse(runs_fuzz([path], WORKSPACE), path)
+
+
+    def test_playground_is_compared_on_changes_to_its_crates_and_the_examples(self):
+        built = [{"crate": "moldette-playground", "scope": "check"}]
+        self.assertTrue(runs_playground(["rust/crates/moldette-mapper/src/op.rs"], built))
+        self.assertTrue(runs_playground(["examples/configs/syslog/config.yaml"], []))
+        self.assertFalse(runs_playground(["docs/PLAN.md"], [{"crate": CONFIG, "scope": "edge"}]))
 
 
 class LockChangesTest(unittest.TestCase):

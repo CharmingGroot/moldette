@@ -30,6 +30,7 @@ jobs:
       matrix: ${{ steps.affected.outputs.matrix }}
       deny: ${{ steps.affected.outputs.deny }}
       fuzz: ${{ steps.affected.outputs.fuzz }}
+      playground: ${{ steps.affected.outputs.playground }}
       kotlin: ${{ steps.kotlin.outputs.kotlin }}
     env:
       BASE_REF: ${{ github.base_ref }}
@@ -175,6 +176,27 @@ jobs:
     if: needs.changes.outputs.fuzz == 'true'
     uses: ./.github/workflows/fuzz.yml
 
+  # Compares the browser module with the command and checks its size; see #253.
+  playground:
+    needs: changes
+    if: needs.changes.outputs.playground == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+          key: playground
+      - run: cargo build --locked -p moldette-cli
+      - run: cargo build --locked -p moldette-playground --profile playground --target wasm32-unknown-unknown
+      - run: node playground/check.mjs
+
   kotlin:
     needs: changes
     if: needs.changes.outputs.kotlin == 'true'
@@ -196,7 +218,7 @@ jobs:
 
   # Single required check; see #9.
   ci-ok:
-    needs: [changes, fmt, scripts, crate, msrv, deny, fuzz, kotlin]
+    needs: [changes, fmt, scripts, crate, msrv, deny, fuzz, playground, kotlin]
     if: always()
     runs-on: ubuntu-latest
     # Runs without a checkout, so without the `rust` directory.
