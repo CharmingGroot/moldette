@@ -10,6 +10,19 @@ specification 0.11.
 
 ## Unreleased
 
+This release implements specification 0.12.
+
+### Added
+
+- `spec`: `JsonResponse.record` adds the number of the record to a response
+  other than `ok` (#250).
+
+### Changed
+
+- `core`: `Response.MissingRequired` has `emptied`, the fields whose text was
+  rejected, besides `fields` (#250).
+- `spec`: a `missing_required` response has `emptied` after `fields` (#250).
+
 ## 0.2.0 (2026-12-16)
 
 This release implements specification 0.11. It includes the changes of

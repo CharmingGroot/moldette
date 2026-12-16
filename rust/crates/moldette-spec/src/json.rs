@@ -6,7 +6,11 @@
 //! - `ok`: `fields`, the mapped fields in schema order, and `emptied`, the
 //!   names of fields emptied by a fallback.
 //! - `malformed`: `reason`.
-//! - `missing_required`, `emptied`: `fields`, the names of the fields.
+//! - `missing_required`: `fields`, the names of the required fields without a
+//!   value, and `emptied`, the names of every emptied field.
+//! - `emptied`: `fields`, the names of the fields.
+//!
+//! A response other than `ok` can name its record with `record`, a number.
 //!
 //! Values are JSON strings, numbers and booleans, and a list field is an array
 //! of them. An item of a list field that could not be converted is named
@@ -30,6 +34,7 @@ use time::{OffsetDateTime, UtcOffset};
 #[derive(Debug, Clone, Copy)]
 pub struct JsonResponse<'r, 'a> {
     response: &'r Response<'a>,
+    record: Option<usize>,
     explain: Option<Option<&'r Explain<'a>>>,
 }
 
@@ -37,6 +42,7 @@ impl<'r, 'a> JsonResponse<'r, 'a> {
     pub fn new(response: &'r Response<'a>) -> Self {
         Self {
             response,
+            record: None,
             explain: None,
         }
     }
@@ -46,7 +52,17 @@ impl<'r, 'a> JsonResponse<'r, 'a> {
     pub fn with_explain(response: &'r Response<'a>, explain: Option<&'r Explain<'a>>) -> Self {
         Self {
             response,
+            record: None,
             explain: Some(explain),
+        }
+    }
+
+    /// Adds `record`, the number of the record in its input counting from 1,
+    /// to a response other than `ok` (#250).
+    pub fn record(self, record: usize) -> Self {
+        Self {
+            record: Some(record),
+            ..self
         }
     }
 }
@@ -64,14 +80,18 @@ impl Serialize for JsonResponse<'_, '_> {
                 map.serialize_entry("status", "malformed")?;
                 map.serialize_entry("reason", malformed.reason())?;
             }
-            Response::MissingRequired(fields) => {
+            Response::MissingRequired { fields, emptied } => {
                 map.serialize_entry("status", "missing_required")?;
                 map.serialize_entry("fields", fields)?;
+                map.serialize_entry("emptied", emptied)?;
             }
             Response::Emptied(fields) => {
                 map.serialize_entry("status", "emptied")?;
                 map.serialize_entry("fields", fields)?;
             }
+        }
+        if let (Some(record), false) = (self.record, matches!(self.response, Response::Ok(_))) {
+            map.serialize_entry("record", &record)?;
         }
         if let Some(explain) = self.explain {
             map.serialize_entry("explain", &explain.map(JsonExplain::new))?;
@@ -273,8 +293,11 @@ mod tests {
     fn responses_other_than_ok_name_their_reason_or_fields() {
         let cases = [
             (
-                Response::MissingRequired(vec!["id".into()]),
-                r#"{"status":"missing_required","fields":["id"]}"#,
+                Response::MissingRequired {
+                    fields: vec!["id".into()],
+                    emptied: vec!["id".into(), "paid".into()],
+                },
+                r#"{"status":"missing_required","fields":["id"],"emptied":["id","paid"]}"#,
             ),
             (
                 Response::Emptied(vec!["total".into(), "paid".into()]),
@@ -288,6 +311,19 @@ mod tests {
         for (response, expected) in cases {
             assert_eq!(text(&JsonResponse::new(&response)), expected);
         }
+    }
+
+    #[test]
+    fn record_is_added_before_explain_unless_the_response_is_ok() {
+        let malformed = Response::Malformed(Malformed::new("unexpected end"));
+        assert_eq!(
+            text(&JsonResponse::with_explain(&malformed, None).record(3)),
+            r#"{"status":"malformed","reason":"unexpected end","record":3,"explain":null}"#
+        );
+        assert_eq!(
+            text(&JsonResponse::new(&Response::Ok(Mapped::new())).record(3)),
+            r#"{"status":"ok","fields":{},"emptied":[]}"#
+        );
     }
 
     #[test]

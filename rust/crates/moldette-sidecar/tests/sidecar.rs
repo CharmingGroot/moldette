@@ -271,8 +271,11 @@ fn expected_with(config: &str, input: &str) -> String {
     let pipeline = Pipeline::from_specs(&specs).expect("pipeline");
     input
         .lines()
-        .map(|line| {
-            serde_json::to_string(&JsonResponse::new(&pipeline.process(line))).expect("JSON") + "\n"
+        .zip(1..)
+        .map(|(line, record)| {
+            let response = pipeline.process(line);
+            serde_json::to_string(&JsonResponse::new(&response).record(record)).expect("JSON")
+                + "\n"
         })
         .collect()
 }

@@ -38,13 +38,24 @@ class JsonTest {
     fun responsesOtherThanOkNameTheirReasonOrFields() {
         val cases =
             listOf(
-                Response.MissingRequired(listOf("id")) to """{"status":"missing_required","fields":["id"]}""",
+                Response.MissingRequired(listOf("id"), listOf("id", "paid")) to
+                    """{"status":"missing_required","fields":["id"],"emptied":["id","paid"]}""",
                 Response.Emptied(listOf("total", "paid")) to """{"status":"emptied","fields":["total","paid"]}""",
                 Response.Malformed(Malformed("unexpected end")) to """{"status":"malformed","reason":"unexpected end"}""",
             )
         for ((response, expected) in cases) {
             assertEquals(expected, JsonResponse(response).toJson())
         }
+    }
+
+    @Test
+    fun recordIsAddedBeforeExplainUnlessTheResponseIsOk() {
+        val malformed = Response.Malformed(Malformed("unexpected end"))
+        assertEquals(
+            """{"status":"malformed","reason":"unexpected end","record":3,"explain":null}""",
+            JsonResponse.withExplain(malformed, null).record(3).toJson(),
+        )
+        assertEquals("""{"status":"ok","fields":{},"emptied":[]}""", JsonResponse(Response.Ok(Mapped())).record(3).toJson())
     }
 
     @Test

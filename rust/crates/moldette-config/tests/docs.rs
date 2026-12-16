@@ -143,7 +143,7 @@ fn blocks(document: &str) -> Vec<Block<'_>> {
     blocks
 }
 
-fn respond(specs: &Specs, raw: &str) -> serde_json::Value {
+fn respond(specs: &Specs, raw: &str, record: usize) -> serde_json::Value {
     let parser = specs.parser().expect("parser section");
     let mapper = specs.mapper().expect("mapper section");
     let resp = specs.resp().expect("resp section");
@@ -151,7 +151,7 @@ fn respond(specs: &Specs, raw: &str) -> serde_json::Value {
         Ok(record) => resp.respond(mapper.map(&record)),
         Err(malformed) => Response::Malformed(malformed),
     };
-    serde_json::to_value(JsonResponse::new(&response)).expect("response JSON")
+    serde_json::to_value(JsonResponse::new(&response).record(record)).expect("response JSON")
 }
 
 #[test]
@@ -198,8 +198,11 @@ fn run_examples(path: &str, document: &str) -> usize {
                         serde_json::from_str(line).unwrap_or_else(|err| panic!("{at}: {err}"))
                     })
                     .collect();
-                let actual: Vec<serde_json::Value> =
-                    records.lines().map(|raw| respond(specs, raw)).collect();
+                let actual: Vec<serde_json::Value> = records
+                    .lines()
+                    .zip(1..)
+                    .map(|(raw, record)| respond(specs, raw, record))
+                    .collect();
                 assert_eq!(actual, expected, "{at}");
                 outputs += 1;
             }

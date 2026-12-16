@@ -66,8 +66,8 @@ not json
 
 ```json output
 {"status":"ok","fields":{"id":"A-1","status":"paid","total":25.5,"created_at":"2026-11-18T09:30:00Z"},"emptied":[]}
-{"status":"missing_required","fields":["total"]}
-{"status":"malformed","reason":"expected ident at line 1 column 2"}
+{"status":"missing_required","fields":["total"],"emptied":["total"],"record":2}
+{"status":"malformed","reason":"expected ident at line 1 column 2","record":3}
 ```
 
 The second record's `total` is not a number, so the required field has no

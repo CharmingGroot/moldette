@@ -67,7 +67,10 @@ private fun ok(
     return Response.Ok(mapped)
 }
 
-private fun missing(vararg fields: String): Response = Response.MissingRequired(fields.toList())
+private fun missing(
+    fields: List<String>,
+    emptied: List<String> = emptyList(),
+): Response = Response.MissingRequired(fields, emptied)
 
 private fun malformed(reason: String): Response = Response.Malformed(Malformed(reason))
 
@@ -169,8 +172,8 @@ class E2eTest {
                             "site" to text("web-01"),
                         ),
                     ),
-                    missing("client"),
-                    missing("time"),
+                    missing(listOf("client"), listOf("client")),
+                    missing(listOf("time"), listOf("time")),
                     malformed("record does not match the pattern"),
                     ok(
                         listOf(
@@ -307,7 +310,7 @@ class E2eTest {
     @Test
     fun processesCsvRowsAfterTheHeaderRow() {
         val pipeline = orderExport(ORDER_EXPORT_YAML)
-        assertEquals(missing("placed_at", "quantity"), pipeline.process(HEADER))
+        assertEquals(missing(listOf("placed_at", "quantity"), listOf("placed_at", "quantity", "unit_price", "gift")), pipeline.process(HEADER))
 
         val (responses, statusCounts) = pipeline.processBatch(lines(rows()))
 
@@ -356,10 +359,10 @@ class E2eTest {
                     ),
                     listOf("unit_price", "gift"),
                 ),
-                missing("quantity"),
-                missing("id"),
-                missing("placed_at"),
-                missing("quantity"),
+                missing(listOf("quantity"), listOf("quantity")),
+                missing(listOf("id")),
+                missing(listOf("placed_at"), listOf("placed_at")),
+                missing(listOf("quantity")),
                 ok(
                     listOf(
                         "id" to text("A-2009"),
@@ -451,8 +454,8 @@ class E2eTest {
                     ),
                     listOf("first_quantity", "paid"),
                 ),
-                missing("total"),
-                missing("id", "created_at"),
+                missing(listOf("total")),
+                missing(listOf("id", "created_at"), listOf("created_at")),
                 anyMalformed(),
                 anyMalformed(),
                 anyMalformed(),
@@ -479,7 +482,7 @@ class E2eTest {
 
         val ok = assertIs<Response.Ok>(pipeline.process("id=A-1 amount=12.5"))
         assertEquals(Value.Float(12.5), ok.mapped.get("amount"))
-        assertEquals(missing("id"), pipeline.process("amount=3"))
+        assertEquals(missing(listOf("id")), pipeline.process("amount=3"))
         assertIs<Response.Malformed>(pipeline.process("=3"))
     }
 
@@ -506,7 +509,7 @@ class E2eTest {
         assertEquals(expected, pipeline.processBatchWith(lines, context).first)
         assertEquals(expected, pipeline.processIter(lines, context).toList())
         assertEquals(expected, lines.map { pipeline.explainWith(it, context).first })
-        assertEquals(missing("ordered_at"), pipeline.process(lines[0]))
+        assertEquals(missing(listOf("ordered_at"), listOf("ordered_at")), pipeline.process(lines[0]))
     }
 
     private companion object {

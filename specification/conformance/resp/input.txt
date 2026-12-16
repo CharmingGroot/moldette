@@ -1,3 +1,5 @@
 {"id":"A-1","total":25.5}
 {"id":"A-2","total":"n/a"}
 {"id":"A-3"}
+{"total":"n/a"}
+{"total":2}

@@ -15,7 +15,11 @@ import io.github.charminggroot.moldette.core.Value
 // - `ok`: `fields`, the mapped fields in schema order, and `emptied`, the
 //   names of fields emptied by a fallback.
 // - `malformed`: `reason`.
-// - `missing_required`, `emptied`: `fields`, the names of the fields.
+// - `missing_required`: `fields`, the names of the required fields without a
+//   value, and `emptied`, the names of every emptied field.
+// - `emptied`: `fields`, the names of the fields.
+//
+// A response other than `ok` can name its record with `record`, a number.
 //
 // Values are JSON strings, numbers and booleans, and a list field is an array
 // of them. A float that is not finite is a string (`"NaN"`, `"inf"`,
@@ -28,8 +32,15 @@ public class JsonResponse private constructor(
     private val response: Response,
     private val explain: Explain?,
     private val withExplain: Boolean,
+    private val record: Long?,
 ) {
-    public constructor(response: Response) : this(response, null, false)
+    public constructor(response: Response) : this(response, null, false, null)
+
+    /**
+     * Adds `record`, the number of the record in its input counting from 1,
+     * to a response other than `ok` (#250).
+     */
+    public fun record(record: Long): JsonResponse = JsonResponse(response, explain, withExplain, record)
 
     public fun writeTo(out: Appendable) {
         out.append("{\"status\":")
@@ -52,12 +63,15 @@ public class JsonResponse private constructor(
             is Response.MissingRequired -> {
                 out.append("\"missing_required\",\"fields\":")
                 writeStrings(out, response.fields)
+                out.append(",\"emptied\":")
+                writeStrings(out, response.emptied)
             }
             is Response.Emptied -> {
                 out.append("\"emptied\",\"fields\":")
                 writeStrings(out, response.fields)
             }
         }
+        if (record != null && response !is Response.Ok) out.append(",\"record\":").append(record.toString())
         if (withExplain) {
             out.append(",\"explain\":")
             if (explain == null) out.append("null") else writeExplain(out, explain)
@@ -70,7 +84,7 @@ public class JsonResponse private constructor(
     public companion object {
         /** Adds an `explain` entry after the response, `null` when `explain` is `null`. */
         @JvmStatic
-        public fun withExplain(response: Response, explain: Explain?): JsonResponse = JsonResponse(response, explain, true)
+        public fun withExplain(response: Response, explain: Explain?): JsonResponse = JsonResponse(response, explain, true, null)
     }
 }
 

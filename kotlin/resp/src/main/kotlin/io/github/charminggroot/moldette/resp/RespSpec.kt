@@ -13,10 +13,11 @@ public data class RespSpec private constructor(
 ) {
     /**
      * Returns [Response.MissingRequired] with every required, non-deprecated
-     * field absent from `mapped`, in schema order. Otherwise, in strict mode,
-     * returns [Response.Emptied] with the emptied fields in schema order,
-     * followed by those outside the schema in reported order. Otherwise
-     * returns [Response.Ok] with `mapped` unchanged, emptied fields included.
+     * field absent from `mapped`, in schema order, and the emptied fields.
+     * Otherwise, in strict mode, returns [Response.Emptied] with the emptied
+     * fields. Emptied fields are in schema order, followed by those outside
+     * the schema in reported order. Otherwise returns [Response.Ok] with
+     * `mapped` unchanged, emptied fields included.
      */
     public fun respond(mapped: Mapped): Response {
         val missing =
@@ -24,7 +25,7 @@ public data class RespSpec private constructor(
                 .filter { it.isRequired && !it.isDeprecated && mapped.get(it.name) == null }
                 .map { it.name }
         if (missing.isNotEmpty()) {
-            return Response.MissingRequired(missing)
+            return Response.MissingRequired(missing, emptiedFields(mapped))
         }
         if (strict) {
             val emptied = emptiedFields(mapped)

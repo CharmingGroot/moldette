@@ -24,11 +24,11 @@ impl RespSpec {
     }
 
     /// Returns [`Response::MissingRequired`] with every required, non-deprecated
-    /// field absent from `mapped`, in schema order. Otherwise, in strict mode,
-    /// returns [`Response::Emptied`] with the emptied fields in schema order,
-    /// followed by those outside the schema in reported order. Otherwise
-    /// returns [`Response::Ok`] with `mapped` unchanged, emptied fields
-    /// included.
+    /// field absent from `mapped`, in schema order, and the emptied fields.
+    /// Otherwise, in strict mode, returns [`Response::Emptied`] with the
+    /// emptied fields. Emptied fields are in schema order, followed by those
+    /// outside the schema in reported order. Otherwise returns
+    /// [`Response::Ok`] with `mapped` unchanged, emptied fields included.
     pub fn respond<'a>(&'a self, mapped: Mapped<'a>) -> Response<'a> {
         let missing: Vec<Cow<'a, str>> = self
             .schema
@@ -39,7 +39,10 @@ impl RespSpec {
             .map(|field| Cow::Borrowed(field.name()))
             .collect();
         if !missing.is_empty() {
-            return Response::MissingRequired(missing);
+            return Response::MissingRequired {
+                fields: missing,
+                emptied: self.emptied_fields(&mapped),
+            };
         }
         if self.strict {
             let emptied = self.emptied_fields(&mapped);
@@ -170,7 +173,10 @@ mod tests {
 
         assert_eq!(
             order_builder().strict().build().respond(mapped),
-            Response::MissingRequired(vec!["order_id".into(), "ordered_at".into()])
+            Response::MissingRequired {
+                fields: vec!["order_id".into(), "ordered_at".into()],
+                emptied: vec!["status".into(), "ordered_at".into()],
+            }
         );
     }
 

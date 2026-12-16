@@ -32,7 +32,8 @@ The keys of `case.json` are:
    allowed. Build it without custom formats or ops.
 2. Split the input into records as `case.json` says.
 3. Process each record, with the reference time if there is one.
-4. Write each response in the JSON form of `moldette-spec` and compare it with
+4. Write each response in the JSON form of `moldette-spec`, with the number of
+   its record counted from 1, and compare it with
    the line of `expected.ndjson` at the same position. The two must have the
    same members in the same order and the same values, and a number must be
    an integer in both or in neither. The number of responses must be the

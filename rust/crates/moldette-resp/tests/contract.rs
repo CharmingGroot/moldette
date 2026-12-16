@@ -44,20 +44,29 @@ fn missing_required_lists_absent_required_fields_in_schema_order() {
     let spec = RespSpec::builder(order()).build();
     assert_eq!(
         spec.respond(Mapped::new()),
-        Response::MissingRequired(vec!["id".into(), "amount".into()])
+        Response::MissingRequired {
+            fields: vec!["id".into(), "amount".into()],
+            emptied: Vec::new(),
+        }
     );
     let mut without_amount = Mapped::new();
     without_amount.insert("id", Value::Str("A-1".into()));
     assert_eq!(
         spec.respond(without_amount),
-        Response::MissingRequired(vec!["amount".into()])
+        Response::MissingRequired {
+            fields: vec!["amount".into()],
+            emptied: Vec::new(),
+        }
     );
     let mut emptied_amount = Mapped::new();
     emptied_amount.mark_emptied("amount");
     emptied_amount.insert("coupon", Value::Str("WELCOME".into()));
     assert_eq!(
         spec.respond(emptied_amount),
-        Response::MissingRequired(vec!["id".into(), "amount".into()])
+        Response::MissingRequired {
+            fields: vec!["id".into(), "amount".into()],
+            emptied: vec!["amount".into()],
+        }
     );
 }
 
@@ -83,7 +92,10 @@ fn strict_fails_records_with_emptied_fields() {
     );
     assert_eq!(
         strict.respond(with_emptied(Mapped::new(), &["note"])),
-        Response::MissingRequired(vec!["id".into(), "amount".into()])
+        Response::MissingRequired {
+            fields: vec!["id".into(), "amount".into()],
+            emptied: vec!["note".into()],
+        }
     );
 }
 

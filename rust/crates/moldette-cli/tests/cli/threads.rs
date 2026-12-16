@@ -30,7 +30,12 @@ fn output_and_counts_do_not_depend_on_the_thread_count() {
             assert_eq!(output.stdout, outputs[0].stdout, "{command}");
             assert_eq!(stderr(output), stderr(&outputs[0]), "{command}");
         }
-        assert_eq!(responses(&outputs[0]).len(), 3600, "{command}");
+        let responses = responses(&outputs[0]);
+        assert_eq!(responses.len(), 3600, "{command}");
+        for (response, record) in responses.iter().zip(1..) {
+            let expected = (response["status"] != "ok").then(|| serde_json::json!(record));
+            assert_eq!(response.get("record"), expected.as_ref(), "{command}");
+        }
     }
     assert_eq!(
         stderr(&moldette_with_input(

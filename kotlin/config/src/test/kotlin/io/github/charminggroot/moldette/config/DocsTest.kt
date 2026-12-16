@@ -45,6 +45,7 @@ class DocsTest {
     private fun respond(
         specs: Specs,
         raw: String,
+        record: Long,
     ): Any? {
         val parser = assertNotNull(specs.parser)
         val mapper = assertNotNull(specs.mapper)
@@ -54,7 +55,7 @@ class DocsTest {
                 is ParseResult.Ok -> resp.respond(mapper.map(parsed.record))
                 is ParseResult.Malformed -> Response.Malformed(parsed.malformed)
             }
-        return tree(JsonResponse(response).toJson())
+        return tree(JsonResponse(response).record(record).toJson())
     }
 
     @Test
@@ -93,7 +94,7 @@ class DocsTest {
                     val records = input ?: fail("$at: no input")
                     input = null
                     val expected = block.text.lines().filter { it.isNotEmpty() }.map(::tree)
-                    val actual = records.lines().filter { it.isNotEmpty() }.map { respond(built, it) }
+                    val actual = records.lines().filter { it.isNotEmpty() }.mapIndexed { index, raw -> respond(built, raw, index + 1L) }
                     assertEquals(expected, actual, at)
                     outputs++
                 }
