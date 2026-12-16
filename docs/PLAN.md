@@ -108,8 +108,8 @@ configurations and metrics release `v0.7.0`, the configuration source and
 user guide release `v0.8.0`, the reference time, classification and lists
 release `v0.9.0`, the specification and regular expression limits release
 `v0.10.0`, the encodings, time zones and text ops release `v0.11.0`, the
-record buffers release `v0.12.0`, the rejection reasons release `v0.13.0` and
-the error messages release `v0.14.0`.
+record buffers release `v0.12.0`, the rejection reasons release `v0.13.0`,
+the error messages release `v0.14.0` and the CSV header release `v0.15.0`.
 
 ### M0 core
 
@@ -270,7 +270,12 @@ the error messages release `v0.14.0`.
 1. reasons that tell an empty record, another JSON value and invalid JSON apart, the notation of a path and the field types in configuration errors, and a hint at `--records json` (#260)
 2. `CHANGELOG.md` and the plugin version updated; release 0.14.0, confirmed by the maintainer first
 
-## After v0.14
+### v0.15 CSV column names and header
+
+1. `columns` and `header` of a `delimited` parser section, the check of the header before any record in the command and the sidecar, specification 0.13 (#125)
+2. `CHANGELOG.md` and the plugin version updated; release 0.15.0, confirmed by the maintainer first
+
+## After v0.15
 
 | Item | Content |
 |---|---|
