@@ -107,7 +107,8 @@ the first users, input shapes and sidecar release `v0.6.0`, the sidecar
 configurations and metrics release `v0.7.0`, the configuration source and
 user guide release `v0.8.0`, the reference time, classification and lists
 release `v0.9.0`, the specification and regular expression limits release
-`v0.10.0` and the encodings, time zones and text ops release `v0.11.0`.
+`v0.10.0`, the encodings, time zones and text ops release `v0.11.0` and the
+record buffers release `v0.12.0`.
 
 ### M0 core
 
@@ -248,7 +249,14 @@ release `v0.9.0`, the specification and regular expression limits release
 3. the `replace`, `lowercase` and `uppercase` ops and the `template` source of a rule (#209)
 4. `CHANGELOG.md` and the plugin version updated; release 0.11.0, confirmed by the maintainer first
 
-## After v0.11
+### v0.12 record buffers and pattern errors
+
+1. `Pipeline::process_iter`, one set of buffers for all records of an iteration, used by the command and the sidecar (#223)
+2. fewer copies and allocations per record: owned values in the mapper (#235), nested paths in the `json` format (#236)
+3. pattern errors that name the `classify` rule over the size limit (#220) and the named backreferences (#221)
+4. `CHANGELOG.md` and the plugin version updated; release 0.12.0, confirmed by the maintainer first
+
+## After v0.12
 
 | Item | Content |
 |---|---|
