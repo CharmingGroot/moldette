@@ -4,7 +4,7 @@ const decoder = new TextDecoder();
 /**
  * Instantiates the bytes of the module and returns its `evaluate` function,
  * which takes `{config, input, records, reference_time}` and returns
- * `{diagnostics, added_columns, output, error}`.
+ * `{diagnostics, added_columns, records, output, error}`.
  */
 export async function load(bytes) {
   const { instance } = await WebAssembly.instantiate(bytes);

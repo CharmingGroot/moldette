@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- The page reads its own files and can send nothing anywhere else (#253). -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+    <meta name="description" content="Try a moldette configuration in the browser: see which records fit the schema and why the others do not.">
+    <title>moldette playground</title>
+    <link rel="icon" href="icon.svg">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>moldette <span>playground</span></h1>
+      <p>Edit the configuration or the input to see which records fit, and why the others do not.</p>
+      <nav>
+        <span>v{{version}}</span>
+        <a href="https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md">Configuration</a>
+        <a href="https://github.com/CharmingGroot/moldette">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="controls">
+      <label>Example <select id="example"></select></label>
+      <button id="reset" type="button" disabled>Undo my edits</button>
+      <label>Records
+        <select id="records">
+          <option value="lines">one per line</option>
+          <option value="json">JSON values</option>
+        </select>
+      </label>
+      <label title="Gives a year to timestamps that have none">Reference time
+        <input id="reference-time" type="text" placeholder="2026-11-20T00:00:00Z" spellcheck="false" autocomplete="off">
+      </label>
+      <p class="private">Runs in this tab. What you paste is not sent anywhere.</p>
+    </div>
+
+    <main>
+      <section class="editor" aria-labelledby="config-title">
+        <h2 id="config-title">Configuration</h2>
+        <div class="code">
+          <pre id="config-lines" aria-hidden="true"></pre>
+          <textarea id="config" aria-labelledby="config-title" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+        </div>
+      </section>
+      <section class="editor" aria-labelledby="input-title">
+        <h2 id="input-title">Input</h2>
+        <div class="code">
+          <pre id="input-lines" aria-hidden="true"></pre>
+          <textarea id="input" aria-labelledby="input-title" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+        </div>
+      </section>
+      <section class="results" aria-labelledby="results-title">
+        <h2 id="results-title">Result</h2>
+        <p id="summary" role="status">Loading…</p>
+        <ul id="problems"></ul>
+        <ol id="responses"></ol>
+      </section>
+    </main>
+    <noscript>This page needs JavaScript and WebAssembly.</noscript>
+  </body>
+</html>

@@ -37,11 +37,13 @@ for (const { name, input, records, reference_time } of examples) {
 
   const result = evaluate({ config, input: text, records, reference_time });
 
-  assert.deepEqual({ ...result, output: "" }, { diagnostics: [], added_columns: [], output: "", error: null }, name);
+  const { diagnostics, added_columns, error } = result;
+  assert.deepEqual({ diagnostics, added_columns, error }, { diagnostics: [], added_columns: [], error: null }, name);
   assert.equal(result.output, command("explain"), name);
   const lines = (output) => output.trimEnd().split("\n").map((line) => JSON.parse(line));
   const responses = lines(result.output).map(({ explain, ...response }) => response);
   assert.deepEqual(responses, lines(command("run")), name);
+  assert.equal(result.records.length, responses.length, name);
   console.log(`${name}: same as the command`);
 }
 

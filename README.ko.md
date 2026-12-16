@@ -91,6 +91,9 @@ warning: order.yaml: parser.fields.totl: no rule reads field `totl` at line 12, 
 
 ## 시작하기
 
+설치하지 않고 시험하려면 [playground](https://charminggroot.github.io/moldette/)에서
+예시를 편집한다. 브라우저 안에서만 실행되며 아무것도 전송하지 않는다.
+
 [GitHub Release](https://github.com/CharmingGroot/moldette/releases)에서
 `moldette` 명령을 내려받거나 Cargo로 설치한다.
 
