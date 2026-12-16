@@ -5,9 +5,15 @@ the Rust crates, which are listed in `../rust/CHANGELOG.md`.
 
 The modules implement the specification in `../specification/`. A release
 that implements another specification version than the release before it
-says so; 0.1.0 implements specification 0.9 (#197).
+says so; 0.1.0 implements specification 0.9 (#197), and 0.2.0 implements
+specification 0.11.
 
 ## Unreleased
+
+## 0.2.0 (2026-12-16)
+
+This release implements specification 0.11. It includes the changes of
+specification 0.10, which no Kotlin release implemented on its own.
 
 ### Added
 
@@ -16,7 +22,8 @@ says so; 0.1.0 implements specification 0.9 (#197).
   (#193).
 - `core`: `SpecException.InvalidPattern` and `PatternErrorKind`;
   `RegexSyntaxException` has the kind of the error, and patterns RE2/J cannot
-  express are of the kind `LIMIT` (#194).
+  express are of the kind `LIMIT` (#194). The backreferences `\1`, `\k<name>`,
+  `\k'name'`, `\k{name}` and `\g1` are of the kind `BACKREFERENCE` (#221).
 - `moldette`: `FramerBuilder.invalidBytes` with `InvalidBytes.REPLACE`, which
   replaces each invalid sequence with U+FFFD instead of stopping, and
   `Framer.replacements`, the number of sequences replaced so far (#195).
@@ -33,7 +40,8 @@ says so; 0.1.0 implements specification 0.9 (#197).
 - `core`: `parseTemplate`, `templateFields`, `TemplatePiece` and
   `ExplainSource.Template`; `mapper`: `Rule.template`; `config`: the rule key
   `template`, `SourceEntry.Template`, `LineageSource.Template` and
-  `DiagnosticKind.ListSourceInTemplate` (#209).
+  `DiagnosticKind.ListSourceInTemplate`; `spec`: the explain source
+  `{"template": ...}` (#209).
 - `mapper`: `Rule.lowercase` and `Rule.uppercase` with the case mappings of
   `../specification/reference-cases/unicode/case.tsv`; `config`: the
   `lowercase` and `uppercase` ops (#209).
@@ -60,11 +68,6 @@ says so; 0.1.0 implements specification 0.9 (#197).
 - `moldette`: `Pipeline.processBatch` and `processBatchWith` reuse their
   regex matchers across the batch. The regex parser and the `extract` op reset
   a matcher instead of creating one for each record (#223).
-
-### Fixed
-
-- `regex`: `\k<name>`, `\k'name'`, `\k{name}` and `\g1` are reported as
-  `PatternErrorKind.BACKREFERENCE` instead of `SYNTAX` (#221).
 
 ## 0.1.0 (2026-12-07)
 
