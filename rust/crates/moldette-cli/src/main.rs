@@ -15,7 +15,7 @@ use std::thread;
 
 use moldette::Context;
 use moldette::framing::{FramerBuilder, InvalidBytes};
-use run::Mode;
+use run::{Mode, Options};
 
 // The static Linux binaries link musl, whose allocator serializes threads.
 #[global_allocator]
@@ -59,6 +59,11 @@ Options (an option and its value may also be joined with `=`, as in
                           received; a timestamp whose format reads no year
                           and that has no `year` argument takes the year
                           that puts it closest to this time
+  --require-ok            Exit with status 3 when a response is not `ok`; the
+                          output is the same
+
+Exit status: 0 when every record was processed, 1 on an error in the
+configuration, the input or the output, 2 on an invalid command line.
 
 A configuration file whose name ends in `.json` is read as JSON, any other as
 YAML. Only built-in formats and ops are available. An input file whose name
@@ -68,6 +73,7 @@ const USAGE_ERROR: u8 = 2;
 
 fn main() -> ExitCode {
     let mut args: Vec<OsString> = env::args_os().skip(1).collect();
+    let require_ok = take_flag(&mut args, "--require-ok");
     let mut option = |name| take_option(&mut args, name);
     let (
         Ok(threads),
@@ -92,7 +98,8 @@ fn main() -> ExitCode {
         || record_start.is_some()
         || encoding.is_some()
         || invalid_bytes.is_some()
-        || reference_time.is_some();
+        || reference_time.is_some()
+        || require_ok;
     match args.as_slice() {
         [command, config] if command == "check" && !options => check::run(Path::new(config)),
         [command, config, input @ ..] if input.len() <= 1 => {
@@ -114,10 +121,13 @@ fn main() -> ExitCode {
                 Path::new(config),
                 input.first().map(Path::new),
                 framer,
-                invalid_bytes == InvalidBytes::Replace,
-                mode,
-                threads,
-                context,
+                Options {
+                    mode,
+                    threads,
+                    context,
+                    report_replacements: invalid_bytes == InvalidBytes::Replace,
+                    require_ok,
+                },
             )
         }
         [flag] if flag == "--help" || flag == "-h" => {
@@ -129,6 +139,16 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         _ => usage_error(),
+    }
+}
+
+fn take_flag(args: &mut Vec<OsString>, name: &str) -> bool {
+    match args.iter().position(|arg| arg == name) {
+        Some(i) => {
+            args.remove(i);
+            true
+        }
+        None => false,
     }
 }
 

@@ -23,6 +23,10 @@ The `moldette` command and the sidecar add `record` to every response but
 `ok`: the number of the record in the input file or the request body, counted
 from 1. With `--records lines` it is the line number.
 
+`moldette run` exits with status 0 whatever the responses are. With
+`--require-ok` it exits with status 3 when a response is not `ok`, so a script
+can tell that an input does not fit.
+
 ## Why a field has no value
 
 Run the record through `moldette explain`. For each field it shows the source
