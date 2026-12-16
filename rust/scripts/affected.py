@@ -10,7 +10,8 @@ dependency tree changed. A document or directory of tested examples runs the
 tests of its examples. `moldette-cli`, `moldette-sidecar` and a crate under
 `examples/` or `benches/` skip the wasm32 build and, unless they changed themselves, are only
 compiled (#84); a benchmark crate with allocation tests runs those instead
-(#64).
+(#64). The browser module is compared with the command when a crate it is built
+from or an example changes (#253).
 
 Usage: affected.py BASE_REF HEAD_REF
        affected.py --full
@@ -35,6 +36,7 @@ REPOSITORY_DIR = WORKSPACE_DIR.parent
 FULL_PATHS = ("rust/Cargo.toml", "rust/deny.toml", "rust/rust-toolchain.toml", ".github/", "rust/scripts/")
 DENY_FILES = ("Cargo.toml", "Cargo.lock", "deny.toml")
 FUZZ_DIR = "rust/fuzz/"
+EXAMPLES_DIR = "examples/configs/"
 LOCK_FILE = "rust/Cargo.lock"
 SHARED_KERNEL_CRATES = ("moldette-core",)
 SHARED_KERNEL_MODULES = {
@@ -48,6 +50,7 @@ REVIEWED_HUB_MODULES = {
 }
 LOWERING_CRATE = "moldette-config"
 FACADE_CRATE = "moldette"
+PLAYGROUND_CRATE = "moldette-playground"
 FORMAT_CRATE = "moldette-parser"
 TEST_TRACING_CRATE = "moldette-test-tracing"
 HOST_ONLY_DIRS = (
@@ -62,7 +65,7 @@ EXAMPLE_TESTS = {
     "docs/CONFIGURATION.md": ("moldette-config", "--test docs", None),
     "docs/SIDECAR.md": ("moldette-config", "--test docs", None),
     "docs/TROUBLESHOOTING.md": ("moldette-config", "--test docs", None),
-    "examples/configs/": ("moldette-cli", "--test cli", {"examples::"}),
+    EXAMPLES_DIR: ("moldette-cli", "--test cli", {"examples::"}),
     "specification/conformance/": ("moldette", "--test conformance --features encoding,time-zone", None),
     "specification/README.md": ("moldette-config", "--test docs", None),
     "specification/configuration.md": ("moldette-config", "--test docs", None),
@@ -146,6 +149,11 @@ def runs_fuzz(files: list[str], workspace: Workspace) -> bool:
                 pending.append(dependency)
     dirs = tuple(workspace.dirs[crate] + "/" for crate in fuzzed)
     return any(f.startswith(FUZZ_DIR) or f.startswith(dirs) or is_full_path(f) for f in files)
+
+
+def runs_playground(files: list[str], entries: list[dict]) -> bool:
+    return (any(entry["crate"] == PLAYGROUND_CRATE for entry in entries)
+            or any(f.startswith(EXAMPLES_DIR) for f in files))
 
 
 def module_of(path: Path, graph: Graph, kernels: set[str]) -> Optional[str]:
@@ -352,7 +360,7 @@ def load_workspace() -> Workspace:
 def main() -> None:
     workspace = load_workspace()
     if sys.argv[1:] == ["--full"]:
-        entries, deny, fuzz = full_plan(workspace), True, True
+        entries, deny, fuzz, playground = full_plan(workspace), True, True, True
     else:
         base, head = sys.argv[1], sys.argv[2]
         files = [line for line in git("diff", "--name-only", f"{base}...{head}").splitlines() if line]
@@ -367,12 +375,14 @@ def main() -> None:
         entries = plan(files, workspace, graphs, e2e_modules(facade_e2e), lock_changed)
         deny = runs_deny(files)
         fuzz = runs_fuzz(files, workspace)
+        playground = runs_playground(files, entries)
         prefix = "::warning::" if os.environ.get("GITHUB_ACTIONS") == "true" else "warning: "
         for warning in shared_module_warnings(graphs):
             print(prefix + warning, file=sys.stderr)
     print(f"matrix={json.dumps(entries)}")
     print(f"deny={'true' if deny else 'false'}")
     print(f"fuzz={'true' if fuzz else 'false'}")
+    print(f"playground={'true' if playground else 'false'}")
 
 
 if __name__ == "__main__":

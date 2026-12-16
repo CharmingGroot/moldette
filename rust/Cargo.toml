@@ -1,5 +1,5 @@
 [workspace]
-members = ["benches/*", "crates/*", "examples/*", "tools/*"]
+members = ["benches/*", "crates/*", "examples/*", "playground", "tools/*"]
 resolver = "3"
 
 [workspace.package]
@@ -19,3 +19,11 @@ moldette-parser = { path = "crates/moldette-parser", version = "0.15.0" }
 moldette-resp = { path = "crates/moldette-resp", version = "0.15.0" }
 moldette-spec = { path = "crates/moldette-spec", version = "0.15.0" }
 tracing = { version = "0.1.44", default-features = false }
+
+[profile.playground]
+inherits = "release"
+codegen-units = 1
+lto = true
+opt-level = "z"
+panic = "abort"
+strip = true

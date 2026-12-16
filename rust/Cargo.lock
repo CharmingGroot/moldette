@@ -973,6 +973,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "moldette-playground"
+version = "0.15.0"
+dependencies = [
+ "moldette",
+ "moldette-spec",
+ "serde_json",
+]
+
+[[package]]
 name = "moldette-reference-cases"
 version = "0.15.0"
 dependencies = [

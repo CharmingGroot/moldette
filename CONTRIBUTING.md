@@ -64,6 +64,10 @@ A change in behavior changes the specification in `specification/` and adds
 or changes a case in `specification/conformance/`, as described in
 `specification/README.md` and `specification/conformance/README.md`.
 
+The module in `rust/playground` runs the pipeline in the browser. Its results
+and size are checked against the `moldette` command as described at the top of
+`rust/playground/check.mjs`, which needs Node.js.
+
 The Kotlin implementation in `kotlin/` is built with `./gradlew build` and
 JDK 21; it is described in `kotlin/README.md`.
 

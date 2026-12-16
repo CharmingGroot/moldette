@@ -91,7 +91,7 @@ expression language (#4).
 | errors | rule errors at spec build (`SpecError`); data errors as values per record | #3 |
 | concurrency | specs and plans immutable, `Send + Sync`; processing takes `&self`; no threads spawned | #8 |
 | observability | library crates emit `tracing` signals only; exporters belong to the caller | #7 |
-| portability | no I/O, no global state; every library crate builds for `wasm32-unknown-unknown`; `moldette-cli` and `moldette-sidecar` are host only | #2, #84, #103 |
+| portability | no I/O, no global state; every library crate builds for `wasm32-unknown-unknown`; `moldette-cli` and `moldette-sidecar` are host only; `moldette-playground`, not published, runs the pipeline in the browser | #2, #84, #103, #253 |
 | CI | each affected crate checked on its own | #9 |
 | toolchain | library crates declare `rust-version`, checked in CI | #78 |
 | fuzzing | parser formats and pipeline `process` fuzzed with `cargo-fuzz`; no panic on any input | #84 |

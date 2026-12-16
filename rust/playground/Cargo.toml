@@ -1,0 +1,16 @@
+[package]
+name = "moldette-playground"
+version.workspace = true
+description = "WebAssembly module of the page that tries a configuration in the browser"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+moldette = { workspace = true, features = ["framing", "time-zone"] }
+moldette-spec = { workspace = true, features = ["rfc3339"] }
+serde_json = "1.0.157"
