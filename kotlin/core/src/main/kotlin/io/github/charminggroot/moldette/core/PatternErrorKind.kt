@@ -10,7 +10,7 @@ public enum class PatternErrorKind(
     /** Look-ahead or look-behind, such as `(?=...)`. */
     LOOK_AROUND("look-around is not supported"),
 
-    /** A backreference, such as `\1`. */
+    /** A backreference, such as `\1` or `\k<name>`. */
     BACKREFERENCE("backreferences are not supported"),
 
     /** An atomic group, `(?>...)`. */

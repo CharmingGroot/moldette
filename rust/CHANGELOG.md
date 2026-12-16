@@ -50,6 +50,11 @@ implements specification 0.10, and 0.11.0 implements specification 0.11.
   takes them over it, as `classify.rules[N].pattern`, and its key path points
   at that rule. It named no pattern before (#220).
 
+### Fixed
+
+- `moldette-core`: `check_pattern` reports `\k<name>`, `\k'name'`, `\k{name}`
+  and `\g1` as `PatternErrorKind::Backreference` instead of `Syntax` (#221).
+
 ## 0.11.0 (2026-12-12)
 
 This release implements specification 0.11.

@@ -291,6 +291,15 @@ P	"\\q"	error syntax
 P	"\\1"	error backreference
 P	"\\0"	error backreference
 P	"\\8"	error backreference
+P	"(?P<w>a)\\k<w>"	error backreference
+P	"(?P<w>a)\\k'w'"	error backreference
+P	"(?P<w>a)\\k{w}"	error backreference
+P	"(a)\\g1"	error backreference
+P	"[\\k<w>]"	error backreference
+P	"\\k"	error syntax
+P	"\\kw"	error syntax
+P	"\\g"	error syntax
+P	"\\gw"	error syntax
 P	"\\x{110000}"	error syntax
 P	"\\x{D800}"	error syntax
 P	"\\x{}"	error syntax

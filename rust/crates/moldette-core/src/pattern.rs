@@ -11,7 +11,7 @@ pub enum PatternErrorKind {
     Syntax,
     /// Look-ahead or look-behind, such as `(?=...)`.
     LookAround,
-    /// A backreference, such as `\1`.
+    /// A backreference, such as `\1` or `\k<name>`.
     Backreference,
     /// An atomic group, `(?>...)`.
     AtomicGroup,
@@ -72,12 +72,26 @@ pub fn check_pattern(pattern: &str) -> Result<(), PatternErrorKind> {
             ErrorKind::FlagUnrecognized if pattern[err.span().start.offset..].starts_with('>') => {
                 PatternErrorKind::AtomicGroup
             }
+            ErrorKind::EscapeUnrecognized
+                if is_backreference(&pattern[err.span().start.offset..]) =>
+            {
+                PatternErrorKind::Backreference
+            }
             _ => PatternErrorKind::Syntax,
         })?;
     if has_nested_repetition(&ast) {
         return Err(PatternErrorKind::NestedRepetition);
     }
     Ok(())
+}
+
+fn is_backreference(escape: &str) -> bool {
+    match escape.strip_prefix(r"\k") {
+        Some(name) => name.starts_with(['<', '\'', '{']),
+        None => escape
+            .strip_prefix(r"\g")
+            .is_some_and(|group| group.starts_with(|c: char| c.is_ascii_digit())),
+    }
 }
 
 /// Whether `pattern` has a match of the empty text in some text: an empty
@@ -146,6 +160,14 @@ mod tests {
             ("foo(?=bar)", Err(PatternErrorKind::LookAround)),
             (r"(?<!\d)\d", Err(PatternErrorKind::LookAround)),
             (r"(\w+) \1", Err(PatternErrorKind::Backreference)),
+            (r"(?<w>\w+) \k<w>", Err(PatternErrorKind::Backreference)),
+            (r"(?<w>\w+) \k'w'", Err(PatternErrorKind::Backreference)),
+            (r"(?<w>\w+) \k{w}", Err(PatternErrorKind::Backreference)),
+            (r"(\w+) \g1", Err(PatternErrorKind::Backreference)),
+            (r"\kw", Err(PatternErrorKind::Syntax)),
+            (r"a\k", Err(PatternErrorKind::Syntax)),
+            (r"\gw", Err(PatternErrorKind::Syntax)),
+            (r"é\g", Err(PatternErrorKind::Syntax)),
             ("(?>a+)b", Err(PatternErrorKind::AtomicGroup)),
             ("(?x)a", Ok(())),
             ("(?q)a", Err(PatternErrorKind::Syntax)),

@@ -420,9 +420,20 @@ internal class Parser(
             'B'.code -> Primitive.Assertion(Ast.Assertion(AssertionKind.NOT_WORD_BOUNDARY))
             '<'.code -> Primitive.Assertion(Ast.Assertion(AssertionKind.WORD_BOUNDARY_START_ANGLE))
             '>'.code -> Primitive.Assertion(Ast.Assertion(AssertionKind.WORD_BOUNDARY_END_ANGLE))
-            else -> fail("unrecognized escape sequence")
+            else -> {
+                if (isBackreference(c)) fail("backreferences are not supported", PatternErrorKind.BACKREFERENCE)
+                fail("unrecognized escape sequence")
+            }
         }
     }
+
+    private fun isBackreference(escape: Int): Boolean =
+        !isEof() &&
+            when (escape) {
+                'k'.code -> char() == '<'.code || char() == '\''.code || char() == '{'.code
+                'g'.code -> char() in '0'.code..'9'.code
+                else -> false
+            }
 
     private fun maybeParseSpecialWordBoundary(): AssertionKind? {
         fun valid(c: Int) = c in 'A'.code..'Z'.code || c in 'a'.code..'z'.code || c == '-'.code
