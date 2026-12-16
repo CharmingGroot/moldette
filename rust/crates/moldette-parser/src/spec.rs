@@ -144,6 +144,10 @@ impl ParserSpec {
         }
     }
 
+    pub fn format(&self) -> &Format {
+        &self.format
+    }
+
     /// Parses one raw record. Values borrow from `raw` where possible, and a
     /// missing or null value is left absent. A JSON path that reads every
     /// element of an array gives a list (#150).
@@ -2215,6 +2219,34 @@ mod tests {
                     value: "1".into(),
                 })
             );
+        }
+    }
+
+    #[test]
+    fn json_reasons_tell_empty_records_other_values_and_syntax_errors_apart() {
+        let spec = ParserSpec::builder(Format::Json)
+            .field("id", "/id")
+            .build()
+            .expect("valid spec");
+        for (record, reason) in [
+            ("", "the record is empty"),
+            (" \t\r", "the record is empty"),
+            ("[", "expected a JSON object, found an array"),
+            ("[{\"id\": 1}]", "expected a JSON object, found an array"),
+            ("\"a\"", "expected a JSON object, found a string"),
+            ("-5", "expected a JSON object, found a number"),
+            ("true", "expected a JSON object, found a bool"),
+            ("null", "expected a JSON object, found null"),
+            (
+                "not json",
+                "invalid JSON: expected ident at line 1 column 2",
+            ),
+            (
+                "{\"id\": 1} x",
+                "invalid JSON: trailing characters at line 1 column 11",
+            ),
+        ] {
+            assert_eq!(spec.parse(record), Err(Malformed::new(reason)), "{record}");
         }
     }
 }

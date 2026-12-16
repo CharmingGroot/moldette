@@ -1,0 +1,14 @@
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+parser:
+  format: kv
+  pair_delimiter: " "
+  key_value_delimiter: "="
+  fields: {id: id}
+mapper:
+  schema: {name: order, version: 1}
+resp:
+  schema: {name: order, version: 1}

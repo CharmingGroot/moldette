@@ -8,7 +8,7 @@ use flate2::Compression;
 use flate2::write::GzEncoder;
 
 use super::run::responses;
-use super::{CONFIG_FIXTURES, DATA, moldette, moldette_with_input, stderr};
+use super::{CONFIG_FIXTURES, DATA, FIXTURES, moldette, moldette_with_input, stderr};
 
 fn config() -> String {
     format!("{CONFIG_FIXTURES}/order_api.yaml")
@@ -240,4 +240,29 @@ fn rejects_an_unknown_encoding_and_invalid_bytes_choice() {
     let output = moldette(&["run", "--invalid-bytes", "skip", "a.yaml"]);
     assert_eq!(output.status.code(), Some(2));
     assert!(stderr(&output).starts_with("Usage:"));
+}
+
+#[test]
+fn hints_at_json_records_when_a_json_input_starts_with_an_array() {
+    let json = format!("{FIXTURES}/ignored.yaml");
+    let kv = format!("{FIXTURES}/kv.yaml");
+    let hint = "hint: the first line starts a JSON array; \
+                `--records json` reads its elements as records\n";
+    for (args, input, hinted) in [
+        (&["run", &json][..], "[\n{\"id\":\"A\"}\n]\n", true),
+        (&["explain", &json], " [1]\n", true),
+        (&["run", "--records", "lines", &json], "[]\n", true),
+        (
+            &["run", "--records", "json", &json],
+            "[{\"id\":\"A\"}]\n",
+            false,
+        ),
+        (&["run", &json], "{\"id\":\"A\"}\n[]\n", false),
+        (&["run", &json], "", false),
+        (&["run", &kv], "[id=A\n", false),
+    ] {
+        let output = moldette_with_input(args, input.as_bytes());
+        assert!(output.status.success(), "{args:?}");
+        assert_eq!(stderr(&output).ends_with(hint), hinted, "{args:?} {input}");
+    }
 }

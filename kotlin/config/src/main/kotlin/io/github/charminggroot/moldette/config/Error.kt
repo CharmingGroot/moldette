@@ -15,7 +15,9 @@ public class LoadException internal constructor(
     public val path: String,
     /** The position of the node. JSON reports positions for syntax errors only. */
     public val position: Position?,
-) : IllegalArgumentException(located(path, kind.message, position)) {
+    /** What a valid value looks like, shown after the kind (#260). */
+    hint: String? = null,
+) : IllegalArgumentException(located(path, if (hint == null) kind.message else "${kind.message}; $hint", position)) {
     internal companion object {
         fun fromDiagnostic(diagnostic: Diagnostic): LoadException =
             LoadException(LoadErrorKind.Diagnostic(diagnostic.kind), diagnostic.path, diagnostic.position)
@@ -109,7 +111,8 @@ public sealed interface LoadErrorKind {
     public data class UnknownFieldType(
         public val name: String,
     ) : LoadErrorKind {
-        override val message: String get() = "unknown field type `$name`"
+        override val message: String get() =
+            "unknown field type `$name`; the types are string, int, float, bool, timestamp and ip"
     }
 
     /** No entry of `schemas` has this name and version. */

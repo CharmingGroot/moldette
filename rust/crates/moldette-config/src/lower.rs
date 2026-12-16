@@ -273,8 +273,27 @@ fn parser_spec(
     }
     builder.build().map_err(|err| {
         let located = parser_error_path(section, path, &err);
-        spec_error(err, located)
+        let hint = path_hint(&section.format, &err);
+        let error = spec_error(err, located);
+        match hint {
+            Some(hint) => error.with_hint(hint),
+            None => error,
+        }
     })
+}
+
+fn path_hint(format: &FormatEntry, err: &SpecError) -> Option<&'static str> {
+    let SpecError::InvalidPath(path) = err else {
+        return None;
+    };
+    match format {
+        FormatEntry::Json if !path.starts_with('/') => {
+            Some("a path is a JSON Pointer, such as `/id`")
+        }
+        FormatEntry::Delimited { .. } => Some("a path is the number of a column, counted from `0`"),
+        FormatEntry::Regex { .. } => Some("a path is the name of a group in the pattern"),
+        _ => None,
+    }
 }
 
 fn parser_error_path(section: &ParserSection, path: &str, err: &SpecError) -> String {

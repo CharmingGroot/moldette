@@ -22,6 +22,8 @@ This release implements specification 0.12.
 
 ### Changed
 
+- `config`: an invalid path shows the notation of the paths of its format, and
+  an unknown field type the types there are (#260).
 - `core`: `Response.MissingRequired` has `emptied`, the fields whose text was
   rejected, besides `fields` (#250).
 - `spec`: a `missing_required` response has `emptied` after `fields` (#250).

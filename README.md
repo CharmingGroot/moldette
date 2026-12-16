@@ -49,7 +49,7 @@ not json
 {"status":"ok","fields":{"id":"A-1","status":"paid","total":25.5,"paid_at":"2026-11-18T09:30:00Z"},"emptied":[]}
 {"status":"ok","fields":{"id":"A-2","status":"paid","total":12.0},"emptied":["paid_at"]}
 {"status":"missing_required","fields":["total"],"emptied":["total"],"record":3}
-{"status":"malformed","reason":"expected ident at line 1 column 2","record":4}
+{"status":"malformed","reason":"invalid JSON: expected ident at line 1 column 2","record":4}
 ```
 
 | Result | What it tells you |

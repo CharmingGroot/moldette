@@ -115,10 +115,11 @@ fn main() -> ExitCode {
             let Ok(invalid_bytes) = parse_invalid_bytes(invalid_bytes.as_deref()) else {
                 return usage_error();
             };
-            let framer = match framer(records, record_start, encoding) {
+            let framer = match framer(records.as_deref(), record_start, encoding) {
                 Ok(framer) => framer.invalid_bytes(invalid_bytes).build(),
                 Err(code) => return code,
             };
+            let splits_lines = records.as_deref().is_none_or(|records| records == "lines");
             let context = match context(reference_time) {
                 Ok(context) => context,
                 Err(code) => return code,
@@ -134,6 +135,7 @@ fn main() -> ExitCode {
                     report_replacements: invalid_bytes == InvalidBytes::Replace,
                     require_ok,
                     report_unknown,
+                    splits_lines,
                 },
             )
         }
@@ -192,11 +194,11 @@ fn parse_threads(threads: Option<String>) -> Result<NonZeroUsize, ()> {
 }
 
 fn framer(
-    records: Option<String>,
+    records: Option<&str>,
     record_start: Option<String>,
     encoding: Option<String>,
 ) -> Result<FramerBuilder, ExitCode> {
-    let framer = match (records.as_deref(), record_start) {
+    let framer = match (records, record_start) {
         (None | Some("lines"), None) => FramerBuilder::lines(),
         (Some("json"), None) => FramerBuilder::json(),
         (Some("multiline"), Some(start)) => FramerBuilder::multiline(&start).map_err(|err| {

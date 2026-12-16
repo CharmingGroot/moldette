@@ -146,7 +146,20 @@ private fun parserSpec(
     return try {
         builder.build()
     } catch (err: SpecException) {
-        throw specError(err, parserErrorPath(section, path, err))
+        throw LoadException(LoadErrorKind.Spec(err), parserErrorPath(section, path, err), null, pathHint(section.format, err))
+    }
+}
+
+private fun pathHint(
+    format: FormatEntry,
+    err: SpecException,
+): String? {
+    if (err !is SpecException.InvalidPath) return null
+    return when (format) {
+        FormatEntry.Json -> "a path is a JSON Pointer, such as `/id`".takeUnless { err.path.startsWith("/") }
+        is FormatEntry.Delimited -> "a path is the number of a column, counted from `0`"
+        is FormatEntry.Regex -> "a path is the name of a group in the pattern"
+        else -> null
     }
 }
 

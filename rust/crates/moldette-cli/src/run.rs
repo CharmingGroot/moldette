@@ -12,6 +12,7 @@ use std::thread;
 
 use flate2::bufread::MultiGzDecoder;
 use moldette::framing::Framer;
+use moldette::parser::Format;
 use moldette::{Context, Pipeline, Response};
 use moldette_spec::json::JsonResponse;
 
@@ -35,6 +36,7 @@ pub(crate) struct Options {
     pub(crate) report_replacements: bool,
     pub(crate) require_ok: bool,
     pub(crate) report_unknown: bool,
+    pub(crate) splits_lines: bool,
 }
 
 struct Batch {
@@ -80,6 +82,7 @@ pub(crate) fn run(
         report_replacements,
         require_ok,
         report_unknown,
+        splits_lines,
     } = options;
     let specs = match load::specs(config) {
         Ok(specs) => specs,
@@ -112,8 +115,8 @@ pub(crate) fn run(
         let (processed_sender, processed_receiver) = sync_channel(threads.get() * 2);
         let batch_receiver = Arc::new(Mutex::new(batch_receiver));
         let reader = scope.spawn(move || {
-            let error = read_batches(reader, &mut framer, &batch_sender);
-            (error, framer.replacements())
+            let (error, starts_with_array) = read_batches(reader, &mut framer, &batch_sender);
+            (error, framer.replacements(), starts_with_array)
         });
         for _ in 0..threads.get() {
             let batch_receiver = Arc::clone(&batch_receiver);
@@ -138,8 +141,12 @@ pub(crate) fn run(
         Ok(written) => written,
         Err(err) => return write_failure(&err, require_ok),
     };
-    let (error, replacements) = match read {
-        Ok((read_error, replacements)) => (processing_error.or(read_error), replacements),
+    let (error, replacements, starts_with_array) = match read {
+        Ok((read_error, replacements, starts_with_array)) => (
+            processing_error.or(read_error),
+            replacements,
+            starts_with_array,
+        ),
         Err(_) => {
             eprintln!("error: {name}: the reading thread stopped");
             return ExitCode::FAILURE;
@@ -154,6 +161,14 @@ pub(crate) fn run(
     } else {
         eprintln!("{counts}");
     }
+    let reads_json = specs
+        .parser()
+        .is_some_and(|parser| *parser.format() == Format::Json);
+    if splits_lines && reads_json && starts_with_array {
+        eprintln!(
+            "hint: the first line starts a JSON array; `--records json` reads its elements as records"
+        );
+    }
     for line in unknown.lines() {
         eprintln!("{line}");
     }
@@ -167,8 +182,17 @@ fn read_batches(
     mut reader: Box<dyn Read + Send>,
     framer: &mut Framer,
     sender: &SyncSender<Batch>,
-) -> Option<InputError> {
+) -> (Option<InputError>, bool) {
     let mut batcher = Batcher::new(sender);
+    let error = fill_batches(&mut reader, framer, &mut batcher);
+    (error, batcher.starts_with_array)
+}
+
+fn fill_batches(
+    reader: &mut impl Read,
+    framer: &mut Framer,
+    batcher: &mut Batcher<'_>,
+) -> Option<InputError> {
     let mut chunk = vec![0; READ_BYTES];
     loop {
         let read = match reader.read(&mut chunk) {
@@ -201,6 +225,7 @@ struct Batcher<'a> {
     text: String,
     ends: Vec<usize>,
     closed: bool,
+    starts_with_array: bool,
 }
 
 impl<'a> Batcher<'a> {
@@ -212,12 +237,16 @@ impl<'a> Batcher<'a> {
             text: String::new(),
             ends: Vec::new(),
             closed: false,
+            starts_with_array: false,
         }
     }
 
     fn add(&mut self, record: &str) {
         if self.closed {
             return;
+        }
+        if self.next_record == 1 && self.ends.is_empty() {
+            self.starts_with_array = record.trim_start().starts_with('[');
         }
         self.text.push_str(record);
         self.ends.push(self.text.len());

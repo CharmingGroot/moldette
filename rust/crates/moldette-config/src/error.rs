@@ -11,7 +11,16 @@ use crate::position::{Position, write_located};
 pub struct LoadError {
     kind: LoadErrorKind,
     path: String,
-    position: Option<Position>,
+    detail: Detail,
+}
+
+// One field, since a hint comes without a position; see #260.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Detail {
+    None,
+    Position(Position),
+    /// What a valid value looks like.
+    Hint(&'static str),
 }
 
 impl LoadError {
@@ -19,7 +28,14 @@ impl LoadError {
         Self {
             kind,
             path,
-            position,
+            detail: position.map_or(Detail::None, Detail::Position),
+        }
+    }
+
+    pub(crate) fn with_hint(self, hint: &'static str) -> Self {
+        Self {
+            detail: Detail::Hint(hint),
+            ..self
         }
     }
 
@@ -43,13 +59,20 @@ impl LoadError {
 
     /// The position of the node. JSON reports positions for syntax errors only.
     pub fn position(&self) -> Option<Position> {
-        self.position
+        match self.detail {
+            Detail::Position(position) => Some(position),
+            _ => None,
+        }
     }
 }
 
 impl fmt::Display for LoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write_located(f, &self.path, &self.kind, self.position)
+        let Self { kind, path, detail } = self;
+        match detail {
+            Detail::Hint(hint) => write_located(f, path, &format_args!("{kind}; {hint}"), None),
+            _ => write_located(f, path, kind, self.position()),
+        }
     }
 }
 
@@ -124,7 +147,10 @@ impl fmt::Display for LoadErrorKind {
             }
             Self::TypeMismatch(expected) => write!(f, "expected {expected}"),
             Self::IntegerOutOfRange(text) => write!(f, "integer `{text}` is out of range"),
-            Self::UnknownFieldType(name) => write!(f, "unknown field type `{name}`"),
+            Self::UnknownFieldType(name) => write!(
+                f,
+                "unknown field type `{name}`; the types are string, int, float, bool, timestamp and ip"
+            ),
             Self::UnknownSchema { name, version } => {
                 write!(f, "schema `{name}` version {version} is not defined")
             }
