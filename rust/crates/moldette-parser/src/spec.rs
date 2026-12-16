@@ -71,8 +71,8 @@ impl Format {
 /// built.
 ///
 /// Two specs are equal when they are built from equal formats, fields, bodies,
-/// `empty_as_none` and `none_values` settings and regex limits, so a custom
-/// format must share its parser.
+/// `empty_as_none`, `none_values` and `ignored` settings and regex limits, so
+/// a custom format must share its parser.
 #[derive(Debug, Clone)]
 pub struct ParserSpec {
     format: Format,
@@ -82,6 +82,10 @@ pub struct ParserSpec {
     field_count: usize,
     empty_as_none: bool,
     none_values: Vec<String>,
+    ignored: Vec<String>,
+    /// The paths of the fields, the bodies and `ignored`, when there are any
+    /// of the last.
+    known: Option<Paths>,
     regex_limits: RegexLimits,
 }
 
@@ -135,6 +139,7 @@ impl ParserSpec {
             bodies: Vec::new(),
             empty_as_none: false,
             none_values: Vec::new(),
+            ignored: Vec::new(),
             regex_limits: RegexLimits::default(),
         }
     }
@@ -187,6 +192,42 @@ impl ParserSpec {
                 locations,
             )
         })
+    }
+
+    /// The fields of `raw` that the spec neither reads nor ignores, sorted and
+    /// without repetition, in the path notation of the format (#252). A field of
+    /// a body follows ``body `path`: ``.
+    ///
+    /// Only the `json` and `kv` formats name their fields; another format, and a
+    /// record its format cannot read, gives none. In a `json` record, the
+    /// elements of an array that no path names are not fields.
+    pub fn unknown_fields(&self, raw: &str) -> Vec<String> {
+        let mut unknown = self.known.as_ref().unwrap_or(&self.paths).unknown(raw);
+        if !self.bodies.is_empty() {
+            let mut items = vec![None; self.paths.list_count()];
+            with_slots(self.fields.len() + self.bodies.len(), |values| {
+                if self.paths.find(raw, values, &mut items, None).is_err() {
+                    return;
+                }
+                for (body, text) in self
+                    .bodies
+                    .iter()
+                    .zip(values.iter().skip(self.fields.len()))
+                {
+                    if let Some(text) = text.as_ref().filter(|text| !self.is_none(text)) {
+                        let fields = body.spec.unknown_fields(text);
+                        unknown.extend(
+                            fields
+                                .into_iter()
+                                .map(|field| format!("body `{}`: {field}", body.path)),
+                        );
+                    }
+                }
+            });
+        }
+        unknown.sort_unstable();
+        unknown.dedup();
+        unknown
     }
 
     fn read<'s, 't>(
@@ -261,6 +302,7 @@ impl PartialEq for ParserSpec {
             && self.bodies == other.bodies
             && self.empty_as_none == other.empty_as_none
             && self.none_values == other.none_values
+            && self.ignored == other.ignored
             && self.regex_limits == other.regex_limits
     }
 }
@@ -281,6 +323,14 @@ impl Paths {
             } => Self::Kv(KvKeys::new(pair_delimiter, key_value_delimiter, paths)?),
             Format::Custom(format) => Self::Custom(format.resolve(paths)?),
         })
+    }
+
+    fn unknown(&self, raw: &str) -> Vec<String> {
+        match self {
+            Self::Json(paths) => paths.unknown(raw),
+            Self::Kv(keys) => keys.unknown(raw),
+            _ => Vec::new(),
+        }
     }
 
     fn list_count(&self) -> usize {
@@ -313,6 +363,7 @@ pub struct ParserSpecBuilder {
     bodies: Vec<(String, ParserSpec)>,
     empty_as_none: bool,
     none_values: Vec<String>,
+    ignored: Vec<String>,
     regex_limits: RegexLimits,
 }
 
@@ -344,6 +395,14 @@ impl ParserSpecBuilder {
     /// as with [`empty_as_none`](Self::empty_as_none).
     pub fn none_values(mut self, values: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.none_values = values.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Leaves the fields at `paths`, and those below them, out of
+    /// [`ParserSpec::unknown_fields`] (#252). The `json` and `kv` formats only;
+    /// the paths are checked when the spec is built.
+    pub fn ignored(mut self, paths: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.ignored = paths.into_iter().map(Into::into).collect();
         self
     }
 
@@ -388,6 +447,19 @@ impl ParserSpecBuilder {
         {
             return Err(SpecError::InvalidPath(paths[i].clone()));
         }
+        let known = match self.ignored.first() {
+            None => None,
+            Some(_) if matches!(self.format, Format::Json | Format::Kv { .. }) => {
+                let known = [paths, self.ignored.clone()].concat();
+                Some(Paths::new(self.format.clone(), &known, self.regex_limits)?)
+            }
+            Some(path) => {
+                return Err(SpecError::InvalidArgument {
+                    name: "ignored".into(),
+                    value: path.clone(),
+                });
+            }
+        };
         Ok(ParserSpec {
             fields: self.fields,
             paths: paths_spec,
@@ -400,6 +472,8 @@ impl ParserSpecBuilder {
             field_count,
             empty_as_none: self.empty_as_none,
             none_values: self.none_values,
+            ignored: self.ignored,
+            known,
             regex_limits: self.regex_limits,
         })
     }
@@ -2039,5 +2113,108 @@ mod tests {
             spec(regex()).expect("valid spec"),
             spec(regex().regex_cache_limit(4 << 20)).expect("valid spec")
         );
+    }
+
+    #[test]
+    fn unknown_fields_are_the_members_that_no_path_names() {
+        let record = r#"{
+            "id": "A-1", "note": null, "note": 1, "a/b~c": true, "meta": {"v": 1},
+            "customer": {"address": {"city": "Oslo", "zip": "0150"}, "tags": ["x"]},
+            "items": [{"sku": "B-7", "qty": 2}, {"sku": "C-3", "color": "red"}],
+            "raw": {"k": 1}, "pair": [{"a": 1, "b": 2}, {"c": 3}]
+        }"#;
+        let spec = ParserSpec::builder(Format::Json)
+            .field("id", "/id")
+            .field("city", "/customer/address/city")
+            .field("sku", "/items/-/sku")
+            .field("raw", "/raw")
+            .field("first", "/pair/0/a")
+            .ignored(["/meta", "/customer/tags"])
+            .build()
+            .expect("valid spec");
+        assert_eq!(
+            spec.unknown_fields(record),
+            [
+                "/a~1b~0c",
+                "/customer/address/zip",
+                "/items/-/color",
+                "/items/-/qty",
+                "/note",
+                "/pair/0/b",
+            ]
+        );
+        for record in [
+            r#"{"id": {"x": 1}, "customer": "none", "items": {}}"#,
+            "{",
+            "[]",
+        ] {
+            assert!(spec.unknown_fields(record).is_empty(), "{record}");
+        }
+    }
+
+    #[test]
+    fn a_path_to_the_whole_record_names_every_field() {
+        let spec = ParserSpec::builder(Format::Json)
+            .field("record", "")
+            .build()
+            .expect("valid spec");
+        assert!(spec.unknown_fields(r#"{"id": 1}"#).is_empty());
+    }
+
+    #[test]
+    fn unknown_fields_cover_kv_pairs_and_bodies() {
+        let body = ParserSpec::builder(Format::Json)
+            .field("sku", "/sku")
+            .ignored(["/qty"])
+            .build()
+            .expect("valid body");
+        let spec = ParserSpec::builder(Format::Kv {
+            pair_delimiter: ' ',
+            key_value_delimiter: '=',
+        })
+        .field("id", "id")
+        .body("detail", body)
+        .none_values(["-"])
+        .ignored(["level"])
+        .build()
+        .expect("valid spec");
+        assert_eq!(
+            spec.unknown_fields(
+                r#"id=1 level=info flag note="a b" note=c detail="{\"sku\":\"B\",\"qty\":1,\"lot\":2}""#
+            ),
+            ["body `detail`: /lot", "flag", "note"]
+        );
+        assert!(spec.unknown_fields("id=1 detail=-").is_empty());
+        assert!(spec.unknown_fields("id=1 =x").is_empty());
+    }
+
+    #[test]
+    fn ignored_paths_are_checked_and_leave_the_parsed_record_as_it_is() {
+        let spec = |ignored: &[&str]| {
+            ParserSpec::builder(Format::Json)
+                .field("id", "/id")
+                .ignored(ignored.iter().copied())
+                .build()
+        };
+        let plain = spec(&[]).expect("valid spec");
+        let ignoring = spec(&["/note"]).expect("valid spec");
+        assert_ne!(plain, ignoring);
+        let record = r#"{"id": "A-1", "note": "x"}"#;
+        assert_eq!(plain.parse(record), ignoring.parse(record));
+        assert_eq!(spec(&["note"]), Err(SpecError::InvalidPath("note".into())));
+        for format in [
+            Format::Delimited { delimiter: ',' },
+            Format::Regex {
+                pattern: "(?P<id>.)".into(),
+            },
+        ] {
+            assert_eq!(
+                ParserSpec::builder(format).ignored(["1"]).build(),
+                Err(SpecError::InvalidArgument {
+                    name: "ignored".into(),
+                    value: "1".into(),
+                })
+            );
+        }
     }
 }

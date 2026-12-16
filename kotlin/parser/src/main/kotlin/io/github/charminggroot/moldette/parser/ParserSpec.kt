@@ -18,6 +18,7 @@ public class ParserSpec private constructor(
     private val bodies: List<Pair<String, ParserSpec>>,
     private val emptyAsNone: Boolean,
     private val noneValues: List<String>,
+    private val ignored: List<String>,
 ) {
     /** Reads one record, or tells why it does not match the format. */
     public fun parse(raw: String): ParseResult = parse(raw, null)
@@ -95,9 +96,10 @@ public class ParserSpec private constructor(
             fields == other.fields &&
             bodies == other.bodies &&
             emptyAsNone == other.emptyAsNone &&
-            noneValues == other.noneValues
+            noneValues == other.noneValues &&
+            ignored == other.ignored
 
-    override fun hashCode(): Int = listOf(format, fields, bodies, emptyAsNone, noneValues).hashCode()
+    override fun hashCode(): Int = listOf(format, fields, bodies, emptyAsNone, noneValues, ignored).hashCode()
 
     override fun toString(): String = "ParserSpec(format=${format.name}, fields=$fields, bodies=${bodies.map { it.first }})"
 
@@ -108,6 +110,7 @@ public class ParserSpec private constructor(
         private val bodies = ArrayList<Pair<String, ParserSpec>>()
         private var emptyAsNone = false
         private var noneValues: List<String> = emptyList()
+        private var ignored: List<String> = emptyList()
 
         public fun field(
             name: String,
@@ -127,6 +130,13 @@ public class ParserSpec private constructor(
         public fun noneValues(values: List<String>): Builder = apply { noneValues = values.toList() }
 
         /**
+         * Names the paths of fields that are known but not read, for the
+         * `json` and `kv` formats (#252). They are checked when the spec is
+         * built and do not change what it reads.
+         */
+        public fun ignored(paths: List<String>): Builder = apply { ignored = paths.toList() }
+
+        /**
          * Fails on an empty or repeated field name across this spec and its
          * bodies, and on a path or argument that is not valid for the format.
          *
@@ -143,7 +153,11 @@ public class ParserSpec private constructor(
                     if (paths.json.lists[i]) throw SpecException.InvalidPath(allPaths[i])
                 }
             }
-            return ParserSpec(format, fields.toList(), paths, bodies.toList(), emptyAsNone, noneValues)
+            if (ignored.isNotEmpty()) {
+                if (format != Format.Json && format !is Format.Kv) throw SpecException.InvalidArgument("ignored", ignored.first())
+                Paths.of(format, ignored)
+            }
+            return ParserSpec(format, fields.toList(), paths, bodies.toList(), emptyAsNone, noneValues, ignored)
         }
     }
 

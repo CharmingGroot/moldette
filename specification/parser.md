@@ -1,8 +1,8 @@
 # Parser
 
 Status: Draft\
-Version: 0.9\
-Date: 2026-12-10
+Version: 0.12\
+Date: 2026-12-16
 
 ## Scope
 
@@ -34,18 +34,24 @@ read, defined in `syntax/json.md`.
 | `bodies` | fields whose text is parsed again, listed below | no |
 | `empty_as_none` | `true` to leave empty texts without a value | no, `false` |
 | `none_values` | texts read as no value, such as `-` | no |
+| `ignored` | paths of fields that are known but not read; `json` and `kv` only | no |
 
 A path that the format cannot read MUST be rejected when the configuration is
 built. A field whose path is missing from a record, or holds a JSON `null`,
 has no value. A record the format cannot read at all gives a `malformed`
 response.
 
+`ignored` does not change what is read or the response. It tells a report of
+the fields that the configuration does not know, which a program MAY give,
+to leave out the fields at its paths and everything below them. Its paths
+follow the rules of the format for the paths of `fields`.
+
 ## json
 
 One JSON object per record. A path is a JSON Pointer (RFC 6901) such as
 `/customer/address/city` or `/items/0/sku`, and `""` is the whole record.
 Strings are read without their quotes and escapes; numbers, `true`, `false`,
-arrays and objects keep their JSON text. The format has no arguments.
+arrays and objects keep their JSON text. The format has no arguments of its own.
 
 At an array, the token `-` reads every element, such as `/items/-/sku` for the
 `sku` of each item, and the field holds a list for a list field (`mapper.md`).
@@ -105,12 +111,13 @@ including `bodies` of its own. A body that its parser cannot read makes the
 record `malformed`. Field names MUST be unique across the record and its
 bodies.
 
-`empty_as_none` and `none_values` of a section also apply to the text at its
+`ignored` of a body holds paths in the text of that body. `empty_as_none` and
+`none_values` of a section also apply to the text at its
 body paths, while each body applies its own settings to its fields.
 
 ## Errors
 
 | Error | When |
 |---|---|
-| configuration rejected | a path the format cannot read, a missing or invalid format argument, a pattern that does not compile, a repeated field name |
+| configuration rejected | a path the format cannot read, `ignored` with another format than `json` and `kv`, a missing or invalid format argument, a pattern that does not compile, a repeated field name |
 | `malformed` | the format cannot read the record, a `regex` record does not match, a `kv` pair has an empty key, or a body cannot be read |

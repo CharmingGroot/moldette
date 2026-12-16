@@ -154,6 +154,12 @@ impl Pipeline {
         }
     }
 
+    /// The fields of one raw record that the configuration neither reads nor
+    /// ignores, as [`ParserSpec::unknown_fields`] gives them (#252).
+    pub fn unknown_fields(&self, raw: &str) -> Vec<String> {
+        self.parser.unknown_fields(raw)
+    }
+
     fn workspace<'a>(&self) -> Workspace<'a> {
         Workspace {
             record: FieldRecord::new(),

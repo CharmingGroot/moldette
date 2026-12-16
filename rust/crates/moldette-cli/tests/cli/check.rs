@@ -127,6 +127,7 @@ fn exits_with_usage_error_on_unknown_arguments() {
         &["run", "a.yaml", "--records"],
         &["check", "--records", "json", "a.yaml"],
         &["check", "--require-ok", "a.yaml"],
+        &["check", "--report-unknown", "a.yaml"],
         &["run", "a.yaml", "--reference-time"],
         &[
             "check",

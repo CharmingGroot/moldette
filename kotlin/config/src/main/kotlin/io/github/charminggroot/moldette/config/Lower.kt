@@ -142,6 +142,7 @@ private fun parserSpec(
     section.bodies.forEachIndexed { i, body -> builder.body(body.path, parserSpec(body.parser, bodyPath(path, i), registry)) }
     if (section.isEmptyAsNone) builder.emptyAsNone()
     if (section.noneValues.isNotEmpty()) builder.noneValues(section.noneValues)
+    if (section.ignored.isNotEmpty()) builder.ignored(section.ignored)
     return try {
         builder.build()
     } catch (err: SpecException) {
@@ -162,6 +163,10 @@ private fun parserErrorPath(
                         .indexOfFirst { it.path == err.path }
                         .takeIf { it >= 0 }
                         ?.let { keyPath(bodyPath(path, it), "path") }
+                    ?: section.ignored
+                        .indexOf(err.path)
+                        .takeIf { it >= 0 }
+                        ?.let { indexPath(keyPath(path, "ignored"), it) }
             is SpecException.InvalidArgument -> keyPath(path, err.name)
             is SpecException.InvalidPattern -> keyPath(path, err.name)
             else -> nameErrorPath(err, parserFieldNames(section, path).map { it.name to it.path })

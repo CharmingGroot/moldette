@@ -153,6 +153,10 @@ fn digests_configurations_that_differ_differently() {
             "delimiter: \",\"\n  none_values: [\"\"]",
         ),
         CSV_ORDERS.replace("via: [trim]", "via: [trim], default: '1'"),
+        "parser: {format: json}".to_owned(),
+        "parser: {format: json, ignored: [/a]}".to_owned(),
+        "parser: {format: json, none_values: [/a]}".to_owned(),
+        "parser: {format: json, none_values: [/a], ignored: [/a]}".to_owned(),
     ];
     let digests: HashSet<String> = variants.iter().map(|text| digest_yaml(text)).collect();
     assert_eq!(digests.len(), variants.len());

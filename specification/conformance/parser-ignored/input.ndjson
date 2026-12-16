@@ -1,0 +1,2 @@
+{"id":"A-1","customer":{"city":"Oslo","tags":["x"]},"meta":{"v":1},"city":"Bergen"}
+{"customer":{"city":"Oslo"},"coupon":"x"}

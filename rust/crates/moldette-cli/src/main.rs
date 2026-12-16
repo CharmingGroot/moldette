@@ -5,6 +5,7 @@ mod check;
 mod lineage;
 mod load;
 mod run;
+mod unknown;
 
 use std::env;
 use std::ffi::OsString;
@@ -61,6 +62,9 @@ Options (an option and its value may also be joined with `=`, as in
                           that puts it closest to this time
   --require-ok            Exit with status 3 when a response is not `ok`; the
                           output is the same
+  --report-unknown        After the status counts, list the fields of the
+                          records that the configuration neither reads nor
+                          names in `parser.ignored`; `json` and `kv` only
 
 Exit status: 0 when every record was processed, 1 on an error in the
 configuration, the input or the output, 2 on an invalid command line.
@@ -74,6 +78,7 @@ const USAGE_ERROR: u8 = 2;
 fn main() -> ExitCode {
     let mut args: Vec<OsString> = env::args_os().skip(1).collect();
     let require_ok = take_flag(&mut args, "--require-ok");
+    let report_unknown = take_flag(&mut args, "--report-unknown");
     let mut option = |name| take_option(&mut args, name);
     let (
         Ok(threads),
@@ -99,7 +104,8 @@ fn main() -> ExitCode {
         || encoding.is_some()
         || invalid_bytes.is_some()
         || reference_time.is_some()
-        || require_ok;
+        || require_ok
+        || report_unknown;
     match args.as_slice() {
         [command, config] if command == "check" && !options => check::run(Path::new(config)),
         [command, config, input @ ..] if input.len() <= 1 => {
@@ -127,6 +133,7 @@ fn main() -> ExitCode {
                     context,
                     report_replacements: invalid_bytes == InvalidBytes::Replace,
                     require_ok,
+                    report_unknown,
                 },
             )
         }

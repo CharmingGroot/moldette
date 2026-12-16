@@ -148,16 +148,21 @@ impl Encoder {
             bodies,
             empty_as_none,
             none_values,
+            ignored,
             field_positions: _,
         } = section;
         self.format(format);
         self.pairs(fields);
         self.list(bodies, Self::body);
-        if none_values.is_empty() {
-            self.flag(*empty_as_none);
-        } else {
-            self.tag(u8::from(*empty_as_none) + 2);
-            self.list(none_values, |encoder, value| encoder.text(value));
+        self.tag(
+            u8::from(*empty_as_none)
+                + 2 * u8::from(!none_values.is_empty())
+                + 4 * u8::from(!ignored.is_empty()),
+        );
+        for texts in [none_values, ignored] {
+            if !texts.is_empty() {
+                self.list(texts, |encoder, text| encoder.text(text));
+            }
         }
     }
 

@@ -16,6 +16,9 @@ This release implements specification 0.12.
 
 - `spec`: `JsonResponse.record` adds the number of the record to a response
   other than `ok` (#250).
+- `parser`: `ParserSpec.Builder.ignored`; `config`: the key `ignored` of a
+  `json` or `kv` parser section, which is checked and part of the digest. No
+  Kotlin module reports unknown fields (#252).
 
 ### Changed
 

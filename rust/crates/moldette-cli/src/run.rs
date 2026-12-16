@@ -16,6 +16,7 @@ use moldette::{Context, Pipeline, Response};
 use moldette_spec::json::JsonResponse;
 
 use crate::load;
+use crate::unknown::UnknownFields;
 
 const BATCH_RECORDS: usize = 256;
 const BATCH_BYTES: usize = 1 << 20;
@@ -33,6 +34,7 @@ pub(crate) struct Options {
     pub(crate) context: Context,
     pub(crate) report_replacements: bool,
     pub(crate) require_ok: bool,
+    pub(crate) report_unknown: bool,
 }
 
 struct Batch {
@@ -56,6 +58,7 @@ struct Processed {
     sequence: usize,
     output: Vec<u8>,
     counts: Counts,
+    unknown: UnknownFields,
     error: Option<InputError>,
 }
 
@@ -76,6 +79,7 @@ pub(crate) fn run(
         context,
         report_replacements,
         require_ok,
+        report_unknown,
     } = options;
     let specs = match load::specs(config) {
         Ok(specs) => specs,
@@ -119,6 +123,7 @@ pub(crate) fn run(
                 process_batches(
                     &pipeline,
                     mode,
+                    report_unknown,
                     &context,
                     &batch_receiver,
                     &processed_sender,
@@ -129,7 +134,7 @@ pub(crate) fn run(
         let written = write_in_order(&mut output, processed_receiver);
         (written, reader.join())
     });
-    let (counts, processing_error) = match written {
+    let (counts, unknown, processing_error) = match written {
         Ok(written) => written,
         Err(err) => return write_failure(&err, require_ok),
     };
@@ -148,6 +153,9 @@ pub(crate) fn run(
         eprintln!("{counts}; {replacements} invalid byte sequences replaced");
     } else {
         eprintln!("{counts}");
+    }
+    for line in unknown.lines() {
+        eprintln!("{line}");
     }
     if require_ok && counts.failed() > 0 {
         return ExitCode::from(RECORDS_NOT_OK);
@@ -245,6 +253,7 @@ impl<'a> Batcher<'a> {
 fn process_batches(
     pipeline: &Pipeline,
     mode: &Mode,
+    report_unknown: bool,
     context: &Context,
     receiver: &Mutex<Receiver<Batch>>,
     sender: &SyncSender<Processed>,
@@ -257,10 +266,13 @@ fn process_batches(
         let Ok(batch) = batch else {
             return;
         };
-        if sender
-            .send(process_batch(pipeline, mode, context, &batch))
-            .is_err()
-        {
+        let mut processed = process_batch(pipeline, mode, context, &batch);
+        if report_unknown {
+            for (raw, record) in batch.records().zip(batch.first_record..) {
+                processed.unknown.add(record, pipeline.unknown_fields(raw));
+            }
+        }
+        if sender.send(processed).is_err() {
             return;
         }
     }
@@ -297,6 +309,7 @@ fn process_batch(pipeline: &Pipeline, mode: &Mode, context: &Context, batch: &Ba
         sequence: batch.sequence,
         output,
         counts,
+        unknown: UnknownFields::default(),
         error,
     }
 }
@@ -310,24 +323,26 @@ fn write_line(output: &mut Vec<u8>, response: JsonResponse<'_, '_>) -> serde_jso
 fn write_in_order(
     output: &mut impl Write,
     receiver: Receiver<Processed>,
-) -> io::Result<(Counts, Option<InputError>)> {
+) -> io::Result<(Counts, UnknownFields, Option<InputError>)> {
     let mut pending = BTreeMap::new();
     let mut next = 0;
     let mut counts = Counts::default();
+    let mut unknown = UnknownFields::default();
     for processed in receiver {
         pending.insert(processed.sequence, processed);
         while let Some(mut processed) = pending.remove(&next) {
             output.write_all(&processed.output)?;
             counts.merge(&processed.counts);
+            unknown.merge(processed.unknown);
             next += 1;
             if let Some(error) = processed.error.take() {
                 output.flush()?;
-                return Ok((counts, Some(error)));
+                return Ok((counts, unknown, Some(error)));
             }
         }
     }
     output.flush()?;
-    Ok((counts, None))
+    Ok((counts, unknown, None))
 }
 
 fn write_failure(err: &io::Error, require_ok: bool) -> ExitCode {

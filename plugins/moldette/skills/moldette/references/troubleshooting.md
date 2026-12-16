@@ -119,6 +119,14 @@ repetition needs a group``:
 | a repetition of a repetition needs a group | `a++` from other engines means `a+` here; write `a+`, or `(a+)+` to repeat a repetition |
 | exceeds a limit | use ASCII classes such as `(?-u:\w)`, or raise `limits.regex_size_mib`; the patterns of a `classify` op share the limit, and the error names the first rule that takes them over it |
 
+## A source that changed
+
+When an optional field stops arriving, its records are still `ok`, and a
+renamed field looks the same as an absent one. `moldette run
+--report-unknown` lists the fields that the configuration neither reads nor
+names in `parser.ignored`, with the number of records that have them and the
+first of those records. See `docs/CONFIGURATION.md`.
+
 ## The sidecar
 
 | Symptom | Cause |
