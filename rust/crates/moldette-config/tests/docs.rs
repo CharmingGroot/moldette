@@ -1,6 +1,6 @@
 //! Runs the examples of the user documentation. Every configuration block
 //! must build, and the responses after an input block must match. Shell,
-//! Rust and plain text blocks are left alone.
+//! Rust, Kotlin and plain text blocks are left alone.
 
 use moldette_config::{Config, Registry, Specs};
 use moldette_core::Response;
@@ -110,7 +110,7 @@ const SKILL_REFERENCES: [(&str, &str); 14] = [
 ];
 
 /// Blocks that show commands, code or messages rather than examples to run.
-const UNCHECKED: [&str; 3] = ["bash", "rust", "text"];
+const UNCHECKED: [&str; 4] = ["bash", "kotlin", "rust", "text"];
 
 struct Block<'d> {
     info: &'d str,
