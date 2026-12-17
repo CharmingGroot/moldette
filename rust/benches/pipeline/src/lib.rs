@@ -2,8 +2,8 @@
 
 use std::hint::black_box;
 
-use moldette::Pipeline;
 use moldette::config::{Config, Registry};
+use moldette::{Context, Pipeline};
 use moldette_bench_support::{BATCHES, Workload, allocations, cases, per_input};
 
 pub fn pipeline(workload: Workload) -> Pipeline {
@@ -38,6 +38,19 @@ pub fn allocations_per_record() -> Vec<String> {
                 workload.format(),
                 case.name
             ));
+            if let Some(size) = case.name.strip_prefix("batch/") {
+                let raws = case.inputs.iter().map(String::as_str);
+                let ((), count) = allocations(|| {
+                    for response in pipeline.process_iter(raws, &Context::default()) {
+                        black_box(response);
+                    }
+                });
+                let count = count as f64 / case.inputs.len() as f64;
+                rows.push(format!(
+                    "pipeline/{}/iter/{size} {count:.2}",
+                    workload.format()
+                ));
+            }
         }
     }
     rows
