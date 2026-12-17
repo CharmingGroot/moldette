@@ -4,28 +4,29 @@
 
 English | [한국어](https://github.com/CharmingGroot/moldette/blob/main/README.ko.md)
 
-moldette checks incoming records against a schema you declare and tells you,
-for every record, whether it fits and what is wrong with it.
+moldette validates input records against a declared schema and reports, for
+each record, whether it conforms and the reason when it does not.
 
-When a source stops sending data in the agreed format, it often shows up much
-later, as an empty field in a table. By then it is hard to tell which records
-went wrong. moldette reports it for each record, where the data comes in.
+A change in the format of a source is often discovered late, as an empty field
+in a table, when the records that caused it are difficult to identify. moldette
+reports the result of each record at the point of ingestion.
 
 ## How it works
 
-![Four records pass through the parser, the mapper and resp, which one configuration file describes. Each gives one result: ok, ok with the emptied field paid_at, missing_required because total is not a number, and malformed because it is not JSON. The same pipeline runs as a command, an HTTP sidecar, a Rust or Kotlin library and in the browser.](https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/architecture.svg)
+![Four input records processed by the parser, the mapper and resp. The first is ok, the second is ok with a failed conversion of paid_at, the third is missing_required because the required field total has no value, and the fourth is malformed because it is not JSON. The same pipeline runs as a CLI, an HTTP sidecar, a Rust or Kotlin library and in the browser.](https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/architecture.svg)
 
-- **parser** reads each record into named texts.
-- **mapper** fills each field of the schema from those texts and converts it to
-  the declared type. A text that does not convert leaves its field empty.
-- **resp** compares the result with the schema and gives the record its status.
+- **parser**: extracts the text of each field from a record.
+- **mapper**: maps the extracted texts to the fields of the schema and converts
+  them to the declared types. A field whose conversion fails has no value.
+- **resp**: validates the converted record against the schema and determines its
+  status.
 
-One configuration file describes all three, and it is checked before any record
-is read.
+A single configuration file defines the three stages. It is validated before any
+record is processed.
 
 ## Example
 
-Declare the format you expect, and where each field is read from:
+Declare the input format and the path of each field:
 
 ```yaml
 schemas:
@@ -48,7 +49,7 @@ resp:
   schema: {name: order, version: 1}
 ```
 
-Suppose these records arrive:
+Input records:
 
 ```text input
 {"id":"A-1","status":"paid","total":25.5,"paid_at":"2026-11-18T09:30:00Z"}
@@ -57,7 +58,7 @@ Suppose these records arrive:
 not json
 ```
 
-`moldette run order.yaml orders.ndjson` gives one result for each of them:
+`moldette run order.yaml orders.ndjson` writes one result per record:
 
 ```json output
 {"status":"ok","fields":{"id":"A-1","status":"paid","total":25.5,"paid_at":"2026-11-18T09:30:00Z"},"emptied":[]}
@@ -66,16 +67,16 @@ not json
 {"status":"malformed","reason":"invalid JSON: expected ident at line 1 column 2","record":4}
 ```
 
-| Result | What it tells you |
+| Result | Meaning |
 |---|---|
-| `ok` | the record fits the schema, and its fields have the declared types |
-| `ok` with a field in `emptied` | the record fits, but an optional field held text that does not convert, here `"yesterday"` |
-| `missing_required` | the required fields without a value; one that is also in `emptied` held text that does not convert, the others had no text |
-| `malformed` | why the record could not be read |
+| `ok` | the record conforms to the schema, and its fields have the declared types |
+| `ok` with a field in `emptied` | the record conforms, but the conversion of an optional field failed, here `"yesterday"` |
+| `missing_required` | the required fields without a value; for a field that is also in `emptied` the conversion failed, and the others had no text in the input |
+| `malformed` | the reason the record could not be parsed |
 
 `record` is the number of the record in the input.
 
-The configuration is checked before any record is read. With `totl` written
+The configuration is validated before any record is processed. With `totl` written
 instead of `total` in the parser section, `moldette check order.yaml` stops
 with:
 
@@ -86,27 +87,28 @@ warning: order.yaml: parser.fields.totl: no rule reads field `totl` at line 12, 
 
 ## When to use it
 
-moldette fits when
+moldette is suitable when
 
-- several sources describe the same thing in different formats and you need one
-  schema for all of them
-- rejected records need a reason you can store, count or send back
-- the rules should live in a file that is reviewed and checked, not in code
+- several sources provide the same data in different formats, and one schema is
+  required for all of them
+- the reason for each rejected record has to be stored, counted or returned to
+  the sender
+- the rules are to be maintained in a file that can be reviewed and validated,
+  not in code
 
-It does not fit when
+It is not suitable when
 
 - a rule needs conditionals or arithmetic: the configuration has a fixed set of
   operations, and anything else is written as a Rust or Kotlin type
-- records have to be joined, aggregated, deduplicated or split: one record in
-  gives one result out
-- you want one tool that also fetches and stores the data: moldette reads files,
-  standard input or HTTP requests and writes JSON lines with flat fields
+- records have to be joined, aggregated, deduplicated or split: each record has
+  exactly one result
+- one tool is to fetch and store the data as well: moldette reads files,
+  standard input or HTTP requests and writes JSON Lines without nesting
 
 ## Getting started
 
-To try it without installing anything, edit an example in the
-[playground](https://charminggroot.github.io/moldette/). It runs in the browser
-and sends nothing.
+The [playground](https://charminggroot.github.io/moldette/) runs editable
+examples without an installation. It runs in the browser and sends no data.
 
 Download the `moldette` command from a
 [GitHub Release](https://github.com/CharmingGroot/moldette/releases), or
@@ -125,14 +127,16 @@ moldette run order.yaml orders.ndjson
 moldette explain order.yaml orders.ndjson
 ```
 
-In a script, `moldette run --require-ok` exits with status 3 when a record does
-not fit. `moldette run --report-unknown` lists the fields that the configuration
-does not know, which shows when a source starts to send something new, and
-`--report-fields` counts the records that have a value for each output field,
-which shows when one stops arriving.
+Options of `moldette run`:
 
-`explain` adds, for each field, the text that was read, the output of each
-operation and the converted value. Configurations for an nginx access log,
+| Option | Behavior |
+|---|---|
+| `--require-ok` | exits with status 3 when a record does not conform |
+| `--report-unknown` | lists the input fields that the configuration does not name, which identifies fields added by a source |
+| `--report-fields` | counts the records with a value for each output field, which identifies fields that a source no longer sends |
+
+`explain` adds the extracted text, the output of each operation and the
+converted value of each field. Configurations for an nginx access log,
 syslog, a JSON API response and a CSV export are in
 [`examples/configs`](https://github.com/CharmingGroot/moldette/tree/main/examples/configs).
 
@@ -140,7 +144,7 @@ syslog, a JSON API response and a CSV export are in
 
 | | |
 |---|---|
-| Input | JSON, CSV and other delimited text with or without a header row, `key=value` pairs, and text read with a regular expression; a field can hold a body in another of these formats |
+| Input | JSON, CSV and other delimited text with or without a header row, `key=value` pairs, and text read with a regular expression; a body in another of these formats inside a field |
 | Operations | trim, split, extract, replace, change case, look up in a table, classify by pattern, parse timestamps, combine fields with a template |
 | Filling a field | from one field or the first of several, with a fallback, a default or a constant |
 | Output types | string, int, float, bool, timestamp, IP address, and lists of them |
@@ -149,8 +153,8 @@ syslog, a JSON API response and a CSV export are in
 
 ## Ways to run it
 
-The same configuration runs in each of them. The Kotlin library rejects a few
-regular expressions that the others accept; its README lists them.
+All of them use the same configuration. The Kotlin library does not support some
+regular expressions; its README lists them.
 
 | | Use it for | Get it |
 |---|---|---|
@@ -184,21 +188,21 @@ Release binaries and images carry build provenance attestations:
 
 | Directory | Content |
 |---|---|
-| [`specification/`](https://github.com/CharmingGroot/moldette/tree/main/specification) | what a configuration means, and the cases that both implementations have to pass |
+| [`specification/`](https://github.com/CharmingGroot/moldette/tree/main/specification) | what a configuration means, and the conformance cases for both implementations |
 | [`rust/`](https://github.com/CharmingGroot/moldette/tree/main/rust) | the reference implementation: the library crates, the command, the sidecar and the playground |
 | [`kotlin/`](https://github.com/CharmingGroot/moldette/tree/main/kotlin) | the implementation for the JVM, with the same modules and the same results |
-| [`examples/configs/`](https://github.com/CharmingGroot/moldette/tree/main/examples/configs) | configurations to start from |
+| [`examples/configs/`](https://github.com/CharmingGroot/moldette/tree/main/examples/configs) | example configurations |
 | [`plugins/`](https://github.com/CharmingGroot/moldette/tree/main/plugins/moldette) | the Claude Code plugin |
 
 `parser`, `mapper` and `resp` are separate crates that depend only on the shared
-types in `moldette-core`, so each of them can be used alone.
+types in `moldette-core`, so each of them can be used separately.
 
 ## Documentation
 
 - [Configuration guide](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md): an example of each format and
   operation
-- [Troubleshooting](https://github.com/CharmingGroot/moldette/blob/main/docs/TROUBLESHOOTING.md): why a field is empty, and what
-  the messages of `moldette check` mean
+- [Troubleshooting](https://github.com/CharmingGroot/moldette/blob/main/docs/TROUBLESHOOTING.md): causes of missing values and
+  the messages of `moldette check`
 - [Sidecar guide](https://github.com/CharmingGroot/moldette/blob/main/docs/SIDECAR.md): several configurations, limits, metrics and
   Kubernetes
 - [Specification](https://github.com/CharmingGroot/moldette/tree/main/specification): every configuration key and the exact
