@@ -9,6 +9,7 @@ import io.github.charminggroot.moldette.core.TemplatePiece
 import io.github.charminggroot.moldette.core.Type
 import io.github.charminggroot.moldette.core.Value
 import io.github.charminggroot.moldette.core.parseTemplate
+import io.github.charminggroot.moldette.regex.BacktrackLimits
 
 /**
  * Where one output field takes its value from, and the ops applied to it.
@@ -155,6 +156,7 @@ public data class Rule private constructor(
 
     internal fun compile(
         field: Field,
+        limits: BacktrackLimits,
         nextSlot: () -> Int,
     ): CompiledRule {
         if (source is Source.Coalesce && source.names.isEmpty()) throw invalidArgument("coalesce.from", "")
@@ -169,7 +171,7 @@ public data class Rule private constructor(
         }
         val listOps = via.indices.filter { via[it] is DeclaredOp.SplitAll }
         if (listOps.size > (if (field.isList) 1 else 0)) throw invalidArgument("split.index", "")
-        return CompiledRule(this, template, via.map { it.compile(nextSlot) }, listOps.firstOrNull())
+        return CompiledRule(this, template, via.map { it.compile(limits, nextSlot) }, listOps.firstOrNull())
     }
 
     public companion object {

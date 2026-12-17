@@ -4,6 +4,9 @@ import com.google.re2j.Matcher
 import io.github.charminggroot.moldette.core.Context
 import io.github.charminggroot.moldette.core.SpecException
 import io.github.charminggroot.moldette.regex.RegexSyntaxException
+import io.github.charminggroot.moldette.regex.BacktrackLimits
+import io.github.charminggroot.moldette.regex.BacktrackMatcher
+import io.github.charminggroot.moldette.regex.BacktrackRegex
 import io.github.charminggroot.moldette.regex.RustRegex
 
 /**
@@ -69,7 +72,10 @@ internal sealed interface DeclaredOp {
     /** Equal only to itself, as each [Rule.via] call adds a new one. */
     class Custom(val op: Op) : DeclaredOp
 
-    fun compile(nextSlot: () -> Int): CompiledOp =
+    fun compile(
+        limits: BacktrackLimits,
+        nextSlot: () -> Int,
+    ): CompiledOp =
         when (this) {
             Trim -> CompiledOp.Trim
             Lowercase -> CompiledOp.Lowercase
@@ -80,14 +86,26 @@ internal sealed interface DeclaredOp {
             }
             is SplitAll -> CompiledOp.SplitAll(String(Character.toChars(separator)))
             is Extract -> {
+                val backtracking = compileBacktracking(pattern, "extract.pattern", limits)
+                if (backtracking != null) {
+                    if (backtracking.captureNames.size != 2) throw invalidArgument("extract.pattern", pattern)
+                    return CompiledOp.BacktrackExtract(backtracking, limits.steps)
+                }
                 val regex = compileRegex(pattern, "extract.pattern")
                 if (regex.captureCount != 2) throw invalidArgument("extract.pattern", pattern)
                 CompiledOp.Extract(regex, nextSlot())
             }
             is Replace -> {
-                val regex = compileRegex(pattern, "replace.pattern")
-                if (regex.canMatchEmpty) throw invalidArgument("replace.pattern", pattern)
-                CompiledOp.Replace(regex, replacement(with, regex) ?: throw invalidArgument("replace.with", with))
+                val backtracking = compileBacktracking(pattern, "replace.pattern", limits)
+                val regex = if (backtracking == null) compileRegex(pattern, "replace.pattern") else null
+                if (backtracking?.canMatchEmpty ?: regex?.canMatchEmpty == true) throw invalidArgument("replace.pattern", pattern)
+                val names = backtracking?.captureNames ?: regex?.captureNames.orEmpty()
+                val pieces = replacement(with, names) ?: throw invalidArgument("replace.with", with)
+                if (backtracking != null) {
+                    CompiledOp.BacktrackReplace(backtracking, limits.steps, pieces)
+                } else {
+                    CompiledOp.Replace(regex!!, pieces)
+                }
             }
             is Lookup -> {
                 val compiled = LinkedHashMap<String, String>()
@@ -109,14 +127,33 @@ internal sealed interface DeclaredOp {
             }
             is Classify -> {
                 if (rules.isEmpty()) throw invalidArgument("classify.rules", "")
+                val values = rules.map { it.second }
+                val backtracking = rules.map { (pattern, _) -> compileBacktracking(pattern, "classify.pattern", limits) }
                 val patterns =
-                    rules.map { (pattern, _) -> compileRegex(pattern, "classify.pattern") }
-                CompiledOp.Classify(patterns, rules.map { it.second }, default)
+                    rules.zip(backtracking) { (pattern, _), regex ->
+                        if (regex == null) compileRegex(pattern, "classify.pattern") else null
+                    }
+                if (null in patterns) {
+                    CompiledOp.BacktrackClassify(patterns, backtracking, limits.steps, values, default)
+                } else {
+                    CompiledOp.Classify(patterns.filterNotNull(), values, default)
+                }
             }
             EmptyAsNone -> CompiledOp.EmptyAsNone
             is Custom -> CompiledOp.Custom(op)
         }
 }
+
+private fun compileBacktracking(
+    pattern: String,
+    name: String,
+    limits: BacktrackLimits,
+): BacktrackRegex? =
+    try {
+        limits.compile(pattern)
+    } catch (e: RegexSyntaxException) {
+        throw SpecException.InvalidPattern(name, pattern, e.kind)
+    }
 
 private fun compileRegex(
     pattern: String,
@@ -131,7 +168,7 @@ private fun compileRegex(
 /** A piece of the replacement of `replace`: a [String], or the index of a capture group as an [Int]. */
 private fun replacement(
     with: String,
-    regex: RustRegex,
+    captureNames: List<String?>,
 ): List<Any>? {
     val pieces = ArrayList<Any>()
     val text = StringBuilder()
@@ -151,9 +188,9 @@ private fun replacement(
         val name = with.substring(at + 2, end)
         val index =
             if (name.isNotEmpty() && name.all { it in '0'..'9' }) {
-                name.toBigInteger().takeIf { it < regex.captureCount.toBigInteger() }?.toInt() ?: return null
+                name.toBigInteger().takeIf { it < captureNames.size.toBigInteger() }?.toInt() ?: return null
             } else {
-                regex.captureNames.indexOf(name).takeIf { it >= 0 } ?: return null
+                captureNames.indexOf(name).takeIf { it >= 0 } ?: return null
             }
         if (text.isNotEmpty()) {
             pieces.add(text.toString())
@@ -319,6 +356,88 @@ internal sealed interface CompiledOp {
         ): String? {
             val index = patterns.indexOfFirst { it.compiled.matcher(text).find() }
             return if (index >= 0) values[index] else default
+        }
+    }
+
+    class BacktrackExtract(
+        private val regex: BacktrackRegex,
+        private val steps: Long,
+    ) : CompiledOp {
+        override val name: String get() = "extract"
+
+        override fun apply(
+            text: String,
+            context: Context,
+            scratch: MapScratch?,
+        ): String? {
+            val matcher = regex.matcher(text, steps)
+            return if (matcher.find(0) == BacktrackMatcher.Result.MATCH) matcher.group(1) else null
+        }
+    }
+
+    /** Gives no value when the matches together need more than `steps`. */
+    class BacktrackReplace(
+        private val regex: BacktrackRegex,
+        private val steps: Long,
+        private val with: List<Any>,
+    ) : CompiledOp {
+        override val name: String get() = "replace"
+
+        override fun apply(
+            text: String,
+            context: Context,
+            scratch: MapScratch?,
+        ): String? {
+            val matcher = regex.matcher(text, steps)
+            val out = StringBuilder()
+            var last = 0
+            while (true) {
+                when (matcher.find(last)) {
+                    BacktrackMatcher.Result.MATCH -> {}
+                    BacktrackMatcher.Result.NO_MATCH -> return out.append(text, last, text.length).toString()
+                    BacktrackMatcher.Result.OUT_OF_STEPS -> return null
+                }
+                out.append(text, last, matcher.start(0))
+                for (piece in with) out.append(piece as? String ?: matcher.group(piece as Int).orEmpty())
+                last = matcher.end(0)
+            }
+        }
+    }
+
+    /**
+     * A `classify` with a pattern that needs backtracking. Each rule has its
+     * pattern in one of the two lists. Without steps left there is no value,
+     * as the rule that runs out of them could have matched.
+     */
+    class BacktrackClassify(
+        private val linear: List<RustRegex?>,
+        private val backtracking: List<BacktrackRegex?>,
+        private val steps: Long,
+        private val values: List<String>,
+        private val default: String?,
+    ) : CompiledOp {
+        override val name: String get() = "classify"
+
+        override fun apply(
+            text: String,
+            context: Context,
+            scratch: MapScratch?,
+        ): String? {
+            var left = steps
+            for (i in values.indices) {
+                val regex = backtracking[i]
+                if (regex == null) {
+                    if (linear[i]!!.compiled.matcher(text).find()) return values[i]
+                    continue
+                }
+                val matcher = regex.matcher(text, left)
+                when (matcher.find(0)) {
+                    BacktrackMatcher.Result.MATCH -> return values[i]
+                    BacktrackMatcher.Result.NO_MATCH -> left = matcher.steps
+                    BacktrackMatcher.Result.OUT_OF_STEPS -> return null
+                }
+            }
+            return default
         }
     }
 

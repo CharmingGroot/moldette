@@ -2,6 +2,7 @@
 //! implementations are tested against, into `specification/reference-cases`:
 //!
 //! cargo run -p moldette-reference-cases -- regex > ../specification/reference-cases/regex.tsv
+//! cargo run -p moldette-reference-cases -- backtrack > ../specification/reference-cases/backtrack.tsv
 //! cargo run -p moldette-reference-cases -- mapper > ../specification/reference-cases/mapper.tsv
 //! cargo run -p moldette-reference-cases -- timestamp > ../specification/reference-cases/timestamp.tsv
 //! cargo run -p moldette-reference-cases -- parser > ../specification/reference-cases/parser.tsv
@@ -10,6 +11,7 @@
 //! cargo run -p moldette-reference-cases -- framing > ../specification/reference-cases/framing.tsv
 //! cargo run -p moldette-reference-cases -- encoding <encoding_rs source> ../specification/reference-cases/encoding
 
+mod backtrack;
 mod config;
 mod encoding;
 mod framing;
@@ -23,6 +25,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     match args.get(1).map(String::as_str) {
         Some("regex") => regex::write(),
+        Some("backtrack") => backtrack::write(),
         Some("mapper") => mapper::write(),
         Some("timestamp") => timestamp::write(),
         Some("parser") => parser::write(),
@@ -35,7 +38,7 @@ fn main() {
         ),
         _ => {
             eprintln!(
-                "usage: moldette-reference-cases <regex|mapper|timestamp|parser|spec|config|framing|encoding>"
+                "usage: moldette-reference-cases <regex|backtrack|mapper|timestamp|parser|spec|config|framing|encoding>"
             );
             std::process::exit(2);
         }

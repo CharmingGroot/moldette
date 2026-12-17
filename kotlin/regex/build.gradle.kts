@@ -20,7 +20,7 @@ tasks.named<Test>("test") {
 // Cases written by the reference implementation; see #197.
 tasks.processTestResources {
     from(rootDir.parentFile.resolve("specification/reference-cases")) {
-        include("regex.tsv")
+        include("regex.tsv", "backtrack.tsv")
         into("reference-cases")
     }
 }

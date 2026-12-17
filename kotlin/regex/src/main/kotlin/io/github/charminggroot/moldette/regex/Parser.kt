@@ -9,10 +9,10 @@ private const val NEST_LIMIT = 250
 
 internal class Parser(
     private val pattern: String,
+    private var ignoreWhitespace: Boolean = false,
 ) {
     private val chars: IntArray = pattern.codePoints().toArray()
     private var pos = 0
-    private var ignoreWhitespace = false
     private var captureIndex = 0
     private val captureNames = HashSet<String>()
     private val stackGroup = ArrayList<GroupState>()

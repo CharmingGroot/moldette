@@ -1,0 +1,9 @@
+{"status":"ok","fields":{"verb":"GET","path":"/a","user":"kim","masked":"host=b user=kim id=1***5 login denied","kind":"login_failed"},"emptied":[]}
+{"status":"ok","fields":{"verb":"GET","path":"/a","masked":"host=b login success","kind":"login"},"emptied":["user"]}
+{"status":"ok","fields":{"verb":"GET","path":"/a","masked":"host=b fatal login","kind":"fatal"},"emptied":["user"]}
+{"status":"ok","fields":{"verb":"GET","path":"/a","masked":"host=b the The end","kind":"repeated"},"emptied":["user"]}
+{"status":"malformed","reason":"record does not match the pattern","record":5}
+{"status":"ok","fields":{"verb":"POST","path":"/b","masked":" host=b Ωω ωΩ 1 22 3*3 😀","kind":"repeated"},"emptied":["user"]}
+{"status":"ok","fields":{"verb":"GET","path":"/long","masked":"host=b login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success login success "},"emptied":["user","kind"]}
+{"status":"ok","fields":{"verb":"GET","path":"/long","masked":"host=b xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","kind":"other"},"emptied":["user"]}
+{"status":"malformed","reason":"the pattern reached the limit of `backtrack_steps`","record":9}

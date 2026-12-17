@@ -2,23 +2,35 @@ package io.github.charminggroot.moldette.parser
 
 import com.google.re2j.Matcher
 import io.github.charminggroot.moldette.core.SpecException
+import io.github.charminggroot.moldette.regex.BacktrackLimits
+import io.github.charminggroot.moldette.regex.BacktrackMatcher
+import io.github.charminggroot.moldette.regex.BacktrackRegex
 import io.github.charminggroot.moldette.regex.RegexSyntaxException
 import io.github.charminggroot.moldette.regex.RustRegex
 
 internal class RegexGroups(
     pattern: String,
     names: List<String>,
+    private val limits: BacktrackLimits,
 ) {
-    private val regex: RustRegex =
+    private val backtracking: BacktrackRegex?
+    private val linear: RustRegex?
+
+    init {
         try {
-            RustRegex.compile(pattern)
+            backtracking = limits.compile(pattern)
+            linear = if (backtracking == null) RustRegex.compile(pattern) else null
         } catch (e: RegexSyntaxException) {
             throw SpecException.InvalidPattern("pattern", pattern, e.kind)
         }
-    private val groups: List<Int> =
-        names.map { name -> regex.captureNames.indexOf(name).takeIf { it >= 0 } ?: throw SpecException.InvalidPath(name) }
+    }
 
-    fun matcher(): Matcher = regex.compiled.matcher("")
+    private val groups: List<Int> =
+        (backtracking?.captureNames ?: linear?.captureNames.orEmpty()).let { known ->
+            names.map { name -> known.indexOf(name).takeIf { it >= 0 } ?: throw SpecException.InvalidPath(name) }
+        }
+
+    fun matcher(): Matcher? = linear?.compiled?.matcher("")
 
     fun find(
         raw: String,
@@ -26,8 +38,20 @@ internal class RegexGroups(
         matcher: Matcher?,
     ) {
         val text = withoutLineBreak(raw)
-        val matched = matcher?.reset(text) ?: regex.compiled.matcher(text)
-        if (!matched.find()) malformed("record does not match the pattern")
+        if (backtracking != null) {
+            val search = backtracking.matcher(text, limits.steps)
+            when (search.find(0)) {
+                BacktrackMatcher.Result.MATCH -> {}
+                BacktrackMatcher.Result.NO_MATCH -> noMatch()
+                BacktrackMatcher.Result.OUT_OF_STEPS -> malformed("the pattern reached the limit of `backtrack_steps`")
+            }
+            for ((i, group) in groups.withIndex()) values[i] = search.group(group)
+            return
+        }
+        val matched = matcher?.reset(text) ?: linear!!.compiled.matcher(text)
+        if (!matched.find()) noMatch()
         for ((i, group) in groups.withIndex()) values[i] = matched.group(group)
     }
+
+    private fun noMatch(): Nothing = malformed("record does not match the pattern")
 }

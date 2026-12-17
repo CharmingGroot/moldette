@@ -12,8 +12,13 @@ specification 0.11, and 0.3.0 implements specification 0.13.
 
 ### Added
 
-- `config`: the key `limits.backtrack_steps`, which is checked and part of the
-  digest. Patterns that need it are still rejected (#196).
+- `config`: the key `limits.backtrack_steps`. Above 0, it allows look-around,
+  backreferences, atomic groups and possessive repetitions in the `regex`
+  format and in `extract`, `replace` and `classify`, and bounds the steps they
+  take. `regex_size_mib` bounds the size of such patterns (#196).
+- `regex`: `BacktrackRegex`, `BacktrackMatcher` and `BacktrackLimits`;
+  `parser` and `mapper`: `backtrackSteps` and `regexSizeLimit` on the builders
+  of `ParserSpec` and `MapperSpec` (#196).
 
 ## 0.3.0 (2026-12-17)
 

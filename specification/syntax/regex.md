@@ -75,16 +75,15 @@ In a pattern with one of them:
   error of the kind `syntax`.
 
 Matching takes steps: each instruction of the compiled pattern and each
-character looked at is one. One record of a `regex` parser, and one run of an
+character looked at is one. An implementation MUST count the steps that
+`../reference-cases/backtrack.tsv` gives, so that the same texts reach the
+limit everywhere. One record of a `regex` parser, and one run of an
 op on one text, MUST take at most `backtrack_steps` steps, over all matches of
 a `replace` and all rules of a `classify`. When they run out:
 
 - a record read with the `regex` format is `malformed`
 - an op gives no value, so a `classify` does not go on to its next rule or to
   its `default`
-
-An implementation MAY reject a pattern with these constructs although
-`backtrack_steps` allows it, with the kind in Errors.
 
 ## Limits
 
@@ -150,6 +149,7 @@ So `\b\w+\b` cannot, and `[^\s\S]*` and `(?:a|b*)c?` can.
 `../reference-cases/regex.tsv` holds patterns, the kind of the error for a
 rejected one, whether an accepted one can match the empty text, texts, and the matches and capture groups the reference
 implementation finds; it decides the cases this
-document leaves open.
+document leaves open. `../reference-cases/backtrack.tsv` holds the same for
+backtracking patterns, with the steps of the search for the first match.
 
 [regex syntax]: https://docs.rs/regex/1.13.2/regex/#syntax

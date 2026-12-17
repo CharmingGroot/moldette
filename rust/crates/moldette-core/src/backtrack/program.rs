@@ -3,6 +3,12 @@ use regex_syntax::hir::Look;
 use super::parse::{Node, Parsed, Repeat};
 use crate::PatternErrorKind;
 
+// The bytes that an instruction, a set and a range of a set count for. They
+// are fixed so that every implementation accepts the same patterns.
+const INST_SIZE: usize = 32;
+const SET_SIZE: usize = 160;
+const RANGE_SIZE: usize = 8;
+
 #[derive(Debug, Clone)]
 pub(super) enum Inst {
     Set(usize),
@@ -220,7 +226,7 @@ pub(super) fn matches_empty(node: &Node, root: &Node) -> bool {
 
 impl Compiler {
     fn push(&mut self, inst: Inst) -> Result<usize> {
-        self.grow(size_of::<Inst>())?;
+        self.grow(INST_SIZE)?;
         self.program.insts.push(inst);
         Ok(self.program.insts.len() - 1)
     }
@@ -252,7 +258,7 @@ impl Compiler {
         if let Some(index) = self.ranges.iter().position(|known| known == ranges) {
             return Ok(index);
         }
-        self.grow(size_of::<Set>() + size_of_val(ranges))?;
+        self.grow(SET_SIZE + ranges.len() * RANGE_SIZE)?;
         self.ranges.push(ranges.to_vec());
         self.program.sets.push(Set::new(ranges));
         Ok(self.ranges.len() - 1)
@@ -360,7 +366,11 @@ impl Compiler {
             None => min.saturating_sub(1),
         };
         for _ in 0..copies {
+            let start = self.here();
             self.node(node)?;
+            if self.here() == start {
+                break;
+            }
         }
         let split = |body, exit| {
             if *is_greedy {

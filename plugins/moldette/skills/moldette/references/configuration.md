@@ -769,7 +769,6 @@ value, so that one record cannot hold up the others. Patterns without these
 constructs are matched as before, in linear time. Start a pattern with `^`
 where it can, or it is tried again from every character. The rules are in
 [syntax/regex.md](../specification/syntax/regex.md#backtracking-patterns).
-The Kotlin implementation accepts the key and still rejects such patterns.
 
 ## Checks between sections
 
