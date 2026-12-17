@@ -180,8 +180,8 @@ README 외의 문서는 영어로 되어 있다.
 ## 상태
 
 moldette는 0.x 버전이고 한 사람이 관리한다. minor 릴리스에서는 설정 형식, 출력,
-공개 API가 바뀔 수 있고, patch 릴리스에서는 바뀌지 않는다. Rust crate 0.16은
-명세 0.14를, Kotlin 모듈 0.3은 명세 0.13을 구현한다. crate는 Rust 1.88 이상이
+공개 API가 바뀔 수 있고, patch 릴리스에서는 바뀌지 않는다. Rust crate 0.16과
+Kotlin 모듈 0.4는 명세 0.14를 구현한다. crate는 Rust 1.88 이상이
 필요하다.
 
 ## 기여
