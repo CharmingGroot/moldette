@@ -163,7 +163,7 @@ allocator; the [crate documentation](https://docs.rs/moldette) explains why.
 
 Release binaries and images carry build provenance attestations:
 
-    gh attestation verify moldette-cli-0.16.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
+    gh attestation verify moldette-cli-0.16.1-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
 
 ## Documentation
 

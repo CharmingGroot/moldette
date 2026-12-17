@@ -12,8 +12,8 @@ that implements another specification version than the release before it
 says so; 0.9.0 and 0.9.1 implement specification 0.9 (#197), 0.10.0
 implements specification 0.10, 0.11.0 and 0.12.0 implement
 specification 0.11, 0.13.0 and 0.14.0 implement specification 0.12,
-0.15.0 implements specification 0.13, and 0.16.0 implements
-specification 0.14.
+0.15.0 implements specification 0.13, and 0.16.0 and 0.16.1
+implement specification 0.14.
 
 - A minor release (0.5 to 0.6) may change the public Rust API, the
   configuration format, the output of the `moldette` command and the HTTP
@@ -25,6 +25,15 @@ specification 0.14.
   (#78).
 
 ## Unreleased
+
+## 0.16.1 (2026-12-18)
+
+The crates are the same as in 0.16.0.
+
+### Fixed
+
+- The container image of `moldette-sidecar` is built again. There is no image
+  of 0.16.0, as its build left out a directory of the workspace (#276).
 
 ## 0.16.0 (2026-12-17)
 
