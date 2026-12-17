@@ -1,4 +1,4 @@
-use regex_syntax::hir::Look;
+use regex_syntax::hir::{ClassUnicode, ClassUnicodeRange, Look};
 
 use super::parse::{Node, Parsed, Repeat};
 use crate::PatternErrorKind;
@@ -9,12 +9,31 @@ const INST_SIZE: usize = 32;
 const SET_SIZE: usize = 160;
 const RANGE_SIZE: usize = 8;
 
+/// What a search may remember about an instruction, as the way it goes on from
+/// a position has to depend on the position alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum MemoUse {
+    /// Nothing: the pattern has a backreference, the instruction is in a
+    /// look-behind, which has to end at one position, or it is in an
+    /// iteration that may be empty, whose end depends on where it started.
+    Never,
+    /// Where it fails. The groups it sets are not remembered.
+    Failure,
+    /// Where it fails and where its lookaround or atomic group ends, as
+    /// neither has a group whose text is kept.
+    Outcome,
+}
+
 #[derive(Debug, Clone)]
 pub(super) enum Inst {
     Set(usize),
     Look(Look),
     /// Tries the first target, then the second.
-    Split(usize, usize),
+    Split {
+        first: usize,
+        second: usize,
+        memo: MemoUse,
+    },
     Jump(usize),
     Save(usize),
     /// Closes a group that started at the position in `register`, so that a
@@ -28,6 +47,7 @@ pub(super) enum Inst {
         set: usize,
         min: u32,
         max: Option<u32>,
+        memo: MemoUse,
     },
     /// Leaves the loop when the iteration that started at the position in
     /// `register` matched the empty text, as Perl and Java do.
@@ -101,6 +121,9 @@ pub(super) struct Program {
     pub(super) slots: usize,
     /// Whether a match can only start at the start of the text.
     pub(super) is_anchored: bool,
+    /// The characters that a match starts with, unless it can start with any
+    /// or be empty.
+    pub(super) first: Option<Set>,
 }
 
 struct Compiler {
@@ -108,6 +131,8 @@ struct Compiler {
     ranges: Vec<Vec<(char, char)>>,
     size: usize,
     limit: usize,
+    memo: MemoUse,
+    remembers: bool,
 }
 
 type Result<T> = std::result::Result<T, PatternErrorKind>;
@@ -120,14 +145,63 @@ pub(super) fn compile(parsed: &Parsed, limit: usize) -> Result<Program> {
             sets: Vec::new(),
             slots: parsed.names.len() * 2,
             is_anchored: is_anchored(&parsed.node),
+            first: match first(&parsed.node) {
+                (false, Some(ranges)) => Some(Set::new(&ranges)),
+                _ => None,
+            },
         },
         ranges: Vec::new(),
         size: 0,
         limit,
+        memo: MemoUse::Never,
+        remembers: !has(&parsed.node, &|node| {
+            matches!(node, Node::Backreference { .. })
+        }),
     };
+    if compiler.remembers {
+        compiler.memo = MemoUse::Failure;
+    }
     compiler.group(0, &parsed.node)?;
     compiler.push(Inst::End)?;
     Ok(compiler.program)
+}
+
+/// Whether `node` can match without a character, and the characters that a
+/// match with one starts with, `None` being any.
+fn first(node: &Node) -> (bool, Option<Vec<(char, char)>>) {
+    let join = |left: Option<Vec<_>>, right: Option<Vec<_>>| {
+        left.zip(right).map(|(left, right)| {
+            let ranges = left.into_iter().chain(right);
+            let ranges = ranges.map(|(start, end)| ClassUnicodeRange::new(start, end));
+            let class = ClassUnicode::new(ranges);
+            class.iter().map(|r| (r.start(), r.end())).collect()
+        })
+    };
+    match node {
+        Node::Empty | Node::Look(_) | Node::Around { .. } => (true, Some(Vec::new())),
+        Node::Backreference { .. } => (true, None),
+        Node::Set(ranges) => (false, Some(ranges.clone())),
+        Node::Group(_, node) | Node::Atomic(node) => first(node),
+        Node::Repeat(repeat) => {
+            let (is_empty, ranges) = first(&repeat.node);
+            (is_empty || repeat.min == 0, ranges)
+        }
+        Node::Concat(nodes) => {
+            let mut all = Some(Vec::new());
+            for node in nodes {
+                let (is_empty, ranges) = first(node);
+                all = join(all, ranges);
+                if !is_empty {
+                    return (false, all);
+                }
+            }
+            (true, all)
+        }
+        Node::Alternation(nodes) => nodes.iter().map(first).fold(
+            (false, Some(Vec::new())),
+            |(all_empty, all), (is_empty, ranges)| (all_empty || is_empty, join(all, ranges)),
+        ),
+    }
 }
 
 fn is_anchored(node: &Node) -> bool {
@@ -138,6 +212,21 @@ fn is_anchored(node: &Node) -> bool {
         Node::Group(_, node) | Node::Atomic(node) => is_anchored(node),
         _ => false,
     }
+}
+
+/// Whether `node` or a node inside it is one that `is_wanted` accepts.
+fn has(node: &Node, is_wanted: &impl Fn(&Node) -> bool) -> bool {
+    is_wanted(node)
+        || match node {
+            Node::Concat(nodes) | Node::Alternation(nodes) => {
+                nodes.iter().any(|node| has(node, is_wanted))
+            }
+            Node::Group(_, node)
+            | Node::Atomic(node)
+            | Node::Repeat(Repeat { node, .. })
+            | Node::Around { node, .. } => has(node, is_wanted),
+            _ => false,
+        }
 }
 
 /// The least and the most characters that `node` can match, the most being
@@ -291,8 +380,7 @@ impl Compiler {
             Node::Group(group, node) => self.group(*group, node)?,
             Node::Atomic(node) => {
                 let at = self.push(Inst::End)?;
-                self.node(node)?;
-                self.push(Inst::End)?;
+                self.nested(node, false, false)?;
                 let next = self.here();
                 self.set(at, Inst::Atomic { next });
             }
@@ -302,8 +390,7 @@ impl Compiler {
                 node,
             } => {
                 let at = self.push(Inst::End)?;
-                self.node(node)?;
-                self.push(Inst::End)?;
+                self.nested(node, *is_behind, *is_negative)?;
                 let around = Inst::Around {
                     behind: is_behind.then(|| widths(node)),
                     is_negative: *is_negative,
@@ -325,6 +412,22 @@ impl Compiler {
         Ok(())
     }
 
+    /// Compiles `node` as a program of its own, which ends with an `End`.
+    fn nested(&mut self, node: &Node, is_behind: bool, is_negative: bool) -> Result<()> {
+        let memo = if !self.remembers || is_behind {
+            MemoUse::Never
+        } else if is_negative || !has(node, &|node| matches!(node, Node::Group(..))) {
+            MemoUse::Outcome
+        } else {
+            MemoUse::Failure
+        };
+        let outer = std::mem::replace(&mut self.memo, memo);
+        self.node(node)?;
+        self.memo = outer;
+        self.push(Inst::End)?;
+        Ok(())
+    }
+
     fn alternation(&mut self, nodes: &[Node]) -> Result<()> {
         let mut jumps = Vec::new();
         for (i, node) in nodes.iter().enumerate() {
@@ -336,7 +439,15 @@ impl Compiler {
             self.node(node)?;
             jumps.push(self.push(Inst::End)?);
             let next = self.here();
-            self.set(split, Inst::Split(split + 1, next));
+            let (first, second, memo) = (split + 1, next, self.memo);
+            self.set(
+                split,
+                Inst::Split {
+                    first,
+                    second,
+                    memo,
+                },
+            );
         }
         let end = self.here();
         for jump in jumps {
@@ -354,11 +465,22 @@ impl Compiler {
         } = repeat;
         if let (Node::Set(ranges), true) = (node.as_ref(), *is_greedy) {
             let set = self.set_index(ranges)?;
-            self.push(Inst::SetRun {
+            let (mut min, max, memo) = (*min, *max, self.memo);
+            let run = |min, max, memo| Inst::SetRun {
                 set,
-                min: *min,
-                max: *max,
-            })?;
+                min,
+                max,
+                memo,
+            };
+            if max.is_none() && min > 0 {
+                self.push(match min {
+                    1 => Inst::Set(set),
+                    _ => run(min, Some(min), MemoUse::Never),
+                })?;
+                min = 0;
+            }
+            let memo = if max.is_none() { memo } else { MemoUse::Never };
+            self.push(run(min, max, memo))?;
             return Ok(());
         }
         let copies = match max {
@@ -372,25 +494,41 @@ impl Compiler {
                 break;
             }
         }
+        let memo = self.memo;
         let split = |body, exit| {
-            if *is_greedy {
-                Inst::Split(body, exit)
+            let (first, second) = if *is_greedy {
+                (body, exit)
             } else {
-                Inst::Split(exit, body)
+                (exit, body)
+            };
+            Inst::Split {
+                first,
+                second,
+                memo,
             }
         };
         let Some(max) = max else {
-            let register = self.register();
             let skip = match min {
                 0 => Some(self.push(Inst::End)?),
                 _ => None,
             };
-            let start = self.push(Inst::Save(register))?;
-            self.node(node)?;
-            let end = self.push(Inst::End)?;
+            let start = self.here();
+            let check = if matches_empty(node, node) {
+                let register = self.register();
+                self.push(Inst::Save(register))?;
+                self.memo = MemoUse::Never;
+                self.node(node)?;
+                self.memo = memo;
+                Some((self.push(Inst::End)?, register))
+            } else {
+                self.node(node)?;
+                None
+            };
             let again = self.push(Inst::End)?;
             let exit = self.here();
-            self.set(end, Inst::LoopEnd { register, exit });
+            if let Some((end, register)) = check {
+                self.set(end, Inst::LoopEnd { register, exit });
+            }
             for at in skip.into_iter().chain([again]) {
                 self.set(at, split(start, exit));
             }

@@ -1,3 +1,4 @@
+mod memo;
 mod parse;
 mod program;
 mod run;
@@ -13,7 +14,9 @@ use program::Program;
 ///
 /// Every instruction and every character that a search looks at is one step,
 /// and a search that runs out of steps stops. Its time is therefore bounded
-/// whatever the pattern and the text are.
+/// whatever the pattern and the text are. A long search also remembers the
+/// places where the rest of the pattern failed, so that it does not try them
+/// again.
 #[derive(Clone)]
 pub struct BacktrackRegex {
     program: Arc<Program>,
@@ -188,6 +191,37 @@ mod tests {
         }
     }
 
+    /// The inner split fails in an iteration that starts where it is and is
+    /// empty, but not in one that started before it.
+    #[test]
+    fn remembers_nothing_inside_an_iteration_that_may_be_empty() {
+        let text = format!("{}b", "a".repeat(150));
+        let found = groups(r"(?=(?:a??(?:c|))*(b))a{3}b$", &text);
+        assert_eq!(found, Some(vec![Some("aaab".into()), Some("b".into())]));
+    }
+
+    #[test]
+    fn a_long_search_takes_steps_in_proportion_to_the_text() {
+        let steps = |pattern: &str, part: &str, times: usize| {
+            let regex = BacktrackRegex::new(pattern, SIZE).expect("pattern");
+            let mut steps = u64::MAX;
+            let text = part.repeat(times);
+            let found = regex.find_at(&text, 0, &mut Spans::default(), &mut steps);
+            assert_eq!(found, Ok(false), "{pattern}");
+            u64::MAX - steps
+        };
+        for (pattern, part) in [
+            ("(?=.*GET)(?=.*USER)(?=.*HOST)", "GET /a USER=b "),
+            ("login(?!.*success)", "login success "),
+            ("GET.*GET.*(?!x)HOST", "GET /a "),
+            ("(?>a+)b", "aaaa"),
+            (r"(?:(?:\w+\s?)+(?=x))", "word "),
+        ] {
+            let (short, long) = (steps(pattern, part, 1000), steps(pattern, part, 4000));
+            assert!(long < short * 5, "{pattern}: {short} then {long}");
+        }
+    }
+
     #[test]
     fn rejects_other_syntax() {
         for (pattern, kind) in [
@@ -216,7 +250,7 @@ mod tests {
             "(?>a+)b",
             "(?=.*a)(?=.*b)",
             r"^(a+)+\1b$",
-            "(?<=a+b)c",
+            "(?<=a+b)a",
             "(?:a*)*(?=b)",
             "(?:(?:a?){50}){50}(?=b)",
         ] {

@@ -9,13 +9,35 @@ private const val INST_SIZE = 32
 private const val SET_SIZE = 160
 private const val RANGE_SIZE = 8
 
+/**
+ * What a search may remember about an instruction, as the way it goes on from
+ * a position has to depend on the position alone.
+ */
+internal enum class MemoUse {
+    /**
+     * Nothing: the pattern has a backreference, the instruction is in a
+     * look-behind, which has to end at one position, or it is in an iteration
+     * that may be empty, whose end depends on where it started.
+     */
+    NEVER,
+
+    /** Where it fails. The groups it sets are not remembered. */
+    FAILURE,
+
+    /**
+     * Where it fails and where its lookaround or atomic group ends, as
+     * neither has a group whose text is kept.
+     */
+    OUTCOME,
+}
+
 internal sealed interface Inst {
     class Characters(val set: SearchSet) : Inst
 
     class Assertion(val look: Look) : Inst
 
     /** Tries the first target, then the second. */
-    class Split(val first: Int, val second: Int) : Inst
+    class Split(val first: Int, val second: Int, val memo: MemoUse) : Inst
 
     class Jump(val target: Int) : Inst
 
@@ -28,7 +50,7 @@ internal sealed interface Inst {
     class Close(val group: Int, val register: Int) : Inst
 
     /** As many characters of the set as there are, then one fewer at a time. */
-    class Run(val set: SearchSet, val min: Long, val max: Long?) : Inst
+    class Run(val set: SearchSet, val min: Long, val max: Long?, val memo: MemoUse) : Inst
 
     /**
      * Leaves the loop when the iteration that started at the position in
@@ -65,6 +87,8 @@ internal class Program(
     val slots: Int,
     /** Whether a match can only start at the start of the text. */
     val isAnchored: Boolean,
+    /** The characters that a match starts with, unless it can start with any or be empty. */
+    val first: SearchSet?,
 )
 
 private const val U32_MAX = 0xFFFF_FFFFL
@@ -95,6 +119,42 @@ private fun widths(node: Node): Widths =
                 }
             Widths(minOf(inner.least * node.min, U32_MAX), most)
         }
+    }
+
+/**
+ * Whether a node can match without a character, and the characters that a
+ * match with one starts with, `null` being any.
+ */
+private class First(val isEmpty: Boolean, val set: CharSet?)
+
+private fun join(
+    left: CharSet?,
+    right: CharSet?,
+): CharSet? = if (left == null || right == null) null else left.union(right)
+
+private fun first(node: Node): First =
+    when (node) {
+        Node.Empty, is Node.Assertion, is Node.Around -> First(true, CharSet.EMPTY)
+        is Node.Backreference -> First(true, null)
+        is Node.Characters -> First(false, node.set)
+        is Node.Group -> first(node.node)
+        is Node.Atomic -> first(node.node)
+        is Node.Repeat -> first(node.node).let { First(it.isEmpty || node.min == 0L, it.set) }
+        is Node.Concat -> {
+            var all: CharSet? = CharSet.EMPTY
+            var isEmpty = true
+            for (part in node.nodes) {
+                val next = first(part)
+                all = join(all, next.set)
+                if (!next.isEmpty) {
+                    isEmpty = false
+                    break
+                }
+            }
+            First(isEmpty, all)
+        }
+        is Node.Alternation ->
+            node.nodes.map(::first).reduce { all, next -> First(all.isEmpty || next.isEmpty, join(all.set, next.set)) }
     }
 
 private fun isAnchored(node: Node): Boolean =
@@ -142,6 +202,22 @@ internal fun matchesEmpty(
             node.group in open || group(root, node.group)?.let { matchesEmpty(it, root, open + node.group) } ?: true
     }
 
+/** Whether `node` or a node inside it is one that `isWanted` accepts. */
+private fun has(
+    node: Node,
+    isWanted: (Node) -> Boolean,
+): Boolean =
+    isWanted(node) ||
+        when (node) {
+            is Node.Concat -> node.nodes.any { has(it, isWanted) }
+            is Node.Alternation -> node.nodes.any { has(it, isWanted) }
+            is Node.Group -> has(node.node, isWanted)
+            is Node.Atomic -> has(node.node, isWanted)
+            is Node.Repeat -> has(node.node, isWanted)
+            is Node.Around -> has(node.node, isWanted)
+            else -> false
+        }
+
 /** Compiles a tree into at most `limit` bytes, as `backtrack/program.rs` counts them. */
 internal class Compiler(
     private val pattern: String,
@@ -152,11 +228,16 @@ internal class Compiler(
     private val sets = HashMap<CharSet, SearchSet>()
     private var slots = groups * 2
     private var size = 0L
+    private var remembers = false
+    private var memo = MemoUse.NEVER
 
     fun compile(node: Node): Program {
+        remembers = !has(node) { it is Node.Backreference }
+        if (remembers) memo = MemoUse.FAILURE
         group(0, node)
         push(Inst.End)
-        return Program(insts.toTypedArray(), slots, isAnchored(node))
+        val first = first(node)
+        return Program(insts.toTypedArray(), slots, isAnchored(node), if (first.isEmpty) null else first.set?.let(::SearchSet))
     }
 
     private fun grow(bytes: Int) {
@@ -196,22 +277,33 @@ internal class Compiler(
             is Node.Concat -> node.nodes.forEach(::compileNode)
             is Node.Alternation -> alternation(node.nodes)
             is Node.Group -> group(node.index, node.node)
-            is Node.Atomic -> nested(node.node) { next -> Inst.Atomic(next) }
+            is Node.Atomic -> nested(node.node, isBehind = false, isNegative = false) { next -> Inst.Atomic(next) }
             is Node.Around -> {
                 val behind = if (node.isBehind) widths(node.node) else null
-                nested(node.node) { next -> Inst.Around(behind, node.isNegative, next) }
+                nested(node.node, node.isBehind, node.isNegative) { next -> Inst.Around(behind, node.isNegative, next) }
             }
             is Node.Backreference -> push(Inst.Backreference(node.group, node.ignoresCase))
             is Node.Repeat -> repeat(node)
         }
     }
 
+    /** Compiles `node` as a program of its own, which ends with an `End`, after the instruction `inst`. */
     private fun nested(
         node: Node,
+        isBehind: Boolean,
+        isNegative: Boolean,
         inst: (Int) -> Inst,
     ) {
+        val outer = memo
+        memo =
+            when {
+                !remembers || isBehind -> MemoUse.NEVER
+                isNegative || !has(node) { it is Node.Group } -> MemoUse.OUTCOME
+                else -> MemoUse.FAILURE
+            }
         val at = push(Inst.End)
         compileNode(node)
+        memo = outer
         push(Inst.End)
         insts[at] = inst(insts.size)
     }
@@ -222,7 +314,7 @@ internal class Compiler(
             val split = push(Inst.End)
             compileNode(node)
             jumps.add(push(Inst.End))
-            insts[split] = Inst.Split(split + 1, insts.size)
+            insts[split] = Inst.Split(split + 1, insts.size, memo)
         }
         compileNode(nodes.last())
         for (jump in jumps) insts[jump] = Inst.Jump(insts.size)
@@ -231,10 +323,17 @@ internal class Compiler(
     private fun repeat(repeat: Node.Repeat) {
         val node = repeat.node
         if (node is Node.Characters && repeat.isGreedy) {
-            push(Inst.Run(searchSet(node.set), repeat.min, repeat.max))
+            val set = searchSet(node.set)
+            if (repeat.max == null && repeat.min > 0) {
+                push(if (repeat.min == 1L) Inst.Characters(set) else Inst.Run(set, repeat.min, repeat.min, MemoUse.NEVER))
+            }
+            push(if (repeat.max == null) Inst.Run(set, 0, null, memo) else Inst.Run(set, repeat.min, repeat.max, MemoUse.NEVER))
             return
         }
-        val split = { body: Int, exit: Int -> if (repeat.isGreedy) Inst.Split(body, exit) else Inst.Split(exit, body) }
+        val memo = memo
+        val split = { body: Int, exit: Int ->
+            if (repeat.isGreedy) Inst.Split(body, exit, memo) else Inst.Split(exit, body, memo)
+        }
         val copies = if (repeat.max == null) maxOf(repeat.min - 1, 0) else repeat.min
         for (i in 0..<copies) {
             val start = insts.size
@@ -242,14 +341,19 @@ internal class Compiler(
             if (insts.size == start) break
         }
         if (repeat.max == null) {
-            val register = register()
             val skip = if (repeat.min == 0L) push(Inst.End) else null
-            val start = push(Inst.Save(register))
+            val start = insts.size
+            val register = if (matchesEmpty(node)) register() else null
+            if (register != null) {
+                push(Inst.Save(register))
+                this.memo = MemoUse.NEVER
+            }
             compileNode(node)
-            val end = push(Inst.End)
+            this.memo = memo
+            val end = if (register != null) push(Inst.End) else null
             val again = push(Inst.End)
             val exit = insts.size
-            insts[end] = Inst.LoopEnd(register, exit)
+            if (register != null && end != null) insts[end] = Inst.LoopEnd(register, exit)
             insts[again] = split(start, exit)
             if (skip != null) insts[skip] = split(start, exit)
             return

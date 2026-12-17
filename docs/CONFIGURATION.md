@@ -766,8 +766,11 @@ The number is the most steps that one record, or one run of an op, may take.
 One million steps take a few milliseconds whatever the length of the record. A
 record that needs more is `malformed`, and an op that needs more gives no
 value, so that one record cannot hold up the others. Patterns without these
-constructs are matched as before, in linear time. Start a pattern with `^`
-where it can, or it is tried again from every character. The rules are in
+constructs are matched as before, in linear time.
+
+A pattern with look-around usually needs 3 to 12 steps for each character of a
+long record. A pattern with a backreference, such as `(\w+)-\1`, can need far
+more and is the likely one to reach the limit. The rules are in
 [syntax/regex.md](../specification/syntax/regex.md#backtracking-patterns).
 
 ## Checks between sections
