@@ -1,3 +1,5 @@
+<p align="center"><img src="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/icon.png" width="128" height="128" alt=""></p>
+
 # moldette
 
 [English](https://github.com/CharmingGroot/moldette/blob/main/README.md) | 한국어
@@ -10,6 +12,17 @@ moldette는 들어오는 레코드를 사용자가 선언한 스키마와 대조
 데이터가 약속한 형식과 다르게 들어오기 시작해도, 한참 뒤 테이블의 빈 필드로
 드러나는 경우가 많다. 그때는 어느 레코드가 잘못됐는지 찾기 어렵다. moldette는
 데이터가 들어오는 지점에서 레코드마다 결과를 알려 준다.
+
+## 동작 방식
+
+![레코드 네 개가 설정 파일 하나로 정한 parser, mapper, resp를 지나 결과를 하나씩 낸다. ok, paid_at을 비운 ok, total이 숫자가 아니어서 missing_required, JSON이 아니어서 malformed이다. 같은 파이프라인을 명령, HTTP 사이드카, Rust와 Kotlin 라이브러리, 브라우저에서 실행한다.](https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/architecture.ko.svg)
+
+- **parser**는 레코드를 이름이 있는 텍스트로 읽는다.
+- **mapper**는 그 텍스트로 스키마의 필드를 채우고 선언한 타입으로 변환한다.
+  변환할 수 없는 텍스트이면 필드를 비운다.
+- **resp**는 결과를 스키마와 비교해 레코드의 상태를 정한다.
+
+세 단계를 설정 파일 하나로 정하고, 레코드를 읽기 전에 설정을 검사한다.
 
 ## 예시
 
@@ -127,6 +140,7 @@ nginx access log, syslog, JSON API 응답, CSV 내보내기의 설정 예시는
 | op | trim, split, extract, replace, 대소문자 변환, 표 조회, 패턴에 따른 분류, timestamp 파싱, template으로 필드 조합 |
 | 필드 채우기 | 필드 하나 또는 여러 필드 중 처음 나오는 값, fallback, 기본값, 상수 |
 | 출력 타입 | string, int, float, bool, timestamp, IP 주소와 각 타입의 목록 |
+| 정규식 | Rust `regex` crate의 문법. 처리 시간이 텍스트 길이에 비례한다. [`limits.backtrack_steps`](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md#backtrack_steps)를 지정하면 전후방 탐색과 역참조도 사용할 수 있고, 단계 수에 상한이 있다 |
 | 인코딩 | UTF-8과 EUC-KR, Shift_JIS 등 WHATWG Encoding Standard의 인코딩 |
 
 ## 실행 방법
@@ -161,6 +175,19 @@ for response in pipeline.process_iter(records, &Context::default()) {
 릴리스 바이너리와 이미지에는 빌드 출처 증명이 있다.
 
     gh attestation verify moldette-cli-0.16.1-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
+
+## 저장소 구성
+
+| 디렉터리 | 내용 |
+|---|---|
+| [`specification/`](https://github.com/CharmingGroot/moldette/tree/main/specification) | 설정의 의미와, 두 구현이 통과해야 하는 사례 |
+| [`rust/`](https://github.com/CharmingGroot/moldette/tree/main/rust) | 기준 구현. 라이브러리 crate, 명령, 사이드카, playground |
+| [`kotlin/`](https://github.com/CharmingGroot/moldette/tree/main/kotlin) | JVM용 구현. 모듈 구성과 결과가 같다 |
+| [`examples/configs/`](https://github.com/CharmingGroot/moldette/tree/main/examples/configs) | 시작할 때 참고할 설정 |
+| [`plugins/`](https://github.com/CharmingGroot/moldette/tree/main/plugins/moldette) | Claude Code 플러그인 |
+
+`parser`, `mapper`, `resp`는 `moldette-core`의 공통 타입에만 의존하는 별도
+crate이므로 하나씩 따로 사용할 수도 있다.
 
 ## 문서
 

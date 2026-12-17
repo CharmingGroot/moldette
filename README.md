@@ -1,3 +1,5 @@
+<p align="center"><img src="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/icon.png" width="128" height="128" alt=""></p>
+
 # moldette
 
 English | [한국어](https://github.com/CharmingGroot/moldette/blob/main/README.ko.md)
@@ -8,6 +10,18 @@ for every record, whether it fits and what is wrong with it.
 When a source stops sending data in the agreed format, it often shows up much
 later, as an empty field in a table. By then it is hard to tell which records
 went wrong. moldette reports it for each record, where the data comes in.
+
+## How it works
+
+![Four records pass through the parser, the mapper and resp, which one configuration file describes. Each gives one result: ok, ok with the emptied field paid_at, missing_required because total is not a number, and malformed because it is not JSON. The same pipeline runs as a command, an HTTP sidecar, a Rust or Kotlin library and in the browser.](https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/architecture.svg)
+
+- **parser** reads each record into named texts.
+- **mapper** fills each field of the schema from those texts and converts it to
+  the declared type. A text that does not convert leaves its field empty.
+- **resp** compares the result with the schema and gives the record its status.
+
+One configuration file describes all three, and it is checked before any record
+is read.
 
 ## Example
 
@@ -130,6 +144,7 @@ syslog, a JSON API response and a CSV export are in
 | Operations | trim, split, extract, replace, change case, look up in a table, classify by pattern, parse timestamps, combine fields with a template |
 | Filling a field | from one field or the first of several, with a fallback, a default or a constant |
 | Output types | string, int, float, bool, timestamp, IP address, and lists of them |
+| Regular expressions | the syntax of the Rust `regex` crate, matched in linear time; [`limits.backtrack_steps`](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md#backtrack_steps) also allows look-around and backreferences, with a bound on their steps |
 | Encodings | UTF-8 and the others of the WHATWG Encoding Standard, such as EUC-KR and Shift_JIS |
 
 ## Ways to run it
@@ -164,6 +179,19 @@ allocator; the [crate documentation](https://docs.rs/moldette) explains why.
 Release binaries and images carry build provenance attestations:
 
     gh attestation verify moldette-cli-0.16.1-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
+
+## In this repository
+
+| Directory | Content |
+|---|---|
+| [`specification/`](https://github.com/CharmingGroot/moldette/tree/main/specification) | what a configuration means, and the cases that both implementations have to pass |
+| [`rust/`](https://github.com/CharmingGroot/moldette/tree/main/rust) | the reference implementation: the library crates, the command, the sidecar and the playground |
+| [`kotlin/`](https://github.com/CharmingGroot/moldette/tree/main/kotlin) | the implementation for the JVM, with the same modules and the same results |
+| [`examples/configs/`](https://github.com/CharmingGroot/moldette/tree/main/examples/configs) | configurations to start from |
+| [`plugins/`](https://github.com/CharmingGroot/moldette/tree/main/plugins/moldette) | the Claude Code plugin |
+
+`parser`, `mapper` and `resp` are separate crates that depend only on the shared
+types in `moldette-core`, so each of them can be used alone.
 
 ## Documentation
 
