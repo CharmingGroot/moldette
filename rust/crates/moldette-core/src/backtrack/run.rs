@@ -3,7 +3,12 @@ use std::sync::LazyLock;
 use regex_syntax::hir::{Class, ClassUnicode, ClassUnicodeRange, HirKind, Look};
 
 use super::StepLimitError;
-use super::program::{Inst, Program, in_ranges};
+use super::memo::{Memo, Outcome, RunMemo};
+use super::program::{Inst, MemoUse, Program, in_ranges};
+
+/// The steps after which a search starts to remember, so that a short search
+/// does not pay for it.
+const STEPS_BEFORE_MEMO: u64 = 2000;
 
 static WORD: LazyLock<Vec<(char, char)>> = LazyLock::new(|| {
     let parsed = regex_syntax::parse(r"\w");
@@ -16,20 +21,33 @@ static WORD: LazyLock<Vec<(char, char)>> = LazyLock::new(|| {
 });
 
 enum Undo {
+    /// A split whose second way is not tried yet.
     Branch {
-        pc: usize,
+        split: usize,
+        at: usize,
+    },
+    /// A split whose second way is being tried.
+    Tried {
+        split: usize,
         at: usize,
     },
     Slot {
         slot: usize,
         old: Option<usize>,
     },
-    /// A run of characters that can give one back while it ends after `min`.
+    /// A run of characters from `least` or before to `end` that now ends at
+    /// `at`, and gives one back while it ends after `least`.
     Run {
-        pc: usize,
-        min: usize,
+        run: usize,
+        least: usize,
         at: usize,
+        end: usize,
     },
+}
+
+enum RunEnd {
+    At(usize),
+    Known(Outcome),
 }
 
 struct Search<'s> {
@@ -38,6 +56,10 @@ struct Search<'s> {
     slots: &'s mut Vec<Option<usize>>,
     undo: Vec<Undo>,
     steps: &'s mut u64,
+    memo: Memo,
+    runs: RunMemo,
+    /// The steps left when the search starts to remember.
+    memo_from: u64,
 }
 
 pub(super) fn search(
@@ -55,7 +77,10 @@ pub(super) fn search(
         text,
         slots,
         undo: Vec::new(),
+        memo_from: steps.saturating_sub(STEPS_BEFORE_MEMO),
         steps,
+        memo: Memo::default(),
+        runs: RunMemo::default(),
     };
     let mut at = start;
     let found = loop {
@@ -116,7 +141,7 @@ impl Search<'_> {
             let next = match program.insts.get(pc) {
                 Some(Inst::End) | None => {
                     if target.is_none_or(|target| target == at) {
-                        return Ok(Some(at));
+                        return Ok(Some(self.finish(base, at)));
                     }
                     None
                 }
@@ -126,9 +151,15 @@ impl Search<'_> {
                         .map(|c| (pc + 1, at + c.len_utf8()))
                 }
                 Some(Inst::Look(look)) => self.is_at(*look, at).then_some((pc + 1, at)),
-                Some(Inst::Split(first, second)) => {
-                    self.undo.push(Undo::Branch { pc: *second, at });
-                    Some((*first, at))
+                Some(Inst::Split { first, memo, .. }) => {
+                    match self.uses(*memo).then(|| self.memo.get(pc, at)).flatten() {
+                        Some(Outcome::Ends(end)) => return Ok(Some(self.finish(base, end))),
+                        Some(Outcome::Fails) => None,
+                        None => {
+                            self.undo.push(Undo::Branch { split: pc, at });
+                            Some((*first, at))
+                        }
+                    }
                 }
                 Some(Inst::Jump(target)) => Some((*target, at)),
                 Some(Inst::Save(slot)) => {
@@ -146,9 +177,16 @@ impl Search<'_> {
                     let is_empty = self.slots.get(*register) == Some(&Some(at));
                     Some((if is_empty { *exit } else { pc + 1 }, at))
                 }
-                Some(Inst::SetRun { set, min, max }) => self
-                    .set_run(*set, *min, *max, pc, at)?
-                    .map(|end| (pc + 1, end)),
+                Some(Inst::SetRun {
+                    set,
+                    min,
+                    max,
+                    memo,
+                }) => match self.set_run(*set, *min, *max, *memo, pc, at)? {
+                    RunEnd::At(end) => Some((pc + 1, end)),
+                    RunEnd::Known(Outcome::Ends(end)) => return Ok(Some(self.finish(base, end))),
+                    RunEnd::Known(Outcome::Fails) => None,
+                },
                 Some(Inst::Atomic { next }) => {
                     let start = self.undo.len();
                     let end = self.run(pc + 1, at, None)?;
@@ -190,22 +228,95 @@ impl Search<'_> {
     fn backtrack(&mut self, base: usize) -> Option<(usize, usize)> {
         while self.undo.len() > base {
             match self.undo.pop()? {
-                Undo::Branch { pc, at } => return Some((pc, at)),
+                Undo::Branch { split, at } => {
+                    if let Some(Inst::Split { second, memo, .. }) = self.program.insts.get(split) {
+                        if self.uses(*memo) {
+                            self.undo.push(Undo::Tried { split, at });
+                        }
+                        return Some((*second, at));
+                    }
+                }
+                Undo::Tried { split, at } => self.remember(split, at, Outcome::Fails),
                 Undo::Slot { slot, old } => {
                     if let Some(slot) = self.slots.get_mut(slot) {
                         *slot = old;
                     }
                 }
-                Undo::Run { pc, min, at } => {
-                    let at = at - self.char_before(at).map_or(1, char::len_utf8);
-                    if at > min {
-                        self.undo.push(Undo::Run { pc, min, at });
+                Undo::Run {
+                    run,
+                    least,
+                    at,
+                    end,
+                } => {
+                    if at > least {
+                        let at = at - self.char_before(at).map_or(1, char::len_utf8);
+                        if at > least || self.remembers() {
+                            self.undo.push(Undo::Run {
+                                run,
+                                least,
+                                at,
+                                end,
+                            });
+                        }
+                        return Some((run + 1, at));
                     }
-                    return Some((pc, at));
+                    self.remember_run(run, least, end, Outcome::Fails);
                 }
             }
         }
         None
+    }
+
+    fn remembers(&self) -> bool {
+        *self.steps <= self.memo_from
+    }
+
+    /// Whether a search can use what it remembers about an instruction now.
+    fn uses(&self, memo: MemoUse) -> bool {
+        memo != MemoUse::Never && self.remembers()
+    }
+
+    fn keeps(&self, pc: usize, outcome: Outcome) -> bool {
+        let memo = match self.program.insts.get(pc) {
+            Some(Inst::Split { memo, .. } | Inst::SetRun { memo, .. }) => *memo,
+            _ => MemoUse::Never,
+        };
+        self.uses(memo) && (outcome == Outcome::Fails || memo == MemoUse::Outcome)
+    }
+
+    /// Remembers the outcome of the split `pc` at `at`.
+    fn remember(&mut self, pc: usize, at: usize, outcome: Outcome) {
+        if self.keeps(pc, outcome) {
+            self.memo.insert(pc, at, outcome);
+        }
+    }
+
+    /// Remembers the outcome of the run `pc` at each position from `first` to
+    /// `last`.
+    fn remember_run(&mut self, pc: usize, first: usize, last: usize, outcome: Outcome) {
+        if self.keeps(pc, outcome) {
+            let end = last + self.char_at(last).map_or(1, char::len_utf8);
+            self.runs.insert(pc, first, end, outcome);
+        }
+    }
+
+    /// Ends a run of the program at `end`, which every instruction on the way
+    /// there leads to.
+    fn finish(&mut self, base: usize, end: usize) -> usize {
+        if self.remembers() {
+            for i in base..self.undo.len() {
+                match self.undo.get(i) {
+                    Some(&(Undo::Branch { split, at } | Undo::Tried { split, at })) => {
+                        self.remember(split, at, Outcome::Ends(end));
+                    }
+                    Some(&Undo::Run { run, least, at, .. }) => {
+                        self.remember_run(run, least, at, Outcome::Ends(end));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        end
     }
 
     /// Gives up the ways above `start` and restores the slots.
@@ -236,20 +347,40 @@ impl Search<'_> {
         set: usize,
         min: u32,
         max: Option<u32>,
+        memo: MemoUse,
         pc: usize,
         start: usize,
-    ) -> Result<Option<usize>, StepLimitError> {
+    ) -> Result<RunEnd, StepLimitError> {
         let Some(set) = self.program.sets.get(set) else {
-            return Ok(None);
+            return Ok(RunEnd::Known(Outcome::Fails));
         };
         let mut at = start;
+        let mut end = start;
         let mut count = 0;
         let mut least = start;
+        let known = match self.uses(memo) {
+            true => self.runs.next(pc, start),
+            false => None,
+        };
         while max.is_none_or(|max| count < max) {
+            if let Some((known_at, outcome)) = known
+                && known_at == at
+            {
+                if at == start {
+                    return Ok(RunEnd::Known(outcome));
+                }
+                if outcome != Outcome::Fails {
+                    self.remember_run(pc, start, end, outcome);
+                    return Ok(RunEnd::Known(outcome));
+                }
+                at = end;
+                break;
+            }
             self.step()?;
             let Some(c) = self.char_at(at).filter(|c| set.contains(*c)) else {
                 break;
             };
+            end = at;
             at += c.len_utf8();
             count += 1;
             if count == min {
@@ -257,16 +388,17 @@ impl Search<'_> {
             }
         }
         if count < min {
-            return Ok(None);
+            return Ok(RunEnd::Known(Outcome::Fails));
         }
-        if at > least {
+        if at > least || self.uses(memo) {
             self.undo.push(Undo::Run {
-                pc: pc + 1,
-                min: least,
+                run: pc,
+                least,
                 at,
+                end: at,
             });
         }
-        Ok(Some(at))
+        Ok(RunEnd::At(at))
     }
 
     /// Whether the program from `pc` matches a text of `least` to `most`

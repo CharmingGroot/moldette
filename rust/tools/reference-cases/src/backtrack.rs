@@ -93,17 +93,53 @@ const INPUTS: &[&str] = &[
     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac",
 ];
 
+/// Texts that repeat a part, for searches long enough to remember places that
+/// failed.
+const LONG: &[(&str, usize)] = &[
+    ("GET /orders USER=kim ", 40),
+    ("aaaé", 150),
+    ("ab a😀b\n", 60),
+    ("aaaaaaaab\n", 70),
+];
+
+/// Patterns whose search fails at many places of the long texts.
+const LONG_PATTERNS: &[&str] = &[
+    "^(?=.*GET)(?=.*USER)(?=.*HOST)",
+    "(?=.*GET)(?=.*USER)(?=.*HOST)",
+    "(?=.*(GET))(?=.*HOST)",
+    "orders(?!.*success)",
+    "GET.*GET.*(?!x)HOST",
+    "(?>a+)b(?=c)",
+    r"(?<!x)\w++-",
+    "(?:(?=a)|a)*b(?=c)",
+    "(?>(?:a|é)+)b(?=c)",
+    "(?=(?:a|é)*?b)x",
+    "(?!(?:a|é|b)+$)c",
+    r"(?:a{2,}|\s)+(?=x)",
+    "(?:a*)*(?=x)",
+    r"(?:\w+\s?)+(?=x)",
+    r"(?:.|\n)*(?<=x)",
+    r"(a+)+\1x",
+    "(?<=a+b)c",
+    "(?:a?){30}(?=x)",
+    r"(?=(?:a??(?:c|))*(b))a{3}b\n\z",
+];
+
 const ALPHABET: &[&str] = &["a", "a", "b", "b", "c", "é", " ", "\n", "😀"];
 
 pub(crate) fn write() {
     for pattern in PATTERNS {
         write_pattern(pattern, INPUTS.iter().map(|&input| input.to_owned()));
     }
+    let long: Vec<String> = LONG.iter().map(|(part, n)| part.repeat(*n)).collect();
+    for pattern in LONG_PATTERNS {
+        write_pattern(pattern, long.iter().cloned());
+    }
     let mut numbers = Generator(Numbers(0x6261_636b));
-    for _ in 0..GENERATED {
+    for i in 0..GENERATED {
         let mut groups = 0;
         let pattern = numbers.alternation(3, &mut groups, false);
-        let inputs: Vec<String> = (0..3).map(|_| numbers.text()).collect();
+        let inputs: Vec<String> = (0..3).map(|_| numbers.text(9 + i % 3 * 30)).collect();
         write_pattern(&pattern, inputs.into_iter());
     }
 }
@@ -152,8 +188,10 @@ impl Generator {
         items[self.below(items.len())]
     }
 
-    fn text(&mut self) -> String {
-        (0..self.below(9)).map(|_| self.pick(ALPHABET)).collect()
+    fn text(&mut self, length: usize) -> String {
+        (0..self.below(length))
+            .map(|_| self.pick(ALPHABET))
+            .collect()
     }
 
     fn alternation(&mut self, depth: usize, groups: &mut usize, is_behind: bool) -> String {

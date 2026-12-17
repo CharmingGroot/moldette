@@ -74,6 +74,13 @@ In a pattern with one of them:
   engines not listed here, such as a conditional or a recursive call, is an
   error of the kind `syntax`.
 
+A search that has taken 2,000 steps starts to remember the instructions and the
+positions from which the rest of the pattern fails, or from which a lookaround
+or an atomic group without capture groups ends, and does not try them again.
+This changes the steps and never the match: a search for a pattern without
+backreferences, unbounded look-behind and repetitions of what can match the
+empty text then takes steps about in proportion to the length of the text.
+
 Matching takes steps: each instruction of the compiled pattern and each
 character looked at is one. An implementation MUST count the steps that
 `../reference-cases/backtrack.tsv` gives, so that the same texts reach the

@@ -31,7 +31,9 @@ specification 0.11, 0.13.0 and 0.14.0 implement specification 0.12, and
   look-around, backreferences, atomic groups and possessive repetitions in the
   `regex` format and in `extract`, `replace` and `classify`, and bounds the
   steps they take. Such patterns are still rejected without it, and all other
-  patterns are matched in linear time as before (#196).
+  patterns are matched in linear time as before. A long search remembers where
+  it failed, so that a pattern without backreferences takes steps about in
+  proportion to the length of the text (#196).
 - `moldette-parser` and `moldette-mapper`: `backtrack_steps` on the builders of
   `ParserSpec` and `MapperSpec`.
 - `moldette-cli`: `--report-fields` makes `run` and `explain` list, after the

@@ -3,8 +3,12 @@ package io.github.charminggroot.moldette.regex
 private const val BRANCH = 0
 private const val SLOT = 1
 private const val RUN = 2
-private const val ENTRY = 4
+private const val TRIED = 3
+private const val ENTRY = 5
 private const val NONE = -1
+
+/** The steps after which a search starts to remember, so that a short search does not pay for it. */
+private const val STEPS_BEFORE_MEMO = 2000
 
 private val WORD = UnicodeClasses.perlWord().ranges
 
@@ -29,9 +33,9 @@ public class BacktrackMatcher internal constructor(
     private val slots = IntArray(program.slots)
 
     /**
-     * What to undo when a way fails, four numbers for each entry: its kind,
+     * What to undo when a way fails, five numbers for each entry: its kind,
      * the instruction or the slot, the position or the old value, and the
-     * least position of a run.
+     * least and the last position of a run.
      */
     private var undo = IntArray(16 * ENTRY)
     private var undoSize = 0
@@ -40,10 +44,22 @@ public class BacktrackMatcher internal constructor(
     private var at = 0
     private var pc = 0
 
+    // The end of the program that `runEnd` found in the memo, or `FAILS`.
+    private var knownEnd = FAILS
+
+    private var splits: SplitMemo? = null
+    private var runs: RunMemo? = null
+
+    /** The steps left when the search starts to remember. */
+    private var memoFrom = 0L
+
     /** Finds the first match that starts at or after `start`. */
     public fun find(start: Int): Result {
         slots.fill(NONE)
         undoSize = 0
+        splits = null
+        runs = null
+        memoFrom = maxOf(steps - STEPS_BEFORE_MEMO, 0)
         var from = start
         try {
             while (true) {
@@ -78,13 +94,15 @@ public class BacktrackMatcher internal constructor(
         kind: Int,
         target: Int,
         value: Int,
-        least: Int,
+        least: Int = 0,
+        last: Int = 0,
     ) {
         if (undoSize + ENTRY > undo.size) undo = undo.copyOf(undo.size * 2)
         undo[undoSize] = kind
         undo[undoSize + 1] = target
         undo[undoSize + 2] = value
         undo[undoSize + 3] = least
+        undo[undoSize + 4] = last
         undoSize += ENTRY
     }
 
@@ -92,7 +110,7 @@ public class BacktrackMatcher internal constructor(
         slot: Int,
         value: Int,
     ) {
-        push(SLOT, slot, slots[slot], 0)
+        push(SLOT, slot, slots[slot])
         slots[slot] = value
     }
 
@@ -114,10 +132,7 @@ public class BacktrackMatcher internal constructor(
             val matches =
                 when (val inst = program.insts[pc]) {
                     Inst.End -> {
-                        if (target == NONE || target == at) {
-                            this.at = at
-                            return true
-                        }
+                        if (target == NONE || target == at) return finish(base, at)
                         false
                     }
                     is Inst.Characters -> {
@@ -134,9 +149,11 @@ public class BacktrackMatcher internal constructor(
                         isAt(inst.look, at)
                     }
                     is Inst.Split -> {
-                        push(BRANCH, inst.second, at, 0)
+                        val known = if (uses(inst.memo)) splits?.get(pc, at) ?: UNKNOWN else UNKNOWN
+                        if (known >= 0) return finish(base, known)
+                        if (known == UNKNOWN) push(BRANCH, pc, at)
                         pc = inst.first
-                        true
+                        known == UNKNOWN
                     }
                     is Inst.Jump -> {
                         pc = inst.target
@@ -158,8 +175,9 @@ public class BacktrackMatcher internal constructor(
                         true
                     }
                     is Inst.Run -> {
-                        pc++
                         val end = runEnd(inst, pc, at)
+                        if (end == NONE && knownEnd >= 0) return finish(base, knownEnd)
+                        pc++
                         at = end
                         end != NONE
                     }
@@ -203,22 +221,76 @@ public class BacktrackMatcher internal constructor(
             when (undo[undoSize]) {
                 SLOT -> slots[target] = value
                 BRANCH -> {
-                    pc = target
+                    val split = program.insts[target] as Inst.Split
+                    if (uses(split.memo)) push(TRIED, target, value)
+                    pc = split.second
                     at = value
                     return true
                 }
+                TRIED -> remember(target, value, FAILS)
                 else -> {
-                    pc = target
-                    at = value - Character.charCount(text.codePointBefore(value))
-                    if (at > undo[undoSize + 3]) {
+                    if (value > undo[undoSize + 3]) {
+                        pc = target + 1
+                        at = value - Character.charCount(text.codePointBefore(value))
                         undo[undoSize + 2] = at
-                        undoSize += ENTRY
+                        if (at > undo[undoSize + 3] || remembers()) undoSize += ENTRY
+                        return true
                     }
-                    return true
+                    rememberRun(target, undo[undoSize + 3], undo[undoSize + 4], FAILS)
                 }
             }
         }
         return false
+    }
+
+    private fun remembers(): Boolean = steps <= memoFrom
+
+    /** Whether the search can use what it remembers about an instruction now. */
+    private fun uses(memo: MemoUse): Boolean = memo != MemoUse.NEVER && remembers()
+
+    private fun keeps(
+        memo: MemoUse,
+        outcome: Int,
+    ): Boolean = uses(memo) && (outcome == FAILS || memo == MemoUse.OUTCOME)
+
+    /** Remembers the outcome of the split `pc` at `at`. */
+    private fun remember(
+        pc: Int,
+        at: Int,
+        outcome: Int,
+    ) {
+        if (!keeps((program.insts[pc] as Inst.Split).memo, outcome)) return
+        val memo = splits ?: SplitMemo().also { splits = it }
+        memo.put(pc, at, outcome)
+    }
+
+    /** Remembers the outcome of the run `pc` at each position from `first` to `last`. */
+    private fun rememberRun(
+        pc: Int,
+        first: Int,
+        last: Int,
+        outcome: Int,
+    ) {
+        if (!keeps((program.insts[pc] as Inst.Run).memo, outcome)) return
+        val memo = runs ?: RunMemo().also { runs = it }
+        val c = charAt(last)
+        memo.put(pc, first, last + if (c < 0) 1 else Character.charCount(c), outcome)
+    }
+
+    /** Ends a run of the program at `end`, which every instruction on the way there leads to. */
+    private fun finish(
+        base: Int,
+        end: Int,
+    ): Boolean {
+        at = end
+        if (!remembers()) return true
+        for (i in base..<undoSize step ENTRY) {
+            when (undo[i]) {
+                BRANCH, TRIED -> remember(undo[i + 1], undo[i + 2], end)
+                RUN -> rememberRun(undo[i + 1], undo[i + 3], undo[i + 2], end)
+            }
+        }
+        return true
     }
 
     /** Gives up the ways above `start` and restores the slots. */
@@ -240,25 +312,41 @@ public class BacktrackMatcher internal constructor(
         undoSize = kept
     }
 
-    /** The end of the longest run at `start`, or [NONE] when it is too short. */
+    /**
+     * The end of the longest run at `start` that is not known to fail, or
+     * [NONE] when there is none or the program is known to end at [knownEnd].
+     */
     private fun runEnd(
         run: Inst.Run,
-        next: Int,
+        pc: Int,
         start: Int,
     ): Int {
+        knownEnd = FAILS
+        val known = if (uses(run.memo)) runs?.next(pc, start) else null
         var end = start
+        var last = start
         var least = start
         var count = 0L
         while (run.max == null || count < run.max) {
+            if (known != null && end == maxOf(known.start, start)) {
+                if (end > start && known.outcome != FAILS) rememberRun(pc, start, last, known.outcome)
+                if (end == start || known.outcome != FAILS) {
+                    knownEnd = known.outcome
+                    return NONE
+                }
+                end = last
+                break
+            }
             step()
             val c = charAt(end)
             if (c < 0 || c !in run.set) break
+            last = end
             end += Character.charCount(c)
             count++
             if (count == run.min) least = end
         }
         if (count < run.min) return NONE
-        if (end > least) push(RUN, next, end, least)
+        if (end > least || uses(run.memo)) push(RUN, pc, end, least, end)
         return end
     }
 

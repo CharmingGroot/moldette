@@ -44,8 +44,8 @@ Of the `limits` section, `backtrack_steps` is applied as in Rust, and
 `regex_size_mib` bounds the patterns that need it. The other patterns run on
 RE2/J, which has no matching cache and whose own limits, such as the repetition
 count above, decide which of them it rejects. `BacktrackRegex` runs the patterns
-that need backtracking and counts the same steps as the Rust implementation
-(#196).
+that need backtracking. It counts the same steps as the Rust implementation and
+remembers the same failures (#196).
 
 ## Conversions and timestamps
 
