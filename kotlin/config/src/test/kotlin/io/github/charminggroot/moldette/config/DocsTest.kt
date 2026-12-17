@@ -15,7 +15,7 @@ import kotlin.test.fail
 /**
  * Runs the examples of the user documentation. Every configuration block
  * must build, and the responses after an input block must match. Shell,
- * Rust and plain text blocks are left alone.
+ * Rust, Kotlin and plain text blocks are left alone.
  */
 class DocsTest {
     private class Block(
@@ -160,6 +160,6 @@ class DocsTest {
             )
 
         /** Blocks that show commands, code or messages rather than examples to run. */
-        val UNCHECKED = setOf("bash", "rust", "text")
+        val UNCHECKED = setOf("bash", "kotlin", "rust", "text")
     }
 }
