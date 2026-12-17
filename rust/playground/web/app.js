@@ -3,6 +3,7 @@ import { load } from "./moldette.js";
 
 const FIRST_EXAMPLE = "csv-export";
 const DELAY_MS = 150;
+const SHOWN_UNKNOWN_FIELDS = 20;
 
 const element = (id) => document.getElementById(id);
 const [example, reset, summary, problems, responses] =
@@ -80,12 +81,28 @@ function render({ diagnostics, added_columns, records, output, error }) {
   problems.replaceChildren(
     ...diagnostics.map(problem),
     ...added_columns.map((column) => create("li", "warn", `The header column ${column} is not in parser.columns.`)),
+    ...unknownFields(records),
     ...(error ? [create("li", "bad", error.record === null ? `Stopped: ${error.message}.` : `Stopped at record ${error.record}: ${error.message}.`)] : []),
   );
   const firstFailed = lines.findIndex(({ status, emptied }) => status !== "ok" || emptied.length > 0);
   responses.replaceChildren(
     ...lines.map((response, i) => row(response, records[i], i === Math.max(firstFailed, 0))),
   );
+}
+
+/** The fields no part of the configuration names, such as one the source renamed. */
+function unknownFields(records) {
+  const seen = new Map();
+  for (const { record, unknown } of records) {
+    for (const name of unknown) {
+      const found = seen.get(name) ?? { count: 0, first: record };
+      seen.set(name, { ...found, count: found.count + 1 });
+    }
+  }
+  const items = [...seen].slice(0, SHOWN_UNKNOWN_FIELDS).map(([name, { count, first }]) =>
+    create("li", "warn", `The configuration does not know the field ${name}, which is in ${count} ${count === 1 ? "record" : "records"}, first in record ${first}.`));
+  const more = seen.size - items.length;
+  return more > 0 ? [...items, create("li", "warn", `It does not know ${more} more.`)] : items;
 }
 
 /** Keeps the digits of a number, which a JavaScript number can lose. */
@@ -149,7 +166,7 @@ function goTo(line, column) {
   config.scrollTop = Math.max(0, line - 4) * parseFloat(getComputedStyle(config).lineHeight);
 }
 
-function row(response, { record, text }, first) {
+function row(response, { record, text, unknown }, first) {
   const { status } = response;
   const emptied = status === "ok" && response.emptied.length > 0;
   const details = create("details", "",
@@ -158,7 +175,7 @@ function row(response, { record, text }, first) {
       create("span", `status ${emptied ? "warn" : CLASSES[status]}`, status),
       create("span", "gist", gist(response))));
   const fill = () => {
-    if (details.open && details.childElementCount === 1) details.append(detail(response, text));
+    if (details.open && details.childElementCount === 1) details.append(detail(response, text, unknown));
   };
   details.open = toggled.get(record) ?? first;
   fill();
@@ -175,9 +192,12 @@ function gist({ status, fields, emptied, reason }) {
   return Object.entries(fields).map(([name, value]) => `${name} ${print(value)}`).join("  ");
 }
 
-function detail(response, text) {
+function detail(response, text, unknown) {
   const { explain, status } = response;
   const node = create("div", "detail", create("pre", "", text));
+  if (unknown.length > 0) {
+    node.append(create("p", "warn", `Not in the configuration: ${unknown.join(", ")}`));
+  }
   if (explain === null) return node;
   const missing = new Set(status === "missing_required" ? response.fields : []);
   node.append(create("table", "",
