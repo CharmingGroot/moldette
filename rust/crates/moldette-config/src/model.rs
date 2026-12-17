@@ -19,13 +19,15 @@ pub struct Config {
     pub limits: Option<LimitsSection>,
 }
 
-/// Limits of the regular expressions of the configuration, in MiB (#193).
+/// Limits of the regular expressions of the configuration: sizes in MiB
+/// (#193), and the steps of the patterns that need backtracking (#196).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct LimitsSection {
     pub regex_size_mib: Option<u32>,
     pub regex_cache_mib: Option<u32>,
     pub classify_cache_mib: Option<u32>,
+    pub backtrack_steps: Option<u32>,
 }
 
 #[derive(Debug, Clone, Eq)]
@@ -489,12 +491,18 @@ fn mapper(cursor: Cursor<'_>) -> Result<MapperSection, LoadError> {
 
 fn limits(cursor: Cursor<'_>) -> Result<LimitsSection, LoadError> {
     let map = cursor.map()?;
-    map.allow(&["regex_size_mib", "regex_cache_mib", "classify_cache_mib"])?;
-    let mib = |key| map.get(key).map(|cursor| cursor.integer()).transpose();
+    map.allow(&[
+        "regex_size_mib",
+        "regex_cache_mib",
+        "classify_cache_mib",
+        "backtrack_steps",
+    ])?;
+    let limit = |key| map.get(key).map(|cursor| cursor.integer()).transpose();
     Ok(LimitsSection {
-        regex_size_mib: mib("regex_size_mib")?,
-        regex_cache_mib: mib("regex_cache_mib")?,
-        classify_cache_mib: mib("classify_cache_mib")?,
+        regex_size_mib: limit("regex_size_mib")?,
+        regex_cache_mib: limit("regex_cache_mib")?,
+        classify_cache_mib: limit("classify_cache_mib")?,
+        backtrack_steps: limit("backtrack_steps")?,
     })
 }
 

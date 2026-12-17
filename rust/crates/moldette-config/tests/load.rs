@@ -516,17 +516,20 @@ fn reports_syntax_errors_with_position() {
 }
 
 #[test]
-fn reads_limits_in_mib() {
-    let config = Config::from_yaml("limits: {regex_size_mib: 20, classify_cache_mib: 64}\n")
-        .expect("valid YAML");
+fn reads_limits() {
+    let config = Config::from_yaml(
+        "limits: {regex_size_mib: 20, classify_cache_mib: 64, backtrack_steps: 5}\n",
+    )
+    .expect("valid YAML");
     let limits = config.limits.expect("limits section");
     assert_eq!(
         (
             limits.regex_size_mib,
             limits.regex_cache_mib,
-            limits.classify_cache_mib
+            limits.classify_cache_mib,
+            limits.backtrack_steps
         ),
-        (Some(20), None, Some(64))
+        (Some(20), None, Some(64), Some(5))
     );
     let err = yaml_error("limits: {regex_cache: 4}\n");
     assert_eq!(

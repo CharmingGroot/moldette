@@ -74,6 +74,7 @@ private class Encoder {
         for (mib in listOf(section.regexSizeMib, section.regexCacheMib, section.classifyCacheMib)) {
             option(mib, ::number)
         }
+        section.backtrackSteps?.let(::number)
     }
 
     private fun schema(entry: SchemaEntry) {

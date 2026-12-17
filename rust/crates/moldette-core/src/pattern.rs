@@ -48,6 +48,9 @@ pub struct RegexLimits {
     /// The lazy DFA cache of the patterns of a `classify` op, kept by each
     /// thread, in bytes.
     pub classify_cache: usize,
+    /// The steps that the patterns of one parser or op may take on one text
+    /// when they need backtracking; with 0 such patterns are rejected (#196).
+    pub backtrack_steps: u64,
 }
 
 impl Default for RegexLimits {
@@ -56,6 +59,7 @@ impl Default for RegexLimits {
             size: 10 << 20,
             cache: 2 << 20,
             classify_cache: 32 << 20,
+            backtrack_steps: 0,
         }
     }
 }

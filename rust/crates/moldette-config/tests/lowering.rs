@@ -872,4 +872,17 @@ mapper:
         );
         assert!(err.to_string().contains(r"pattern `\w{15}`"), "{err}");
     }
+
+    #[test]
+    fn backtrack_steps_reach_the_parser_its_bodies_and_the_mapper() {
+        let config = |limits: &str| {
+            format!(
+                "{limits}schemas:\n  - name: words\n    version: 1\n    fields:\n      - {{name: word, type: string}}\nparser:\n  format: regex\n  pattern: '(?P<word>a(?=b).*)'\n  fields: {{word: word}}\n  bodies:\n    - {{path: word, format: regex, pattern: '(?P<inner>(?>a+)b)', fields: {{inner: inner}}}}\nmapper:\n  schema: {{name: words, version: 1}}\n  rules:\n    - target: word\n      from: inner\n      via:\n        - extract: {{pattern: '(a)(?=b)'}}\n"
+            )
+        };
+        assert!(build_yaml(&config(""), &Registry::new()).is_err());
+        assert!(build_yaml(&config("limits: {backtrack_steps: 0}\n"), &Registry::new()).is_err());
+        let limits = "limits: {backtrack_steps: 1000}\n";
+        assert!(build_yaml(&config(limits), &Registry::new()).is_ok());
+    }
 }

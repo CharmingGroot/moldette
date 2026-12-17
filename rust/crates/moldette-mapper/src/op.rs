@@ -8,9 +8,10 @@ use std::sync::Arc;
 #[cfg(feature = "time-zone")]
 use jiff::tz::AmbiguousOffset;
 use moldette_core::{
-    Context, PatternErrorKind, RegexLimits, SpecError, Timestamp, can_match_empty, check_pattern,
+    BacktrackRegex, Context, PatternErrorKind, RegexLimits, Spans, SpecError, Timestamp,
+    can_match_empty,
 };
-use regex::{CaptureLocations, Captures, Regex, RegexBuilder, RegexSet, RegexSetBuilder};
+use regex::{CaptureLocations, Regex, RegexBuilder, RegexSet, RegexSetBuilder};
 
 use crate::case;
 use time::error::TryFromParsed;
@@ -288,8 +289,30 @@ pub(crate) enum CompiledOp {
         values: Vec<String>,
         default: Option<String>,
     },
+    Backtracking {
+        op: BacktrackOp,
+        steps: u64,
+    },
     EmptyAsNone,
     Custom(CustomOp),
+}
+
+/// The ops whose patterns need backtracking.
+#[derive(Debug, Clone)]
+pub(crate) enum BacktrackOp {
+    Extract(BacktrackRegex),
+    Replace {
+        regex: BacktrackRegex,
+        with: Vec<Piece>,
+    },
+    Classify {
+        /// The patterns without backtracking, and the rule of each.
+        patterns: RegexSet,
+        rules: Vec<usize>,
+        backtracking: Vec<(usize, BacktrackRegex)>,
+        values: Vec<String>,
+        default: Option<String>,
+    },
 }
 
 impl DeclaredOp {
@@ -304,22 +327,35 @@ impl DeclaredOp {
             },
             Self::SplitAll(separator) => CompiledOp::SplitAll(*separator),
             Self::Extract(pattern) => {
-                let regex = compile(pattern, "extract.pattern", limits.size, limits.cache)?;
-                if regex.captures_len() != 2 {
+                let compiled = compile(pattern, "extract.pattern", limits)?;
+                if compiled.group_names().len() != 2 {
                     return Err(invalid_argument("extract.pattern", pattern));
                 }
-                CompiledOp::Extract { regex, slot: 0 }
+                match compiled {
+                    Pattern::Linear(regex) => CompiledOp::Extract { regex, slot: 0 },
+                    Pattern::Backtracking(regex) => CompiledOp::Backtracking {
+                        op: BacktrackOp::Extract(regex),
+                        steps: limits.backtrack_steps,
+                    },
+                }
             }
             Self::Replace { pattern, with } => {
-                let regex = compile(pattern, "replace.pattern", limits.size, limits.cache)?;
-                if can_match_empty(pattern) {
+                let compiled = compile(pattern, "replace.pattern", limits)?;
+                let is_empty = match &compiled {
+                    Pattern::Linear(_) => can_match_empty(pattern),
+                    Pattern::Backtracking(regex) => regex.can_match_empty(),
+                };
+                if is_empty {
                     return Err(invalid_argument("replace.pattern", pattern));
                 }
-                let pieces = replacement(with, &regex)
+                let with = replacement(with, &compiled.group_names())
                     .ok_or_else(|| invalid_argument("replace.with", with))?;
-                CompiledOp::Replace {
-                    regex,
-                    with: pieces,
+                match compiled {
+                    Pattern::Linear(regex) => CompiledOp::Replace { regex, with },
+                    Pattern::Backtracking(regex) => CompiledOp::Backtracking {
+                        op: BacktrackOp::Replace { regex, with },
+                        steps: limits.backtrack_steps,
+                    },
                 }
             }
             Self::Lookup { table, unmatched } => {
@@ -354,13 +390,34 @@ impl DeclaredOp {
                 return Err(invalid_argument("classify.rules", ""));
             }
             Self::Classify { rules, default } => {
-                for (pattern, _) in rules {
-                    compile(pattern, "classify.pattern", limits.size, limits.cache)?;
+                let mut linear = Vec::new();
+                let mut backtracking = Vec::new();
+                for (i, (pattern, _)) in rules.iter().enumerate() {
+                    match compile(pattern, "classify.pattern", limits)? {
+                        Pattern::Linear(_) => linear.push((i, pattern.as_str())),
+                        Pattern::Backtracking(regex) => backtracking.push((i, regex)),
+                    }
                 }
-                CompiledOp::Classify {
-                    patterns: compile_set(rules, limits)?,
-                    values: rules.iter().map(|(_, value)| value.clone()).collect(),
-                    default: default.clone(),
+                let patterns = compile_set(&linear, limits)?;
+                let values = rules.iter().map(|(_, value)| value.clone()).collect();
+                let default = default.clone();
+                if backtracking.is_empty() {
+                    CompiledOp::Classify {
+                        patterns,
+                        values,
+                        default,
+                    }
+                } else {
+                    CompiledOp::Backtracking {
+                        op: BacktrackOp::Classify {
+                            patterns,
+                            rules: linear.iter().map(|(i, _)| *i).collect(),
+                            backtracking,
+                            values,
+                            default,
+                        },
+                        steps: limits.backtrack_steps,
+                    }
                 }
             }
             Self::EmptyAsNone => CompiledOp::EmptyAsNone,
@@ -369,30 +426,51 @@ impl DeclaredOp {
     }
 }
 
-fn compile(pattern: &str, name: &str, size: usize, cache: usize) -> Result<Regex, SpecError> {
-    check_pattern(pattern).map_err(|kind| SpecError::InvalidPattern {
-        name: name.into(),
-        pattern: pattern.into(),
-        kind,
-    })?;
-    RegexBuilder::new(pattern)
-        .size_limit(size)
-        .dfa_size_limit(cache)
-        .build()
-        .map_err(|err| invalid_pattern(name, pattern, &err))
+enum Pattern {
+    Linear(Regex),
+    Backtracking(BacktrackRegex),
 }
 
-fn compile_set(rules: &[(String, String)], limits: &RegexLimits) -> Result<RegexSet, SpecError> {
+impl Pattern {
+    fn group_names(&self) -> Vec<Option<&str>> {
+        match self {
+            Self::Linear(regex) => regex.capture_names().collect(),
+            Self::Backtracking(regex) => regex.group_names().collect(),
+        }
+    }
+}
+
+fn compile(pattern: &str, name: &str, limits: &RegexLimits) -> Result<Pattern, SpecError> {
+    let backtracking = limits
+        .backtracking(pattern)
+        .map_err(|kind| SpecError::InvalidPattern {
+            name: name.into(),
+            pattern: pattern.into(),
+            kind,
+        })?;
+    match backtracking {
+        Some(regex) => Ok(Pattern::Backtracking(regex)),
+        None => RegexBuilder::new(pattern)
+            .size_limit(limits.size)
+            .dfa_size_limit(limits.cache)
+            .build()
+            .map(Pattern::Linear)
+            .map_err(|err| invalid_pattern(name, pattern, &err)),
+    }
+}
+
+/// Compiles the patterns of a `classify` op, each with the index of its rule.
+fn compile_set(rules: &[(usize, &str)], limits: &RegexLimits) -> Result<RegexSet, SpecError> {
     let build = |count: usize| {
-        RegexSetBuilder::new(rules.iter().take(count).map(|(pattern, _)| pattern))
+        RegexSetBuilder::new(rules.iter().take(count).map(|(_, pattern)| pattern))
             .size_limit(limits.size)
             .dfa_size_limit(limits.classify_cache)
             .build()
     };
     build(rules.len()).map_err(|err| {
         let shorter: Vec<usize> = (1..rules.len()).collect();
-        let rule = shorter.partition_point(|&count| build(count).is_ok());
-        let pattern = rules.get(rule).map_or("", |(pattern, _)| pattern);
+        let at = shorter.partition_point(|&count| build(count).is_ok());
+        let (rule, pattern) = rules.get(at).copied().unwrap_or_default();
         invalid_pattern(&format!("classify.rules[{rule}].pattern"), pattern, &err)
     })
 }
@@ -403,7 +481,7 @@ pub(crate) enum Piece {
     Group(usize),
 }
 
-fn replacement(with: &str, regex: &Regex) -> Option<Vec<Piece>> {
+fn replacement(with: &str, groups: &[Option<&str>]) -> Option<Vec<Piece>> {
     let mut pieces = Vec::new();
     let mut text = String::new();
     let mut rest = with;
@@ -417,13 +495,9 @@ fn replacement(with: &str, regex: &Regex) -> Option<Vec<Piece>> {
         }
         let (name, after) = rest.strip_prefix('{')?.split_once('}')?;
         let index = if !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_digit()) {
-            name.parse()
-                .ok()
-                .filter(|&index| index < regex.captures_len())?
+            name.parse().ok().filter(|&index| index < groups.len())?
         } else {
-            regex
-                .capture_names()
-                .position(|group| group == Some(name))?
+            groups.iter().position(|group| *group == Some(name))?
         };
         if !text.is_empty() {
             pieces.push(Piece::Text(std::mem::take(&mut text)));
@@ -445,13 +519,13 @@ fn replace_all<'a>(regex: &Regex, with: &[Piece], text: Cow<'a, str>) -> Option<
         for captures in regex.captures_iter(&text) {
             let whole = captures.get(0)?;
             out.push_str(text.get(last..whole.start())?);
-            expand(&mut out, with, Some(&captures));
+            expand(&mut out, with, |group| Some(captures.get(group)?.as_str()));
             last = whole.end();
         }
     } else {
         for found in regex.find_iter(&text) {
             out.push_str(text.get(last..found.start())?);
-            expand(&mut out, with, None);
+            expand(&mut out, with, |_| None);
             last = found.end();
         }
     }
@@ -462,15 +536,66 @@ fn replace_all<'a>(regex: &Regex, with: &[Piece], text: Cow<'a, str>) -> Option<
     Some(Cow::Owned(out))
 }
 
-fn expand(out: &mut String, with: &[Piece], captures: Option<&Captures<'_>>) {
+fn expand<'t>(out: &mut String, with: &[Piece], group: impl Fn(usize) -> Option<&'t str>) {
     for piece in with {
         match piece {
             Piece::Text(text) => out.push_str(text),
-            Piece::Group(index) => out.push_str(
-                captures
-                    .and_then(|captures| captures.get(*index))
-                    .map_or("", |group| group.as_str()),
-            ),
+            Piece::Group(index) => out.push_str(group(*index).unwrap_or("")),
+        }
+    }
+}
+
+impl BacktrackOp {
+    /// The text of the op, or `None` when it has none or runs out of `steps`.
+    fn apply<'a>(&'a self, text: Cow<'a, str>, mut steps: u64) -> Option<Cow<'a, str>> {
+        let mut spans = Spans::default();
+        match self {
+            Self::Extract(regex) => substring(text, |text| {
+                regex.find_at(text, 0, &mut spans, &mut steps).ok()?;
+                let (start, end) = spans.get(1)?;
+                text.get(start..end)
+            }),
+            Self::Replace { regex, with } => {
+                let mut out = String::new();
+                let mut last = 0;
+                while regex.find_at(&text, last, &mut spans, &mut steps).ok()? {
+                    let (start, end) = spans.get(0)?;
+                    out.push_str(text.get(last..start)?);
+                    expand(&mut out, with, |group| {
+                        let (start, end) = spans.get(group)?;
+                        text.get(start..end)
+                    });
+                    last = end;
+                }
+                if last == 0 {
+                    return Some(text);
+                }
+                out.push_str(text.get(last..)?);
+                Some(Cow::Owned(out))
+            }
+            Self::Classify {
+                patterns,
+                rules,
+                backtracking,
+                values,
+                default,
+            } => {
+                let matches = patterns.matches(&text);
+                let mut first = matches.iter().next().and_then(|i| rules.get(i)).copied();
+                for (rule, regex) in backtracking {
+                    if first.is_some_and(|first| first < *rule) {
+                        break;
+                    }
+                    if regex.find_at(&text, 0, &mut spans, &mut steps).ok()? {
+                        first = Some(*rule);
+                        break;
+                    }
+                }
+                first
+                    .and_then(|rule| values.get(rule))
+                    .or(default.as_ref())
+                    .map(|value| Cow::Borrowed(value.as_str()))
+            }
         }
     }
 }
@@ -505,6 +630,11 @@ impl CompiledOp {
             Self::Lookup { .. } => "lookup",
             Self::Timestamp(_) => "timestamp",
             Self::Classify { .. } => "classify",
+            Self::Backtracking { op, .. } => match op {
+                BacktrackOp::Extract(_) => "extract",
+                BacktrackOp::Replace { .. } => "replace",
+                BacktrackOp::Classify { .. } => "classify",
+            },
             Self::EmptyAsNone => "empty_as_none",
             Self::Custom(op) => op.name(),
         }
@@ -556,6 +686,7 @@ impl CompiledOp {
                 .and_then(|index| values.get(index))
                 .or(default.as_ref())
                 .map(|value| Cow::Borrowed(value.as_str())),
+            Self::Backtracking { op, steps } => op.apply(text, *steps),
             Self::EmptyAsNone => (!text.is_empty()).then_some(text),
             Self::Custom(op) => op.apply(text),
         }

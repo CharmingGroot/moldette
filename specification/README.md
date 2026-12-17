@@ -1,8 +1,8 @@
 # moldette specification
 
 Status: Draft\
-Version: 0.13\
-Date: 2026-12-16
+Version: 0.14\
+Date: 2026-12-17
 
 This directory defines what every implementation of moldette does: which
 configurations it accepts, how it splits, parses, maps and writes a record,
@@ -73,7 +73,8 @@ configuration and input in every implementation:
 - the configuration and whether an implementation accepts it, with the kind
   and key path of a configuration error
 - the response to each record
-- the time to process a record, which grows linearly with its length
+- the time to process a record, which grows linearly with its length, or has
+  a fixed bound for a pattern that needs backtracking
 
 It does not cover the programming interface of an implementation, the
 command-line options, the HTTP interface of the sidecar, the output of

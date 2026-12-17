@@ -10,6 +10,11 @@ specification 0.11, and 0.3.0 implements specification 0.13.
 
 ## Unreleased
 
+### Added
+
+- `config`: the key `limits.backtrack_steps`, which is checked and part of the
+  digest. Patterns that need it are still rejected (#196).
+
 ## 0.3.0 (2026-12-17)
 
 This release implements specification 0.13. It includes the changes of
