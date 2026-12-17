@@ -127,6 +127,20 @@ renamed field looks the same as an absent one. `moldette run
 names in `parser.ignored`, with the number of records that have them and the
 first of those records. See `docs/CONFIGURATION.md`.
 
+`--report-fields` shows the same change from the output side. It lists every
+field of the output schema with the number of `ok` records that have a value
+for it, the last of them when some have none, and the number of `ok` records
+whose text for the field was rejected. With both options, a source that
+renamed `src` to `srcip` after record 600 ends with:
+
+```text
+field: source_ip in 600 of 1000 ok records, last in record 600
+unknown field: srcip in 400 records, first in record 601
+```
+
+A `default` counts as a value. Records that are not `ok` are left out, as
+their responses have no values.
+
 A CSV file whose header does not match `columns` stops with
 ``record 1: header column 1 is `qty`, not `item_name` ``: the columns were
 moved, renamed or removed. Change `columns`, and `fields` if a name changed,
