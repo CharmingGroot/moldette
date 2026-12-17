@@ -185,7 +185,7 @@ Release binaries and images carry build provenance attestations:
 moldette is at version 0.x and maintained by one person. A minor release may
 change the configuration format, the output and the public API; a patch release
 does not. The Rust crates 0.16 implement version 0.14 of the specification, and
-the Kotlin modules 0.3 version 0.13. The crates require Rust 1.88 or later.
+the Kotlin modules 0.4 do as well. The crates require Rust 1.88 or later.
 
 ## Contributing
 
