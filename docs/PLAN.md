@@ -109,7 +109,8 @@ user guide release `v0.8.0`, the reference time, classification and lists
 release `v0.9.0`, the specification and regular expression limits release
 `v0.10.0`, the encodings, time zones and text ops release `v0.11.0`, the
 record buffers release `v0.12.0`, the rejection reasons release `v0.13.0`,
-the error messages release `v0.14.0` and the CSV header release `v0.15.0`.
+the error messages release `v0.14.0`, the CSV header release `v0.15.0` and the
+backtracking patterns release `v0.16.0`.
 
 ### M0 core
 
@@ -275,7 +276,13 @@ the error messages release `v0.14.0` and the CSV header release `v0.15.0`.
 1. `columns` and `header` of a `delimited` parser section, the check of the header before any record in the command and the sidecar, specification 0.13 (#125)
 2. `CHANGELOG.md` and the plugin version updated; release 0.15.0, confirmed by the maintainer first
 
-## After v0.15
+### v0.16 backtracking patterns and field counts
+
+1. `limits.backtrack_steps`, which allows look-around, backreferences, atomic groups and possessive repetitions and bounds their steps, in Rust and Kotlin, specification 0.14 (#196)
+2. `--report-fields`, the number of `ok` records with a value for each output field (#271)
+3. `CHANGELOG.md` and the plugin version updated; release 0.16.0, confirmed by the maintainer first
+
+## After v0.16
 
 | Item | Content |
 |---|---|
