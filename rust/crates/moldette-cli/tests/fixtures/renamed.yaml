@@ -1,0 +1,17 @@
+schemas:
+  - name: connection
+    version: 1
+    fields:
+      - {name: action, type: string, required: true}
+      - {name: source_ip, type: ip}
+      - {name: bytes, type: int}
+      - {name: region, type: string}
+parser:
+  format: kv
+  pair_delimiter: " "
+  key_value_delimiter: "="
+  fields: {action: action, source_ip: src, bytes: bytes, region: region}
+mapper:
+  schema: {name: connection, version: 1}
+resp:
+  schema: {name: connection, version: 1}

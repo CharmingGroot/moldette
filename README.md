@@ -113,7 +113,9 @@ moldette explain order.yaml orders.ndjson
 
 In a script, `moldette run --require-ok` exits with status 3 when a record does
 not fit. `moldette run --report-unknown` lists the fields that the configuration
-does not know, which shows when a source starts to send something new.
+does not know, which shows when a source starts to send something new, and
+`--report-fields` counts the records that have a value for each output field,
+which shows when one stops arriving.
 
 `explain` adds, for each field, the text that was read, the output of each
 operation and the converted value. Configurations for an nginx access log,

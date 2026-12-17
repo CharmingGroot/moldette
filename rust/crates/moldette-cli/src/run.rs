@@ -16,6 +16,7 @@ use moldette::parser::Format;
 use moldette::{Context, Pipeline, Response};
 use moldette_spec::json::JsonResponse;
 
+use crate::fields::FieldCounts;
 use crate::load;
 use crate::unknown::UnknownFields;
 
@@ -36,6 +37,7 @@ pub(crate) struct Options {
     pub(crate) report_replacements: bool,
     pub(crate) require_ok: bool,
     pub(crate) report_unknown: bool,
+    pub(crate) report_fields: bool,
     pub(crate) splits_lines: bool,
 }
 
@@ -61,6 +63,7 @@ struct Processed {
     output: Vec<u8>,
     counts: Counts,
     unknown: UnknownFields,
+    fields: Option<FieldCounts>,
     error: Option<InputError>,
 }
 
@@ -82,6 +85,7 @@ pub(crate) fn run(
         report_replacements,
         require_ok,
         report_unknown,
+        report_fields,
         splits_lines,
     } = options;
     let specs = match load::specs(config) {
@@ -95,6 +99,10 @@ pub(crate) fn run(
             return ExitCode::FAILURE;
         }
     };
+    let fields = report_fields
+        .then(|| specs.resp())
+        .flatten()
+        .map(|resp| FieldCounts::new(resp.schema()));
     let (reader, name): (Box<dyn Read + Send>, String) = match input {
         Some(path) => match File::open(path) {
             Ok(file) if path.extension().is_some_and(|extension| extension == "gz") => (
@@ -123,12 +131,13 @@ pub(crate) fn run(
         for _ in 0..threads.get() {
             let batch_receiver = Arc::clone(&batch_receiver);
             let processed_sender = processed_sender.clone();
-            let (pipeline, mode) = (pipeline.clone(), &mode);
+            let (pipeline, mode, fields) = (pipeline.clone(), &mode, &fields);
             scope.spawn(move || {
                 process_batches(
                     &pipeline,
                     mode,
                     report_unknown,
+                    fields.as_ref(),
                     &context,
                     &batch_receiver,
                     &processed_sender,
@@ -136,10 +145,10 @@ pub(crate) fn run(
             });
         }
         drop((batch_receiver, processed_sender));
-        let written = write_in_order(&mut output, processed_receiver);
+        let written = write_in_order(&mut output, processed_receiver, fields.clone());
         (written, reader.join())
     });
-    let (counts, unknown, processing_error) = match written {
+    let (counts, unknown, fields, processing_error) = match written {
         Ok(written) => written,
         Err(err) => return write_failure(&err, require_ok),
     };
@@ -170,6 +179,9 @@ pub(crate) fn run(
         eprintln!(
             "hint: the first line starts a JSON array; `--records json` reads its elements as records"
         );
+    }
+    for line in fields.iter().flat_map(FieldCounts::lines) {
+        eprintln!("{line}");
     }
     for line in unknown.lines() {
         eprintln!("{line}");
@@ -306,6 +318,7 @@ fn process_batches(
     pipeline: &Pipeline,
     mode: &Mode,
     report_unknown: bool,
+    fields: Option<&FieldCounts>,
     context: &Context,
     receiver: &Mutex<Receiver<Batch>>,
     sender: &SyncSender<Processed>,
@@ -318,7 +331,7 @@ fn process_batches(
         let Ok(batch) = batch else {
             return;
         };
-        let mut processed = process_batch(pipeline, mode, context, &batch);
+        let mut processed = process_batch(pipeline, mode, fields.cloned(), context, &batch);
         if report_unknown {
             for (raw, record) in batch.records().zip(batch.first_record..) {
                 processed.unknown.add(record, pipeline.unknown_fields(raw));
@@ -330,15 +343,27 @@ fn process_batches(
     }
 }
 
-fn process_batch(pipeline: &Pipeline, mode: &Mode, context: &Context, batch: &Batch) -> Processed {
+fn process_batch(
+    pipeline: &Pipeline,
+    mode: &Mode,
+    mut fields: Option<FieldCounts>,
+    context: &Context,
+    batch: &Batch,
+) -> Processed {
     let mut output = Vec::with_capacity(batch.text.len() * 2);
     let mut counts = Counts::default();
+    let mut count = |record, response: &Response<'_>| {
+        counts.add(response);
+        if let Some(fields) = &mut fields {
+            fields.add(record, response);
+        }
+    };
     let written = match mode {
         Mode::Run => pipeline
             .process_iter(batch.records(), context)
             .zip(batch.first_record..)
             .find_map(|(response, record)| {
-                counts.add(&response);
+                count(record, &response);
                 let written = write_line(&mut output, JsonResponse::new(&response).record(record));
                 written.err().map(|err| (record, err))
             }),
@@ -347,7 +372,7 @@ fn process_batch(pipeline: &Pipeline, mode: &Mode, context: &Context, batch: &Ba
             .zip(batch.first_record..)
             .find_map(|(raw, record)| {
                 let (response, explain) = pipeline.explain_with(raw, context);
-                counts.add(&response);
+                count(record, &response);
                 let json = JsonResponse::with_explain(&response, explain.as_ref()).record(record);
                 let written = write_line(&mut output, json);
                 written.err().map(|err| (record, err))
@@ -362,6 +387,7 @@ fn process_batch(pipeline: &Pipeline, mode: &Mode, context: &Context, batch: &Ba
         output,
         counts,
         unknown: UnknownFields::default(),
+        fields,
         error,
     }
 }
@@ -375,7 +401,13 @@ fn write_line(output: &mut Vec<u8>, response: JsonResponse<'_, '_>) -> serde_jso
 fn write_in_order(
     output: &mut impl Write,
     receiver: Receiver<Processed>,
-) -> io::Result<(Counts, UnknownFields, Option<InputError>)> {
+    mut fields: Option<FieldCounts>,
+) -> io::Result<(
+    Counts,
+    UnknownFields,
+    Option<FieldCounts>,
+    Option<InputError>,
+)> {
     let mut pending = BTreeMap::new();
     let mut next = 0;
     let mut counts = Counts::default();
@@ -386,15 +418,18 @@ fn write_in_order(
             output.write_all(&processed.output)?;
             counts.merge(&processed.counts);
             unknown.merge(processed.unknown);
+            if let (Some(fields), Some(later)) = (&mut fields, &processed.fields) {
+                fields.merge(later);
+            }
             next += 1;
             if let Some(error) = processed.error.take() {
                 output.flush()?;
-                return Ok((counts, unknown, Some(error)));
+                return Ok((counts, unknown, fields, Some(error)));
             }
         }
     }
     output.flush()?;
-    Ok((counts, unknown, None))
+    Ok((counts, unknown, fields, None))
 }
 
 fn write_failure(err: &io::Error, require_ok: bool) -> ExitCode {

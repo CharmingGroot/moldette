@@ -112,6 +112,8 @@ moldette explain order.yaml orders.ndjson
 스크립트에서는 `moldette run --require-ok`를 사용한다. 스키마에 맞지 않는
 레코드가 있으면 종료 코드 3을 반환한다. `moldette run --report-unknown`은
 설정에 없는 필드를 나열하므로, 원본이 새 필드를 보내기 시작하면 알 수 있다.
+`--report-fields`는 출력 필드마다 값이 있는 레코드 수를 표시하므로, 필드가 더
+이상 들어오지 않으면 알 수 있다.
 
 `explain`은 필드마다 읽은 텍스트, op별 출력, 변환한 값을 결과에 추가한다.
 nginx access log, syslog, JSON API 응답, CSV 내보내기의 설정 예시는

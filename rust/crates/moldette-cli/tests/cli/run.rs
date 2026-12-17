@@ -268,3 +268,43 @@ fn report_unknown_lists_fields_after_the_counts_and_keeps_the_output() {
         );
     }
 }
+
+#[test]
+fn report_fields_shows_where_an_optional_field_stopped() {
+    let config = format!("{FIXTURES}/renamed.yaml");
+    let mut input = String::new();
+    for i in 1..=1000 {
+        input.push_str(match i {
+            10 => "src=10.0.0.1 bytes=5\n",
+            20 => "action=accept src=10.0.0.1 bytes=n/a\n",
+            1..=600 => "action=accept src=10.0.0.1 bytes=5\n",
+            _ => "action=accept srcip=10.0.0.1 bytes=5\n",
+        });
+    }
+    for command in ["run", "explain"] {
+        for threads in ["1", "4"] {
+            let args = [command, "--threads", threads, &config];
+            let plain = moldette_with_input(&args, input.as_bytes());
+            let args = [
+                command,
+                "--report-fields",
+                "--report-unknown",
+                "--threads",
+                threads,
+                &config,
+            ];
+            let output = moldette_with_input(&args, input.as_bytes());
+            assert!(output.status.success());
+            assert_eq!(output.stdout, plain.stdout);
+            assert_eq!(
+                stderr(&output),
+                stderr(&plain)
+                    + "field: action in 999 of 999 ok records\n\
+                       field: source_ip in 599 of 999 ok records, last in record 600\n\
+                       field: bytes in 998 of 999 ok records, last in record 1000, emptied in 1\n\
+                       field: region in 0 of 999 ok records\n\
+                       unknown field: srcip in 400 records, first in record 601\n"
+            );
+        }
+    }
+}
