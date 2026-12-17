@@ -147,6 +147,8 @@ summary .gist { color: var(--quiet); white-space: nowrap; overflow: hidden; text
   overflow-wrap: anywhere;
 }
 
+.detail p { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
+
 table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
 th, td { padding: 0.3125rem 0.75rem 0.3125rem 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 thead th { font-size: 0.8125rem; font-weight: 400; color: var(--quiet); }
