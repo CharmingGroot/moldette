@@ -160,7 +160,7 @@ for response in pipeline.process_iter(records, &Context::default()) {
 
 릴리스 바이너리와 이미지에는 빌드 출처 증명이 있다.
 
-    gh attestation verify moldette-cli-0.16.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
+    gh attestation verify moldette-cli-0.16.1-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
 
 ## 문서
 
