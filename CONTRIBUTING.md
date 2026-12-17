@@ -66,7 +66,9 @@ or changes a case in `specification/conformance/`, as described in
 
 The module in `rust/playground` runs the pipeline in the browser. Its results
 and size are checked against the `moldette` command as described at the top of
-`rust/playground/check.mjs`, which needs Node.js.
+`rust/playground/check.mjs`, which needs Node.js. `rust/playground/build.mjs`
+writes the page to `rust/target/playground-site`, which any static file server
+can serve.
 
 The Kotlin implementation in `kotlin/` is built with `./gradlew build` and
 JDK 21; it is described in `kotlin/README.md`.

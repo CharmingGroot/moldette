@@ -90,6 +90,10 @@ It does not fit when
 
 ## Getting started
 
+To try it without installing anything, edit an example in the
+[playground](https://charminggroot.github.io/moldette/). It runs in the browser
+and sends nothing.
+
 Download the `moldette` command from a
 [GitHub Release](https://github.com/CharmingGroot/moldette/releases), or
 install it with Cargo:

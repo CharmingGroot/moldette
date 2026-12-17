@@ -13,8 +13,9 @@ const MAX_RECORDS: usize = 1_000;
 ///
 /// The result has the keys `diagnostics`, the problems of the configuration;
 /// `added_columns`, the header columns missing from `parser.columns`;
-/// `output`, what `moldette explain` prints; and `error`, the problem that
-/// stopped the run, or `null`.
+/// `records`, the number and text of each processed record; `output`, what
+/// `moldette explain` prints, one line per record; and `error`, the problem
+/// that stopped the run, or `null`.
 pub(crate) fn evaluate(request: &[u8]) -> Value {
     let mut result = Evaluation::default();
     let error = match serde_json::from_slice(request) {
@@ -24,6 +25,7 @@ pub(crate) fn evaluate(request: &[u8]) -> Value {
     json!({
         "diagnostics": result.diagnostics,
         "added_columns": result.added_columns,
+        "records": result.records,
         "output": result.output,
         "error": error.map(|error| json!({ "record": error.record, "message": error.message })),
     })
@@ -33,6 +35,7 @@ pub(crate) fn evaluate(request: &[u8]) -> Value {
 struct Evaluation {
     diagnostics: Vec<Value>,
     added_columns: Vec<String>,
+    records: Vec<Value>,
     output: String,
 }
 
@@ -105,6 +108,9 @@ fn run(request: &Value, result: &mut Evaluation) -> Result<(), Failure> {
             let response = JsonResponse::with_explain(&response, explain.as_ref()).record(record);
             match serde_json::to_string(&response) {
                 Ok(line) => {
+                    result
+                        .records
+                        .push(json!({ "record": record, "text": raw }));
                     result.output.push_str(&line);
                     result.output.push('\n');
                 }
@@ -221,6 +227,10 @@ resp:
         assert_eq!(result["error"], Value::Null);
         assert_eq!(result["added_columns"], json!(["note"]));
         assert_eq!(numbered(&result["output"]), [Value::Null, json!(3)]);
+        assert_eq!(
+            result["records"],
+            json!([{ "record": 2, "text": "A-1,12" }, { "record": 3, "text": ",12" }])
+        );
     }
 
     #[test]

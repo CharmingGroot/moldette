@@ -196,6 +196,7 @@ jobs:
       - run: cargo build --locked -p moldette-cli
       - run: cargo build --locked -p moldette-playground --profile playground --target wasm32-unknown-unknown
       - run: node playground/check.mjs
+      - run: node playground/build.mjs
 
   kotlin:
     needs: changes
