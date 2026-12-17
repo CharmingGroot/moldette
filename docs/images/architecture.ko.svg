@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1064 548" width="1064" height="548" role="img" aria-label="하나의 설정 파일로 정의한 parser, mapper, resp가 입력 레코드 4건을 처리한 결과. 첫째는 ok이다. 둘째는 yesterday를 시각으로 변환하지 못해 paid_at의 값이 없는 ok이다. 셋째는 n/a를 숫자로 변환하지 못해 필수 필드 total이 없는 missing_required이다. 넷째는 JSON이 아니어서 malformed이다. 동일한 파이프라인을 CLI, HTTP 사이드카, Rust와 Kotlin 라이브러리, 브라우저에서 실행한다." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',Helvetica,Arial,sans-serif">
+<rect x="0.5" y="0.5" width="1063" height="547" rx="12" fill="#ffffff" stroke="#d1d9e0"/>
+<rect x="318" y="22" width="564" height="46" rx="8" fill="#3d444d" stroke="none"/>
+<text x="336" y="50" fill="#ffffff" font-size="14" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">order.yaml</text>
+<text x="440" y="50" fill="#d5dae0" font-size="13" font-weight="400" text-anchor="start">설정 파일, 레코드 처리 전에 검증</text>
+<rect x="318" y="88" width="178" height="334" rx="8" fill="#f4f5f6" stroke="#d1d9e0"/>
+<path d="M407 68L407 81" stroke="#3d444d" stroke-width="1.5" fill="none"/>
+<path d="M407 88l-4.5 -8h9z" fill="#3d444d"/>
+<text x="407" y="112" fill="#1f2328" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">parser:</text>
+<text x="407" y="132" fill="#59636e" font-size="12" font-weight="400" text-anchor="middle">필드 추출</text>
+<rect x="516" y="88" width="184" height="334" rx="8" fill="#f4f5f6" stroke="#d1d9e0"/>
+<path d="M608 68L608 81" stroke="#3d444d" stroke-width="1.5" fill="none"/>
+<path d="M608 88l-4.5 -8h9z" fill="#3d444d"/>
+<text x="608" y="112" fill="#1f2328" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">mapper:</text>
+<text x="608" y="132" fill="#59636e" font-size="12" font-weight="400" text-anchor="middle">매핑, 타입 변환</text>
+<rect x="720" y="88" width="162" height="334" rx="8" fill="#f4f5f6" stroke="#d1d9e0"/>
+<path d="M801 68L801 81" stroke="#3d444d" stroke-width="1.5" fill="none"/>
+<path d="M801 88l-4.5 -8h9z" fill="#3d444d"/>
+<text x="801" y="112" fill="#1f2328" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">resp:</text>
+<text x="801" y="132" fill="#59636e" font-size="12" font-weight="400" text-anchor="middle">스키마 검증</text>
+<text x="24" y="112" fill="#1f2328" font-size="14" font-weight="600" text-anchor="start">입력 레코드</text>
+<text x="902" y="112" fill="#1f2328" font-size="14" font-weight="600" text-anchor="start">레코드별 결과</text>
+<text x="24" y="189" fill="#1f2328" font-size="12" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">{"id":"A-1",…"total":25.5}</text>
+<path d="M220.5 185L308 185" stroke="#aeb6bf" stroke-width="1.5" fill="none"/>
+<path d="M315 185l-8 -4.5v9z" fill="#aeb6bf"/>
+<text x="332" y="182" fill="#1f2328" font-size="12.5" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">total "25.5"</text>
+<text x="332" y="201" fill="#59636e" font-size="12" font-weight="400" text-anchor="start">추출</text>
+<text x="530" y="182" fill="#1f2328" font-size="12.5" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">total 25.5</text>
+<text x="530" y="201" fill="#59636e" font-size="12" font-weight="400" text-anchor="start">변환</text>
+<text x="734" y="182" fill="#2f64a8" font-size="14" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">✓</text>
+<text x="734" y="201" fill="#59636e" font-size="12" font-weight="400" text-anchor="start">적합</text>
+<path d="M497 185L507 185" stroke="#aeb6bf" stroke-width="1.5" fill="none"/>
+<path d="M514 185l-8 -4.5v9z" fill="#aeb6bf"/>
+<path d="M701 185L711 185" stroke="#aeb6bf" stroke-width="1.5" fill="none"/>
+<path d="M718 185l-8 -4.5v9z" fill="#aeb6bf"/>
+<path d="M883 185L890 185" stroke="#aeb6bf" stroke-width="1.5" fill="none"/>
+<path d="M897 185l-8 -4.5v9z" fill="#aeb6bf"/>
+<text x="904" y="190" fill="#2f64a8" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">ok</text>
+<path d="M24 218L1040 218" stroke="#e6e9ec" stroke-width="1" fill="none"/>
+<text x="24" y="255" fill="#1f2328" font-size="12" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">{"id":"A-2",…"paid_at":"yesterday"}</text>
+<path d="M285.75 251L308 251" stroke="#aeb6bf" stroke-width="1.5" fill="none"/>
+<path d="M315 251l-8 -4.5v9z" fill="#aeb6bf"/>
+<text x="332" y="248" fill="#1f2328" font-size="12.5" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">paid_at "yesterday"</text>
+<text x="332" y="267" fill="#59636e" font-size="12" font-weight="400" text-anchor="start">추출</text>
+<text x="530" y="248" fill="#b4531c" font-size="12.5" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">paid_at —</text>
+<text x="530" y="267" fill="#59636e" font-size="12" font-weight="400" text-anchor="start">변환 실패</text>
+<text x="734" y="248" fill="#2f64a8" font-size="14" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">✓</text>
+<text x="734" y="267" fill="#59636e" font-size="12" font-weight="400" text-anchor="start">선택 필드, 적합</text>
+<path d="M497 251L507 251" stroke="#aeb6bf" stroke-width="1.5" fill="none"/>
+<path d="M514 251l-8 -4.5v9z" fill="#aeb6bf"/>
+<path d="M701 251L711 251" stroke="#aeb6bf" stroke-width="1.5" fill="none"/>
+<path d="M718 251l-8 -4.5v9z" fill="#aeb6bf"/>
+<path d="M883 251L890 251" stroke="#aeb6bf" stroke-width="1.5" fill="none"/>
+<path d="M897 251l-8 -4.5v9z" fill="#aeb6bf"/>
+<text x="904" y="248" fill="#2f64a8" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">ok</text>
+<text x="904" y="267" fill="#59636e" font-size="12" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">emptied: paid_at</text>
+<path d="M24 284L1040 284" stroke="#e6e9ec" stroke-width="1" fill="none"/>
+<text x="24" y="321" fill="#1f2328" font-size="12" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">{"id":"A-3",…"total":"n/a"}</text>
+<path d="M227.75 317L308 317" stroke="#aeb6bf" stroke-width="1.5" fill="none"/>
+<path d="M315 317l-8 -4.5v9z" fill="#aeb6bf"/>
+<text x="332" y="314" fill="#1f2328" font-size="12.5" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">total "n/a"</text>
+<text x="332" y="333" fill="#59636e" font-size="12" font-weight="400" text-anchor="start">추출</text>
+<text x="530" y="314" fill="#b4531c" font-size="12.5" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">total —</text>
+<text x="530" y="333" fill="#59636e" font-size="12" font-weight="400" text-anchor="start">변환 실패</text>
+<text x="734" y="314" fill="#b4531c" font-size="14" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">✕</text>
+<text x="734" y="333" fill="#59636e" font-size="12" font-weight="400" text-anchor="start">필수 필드 누락</text>
+<path d="M497 317L507 317" stroke="#aeb6bf" stroke-width="1.5" fill="none"/>
+<path d="M514 317l-8 -4.5v9z" fill="#aeb6bf"/>
+<path d="M701 317L711 317" stroke="#aeb6bf" stroke-width="1.5" fill="none"/>
+<path d="M718 317l-8 -4.5v9z" fill="#aeb6bf"/>
+<path d="M883 317L890 317" stroke="#aeb6bf" stroke-width="1.5" fill="none"/>
+<path d="M897 317l-8 -4.5v9z" fill="#aeb6bf"/>
+<text x="904" y="314" fill="#b4531c" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">missing_required</text>
+<text x="904" y="333" fill="#59636e" font-size="12" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">total</text>
+<path d="M24 350L1040 350" stroke="#e6e9ec" stroke-width="1" fill="none"/>
+<text x="24" y="387" fill="#1f2328" font-size="12" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">not json</text>
+<path d="M90 383L308 383" stroke="#aeb6bf" stroke-width="1.5" fill="none"/>
+<path d="M315 383l-8 -4.5v9z" fill="#aeb6bf"/>
+<text x="332" y="380" fill="#b4531c" font-size="14" font-weight="700" text-anchor="start">✕</text>
+<text x="350" y="380" fill="#b4531c" font-size="12.5" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">invalid JSON</text>
+<text x="332" y="399" fill="#59636e" font-size="12" font-weight="400" text-anchor="start">파싱 실패</text>
+<path d="M530 376L888 376" stroke="#b4531c" stroke-width="1.5" fill="none" stroke-dasharray="5 4"/>
+<path d="M896 376l-8 -4.5v9z" fill="#b4531c"/>
+<text x="904" y="380" fill="#b4531c" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">malformed</text>
+<text x="904" y="399" fill="#59636e" font-size="12" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">invalid JSON</text>
+<text x="24" y="450" fill="#1f2328" font-size="14" font-weight="600" text-anchor="start">실행 환경 (동일한 설정과 파이프라인)</text>
+<rect x="24" y="466" width="193.6" height="58" rx="8" fill="#ffffff" stroke="#aeb6bf"/>
+<text x="120.8" y="491" fill="#1f2328" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">moldette</text>
+<text x="120.8" y="510" fill="#59636e" font-size="12" font-weight="400" text-anchor="middle">CLI: 파일, 표준 입력</text>
+<rect x="229.6" y="466" width="193.6" height="58" rx="8" fill="#ffffff" stroke="#aeb6bf"/>
+<text x="326.4" y="491" fill="#1f2328" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">moldette-sidecar</text>
+<text x="326.4" y="510" fill="#59636e" font-size="12" font-weight="400" text-anchor="middle">HTTP API</text>
+<rect x="435.2" y="466" width="193.6" height="58" rx="8" fill="#ffffff" stroke="#aeb6bf"/>
+<text x="532" y="491" fill="#1f2328" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">Rust</text>
+<text x="532" y="510" fill="#59636e" font-size="12" font-weight="400" text-anchor="middle">라이브러리</text>
+<rect x="640.8" y="466" width="193.6" height="58" rx="8" fill="#ffffff" stroke="#aeb6bf"/>
+<text x="737.6" y="491" fill="#1f2328" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">Kotlin</text>
+<text x="737.6" y="510" fill="#59636e" font-size="12" font-weight="400" text-anchor="middle">JVM 라이브러리</text>
+<rect x="846.4" y="466" width="193.6" height="58" rx="8" fill="#ffffff" stroke="#aeb6bf"/>
+<text x="943.2" y="491" fill="#1f2328" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">playground</text>
+<text x="943.2" y="510" fill="#59636e" font-size="12" font-weight="400" text-anchor="middle">브라우저</text>
+</svg>

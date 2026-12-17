@@ -1,19 +1,58 @@
-# moldette
+<div align="center">
 
 [English](https://github.com/CharmingGroot/moldette/blob/main/README.md) | 한국어
 
-이 문서는 `README.md`의 번역이다. 내용이 다르면 영어판을 따른다.
+<img src="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/icon.png" width="128" height="128" alt="">
 
-moldette는 들어오는 레코드를 사용자가 선언한 스키마와 대조하고, 레코드마다
-스키마에 맞는지와 무엇이 잘못됐는지 알려 준다.
+# moldette
 
-데이터가 약속한 형식과 다르게 들어오기 시작해도, 한참 뒤 테이블의 빈 필드로
-드러나는 경우가 많다. 그때는 어느 레코드가 잘못됐는지 찾기 어렵다. moldette는
-데이터가 들어오는 지점에서 레코드마다 결과를 알려 준다.
+**JSON, CSV, 로그를 원하는 스키마로 변환하는 레코드 매퍼. 규칙은 YAML로 작성합니다.**
 
-## 예시
+[![crates.io](https://img.shields.io/crates/v/moldette-cli?label=crates.io)](https://crates.io/crates/moldette-cli)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.charminggroot/moldette?label=maven%20central)](https://central.sonatype.com/artifact/io.github.charminggroot/moldette)
+[![CI](https://github.com/CharmingGroot/moldette/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CharmingGroot/moldette/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/CharmingGroot/moldette)](https://github.com/CharmingGroot/moldette/blob/main/LICENSE)
 
-받으려는 형식과, 필드마다 값을 읽을 위치를 선언한다.
+[체험 페이지](https://charminggroot.github.io/moldette/) • [빠른 시작](#빠른-시작) • [설정 안내](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md) • [예시](https://github.com/CharmingGroot/moldette/tree/main/examples/configs) • [변경 기록](https://github.com/CharmingGroot/moldette/blob/main/rust/CHANGELOG.md)
+
+</div>
+
+![입력 레코드 4건을 parser, mapper, resp 순서로 처리한 결과. 첫째는 ok, 둘째는 paid_at의 변환에 실패한 ok, 셋째는 필수 필드 total이 없는 missing_required, 넷째는 JSON 파싱에 실패한 malformed이다. 동일한 파이프라인을 CLI, HTTP 사이드카, Rust와 Kotlin 라이브러리, 브라우저에서 실행한다.](https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/architecture.ko.svg)
+
+## moldette란?
+
+같은 주문 데이터도 보내는 곳에 따라 JSON, CSV, 로그 한 줄로 형식이 다릅니다.
+필드 이름과 시각 표기도 제각각입니다.
+
+moldette는 이런 레코드를 읽어 원하는 스키마로 바꿉니다. 값을 어디서 읽고 어떻게
+변환할지 YAML 파일에 작성하면 되므로, 형식이 하나 늘 때마다 변환 코드를 새로 짤
+필요가 없습니다.
+
+- **다양한 형식을 읽습니다.** JSON, CSV, `key=value`, 로그를 읽고, 로그 안에 JSON이
+  들어 있는 경우도 처리합니다.
+- **값을 정리하고 변환합니다.** 추출, 치환, 표 조회, 패턴 분류, 시각 파싱, 여러 필드
+  합치기를 조합할 수 있습니다.
+- **결과를 스키마로 검증합니다.** 실패한 레코드는 이유와 함께 남기고 나머지는 계속
+  처리합니다.
+- **설정의 실수를 미리 찾습니다.** 실행하기 전에 잘못된 필드 이름이나 규칙을 줄
+  번호와 함께 알려 줍니다.
+- **어디서든 같은 설정을 씁니다.** 명령줄, HTTP, Rust, Kotlin에서 같은 파일을 사용할
+  수 있습니다.
+
+## 빠른 시작
+
+설치하기 전에 [체험 페이지](https://charminggroot.github.io/moldette/)에서 먼저
+써 볼 수 있습니다. 브라우저 안에서만 실행되고 데이터를 외부로 보내지 않습니다.
+
+명령은 Cargo로 설치하거나 Linux, macOS, Windows용
+[릴리스 바이너리](https://github.com/CharmingGroot/moldette/releases)를 받으면
+됩니다.
+
+```bash
+cargo install moldette-cli
+```
+
+아래 내용을 `order.yaml`로 저장합니다.
 
 ```yaml
 schemas:
@@ -36,7 +75,7 @@ resp:
   schema: {name: order, version: 1}
 ```
 
-다음 레코드가 들어온다고 하자.
+입력은 `orders.ndjson`으로 저장합니다.
 
 ```text input
 {"id":"A-1","status":"paid","total":25.5,"paid_at":"2026-11-18T09:30:00Z"}
@@ -45,7 +84,11 @@ resp:
 not json
 ```
 
-`moldette run order.yaml orders.ndjson`은 레코드마다 결과를 하나씩 낸다.
+이제 실행합니다.
+
+```bash
+moldette run order.yaml orders.ndjson
+```
 
 ```json output
 {"status":"ok","fields":{"id":"A-1","status":"paid","total":25.5,"paid_at":"2026-11-18T09:30:00Z"},"emptied":[]}
@@ -54,94 +97,54 @@ not json
 {"status":"malformed","reason":"invalid JSON: expected ident at line 1 column 2","record":4}
 ```
 
-| 결과 | 알 수 있는 것 |
+| 상태 | 의미 |
 |---|---|
-| `ok` | 레코드가 스키마에 맞고, 필드가 선언한 타입을 갖는다 |
-| `ok`이고 `emptied`에 필드가 있음 | 레코드는 맞지만, 선택 필드에 변환할 수 없는 텍스트가 있었다. 예시에서는 `"yesterday"`다 |
-| `missing_required` | 값이 없는 필수 필드. `emptied`에도 있으면 변환할 수 없는 텍스트가 있었고, 없으면 읽을 텍스트가 없었다 |
-| `malformed` | 레코드를 읽지 못한 이유 |
+| `ok` | 스키마에 맞는 레코드입니다. `emptied`에 필드가 있으면 `"yesterday"`처럼 변환하지 못한 값이 있었지만, 선택 필드라서 통과한 것입니다. |
+| `missing_required` | 필수 필드에 값이 없습니다. 같은 필드가 `emptied`에도 있으면 값은 있었지만 변환하지 못한 것입니다. |
+| `malformed` | 레코드 자체를 읽지 못했습니다. |
 
-`record`는 입력에서 몇 번째 레코드인지 나타낸다.
-
-설정은 레코드를 읽기 전에 검사한다. parser 절에 `total` 대신 `totl`을 쓰면
-`moldette check order.yaml`은 다음 오류를 내고 멈춘다.
+`moldette check`는 YAML 파일의 실수를 찾습니다. `parser`에 `total` 대신 `totl`을
+쓰면 이렇게 알려 줍니다.
 
 ```text
 error: order.yaml: schemas[0].fields[2]: required field `total` has no source in any record at line 7, column 9
 warning: order.yaml: parser.fields.totl: no rule reads field `totl` at line 12, column 44
 ```
 
-## 맞는 경우와 맞지 않는 경우
+주기적으로 실행할 때는 다음 옵션이 유용합니다.
 
-다음과 같은 경우에 맞는다.
-
-- 여러 출처가 같은 대상을 서로 다른 형식으로 보내고, 하나의 스키마로 맞춰야
-  한다
-- 거부한 레코드마다 저장하거나, 세거나, 보낸 쪽에 돌려줄 이유가 필요하다
-- 규칙을 코드가 아니라 검토하고 검사할 수 있는 파일로 관리하려 한다
-
-다음과 같은 경우에는 맞지 않는다.
-
-- 규칙에 조건문이나 계산이 필요하다. 설정에는 정해진 op만 있고, 그 밖의 처리는
-  Rust나 Kotlin 타입으로 작성한다
-- 레코드를 조인, 집계, 중복 제거하거나 나눠야 한다. 레코드 하나에 결과 하나가
-  나온다
-- 데이터를 가져오고 저장하는 일까지 한 도구로 하려 한다. moldette는 파일, 표준
-  입력, HTTP 요청을 읽고 필드가 평평한 JSON Lines를 쓴다
-
-## 시작하기
-
-설치하지 않고 시험하려면 [playground](https://charminggroot.github.io/moldette/)에서
-예시를 편집한다. 브라우저 안에서만 실행되며 아무것도 전송하지 않는다.
-
-[GitHub Release](https://github.com/CharmingGroot/moldette/releases)에서
-`moldette` 명령을 내려받거나 Cargo로 설치한다.
-
-```bash
-cargo install moldette-cli
-```
-
-위의 설정을 `order.yaml`로, 레코드를 `orders.ndjson`으로 저장한 뒤 실행한다.
-
-```bash
-moldette check order.yaml
-moldette run order.yaml orders.ndjson
-moldette explain order.yaml orders.ndjson
-```
-
-스크립트에서는 `moldette run --require-ok`를 사용한다. 스키마에 맞지 않는
-레코드가 있으면 종료 코드 3을 반환한다. `moldette run --report-unknown`은
-설정에 없는 필드를 나열하므로, 원본이 새 필드를 보내기 시작하면 알 수 있다.
-`--report-fields`는 출력 필드마다 값이 있는 레코드 수를 표시하므로, 필드가 더
-이상 들어오지 않으면 알 수 있다.
-
-`explain`은 필드마다 읽은 텍스트, op별 출력, 변환한 값을 결과에 추가한다.
-nginx access log, syslog, JSON API 응답, CSV 내보내기의 설정 예시는
-[`examples/configs`](https://github.com/CharmingGroot/moldette/tree/main/examples/configs)에 있다.
-
-## 지원 범위
-
-| | |
+| 옵션 | 동작 |
 |---|---|
-| 입력 | JSON, 헤더 행이 있거나 없는 CSV와 그 밖의 구분자 텍스트, `key=value` 쌍, 정규식으로 읽는 텍스트. 필드 안에 다른 형식의 본문이 있어도 된다 |
-| op | trim, split, extract, replace, 대소문자 변환, 표 조회, 패턴에 따른 분류, timestamp 파싱, template으로 필드 조합 |
-| 필드 채우기 | 필드 하나 또는 여러 필드 중 처음 나오는 값, fallback, 기본값, 상수 |
-| 출력 타입 | string, int, float, bool, timestamp, IP 주소와 각 타입의 목록 |
-| 인코딩 | UTF-8과 EUC-KR, Shift_JIS 등 WHATWG Encoding Standard의 인코딩 |
+| `--require-ok` | 실패한 레코드가 하나라도 있으면 종료 코드 3으로 끝납니다 |
+| `--report-unknown` | 설정에 없는 입력 필드를 보여 줍니다. 새로 생긴 필드를 알아챌 수 있습니다 |
+| `--report-fields` | 필드별로 값이 있는 레코드 수를 셉니다. 사라진 필드를 알아챌 수 있습니다 |
 
-## 실행 방법
+## 애플리케이션에서 사용하기
 
-같은 설정을 어느 방법에서나 사용한다. Kotlin 라이브러리는 다른 방법에서
-사용할 수 있는 정규식 일부를 거부하며, 목록은 Kotlin README에 있다.
+<details open>
+<summary><b>HTTP</b> - 어떤 언어에서든 사이드카로</summary>
 
-| | 용도 | 설치 |
-|---|---|---|
-| `moldette` 명령 | 파일과 표준 입력. 모든 코어를 사용하고 입력 순서를 유지한다 | Linux, macOS, Windows용 [릴리스 바이너리](https://github.com/CharmingGroot/moldette/releases) 또는 `cargo install moldette-cli` |
-| `moldette-sidecar` | 어떤 언어의 애플리케이션이든 HTTP로 사용한다. [사이드카 안내](https://github.com/CharmingGroot/moldette/blob/main/docs/SIDECAR.md) 참고 | 이미지 `ghcr.io/charminggroot/moldette-sidecar` 또는 `cargo install moldette-sidecar` |
-| Rust 라이브러리 | Rust 프로그램에서 호출한다 | `cargo add moldette` |
-| Kotlin 라이브러리 | Java 17 이상의 JVM에서 호출한다. [Kotlin README](https://github.com/CharmingGroot/moldette/blob/main/kotlin/README.md) 참고 | Maven Central의 `io.github.charminggroot:moldette` |
+사이드카를 애플리케이션 옆에 실행하면 어떤 언어에서든 HTTP로 사용할 수 있습니다.
 
-Rust에서는 다음과 같이 사용한다.
+```bash
+cargo install moldette-sidecar
+moldette-sidecar order.yaml
+
+# 다른 터미널에서
+curl --data-binary @orders.ndjson http://127.0.0.1:8095/v1/process
+```
+
+컨테이너 이미지 `ghcr.io/charminggroot/moldette-sidecar`도 있습니다. Kubernetes,
+메트릭, 여러 설정을 함께 쓰는 방법은 [사이드카 안내](https://github.com/CharmingGroot/moldette/blob/main/docs/SIDECAR.md)에
+있습니다.
+
+</details>
+
+<details>
+<summary><b>Rust</b> - 라이브러리로</summary>
+
+`cargo add moldette`로 추가합니다. 파이프라인 하나를 여러 스레드가 함께 쓸 수
+있습니다.
 
 ```rust
 use moldette::{Context, Pipeline};
@@ -154,42 +157,93 @@ for response in pipeline.process_iter(records, &Context::default()) {
 }
 ```
 
-빌드한 파이프라인은 변경되지 않으며 여러 스레드가 공유할 수 있다. musl
-대상으로 빌드해 여러 스레드에서 레코드를 처리하는 프로그램은 전역 할당기를
-지정해야 한다. 이유는 [crate 문서](https://docs.rs/moldette)에 있다.
+musl로 빌드해 여러 스레드를 쓴다면 전역 할당기를 지정하세요. 이유는
+[crate 문서](https://docs.rs/moldette)에 있습니다.
 
-릴리스 바이너리와 이미지에는 빌드 출처 증명이 있다.
+</details>
 
-    gh attestation verify moldette-cli-0.16.1-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
+<details>
+<summary><b>Kotlin과 Java</b> - JVM 라이브러리로</summary>
+
+Maven Central의 `io.github.charminggroot:moldette`를 추가합니다. Java 17 이상이
+필요합니다.
+
+```kotlin
+val specs = Config.fromYaml(yaml).build(Registry())
+val pipeline = Pipeline.fromSpecs(specs)
+val response = pipeline.process(record)
+```
+
+결과는 Rust 버전과 같지만 일부 정규식은 지원하지 않습니다. 목록은
+[Kotlin README](https://github.com/CharmingGroot/moldette/blob/main/kotlin/README.md)에 있습니다.
+
+</details>
+
+<details>
+<summary><b>Claude Code</b> - 설정 작성을 돕는 플러그인</summary>
+
+[플러그인](https://github.com/CharmingGroot/moldette/tree/main/plugins/moldette)을 설치하면 샘플 레코드로 설정을 만들거나 필드가
+비어 있는 이유를 찾을 때 도움을 받을 수 있습니다.
+
+```text
+/plugin marketplace add CharmingGroot/moldette
+/plugin install moldette@moldette
+```
+
+</details>
+
+## 지원하는 기능
+
+| | |
+|---|---|
+| 입력 | JSON, CSV를 비롯한 구분자 텍스트, `key=value`, 정규식으로 읽을 수 있는 텍스트. 필드 안에 다른 형식이 들어 있어도 됩니다. |
+| 변환 | 공백 제거, 분리, 추출, 치환, 대소문자 변환, 표 조회, 패턴 분류, 시각 파싱, 여러 필드 합치기 |
+| 빈 값 처리 | 여러 필드를 순서대로 찾고, 없으면 대체값, 기본값, 상수 사용 |
+| 타입 | string, int, float, bool, timestamp, IP 주소와 각 타입의 목록 |
+| 정규식 | Rust `regex` crate의 문법을 선형 시간에 처리합니다. [단계 수 제한](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md#backtrack_steps)을 지정하면 전후방 탐색과 역참조도 쓸 수 있습니다. |
+| 인코딩 | UTF-8, EUC-KR, Shift_JIS 등 WHATWG Encoding Standard의 모든 인코딩 |
+
+## 다른 도구가 나은 경우
+
+- 규칙에 조건문이나 계산이 필요할 때. YAML에서는 정해진 변환만 쓸 수 있고, 그
+  이상은 Rust나 Kotlin으로 작성해야 합니다.
+- 레코드를 조인, 집계, 중복 제거하거나 나눠야 할 때. moldette는 레코드를 한 건씩만
+  봅니다.
+- 데이터를 가져와 저장하는 일까지 맡기고 싶을 때. moldette는 파일, 표준 입력, HTTP
+  요청을 읽고 JSON Lines를 출력합니다.
 
 ## 문서
 
-README 외의 문서는 영어로 되어 있다.
+README 외의 문서는 영어로 되어 있습니다.
 
-- [설정 안내](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md): 형식과 op별 예시
+- [설정 안내](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md): 형식과 변환별 예시
 - [문제 해결](https://github.com/CharmingGroot/moldette/blob/main/docs/TROUBLESHOOTING.md): 필드가 비어 있는 이유와
-  `moldette check` 메시지의 의미
-- [사이드카 안내](https://github.com/CharmingGroot/moldette/blob/main/docs/SIDECAR.md): 여러 설정, 상한, 메트릭, Kubernetes
-- [명세](https://github.com/CharmingGroot/moldette/tree/main/specification): 모든 설정 키와 정확한 동작, 각 구현이 통과해야 하는
-  사례
-- [Claude Code 플러그인](https://github.com/CharmingGroot/moldette/tree/main/plugins/moldette): 설정 작성과 검사를 돕는다.
-  `/plugin marketplace add CharmingGroot/moldette`를 실행한 뒤
-  `/plugin install moldette@moldette`를 실행한다
-- [변경 기록](https://github.com/CharmingGroot/moldette/blob/main/rust/CHANGELOG.md)과 [계획](https://github.com/CharmingGroot/moldette/blob/main/docs/PLAN.md)
+  `moldette check` 메시지
+- [사이드카 안내](https://github.com/CharmingGroot/moldette/blob/main/docs/SIDECAR.md)
+- [설정 예시](https://github.com/CharmingGroot/moldette/tree/main/examples/configs): nginx access log, syslog, JSON API 응답, CSV
+- [명세](https://github.com/CharmingGroot/moldette/tree/main/specification): 모든 설정 키의 정확한 동작과 Rust, Kotlin 버전이 함께
+  통과하는 테스트 사례
+- [계획](https://github.com/CharmingGroot/moldette/blob/main/docs/PLAN.md)
 
-## 상태
+## 프로젝트 상태
 
-moldette는 0.x 버전이고 한 사람이 관리한다. minor 릴리스에서는 설정 형식, 출력,
-공개 API가 바뀔 수 있고, patch 릴리스에서는 바뀌지 않는다. Rust crate 0.16과
-Kotlin 모듈 0.4는 명세 0.14를 구현한다. crate는 Rust 1.88 이상이
-필요하다.
+moldette는 0.x 버전이고 혼자 관리하고 있습니다. minor 릴리스에서는 설정 형식, 출력,
+API가 바뀔 수 있고 patch 릴리스에서는 바뀌지 않습니다. Rust crate는 Rust 1.88
+이상이 필요합니다.
+
+릴리스 바이너리와 이미지에는 빌드 출처 증명이 있어 직접 확인할 수 있습니다.
+
+```bash
+gh attestation verify moldette-cli-0.16.1-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
+```
 
 ## 기여
 
-이슈는 영어와 한국어로 등록할 수 있다. pull request는 유지자가 배정한 이슈에
-대해서만 받는다. 자세한 내용은 [CONTRIBUTING.md](https://github.com/CharmingGroot/moldette/blob/main/CONTRIBUTING.md)에 있다.
-취약점은 [SECURITY.md](https://github.com/CharmingGroot/moldette/blob/main/SECURITY.md)에 따라 알린다.
+버그 제보와 제안은 [이슈](https://github.com/CharmingGroot/moldette/issues)에
+한국어나 영어로 남겨 주세요. pull request는 이슈를 배정받은 뒤에 올려 주세요.
+자세한 내용은 [CONTRIBUTING.md](https://github.com/CharmingGroot/moldette/blob/main/CONTRIBUTING.md)에 있고, 취약점은
+[SECURITY.md](https://github.com/CharmingGroot/moldette/blob/main/SECURITY.md)를 따라 알려 주세요.
 
 ## 라이선스
 
-Apache-2.0. [LICENSE](https://github.com/CharmingGroot/moldette/blob/main/LICENSE) 참고.
+[Apache-2.0](https://github.com/CharmingGroot/moldette/blob/main/LICENSE)
