@@ -2,7 +2,7 @@ use std::hint::black_box;
 use std::iter;
 
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
-use moldette::Pipeline;
+use moldette::{Context, Pipeline};
 use moldette_bench_pipeline::pipeline;
 use moldette_bench_support::{BATCHES, THREADS, Workload, cases, on_threads, thread_case};
 
@@ -11,6 +11,20 @@ fn process_all(pipeline: &Pipeline, records: &[String]) {
         black_box(pipeline.process(black_box(raw)));
     }
 }
+
+fn iterate_all(pipeline: &Pipeline, records: &[String]) {
+    let records = black_box(records).iter().map(String::as_str);
+    for response in pipeline.process_iter(records, &Context::default()) {
+        black_box(response);
+    }
+}
+
+type ProcessAll = fn(&Pipeline, &[String]);
+
+/// The names of `process` stay as they were, so that results stay comparable
+/// (#265).
+const THREAD_CASES: [(&str, ProcessAll); 2] =
+    [("threads", process_all), ("iter_threads", iterate_all)];
 
 fn process(c: &mut Criterion) {
     let (label, _) = BATCHES[0];
@@ -38,22 +52,24 @@ fn process(c: &mut Criterion) {
         }
         let case = thread_case(&cases);
         group.sample_size(10);
-        for threads in THREADS {
-            group.throughput(Throughput::ElementsAndBytes {
-                elements: (case.inputs.len() * threads) as u64,
-                bytes: case.raw_bytes * threads as u64,
-            });
-            group.bench_with_input(
-                BenchmarkId::new(format!("threads/{label}_each"), threads),
-                &threads,
-                |b, &threads| {
-                    b.iter(|| {
-                        on_threads(iter::repeat_n(&case.inputs, threads), |records| {
-                            process_all(&pipeline, records)
+        for (name, run) in THREAD_CASES {
+            for threads in THREADS {
+                group.throughput(Throughput::ElementsAndBytes {
+                    elements: (case.inputs.len() * threads) as u64,
+                    bytes: case.raw_bytes * threads as u64,
+                });
+                group.bench_with_input(
+                    BenchmarkId::new(format!("{name}/{label}_each"), threads),
+                    &threads,
+                    |b, &threads| {
+                        b.iter(|| {
+                            on_threads(iter::repeat_n(&case.inputs, threads), |records| {
+                                run(&pipeline, records)
+                            })
                         })
-                    })
-                },
-            );
+                    },
+                );
+            }
         }
         group.finish();
     }
