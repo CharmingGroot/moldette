@@ -55,7 +55,7 @@ struct Search<'s> {
     text: &'s str,
     slots: &'s mut Vec<Option<usize>>,
     undo: Vec<Undo>,
-    steps: &'s mut u64,
+    steps: u64,
     memo: Memo,
     runs: RunMemo,
     /// The steps left when the search starts to remember.
@@ -76,39 +76,48 @@ pub(super) fn search(
         program,
         text,
         slots,
-        undo: Vec::new(),
+        undo: Vec::with_capacity(32),
         memo_from: steps.saturating_sub(STEPS_BEFORE_MEMO),
-        steps,
+        steps: *steps,
         memo: Memo::default(),
         runs: RunMemo::default(),
     };
-    let mut at = start;
-    let found = loop {
-        if search.run(0, at, None)?.is_some() {
-            break true;
-        }
-        let next = search.char_at(at).map(|c| at + c.len_utf8());
-        match next {
-            Some(next) if !program.is_anchored => at = next,
-            _ => break false,
-        }
-    };
+    let found = search.find(start);
+    *steps = search.steps;
     slots.truncate(groups * 2);
-    Ok(found)
+    found
 }
 
 impl Search<'_> {
+    fn find(&mut self, start: usize) -> Result<bool, StepLimitError> {
+        let mut at = start;
+        loop {
+            let next = self.char_at(at);
+            let can_start = match &self.program.first {
+                Some(first) => next.is_some_and(|c| first.contains(c)),
+                None => true,
+            };
+            if can_start {
+                if self.run(0, at, None)?.is_some() {
+                    return Ok(true);
+                }
+            } else {
+                self.step()?;
+            }
+            match next {
+                Some(c) if !self.program.is_anchored => at += c.len_utf8(),
+                _ => return Ok(false),
+            }
+        }
+    }
+
     fn step(&mut self) -> Result<(), StepLimitError> {
-        *self.steps = self.steps.checked_sub(1).ok_or(StepLimitError)?;
+        self.steps = self.steps.checked_sub(1).ok_or(StepLimitError)?;
         Ok(())
     }
 
     fn char_at(&self, at: usize) -> Option<char> {
-        match self.text.as_bytes().get(at) {
-            Some(byte) if byte.is_ascii() => Some(char::from(*byte)),
-            Some(_) => self.text.get(at..)?.chars().next(),
-            None => None,
-        }
+        char_at(self.text, at)
     }
 
     fn char_before(&self, at: usize) -> Option<char> {
@@ -227,6 +236,29 @@ impl Search<'_> {
     /// Goes back to the last way not tried yet above `base`.
     fn backtrack(&mut self, base: usize) -> Option<(usize, usize)> {
         while self.undo.len() > base {
+            if let Some(Undo::Run { run, least, at, .. }) = self.undo.last_mut()
+                && *at > *least
+            {
+                let next = *run + 1;
+                let set = match self.program.insts.get(next) {
+                    Some(Inst::Set(set)) => self.program.sets.get(*set),
+                    _ => None,
+                };
+                *at -= width_before(self.text, *at);
+                while *at > *least
+                    && self.steps > 0
+                    && let Some(set) = set
+                    && !char_at(self.text, *at).is_some_and(|c| set.contains(c))
+                {
+                    self.steps -= 1;
+                    *at -= width_before(self.text, *at);
+                }
+                let at = *at;
+                if at == *least && self.steps > self.memo_from {
+                    self.undo.pop();
+                }
+                return Some((next, at));
+            }
             match self.undo.pop()? {
                 Undo::Branch { split, at } => {
                     if let Some(Inst::Split { second, memo, .. }) = self.program.insts.get(split) {
@@ -243,32 +275,15 @@ impl Search<'_> {
                     }
                 }
                 Undo::Run {
-                    run,
-                    least,
-                    at,
-                    end,
-                } => {
-                    if at > least {
-                        let at = at - self.char_before(at).map_or(1, char::len_utf8);
-                        if at > least || self.remembers() {
-                            self.undo.push(Undo::Run {
-                                run,
-                                least,
-                                at,
-                                end,
-                            });
-                        }
-                        return Some((run + 1, at));
-                    }
-                    self.remember_run(run, least, end, Outcome::Fails);
-                }
+                    run, least, end, ..
+                } => self.remember_run(run, least, end, Outcome::Fails),
             }
         }
         None
     }
 
     fn remembers(&self) -> bool {
-        *self.steps <= self.memo_from
+        self.steps <= self.memo_from
     }
 
     /// Whether a search can use what it remembers about an instruction now.
@@ -362,10 +377,17 @@ impl Search<'_> {
             true => self.runs.next(pc, start),
             false => None,
         };
-        while max.is_none_or(|max| count < max) {
-            if let Some((known_at, outcome)) = known
-                && known_at == at
+        let (min, max, known_at) = (
+            u64::from(min),
+            max.map_or(u64::MAX, u64::from),
+            known.map_or(usize::MAX, |(known_at, _)| known_at),
+        );
+        let mut steps = self.steps;
+        while count < max {
+            if at == known_at
+                && let Some((_, outcome)) = known
             {
+                self.steps = steps;
                 if at == start {
                     return Ok(RunEnd::Known(outcome));
                 }
@@ -376,8 +398,12 @@ impl Search<'_> {
                 at = end;
                 break;
             }
-            self.step()?;
-            let Some(c) = self.char_at(at).filter(|c| set.contains(*c)) else {
+            if steps == 0 {
+                self.steps = 0;
+                return Err(StepLimitError);
+            }
+            steps -= 1;
+            let Some(c) = char_at(self.text, at).filter(|c| set.contains(*c)) else {
                 break;
             };
             end = at;
@@ -387,6 +413,7 @@ impl Search<'_> {
                 least = at;
             }
         }
+        self.steps = steps;
         if count < min {
             return Ok(RunEnd::Known(Outcome::Fails));
         }
@@ -482,6 +509,25 @@ impl Search<'_> {
             Look::WordStartHalfUnicode => !is_word(before),
             Look::WordEndHalfUnicode => !is_word(after),
         }
+    }
+}
+
+fn char_at(text: &str, at: usize) -> Option<char> {
+    match text.as_bytes().get(at) {
+        Some(byte) if byte.is_ascii() => Some(char::from(*byte)),
+        Some(_) => text.get(at..)?.chars().next(),
+        None => None,
+    }
+}
+
+/// The length of the character before `at`, which is not the start.
+fn width_before(text: &str, at: usize) -> usize {
+    match text.as_bytes().get(at - 1) {
+        Some(byte) if byte.is_ascii() => 1,
+        _ => text
+            .get(..at)
+            .and_then(|text| text.chars().next_back())
+            .map_or(1, char::len_utf8),
     }
 }
 

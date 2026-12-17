@@ -87,6 +87,8 @@ internal class Program(
     val slots: Int,
     /** Whether a match can only start at the start of the text. */
     val isAnchored: Boolean,
+    /** The characters that a match starts with, unless it can start with any or be empty. */
+    val first: SearchSet?,
 )
 
 private const val U32_MAX = 0xFFFF_FFFFL
@@ -117,6 +119,42 @@ private fun widths(node: Node): Widths =
                 }
             Widths(minOf(inner.least * node.min, U32_MAX), most)
         }
+    }
+
+/**
+ * Whether a node can match without a character, and the characters that a
+ * match with one starts with, `null` being any.
+ */
+private class First(val isEmpty: Boolean, val set: CharSet?)
+
+private fun join(
+    left: CharSet?,
+    right: CharSet?,
+): CharSet? = if (left == null || right == null) null else left.union(right)
+
+private fun first(node: Node): First =
+    when (node) {
+        Node.Empty, is Node.Assertion, is Node.Around -> First(true, CharSet.EMPTY)
+        is Node.Backreference -> First(true, null)
+        is Node.Characters -> First(false, node.set)
+        is Node.Group -> first(node.node)
+        is Node.Atomic -> first(node.node)
+        is Node.Repeat -> first(node.node).let { First(it.isEmpty || node.min == 0L, it.set) }
+        is Node.Concat -> {
+            var all: CharSet? = CharSet.EMPTY
+            var isEmpty = true
+            for (part in node.nodes) {
+                val next = first(part)
+                all = join(all, next.set)
+                if (!next.isEmpty) {
+                    isEmpty = false
+                    break
+                }
+            }
+            First(isEmpty, all)
+        }
+        is Node.Alternation ->
+            node.nodes.map(::first).reduce { all, next -> First(all.isEmpty || next.isEmpty, join(all.set, next.set)) }
     }
 
 private fun isAnchored(node: Node): Boolean =
@@ -198,7 +236,8 @@ internal class Compiler(
         if (remembers) memo = MemoUse.FAILURE
         group(0, node)
         push(Inst.End)
-        return Program(insts.toTypedArray(), slots, isAnchored(node))
+        val first = first(node)
+        return Program(insts.toTypedArray(), slots, isAnchored(node), if (first.isEmpty) null else first.set?.let(::SearchSet))
     }
 
     private fun grow(bytes: Int) {

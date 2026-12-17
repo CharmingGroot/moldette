@@ -1,4 +1,4 @@
-use regex_syntax::hir::Look;
+use regex_syntax::hir::{ClassUnicode, ClassUnicodeRange, Look};
 
 use super::parse::{Node, Parsed, Repeat};
 use crate::PatternErrorKind;
@@ -121,6 +121,9 @@ pub(super) struct Program {
     pub(super) slots: usize,
     /// Whether a match can only start at the start of the text.
     pub(super) is_anchored: bool,
+    /// The characters that a match starts with, unless it can start with any
+    /// or be empty.
+    pub(super) first: Option<Set>,
 }
 
 struct Compiler {
@@ -142,6 +145,10 @@ pub(super) fn compile(parsed: &Parsed, limit: usize) -> Result<Program> {
             sets: Vec::new(),
             slots: parsed.names.len() * 2,
             is_anchored: is_anchored(&parsed.node),
+            first: match first(&parsed.node) {
+                (false, Some(ranges)) => Some(Set::new(&ranges)),
+                _ => None,
+            },
         },
         ranges: Vec::new(),
         size: 0,
@@ -157,6 +164,44 @@ pub(super) fn compile(parsed: &Parsed, limit: usize) -> Result<Program> {
     compiler.group(0, &parsed.node)?;
     compiler.push(Inst::End)?;
     Ok(compiler.program)
+}
+
+/// Whether `node` can match without a character, and the characters that a
+/// match with one starts with, `None` being any.
+fn first(node: &Node) -> (bool, Option<Vec<(char, char)>>) {
+    let join = |left: Option<Vec<_>>, right: Option<Vec<_>>| {
+        left.zip(right).map(|(left, right)| {
+            let ranges = left.into_iter().chain(right);
+            let ranges = ranges.map(|(start, end)| ClassUnicodeRange::new(start, end));
+            let class = ClassUnicode::new(ranges);
+            class.iter().map(|r| (r.start(), r.end())).collect()
+        })
+    };
+    match node {
+        Node::Empty | Node::Look(_) | Node::Around { .. } => (true, Some(Vec::new())),
+        Node::Backreference { .. } => (true, None),
+        Node::Set(ranges) => (false, Some(ranges.clone())),
+        Node::Group(_, node) | Node::Atomic(node) => first(node),
+        Node::Repeat(repeat) => {
+            let (is_empty, ranges) = first(&repeat.node);
+            (is_empty || repeat.min == 0, ranges)
+        }
+        Node::Concat(nodes) => {
+            let mut all = Some(Vec::new());
+            for node in nodes {
+                let (is_empty, ranges) = first(node);
+                all = join(all, ranges);
+                if !is_empty {
+                    return (false, all);
+                }
+            }
+            (true, all)
+        }
+        Node::Alternation(nodes) => nodes.iter().map(first).fold(
+            (false, Some(Vec::new())),
+            |(all_empty, all), (is_empty, ranges)| (all_empty || is_empty, join(all, ranges)),
+        ),
+    }
 }
 
 fn is_anchored(node: &Node) -> bool {

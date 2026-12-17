@@ -63,7 +63,9 @@ public class BacktrackMatcher internal constructor(
         var from = start
         try {
             while (true) {
-                if (run(0, from, NONE)) return Result.MATCH
+                val first = program.first
+                val c = charAt(from)
+                if (first != null && (c < 0 || c !in first)) step() else if (run(0, from, NONE)) return Result.MATCH
                 if (program.isAnchored || from >= text.length) return Result.NO_MATCH
                 from += Character.charCount(text.codePointAt(from))
             }

@@ -74,7 +74,9 @@ In a pattern with one of them:
   engines not listed here, such as a conditional or a recursive call, is an
   error of the kind `syntax`.
 
-A search that has taken 2,000 steps starts to remember the instructions and the
+A search tries the pattern at each position in turn. A position whose character
+cannot start a match takes one step, when the pattern shows which characters
+can. A search that has taken 2,000 steps starts to remember the instructions and the
 positions from which the rest of the pattern fails, or from which a lookaround
 or an atomic group without capture groups ends, and does not try them again.
 This changes the steps and never the match: a search for a pattern without
