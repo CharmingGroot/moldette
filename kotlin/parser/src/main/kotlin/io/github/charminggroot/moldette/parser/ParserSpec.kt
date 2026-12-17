@@ -5,6 +5,7 @@ import io.github.charminggroot.moldette.core.FieldRecord
 import io.github.charminggroot.moldette.core.Malformed
 import io.github.charminggroot.moldette.core.SpecException
 import io.github.charminggroot.moldette.core.validateFieldNames
+import io.github.charminggroot.moldette.regex.BacktrackLimits
 
 /**
  * Reads named fields from raw records of one format. A body path names a
@@ -26,6 +27,7 @@ public class ParserSpec private constructor(
      * [checkHeader] instead of [parse].
      */
     public val hasHeader: Boolean,
+    private val limits: BacktrackLimits,
 ) {
     /**
      * Checks that the header `raw` starts with the names of `columns`, in
@@ -117,9 +119,11 @@ public class ParserSpec private constructor(
             noneValues == other.noneValues &&
             ignored == other.ignored &&
             columns == other.columns &&
-            hasHeader == other.hasHeader
+            hasHeader == other.hasHeader &&
+            limits == other.limits
 
-    override fun hashCode(): Int = listOf(format, fields, bodies, emptyAsNone, noneValues, ignored, columns, hasHeader).hashCode()
+    override fun hashCode(): Int = 
+        listOf(format, fields, bodies, emptyAsNone, noneValues, ignored, columns, hasHeader, limits).hashCode()
 
     override fun toString(): String = "ParserSpec(format=${format.name}, fields=$fields, bodies=${bodies.map { it.first }})"
 
@@ -133,6 +137,7 @@ public class ParserSpec private constructor(
         private var ignored: List<String> = emptyList()
         private var columns: List<String> = emptyList()
         private var header = false
+        private var limits = BacktrackLimits()
 
         public fun field(
             name: String,
@@ -168,6 +173,21 @@ public class ParserSpec private constructor(
         public fun header(): Builder = apply { header = true }
 
         /**
+         * Accepts a `regex` pattern with look-around, backreferences, atomic
+         * groups or possessive repetitions, which may take `steps` steps on
+         * one record; a record that needs more is malformed. 0, the default,
+         * rejects such patterns (#196).
+         */
+        public fun backtrackSteps(steps: Long): Builder = apply { limits = limits.copy(steps = steps) }
+
+        /**
+         * Fails a pattern that needs backtracking and whose compiled form is
+         * larger than `bytes`; 10 MiB by default. RE2/J has its own limits
+         * for the other patterns.
+         */
+        public fun regexSizeLimit(bytes: Long): Builder = apply { limits = limits.copy(size = bytes) }
+
+        /**
          * Fails on an empty or repeated field name across this spec and its
          * bodies, and on a path or argument that is not valid for the format.
          *
@@ -182,7 +202,7 @@ public class ParserSpec private constructor(
                 if (columns.isNotEmpty()) throw SpecException.InvalidArgument("columns", columns.first())
                 if (header) throw SpecException.InvalidArgument("header", "true")
             }
-            val paths = Paths.of(format, allPaths, columns)
+            val paths = Paths.of(format, allPaths, columns, limits)
             if (paths is Paths.Json) {
                 for (i in fields.size..<allPaths.size) {
                     if (paths.json.lists[i]) throw SpecException.InvalidPath(allPaths[i])
@@ -192,7 +212,7 @@ public class ParserSpec private constructor(
                 if (format != Format.Json && format !is Format.Kv) throw SpecException.InvalidArgument("ignored", ignored.first())
                 Paths.of(format, ignored)
             }
-            return ParserSpec(format, fields.toList(), paths, bodies.toList(), emptyAsNone, noneValues, ignored, columns, header)
+            return ParserSpec(format, fields.toList(), paths, bodies.toList(), emptyAsNone, noneValues, ignored, columns, header, limits)
         }
     }
 
@@ -290,11 +310,12 @@ private sealed interface Paths {
             format: Format,
             paths: List<String>,
             columns: List<String> = emptyList(),
+            limits: BacktrackLimits = BacktrackLimits(),
         ): Paths =
             when (format) {
                 Format.Json -> Json(JsonPaths(paths))
                 is Format.Delimited -> Delimited(DelimitedColumns(format.delimiter, paths, columns))
-                is Format.Regex -> Regex(RegexGroups(format.pattern, paths))
+                is Format.Regex -> Regex(RegexGroups(format.pattern, paths, limits))
                 is Format.Kv -> Kv(KvKeys(format.pairDelimiter, format.keyValueDelimiter, paths))
                 is Format.Custom -> Custom(resolve(format.parser, paths))
             }

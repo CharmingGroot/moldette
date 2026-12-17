@@ -31,7 +31,8 @@ The `regex` module, which has no Rust counterpart, parses the syntax of
 pattern with the same meaning, using the Unicode tables of
 `../specification/reference-cases/unicode`, packaged as resources of the
 module. RE2/J cannot express some constructs the Rust crate accepts, and the
-Kotlin implementation rejects them:
+Kotlin implementation rejects them, except in a pattern that needs
+backtracking:
 
 - a Unicode word boundary, `\b` or `\B`; write `(?-u:\b)` for an ASCII one
 - the word boundaries `\b{start}`, `\b{end}`, `\b{start-half}`,
@@ -39,11 +40,12 @@ Kotlin implementation rejects them:
 - `^` and `$` with both the `m` and `R` flags
 - a repetition count above 1000
 
-The `limits` section of a configuration is read but not applied: RE2/J has
-no matching cache, and its own limits, such as the repetition count above,
-decide which patterns it rejects.
-A pattern that needs `limits.backtrack_steps` is rejected with or without the
-key, which `../specification/syntax/regex.md` allows (#196).
+Of the `limits` section, `backtrack_steps` is applied as in Rust, and
+`regex_size_mib` bounds the patterns that need it. The other patterns run on
+RE2/J, which has no matching cache and whose own limits, such as the repetition
+count above, decide which of them it rejects. `BacktrackRegex` runs the patterns
+that need backtracking and counts the same steps as the Rust implementation
+(#196).
 
 ## Conversions and timestamps
 

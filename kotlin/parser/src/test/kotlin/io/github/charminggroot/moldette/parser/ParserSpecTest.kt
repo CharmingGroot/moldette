@@ -1,5 +1,7 @@
 package io.github.charminggroot.moldette.parser
 
+import io.github.charminggroot.moldette.core.PatternErrorKind
+import io.github.charminggroot.moldette.core.SpecException
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import kotlin.test.Test
@@ -161,6 +163,37 @@ class ParserSpecTest {
         )) {
             val scratch = spec.scratch()
             for (raw in raws) assertEquals(spec.parse(raw), spec.parseWithScratch(raw, scratch), raw)
+        }
+    }
+
+    @Test
+    fun backtrackStepsAcceptAndBoundPatternsWithLookAround() {
+        fun build(
+            pattern: String,
+            steps: Long,
+        ) = ParserSpec.builder(Format.Regex(pattern)).field("verb", "verb").backtrackSteps(steps)
+
+        val pattern = """^(?=.*HOST)(?<verb>\w+) (?<path>\S+)(?! secret)"""
+        val rejected = assertFailsWith<SpecException.InvalidPattern> { build(pattern, 0).build() }
+        assertEquals(PatternErrorKind.LOOK_AROUND, rejected.kind)
+        assertFailsWith<SpecException.InvalidPath> { build("(?=a)(?<other>a)", 1000).build() }
+        val large = assertFailsWith<SpecException.InvalidPattern> { build(pattern, 1000).regexSizeLimit(100).build() }
+        assertEquals(PatternErrorKind.LIMIT, large.kind)
+        val spec = build(pattern, 1000).build()
+        assertEquals(spec, build(pattern, 1000).build())
+        assertNotEquals(spec, build(pattern, 1001).build())
+        for ((raw, expected) in listOf(
+            "GET /a HOST=b\n" to null,
+            "GET /a" to "record does not match the pattern",
+            "GET ".repeat(1000) to "the pattern reached the limit of `backtrack_steps`",
+        )) {
+            val result = spec.parseWithScratch(raw, spec.scratch())
+            assertEquals(spec.parse(raw), result)
+            if (expected == null) {
+                assertEquals("GET", assertIs<ParseResult.Ok>(result).record.get("verb"))
+            } else {
+                assertEquals(expected, assertIs<ParseResult.Malformed>(result).malformed.reason)
+            }
         }
     }
 }

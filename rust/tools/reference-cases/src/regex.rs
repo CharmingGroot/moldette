@@ -307,7 +307,7 @@ fn compile(pattern: &str) -> Result<Regex, PatternErrorKind> {
     })
 }
 
-fn kind_name(kind: PatternErrorKind) -> &'static str {
+pub(crate) fn kind_name(kind: PatternErrorKind) -> &'static str {
     match kind {
         PatternErrorKind::Syntax => "syntax",
         PatternErrorKind::LookAround => "look_around",

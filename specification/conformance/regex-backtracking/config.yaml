@@ -1,0 +1,36 @@
+# Patterns that need backtracking, and the limit of their steps.
+schemas:
+  - name: request
+    version: 1
+    fields:
+      - {name: verb, type: string, required: true}
+      - {name: path, type: string}
+      - {name: user, type: string}
+      - {name: masked, type: string}
+      - {name: kind, type: string}
+
+parser:
+  format: regex
+  pattern: '^(?=.*host=)(?<verb>\w+) (?<path>\S++) (?<rest>.*)$'
+  fields: {verb: verb, path: path, rest: rest}
+
+mapper:
+  schema: {name: request, version: 1}
+  rules:
+    - {target: user, from: rest, via: [{extract: {pattern: '(?<=user=)(\w+)'}}]}
+    - {target: masked, from: rest, via: [{replace: {pattern: '(?<=\d)\d(?=\d)', with: '*'}}]}
+    - target: kind
+      from: rest
+      via:
+        - classify:
+            rules:
+              - {pattern: 'fatal', value: fatal}
+              - {pattern: 'login(?!.*success)', value: login_failed}
+              - {pattern: 'login', value: login}
+              - {pattern: '(?i)\b(\w+) \1\b', value: repeated}
+            default: other
+
+resp:
+  schema: {name: request, version: 1}
+
+limits: {backtrack_steps: 3000}

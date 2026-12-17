@@ -90,7 +90,7 @@ class RustCasesTest {
 }
 
 /** Reads the JSON strings, `null` and arrays of them that serde_json writes. */
-private class JsonText(
+internal class JsonText(
     private val text: String,
 ) {
     private var pos = 0

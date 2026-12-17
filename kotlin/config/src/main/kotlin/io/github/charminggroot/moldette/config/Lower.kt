@@ -42,8 +42,8 @@ internal fun buildSpecs(
     registry: Registry,
 ): Specs {
     val schemas = outputSchemas(config.schemas)
-    val parser = config.parser?.let { parserSpec(it, "parser", registry) }
-    val mapper = config.mapper?.let { mapperSpec(it, schemas, registry) }
+    val parser = config.parser?.let { parserSpec(it, "parser", registry, config.limits) }
+    val mapper = config.mapper?.let { mapperSpec(it, schemas, registry, config.limits) }
     val resp = config.resp?.let { respSpec(it, schemas) }
     val report = config.check()
     report.firstError()?.let { throw LoadException.fromDiagnostic(it) }
@@ -128,6 +128,7 @@ private fun parserSpec(
     section: ParserSection,
     path: String,
     registry: Registry,
+    limits: LimitsSection?,
 ): ParserSpec {
     val format =
         when (val entry = section.format) {
@@ -139,12 +140,14 @@ private fun parserSpec(
         }
     val builder = ParserSpec.builder(format)
     for ((name, fieldPath) in section.fields) builder.field(name, fieldPath)
-    section.bodies.forEachIndexed { i, body -> builder.body(body.path, parserSpec(body.parser, bodyPath(path, i), registry)) }
+    section.bodies.forEachIndexed { i, body -> builder.body(body.path, parserSpec(body.parser, bodyPath(path, i), registry, limits)) }
     if (section.isEmptyAsNone) builder.emptyAsNone()
     if (section.noneValues.isNotEmpty()) builder.noneValues(section.noneValues)
     if (section.ignored.isNotEmpty()) builder.ignored(section.ignored)
     if (section.columns.isNotEmpty()) builder.columns(section.columns)
     if (section.hasHeader) builder.header()
+    limits?.backtrackSteps?.let(builder::backtrackSteps)
+    limits?.regexSizeMib?.let { builder.regexSizeLimit(it shl 20) }
     return try {
         builder.build()
     } catch (err: SpecException) {
@@ -198,11 +201,14 @@ private fun mapperSpec(
     section: MapperSection,
     schemas: List<OutputSchema>,
     registry: Registry,
+    limits: LimitsSection?,
 ): MapperSpec {
     val schema = resolve(section.schema, "mapper.schema", schemas)
     val builder = MapperSpec.builder(schema)
     for (entry in section.rules) builder.rule(rule(entry, registry))
     if (section.isExplicitRules) builder.explicitRules()
+    limits?.backtrackSteps?.let(builder::backtrackSteps)
+    limits?.regexSizeMib?.let { builder.regexSizeLimit(it shl 20) }
     return try {
         builder.build()
     } catch (err: SpecException) {

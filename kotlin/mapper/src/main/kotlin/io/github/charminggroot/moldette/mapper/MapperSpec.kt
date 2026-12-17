@@ -6,6 +6,7 @@ import io.github.charminggroot.moldette.core.FieldRecord
 import io.github.charminggroot.moldette.core.Mapped
 import io.github.charminggroot.moldette.core.OutputSchema
 import io.github.charminggroot.moldette.core.SpecException
+import io.github.charminggroot.moldette.regex.BacktrackLimits
 
 /**
  * Rules for every field of an output schema, validated and immutable.
@@ -17,6 +18,7 @@ import io.github.charminggroot.moldette.core.SpecException
 public data class MapperSpec private constructor(
     public val schema: OutputSchema,
     private val rules: List<CompiledRule?>,
+    private val limits: BacktrackLimits,
 ) {
     /** Maps one record with an empty [Context]. */
     public fun map(record: FieldRecord): Mapped = mapWith(record, Context())
@@ -79,6 +81,7 @@ public data class MapperSpec private constructor(
     ) {
         private val rules = ArrayList<Rule>()
         private var explicitRules = false
+        private var limits = BacktrackLimits()
 
         public fun rule(rule: Rule): Builder = apply { rules.add(rule) }
 
@@ -88,6 +91,22 @@ public data class MapperSpec private constructor(
          * emptied, and [MapperSpec.explain] records it with no reads.
          */
         public fun explicitRules(): Builder = apply { explicitRules = true }
+
+        /**
+         * Accepts `extract`, `replace` and `classify` patterns with
+         * look-around, backreferences, atomic groups or possessive
+         * repetitions, which may take `steps` steps each time the op runs; an
+         * op that needs more gives no value. 0, the default, rejects such
+         * patterns (#196).
+         */
+        public fun backtrackSteps(steps: Long): Builder = apply { limits = limits.copy(steps = steps) }
+
+        /**
+         * Fails a pattern that needs backtracking and whose compiled form is
+         * larger than `bytes`; 10 MiB by default. RE2/J has its own limits
+         * for the other patterns.
+         */
+        public fun regexSizeLimit(bytes: Long): Builder = apply { limits = limits.copy(size = bytes) }
 
         /**
          * Fails when a rule targets a field missing from the schema or a field
@@ -106,12 +125,12 @@ public data class MapperSpec private constructor(
                 schema.fields.map { field ->
                     val rule = rules.find { it.target == field.name }
                     when {
-                        rule != null -> rule.compile(field, nextSlot)
+                        rule != null -> rule.compile(field, limits, nextSlot)
                         explicitRules -> null
-                        else -> Rule(field.name, field.name).compile(field, nextSlot)
+                        else -> Rule(field.name, field.name).compile(field, limits, nextSlot)
                     }
                 }
-            return MapperSpec(schema, compiled)
+            return MapperSpec(schema, compiled, limits)
         }
     }
 

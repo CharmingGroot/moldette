@@ -14,7 +14,7 @@ private const val MAX_BYTE = 0xFF
 /** RE2/J rejects a repetition count above this. */
 private const val RE2J_MAX_REPEAT = 1000
 
-private data class FlagState(
+internal data class FlagState(
     val caseInsensitive: Boolean = false,
     val multiLine: Boolean = false,
     val dotMatchesNewLine: Boolean = false,
@@ -41,14 +41,25 @@ internal class Translation(
 
 internal class Translator(
     private val pattern: String,
+    private var flags: FlagState = FlagState(),
 ) {
-    private var flags = FlagState()
     private val names = arrayListOf<String?>(null)
 
     fun translate(ast: Ast): Translation {
         val re2j = emit(ast)
         return Translation(re2j, names.toList())
     }
+
+    /** The characters that `ast`, a literal, a dot or a class, matches; `null` for any other tree. */
+    fun characters(ast: Ast): CharSet? =
+        when (ast) {
+            is Ast.Literal -> literalSet(ast)
+            Ast.Dot -> dotSet()
+            is Ast.ClassPerl -> perlClass(ast)
+            is Ast.ClassUnicode -> unicodeClass(ast)
+            is Ast.ClassBracketed -> bracketed(ast)
+            else -> null
+        }
 
     private fun fail(message: String): Nothing = throw RegexSyntaxException(pattern, message)
 
@@ -75,14 +86,30 @@ internal class Translator(
         }
 
     private fun literal(literal: Ast.Literal): String {
+        val set = literalSet(literal)
+        val c = set.ranges[0]
+        return if (set == CharSet.range(c, c)) escape(c) else classString(set)
+    }
+
+    private fun literalSet(literal: Ast.Literal): CharSet {
         val c = scalar(literal) ?: fail("pattern can match invalid UTF-8")
-        if (!flags.caseInsensitive) return escape(c)
-        if (flags.unicode) {
-            if (!UnicodeTables.hasFold(c, c)) return escape(c)
-            return classString(CharSet.range(c, c).caseFold())
+        val set = CharSet.range(c, c)
+        return when {
+            !flags.caseInsensitive -> set
+            flags.unicode -> set.caseFold()
+            else -> set.asciiCaseFold()
         }
-        if (c !in 'A'.code..'Z'.code && c !in 'a'.code..'z'.code) return escape(c)
-        return classString(CharSet.range(c, c).asciiCaseFold())
+    }
+
+    private fun dotSet(): CharSet {
+        if (!flags.unicode) fail("pattern can match invalid UTF-8")
+        val excluded =
+            when {
+                flags.dotMatchesNewLine -> CharSet.EMPTY
+                flags.crlf -> CharSet.of(intArrayOf('\n'.code, '\n'.code, '\r'.code, '\r'.code))
+                else -> CharSet.range('\n'.code, '\n'.code)
+            }
+        return excluded.negate(MAX_UNICODE)
     }
 
     /** `ast_literal_to_scalar`: a `\xHH` escape above 0x7F outside Unicode mode is a byte, which UTF-8 forbids. */

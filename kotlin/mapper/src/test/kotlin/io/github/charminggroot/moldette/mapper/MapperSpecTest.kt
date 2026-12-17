@@ -697,4 +697,50 @@ class MapperSpecTest {
         assertTrue(v6 is java.net.Inet6Address)
         assertEquals(InetAddress.getByName("1.2.3.4"), IpAddress.parse("1.2.3.4"))
     }
+
+    @Test
+    fun backtrackStepsAcceptAndBoundPatternsOfEachOp() {
+        fun map(
+            rule: Rule,
+            steps: Long,
+            text: String,
+        ): Mapped {
+            val spec = MapperSpec.builder(orderSchema()).rule(rule).backtrackSteps(steps).build()
+            return spec.map(record("message" to text))
+        }
+        val rule = Rule("order_id", "message")
+        val extract = rule.extract("""(\w+)(?= HOST)""")
+        val replace = rule.replace("""(?<=\d)(?<d>\d)(?!\d)""", "<\${d}>")
+        val classify =
+            rule.classify(
+                listOf("fatal" to "a", "login(?!.*success)" to "b", "login" to "c", """(\w)\1""" to "d"),
+            )
+        for (op in listOf(extract, replace, classify)) {
+            assertFailsWith<SpecException.InvalidPattern> { map(op, 0, "") }
+        }
+        for ((op, text, expected) in listOf(
+            Triple(extract, "a kim HOST", "kim"),
+            Triple(extract, "a kim", null),
+            Triple(replace, "12 3 456", "1<2> 3 45<6>"),
+            Triple(replace, "a", "a"),
+            Triple(classify, "login failed", "b"),
+            Triple(classify, "login success", "c"),
+            Triple(classify, "fatal login", "a"),
+            Triple(classify, "book", "d"),
+            Triple(classify, "ok", null),
+        )) {
+            assertEquals(expected?.let { Value.Str(it) }, map(op, 10_000, text).get("order_id"), text)
+        }
+        for ((op, text) in listOf(
+            extract to "word ".repeat(1000),
+            replace to "12 ".repeat(1000),
+            classify to "login success ".repeat(1000),
+        )) {
+            val mapped = map(op, 1000, text)
+            assertNull(mapped.get("order_id"))
+            assertEquals(listOf("order_id"), mapped.emptied)
+        }
+        assertFailsWith<SpecException.InvalidArgument> { map(rule.replace("(?=a)b*", "c"), 1000, "") }
+        assertFailsWith<SpecException.InvalidArgument> { map(rule.extract("(?=a)b"), 1000, "") }
+    }
 }
