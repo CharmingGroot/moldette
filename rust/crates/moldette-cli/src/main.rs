@@ -2,6 +2,7 @@
 //! records.
 
 mod check;
+mod fields;
 mod lineage;
 mod load;
 mod run;
@@ -65,6 +66,9 @@ Options (an option and its value may also be joined with `=`, as in
   --report-unknown        After the status counts, list the fields of the
                           records that the configuration neither reads nor
                           names in `parser.ignored`; `json` and `kv` only
+  --report-fields         After the status counts, list the fields of the
+                          output schema with the number of `ok` records that
+                          have a value for them
 
 Exit status: 0 when every record was processed, 1 on an error in the
 configuration, the input or the output, 2 on an invalid command line.
@@ -80,6 +84,7 @@ fn main() -> ExitCode {
     let mut args: Vec<OsString> = env::args_os().skip(1).collect();
     let require_ok = take_flag(&mut args, "--require-ok");
     let report_unknown = take_flag(&mut args, "--report-unknown");
+    let report_fields = take_flag(&mut args, "--report-fields");
     let mut option = |name| take_option(&mut args, name);
     let (
         Ok(threads),
@@ -106,7 +111,8 @@ fn main() -> ExitCode {
         || invalid_bytes.is_some()
         || reference_time.is_some()
         || require_ok
-        || report_unknown;
+        || report_unknown
+        || report_fields;
     match args.as_slice() {
         [command, config] if command == "check" && !options => check::run(Path::new(config)),
         [command, config, input @ ..] if input.len() <= 1 => {
@@ -136,6 +142,7 @@ fn main() -> ExitCode {
                     report_replacements: invalid_bytes == InvalidBytes::Replace,
                     require_ok,
                     report_unknown,
+                    report_fields,
                     splits_lines,
                 },
             )

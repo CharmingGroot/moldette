@@ -25,6 +25,12 @@ specification 0.11, 0.13.0 and 0.14.0 implement specification 0.12, and
 
 ## Unreleased
 
+### Added
+
+- `moldette-cli`: `--report-fields` makes `run` and `explain` list, after the
+  status counts, each field of the output schema with the number of `ok`
+  records that have a value for it. It is off by default (#271).
+
 ## 0.15.0 (2026-12-16)
 
 This release implements specification 0.13.
