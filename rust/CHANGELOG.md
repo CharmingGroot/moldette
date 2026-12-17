@@ -25,6 +25,16 @@ specification 0.11, 0.13.0 and 0.14.0 implement specification 0.12, and
 
 ## Unreleased
 
+### Added
+
+- `moldette-config`: the key `limits.backtrack_steps`. Above 0, it allows
+  look-around, backreferences, atomic groups and possessive repetitions in the
+  `regex` format and in `extract`, `replace` and `classify`, and bounds the
+  steps they take. Such patterns are still rejected without it, and all other
+  patterns are matched in linear time as before (#196).
+- `moldette-parser` and `moldette-mapper`: `backtrack_steps` on the builders of
+  `ParserSpec` and `MapperSpec`.
+
 ## 0.15.0 (2026-12-16)
 
 This release implements specification 0.13.

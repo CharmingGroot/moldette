@@ -113,10 +113,10 @@ repetition needs a group``:
 | Kind | Fix |
 |---|---|
 | syntax error | fix the pattern; the syntax is that of the Rust `regex` crate |
-| look-around is not supported | match the surrounding text with a capture group, or split the work into two ops |
-| backreferences are not supported | capture both parts and compare them outside moldette |
-| atomic groups are not supported | write the pattern without the group, and check it on sample records: `(?>a+)a` never matches in a backtracking engine, while `a+a` matches `aa` |
-| a repetition of a repetition needs a group | `a++` from other engines means `a+` here; write `a+`, or `(a+)+` to repeat a repetition |
+| look-around is not supported | match the surrounding text with a capture group, split the work into two ops, or allow it with `limits.backtrack_steps` |
+| backreferences are not supported | capture both parts and compare them outside moldette, or allow them with `limits.backtrack_steps` |
+| atomic groups are not supported | write the pattern without the group, and check it on sample records: `(?>a+)a` never matches in a backtracking engine, while `a+a` matches `aa`; or allow them with `limits.backtrack_steps` |
+| a repetition of a repetition needs a group | `a++` from other engines means `a+` here; write `a+`, or `(a+)+` to repeat a repetition; with `limits.backtrack_steps`, `a++` is possessive as in other engines |
 | exceeds a limit | use ASCII classes such as `(?-u:\w)`, or raise `limits.regex_size_mib`; the patterns of a `classify` op share the limit, and the error names the first rule that takes them over it |
 
 ## A source that changed

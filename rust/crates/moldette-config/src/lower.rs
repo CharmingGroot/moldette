@@ -277,6 +277,9 @@ fn parser_spec(
     if let Some(mib) = limits.and_then(|limits| limits.regex_cache_mib) {
         builder = builder.regex_cache_limit(bytes(mib));
     }
+    if let Some(steps) = limits.and_then(|limits| limits.backtrack_steps) {
+        builder = builder.backtrack_steps(steps.into());
+    }
     builder.build().map_err(|err| {
         let located = parser_error_path(section, path, &err);
         let hint = path_hint(section, &err);
@@ -362,6 +365,9 @@ fn mapper_spec(
         }
         if let Some(mib) = limits.classify_cache_mib {
             builder = builder.classify_cache_limit(bytes(mib));
+        }
+        if let Some(steps) = limits.backtrack_steps {
+            builder = builder.backtrack_steps(steps.into());
         }
     }
     builder.build().map_err(|err| {

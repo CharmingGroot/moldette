@@ -94,9 +94,13 @@ impl Encoder {
             regex_size_mib,
             regex_cache_mib,
             classify_cache_mib,
+            backtrack_steps,
         } = section;
         for mib in [regex_size_mib, regex_cache_mib, classify_cache_mib] {
             self.option(mib.as_ref(), |encoder, mib| encoder.number(u64::from(*mib)));
+        }
+        if let Some(steps) = backtrack_steps {
+            self.number(u64::from(*steps));
         }
     }
 

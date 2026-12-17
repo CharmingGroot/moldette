@@ -692,7 +692,8 @@ resp:
 the matching cache of the `regex` format and `extract`, and
 `classify_cache_mib` for the matching cache of each `classify`. The defaults
 are 10, 2 and 32 MiB, and the keys are defined in
-[syntax/regex.md](../specification/syntax/regex.md#limits).
+[syntax/regex.md](../specification/syntax/regex.md#limits). `backtrack_steps`
+is described below.
 
 ```yaml
 schemas:
@@ -747,6 +748,28 @@ many rules and a small `classify_cache_mib`. The ASCII classes `(?-u:\w)` and
 `(?-u:\d)` are far smaller and avoid both; otherwise `regex_size_mib` or
 `classify_cache_mib` can be raised. Each thread keeps its own cache, so a
 process may use the cache limit once per pattern and thread.
+
+### backtrack_steps
+
+Look-around, backreferences, atomic groups and possessive repetitions are
+rejected by default, because the time they take can grow much faster than the
+record. `limits: {backtrack_steps: 1000000}` allows them in every pattern of
+the configuration:
+
+| Pattern | Use |
+|---|---|
+| `login(?!.*success)` | a text without another text after it |
+| `(?<=user=)\w+` | a value after a text that is not part of the match |
+| `(\w+) \1` | the same text twice |
+
+The number is the most steps that one record, or one run of an op, may take.
+One million steps take a few milliseconds whatever the length of the record. A
+record that needs more is `malformed`, and an op that needs more gives no
+value, so that one record cannot hold up the others. Patterns without these
+constructs are matched as before, in linear time. Start a pattern with `^`
+where it can, or it is tried again from every character. The rules are in
+[syntax/regex.md](../specification/syntax/regex.md#backtracking-patterns).
+The Kotlin implementation accepts the key and still rejects such patterns.
 
 ## Checks between sections
 

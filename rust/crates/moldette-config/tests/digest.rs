@@ -96,6 +96,8 @@ fn digests_configurations_that_differ_differently() {
         format!("{CSV_ORDERS}  strict: true\n"),
         format!("limits: {{regex_size_mib: 20}}\n{CSV_ORDERS}"),
         format!("limits: {{classify_cache_mib: 20}}\n{CSV_ORDERS}"),
+        format!("limits: {{backtrack_steps: 20}}\n{CSV_ORDERS}"),
+        format!("limits: {{}}\n{CSV_ORDERS}"),
         CSV_ORDERS.replace("via: [trim]", "via: [{timestamp: {formats: ['[day]']}}]"),
         CSV_ORDERS.replace("via: [trim]", "via: [{timestamp: {formats: ['[day]'], year: 2023}}]"),
         CSV_ORDERS.replace(

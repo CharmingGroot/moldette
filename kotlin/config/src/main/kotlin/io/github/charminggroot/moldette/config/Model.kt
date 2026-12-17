@@ -305,12 +305,16 @@ public data class RespSection internal constructor(
     public val isStrict: Boolean,
 )
 
-/** Limits of the regular expressions of the configuration, in MiB (#193). */
+/**
+ * Limits of the regular expressions of the configuration: sizes in MiB (#193), and the
+ * steps of the patterns that need backtracking (#196).
+ */
 @ConsistentCopyVisibility
 public data class LimitsSection internal constructor(
     public val regexSizeMib: Long?,
     public val regexCacheMib: Long?,
     public val classifyCacheMib: Long?,
+    public val backtrackSteps: Long?,
 )
 
 private val PARSER_KEYS = listOf("format", "fields", "bodies", "empty_as_none", "none_values")
@@ -357,11 +361,12 @@ private fun decode(root: Node): Config {
 
 private fun limits(cursor: Cursor): LimitsSection {
     val map = cursor.map()
-    map.allow(listOf("regex_size_mib", "regex_cache_mib", "classify_cache_mib"))
+    map.allow(listOf("regex_size_mib", "regex_cache_mib", "classify_cache_mib", "backtrack_steps"))
     return LimitsSection(
         regexSizeMib = map.get("regex_size_mib")?.integer(U32_MAX),
         regexCacheMib = map.get("regex_cache_mib")?.integer(U32_MAX),
         classifyCacheMib = map.get("classify_cache_mib")?.integer(U32_MAX),
+        backtrackSteps = map.get("backtrack_steps")?.integer(U32_MAX),
     )
 }
 

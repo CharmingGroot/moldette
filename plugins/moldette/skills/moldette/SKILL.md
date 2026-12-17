@@ -134,6 +134,10 @@ version is unknown.
   `delimited` parser, from moldette 0.15. Paths are then column names, and an
   input whose header differs from `columns` is refused. On an older version,
   remove the header row and use column indexes.
+- **Look-around, backreferences, atomic groups and possessive repetitions**
+  need `limits: {backtrack_steps: 1000000}` from moldette 0.16; without it, and
+  in the Kotlin implementation, such patterns are rejected. Prefer a pattern
+  without them, as it needs no limit.
 - **In YAML, quote what YAML would misread**: column indexes and lookup keys
   that look like numbers are text in moldette, and regular expressions are
   safest in single quotes.

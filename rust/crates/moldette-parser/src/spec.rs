@@ -183,7 +183,7 @@ impl ParserSpec {
     pub fn scratch(&self) -> ParseScratch {
         ParseScratch {
             locations: match &self.paths {
-                Paths::Regex(groups) => Some(groups.capture_locations()),
+                Paths::Regex(groups) => groups.capture_locations(),
                 _ => None,
             },
         }
@@ -466,6 +466,15 @@ impl ParserSpecBuilder {
     /// at `bytes`; 2 MiB by default (#193).
     pub fn regex_cache_limit(mut self, bytes: usize) -> Self {
         self.regex_limits.cache = bytes;
+        self
+    }
+
+    /// Accepts a `regex` pattern with look-around, backreferences, atomic
+    /// groups or possessive repetitions, which may take `steps` steps on one
+    /// record; a record that needs more is malformed. 0, the default, rejects
+    /// such patterns (#196).
+    pub fn backtrack_steps(mut self, steps: u64) -> Self {
+        self.regex_limits.backtrack_steps = steps;
         self
     }
 
@@ -2390,6 +2399,49 @@ mod tests {
             ParserSpec::builder(Format::Delimited { delimiter: ',' })
                 .columns(["a"])
                 .build()
+        );
+    }
+
+    #[test]
+    fn backtrack_steps_accept_and_bound_patterns_with_look_around() {
+        const PATTERN: &str = r"^(?=.*HOST)(?<verb>\w+) (?<path>\S+)(?! secret)";
+        let build = |pattern: &str, steps: u64| {
+            ParserSpec::builder(Format::Regex {
+                pattern: pattern.into(),
+            })
+            .field("verb", "verb")
+            .backtrack_steps(steps)
+            .build()
+        };
+        assert!(matches!(
+            build(PATTERN, 0),
+            Err(SpecError::InvalidPattern {
+                kind: PatternErrorKind::LookAround,
+                ..
+            })
+        ));
+        assert_eq!(
+            build("(?=a)(?<other>a)", 1000),
+            Err(SpecError::InvalidPath("verb".into()))
+        );
+        let spec = build(PATTERN, 1000).expect("valid spec");
+        let verb = |raw: &str| {
+            let mut record = FieldRecord::new();
+            let mut scratch = spec.scratch();
+            let parsed = spec.parse_into(raw, &mut record, &mut scratch);
+            assert_eq!(parsed, spec.parse(raw).map(|_| ()));
+            parsed.map(|()| record.get("verb").map(str::to_owned))
+        };
+        assert_eq!(verb("GET /a HOST=b\n"), Ok(Some("GET".into())));
+        assert_eq!(
+            verb("GET /a"),
+            Err(Malformed::new("record does not match the pattern"))
+        );
+        assert_eq!(
+            verb(&"GET ".repeat(1000)),
+            Err(Malformed::new(
+                "the pattern reached the limit of `backtrack_steps`"
+            ))
         );
     }
 }

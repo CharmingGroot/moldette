@@ -11,4 +11,4 @@ keywords = ["etl", "schema", "records"]
 categories = ["data-structures"]
 
 [dependencies]
-regex-syntax = { version = "0.8.12", default-features = false, features = ["std"] }
+regex-syntax = { version = "0.8.12", default-features = false, features = ["std", "unicode"] }

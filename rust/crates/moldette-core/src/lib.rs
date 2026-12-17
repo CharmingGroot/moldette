@@ -7,6 +7,7 @@
 //! absent; an empty string is a value. Ops that cannot handle their input and
 //! failed type conversions also yield `None` (#5, #13).
 
+mod backtrack;
 mod context;
 mod error;
 mod explain;
@@ -20,6 +21,7 @@ mod template;
 mod timestamp;
 mod value;
 
+pub use backtrack::{BacktrackRegex, Spans, StepLimitError};
 pub use context::Context;
 pub use error::SpecError;
 pub use explain::{Explain, ExplainField, ExplainRead, ExplainSource, ExplainStep};

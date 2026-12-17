@@ -42,6 +42,8 @@ Kotlin implementation rejects them:
 The `limits` section of a configuration is read but not applied: RE2/J has
 no matching cache, and its own limits, such as the repetition count above,
 decide which patterns it rejects.
+A pattern that needs `limits.backtrack_steps` is rejected with or without the
+key, which `../specification/syntax/regex.md` allows (#196).
 
 ## Conversions and timestamps
 

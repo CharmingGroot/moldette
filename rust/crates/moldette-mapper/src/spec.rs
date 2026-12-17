@@ -145,6 +145,15 @@ impl MapperSpecBuilder {
         self
     }
 
+    /// Accepts `extract`, `replace` and `classify` patterns with look-around,
+    /// backreferences, atomic groups or possessive repetitions, which may take
+    /// `steps` steps each time the op runs; an op that needs more gives no
+    /// value. 0, the default, rejects such patterns (#196).
+    pub fn backtrack_steps(mut self, steps: u64) -> Self {
+        self.regex_limits.backtrack_steps = steps;
+        self
+    }
+
     /// Fails when a rule targets a field missing from the schema or a field
     /// that already has a rule, or when an op argument is not valid.
     pub fn build(self) -> Result<MapperSpec, SpecError> {
@@ -1895,5 +1904,71 @@ mod tests {
                 })
             );
         }
+    }
+
+    #[test]
+    fn backtrack_steps_accept_and_bound_patterns_of_each_op() {
+        let map = |rule: Rule, steps: u64, text: &str| {
+            let spec = MapperSpec::builder(order_schema())
+                .rule(rule)
+                .backtrack_steps(steps)
+                .build()?;
+            let mut record = FieldRecord::new();
+            record.insert("message", text.to_owned());
+            let mapped = spec.map(&record);
+            let emptied = mapped.emptied().any(|name| name == "order_id");
+            let value = match mapped.get("order_id") {
+                Some(Value::Str(text)) => Some(text.to_string()),
+                _ => None,
+            };
+            Ok::<_, SpecError>((value, emptied))
+        };
+        fn rule() -> Rule {
+            Rule::new("order_id", "message")
+        }
+        let extract: fn() -> Rule = || rule().extract(r"(\w+)(?= HOST)");
+        let replace: fn() -> Rule = || rule().replace(r"(?<=\d)(?<d>\d)(?!\d)", "<${d}>");
+        let classify: fn() -> Rule = || {
+            rule().classify([
+                ("fatal", "a"),
+                (r"login(?!.*success)", "b"),
+                ("login", "c"),
+                (r"(\w)\1", "d"),
+            ])
+        };
+        for rule in [extract, replace, classify] {
+            assert!(matches!(
+                map(rule(), 0, ""),
+                Err(SpecError::InvalidPattern { .. })
+            ));
+        }
+        for (rule, text, expected) in [
+            (extract, "a kim HOST", Some("kim")),
+            (extract, "a kim", None),
+            (replace, "12 3 456", Some("1<2> 3 45<6>")),
+            (replace, "a", Some("a")),
+            (classify, "login failed", Some("b")),
+            (classify, "login success", Some("c")),
+            (classify, "fatal login", Some("a")),
+            (classify, "book", Some("d")),
+            (classify, "ok", None),
+        ] {
+            let (value, _) = map(rule(), 10_000, text).expect("valid rule");
+            assert_eq!(value.as_deref(), expected, "{text}");
+        }
+        for (rule, text) in [
+            (extract, "word ".repeat(1000)),
+            (replace, "12 ".repeat(1000)),
+            (classify, "login success ".repeat(1000)),
+        ] {
+            assert_eq!(map(rule(), 1000, &text), Ok((None, true)), "{text}");
+        }
+        assert_eq!(
+            map(rule().replace("(?=a)b*", "c"), 1000, ""),
+            Err(SpecError::InvalidArgument {
+                name: "replace.pattern".into(),
+                value: "(?=a)b*".into(),
+            })
+        );
     }
 }

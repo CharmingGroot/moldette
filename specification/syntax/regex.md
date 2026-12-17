@@ -1,8 +1,8 @@
 # Regular expressions
 
 Status: Draft\
-Version: 0.11\
-Date: 2026-12-16
+Version: 0.14\
+Date: 2026-12-17
 
 ## Scope
 
@@ -27,33 +27,76 @@ the syntax parsed by `regex-syntax` 0.8.12 ([regex syntax]). In short:
   matching, are Unicode-aware unless the `u` flag is turned off, such as
   `(?-u:\w)`.
 - Lookaround, backreferences and atomic groups are not part of the syntax,
-  and a pattern that uses them MUST be rejected.
+  and a pattern that uses them MUST be rejected, unless the configuration
+  allows them (Backtracking patterns).
 - A repetition applied to a repetition without a group, such as `a++`, `a*+`,
   `a?+`, `a{2}+` or `a**`, MUST be rejected. The `regex` crate reads it as a
   repetition of a repetition, while other engines read `a++` as a possessive
   repetition that matches differently. `(a+)+` and the lazy `a+?` are allowed.
+  With backtracking patterns allowed, `+` after a repetition is possessive,
+  and `a**` is still rejected.
 
 The Unicode classes and case folding are those of Unicode 16.0.0, as tabled by
 `regex-syntax` 0.8.12. `../reference-cases/unicode/unicode.bin` holds those
 tables, written by `generate_unicode_tables.py` next to it, which defines the
 format of the file.
 
-## Linear time
+## Bounded time
 
 Matching a pattern against a text MUST take time that grows linearly with the
 length of the text, for every pattern and text. An implementation MUST NOT
-use a backtracking engine whose time can grow faster.
+use a backtracking engine whose time can grow faster, except for the patterns
+of the next section, whose time has a fixed bound instead.
+
+## Backtracking patterns
+
+A `limits.backtrack_steps` above 0 allows the constructs that a linear-time
+engine cannot match (#196). Without the key, or with 0, they are rejected.
+The key does not change how any other pattern is matched.
+
+| Construct | Matches |
+|---|---|
+| `(?=e)`, `(?!e)` | the empty text where `e` matches, or does not match, the text that follows |
+| `(?<=e)`, `(?<!e)` | the empty text where `e` matches, or does not match, a text that ends there; `e` may have any width, and the shortest text is tried first |
+| `\1`, `\g1`, `\k<name>`, `\k'name'`, `\k{name}` | the text that the group matched last; nothing when the group has not matched. With the `i` flag, letters compare by simple case folding |
+| `(?>e)` | what `e` matches first, without trying another way to match `e` later |
+| `e*+`, `e++`, `e?+`, `e{n,m}+` | as `(?>e*)`, `(?>e+)`, `(?>e?)` and `(?>e{n,m})` |
+
+In a pattern with one of them:
+
+- The ways to match are tried in the order of the pattern, as in Perl, and the
+  first one that matches is the match.
+- A lookaround is atomic. The groups inside a positive one keep what they
+  matched, and the groups inside a negative one have no match.
+- A repetition without an upper count ends after an iteration that matches the
+  empty text.
+- A reference to a group the pattern does not have, and any construct of other
+  engines not listed here, such as a conditional or a recursive call, is an
+  error of the kind `syntax`.
+
+Matching takes steps: each instruction of the compiled pattern and each
+character looked at is one. One record of a `regex` parser, and one run of an
+op on one text, MUST take at most `backtrack_steps` steps, over all matches of
+a `replace` and all rules of a `classify`. When they run out:
+
+- a record read with the `regex` format is `malformed`
+- an op gives no value, so a `classify` does not go on to its next rule or to
+  its `default`
+
+An implementation MAY reject a pattern with these constructs although
+`backtrack_steps` allows it, with the kind in Errors.
 
 ## Limits
 
 The top-level `limits` section of a configuration sets the limits of its
-patterns, in MiB (#193). Each key is optional.
+patterns (#193). The size and cache keys are in MiB, and each key is optional.
 
 | Key | Default | Limits |
 |---|---|---|
 | `regex_size_mib` | 10 | the compiled size of each pattern, and of the patterns of a `classify` op together |
 | `regex_cache_mib` | 2 | the cache of the matching automaton of each pattern of the `regex` format and the `extract` op, kept by each thread |
 | `classify_cache_mib` | 32 | the cache of the matching automaton of the patterns of each `classify` op, kept by each thread |
+| `backtrack_steps` | 0 | the steps of the patterns that need backtracking (Backtracking patterns) |
 
 A pattern larger than `regex_size_mib` is a configuration error of the kind
 `limit`. The cache
@@ -80,7 +123,9 @@ A rejected pattern is a configuration error of one of these kinds (#194):
 
 The kind of a pattern with one of these problems is the same in every
 implementation; the message is not. When a pattern has more than one problem,
-an implementation MAY report any of their kinds.
+an implementation MAY report any of their kinds. The kinds `look_around`,
+`backreference` and `atomic_group`, and `nested_repetition` for a possessive
+repetition, are those of a configuration without `backtrack_steps`.
 
 ## Patterns that can match the empty text
 
@@ -94,6 +139,7 @@ to the text or to what its assertions require:
   as `[^\s\S]`, included.
 - A repetition can when its minimum count is zero, as in `a*`, `a?` and
   `a{0,3}`, or when the expression it repeats can.
+- A lookaround can, and a backreference can when its group can.
 - A group can when its expression can, a concatenation when each of its parts
   can, and an alternation when one of its branches can, as in `a|`.
 
