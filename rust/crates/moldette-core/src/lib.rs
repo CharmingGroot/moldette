@@ -54,6 +54,7 @@ mod tests {
         assert_send_sync::<SpecError>();
         assert_send_sync::<PatternErrorKind>();
         assert_send_sync::<RegexLimits>();
+        assert_send_sync::<BacktrackRegex>();
         assert_send_sync::<Explain<'_>>();
         assert_send_sync::<ExplainField<'_>>();
         assert_send_sync::<ExplainRead<'_>>();

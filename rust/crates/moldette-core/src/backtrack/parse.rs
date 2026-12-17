@@ -421,8 +421,13 @@ impl Parser<'_> {
                 '[' => {
                     depth += 1;
                     chars.next_if(|(_, c)| *c == '^');
-                    while chars.next_if(|(_, c)| *c == '-').is_some() {}
-                    chars.next_if(|(_, c)| *c == ']');
+                    let mut dashes = 0;
+                    while chars.next_if(|(_, c)| *c == '-').is_some() {
+                        dashes += 1;
+                    }
+                    if dashes == 0 {
+                        chars.next_if(|(_, c)| *c == ']');
+                    }
                 }
                 ']' => {
                     depth -= 1;
@@ -430,13 +435,24 @@ impl Parser<'_> {
                         return Ok(self.at + i + 1);
                     }
                 }
-                '\\' => {
-                    chars.next();
-                }
+                '-' if chars.next_if(|(_, c)| *c == '-').is_some() => {}
                 '#' if self.flags.ignores_whitespace => {
                     while chars.next_if(|(_, c)| *c != '\n').is_some() {}
                 }
-                _ => {}
+                _ => {
+                    if c == '\\' {
+                        chars.next();
+                    }
+                    let mut range = chars.clone();
+                    if range.next_if(|(_, c)| *c == '-').is_some()
+                        && let Some((_, end)) = range.next_if(|(_, c)| !matches!(c, ']' | '-'))
+                    {
+                        if end == '\\' {
+                            range.next();
+                        }
+                        chars = range;
+                    }
+                }
             }
         }
         Err(SYNTAX)

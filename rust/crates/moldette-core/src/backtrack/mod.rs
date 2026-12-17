@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn matches_what_the_linear_engine_has_no_syntax_for() {
-        let cases: [(&str, &str, &[Option<&str>]); 31] = [
+        let cases: [(&str, &str, &[Option<&str>]); 33] = [
             ("foo(?=bar)", "foobaz foobar", &[Some("foo")]),
             ("^(?=.*b)(?=.*a)", "ab", &[Some("")]),
             ("login(?!.*success)", "login failed", &[Some("login")]),
@@ -166,6 +166,8 @@ mod tests {
             (r"(?s).(?=.\z)", "a\nb", &[Some("\n")]),
             (r"[]a](?=[^]b])", "]]a", &[Some("]")]),
             (r"[\w&&[^a]](?=\b)", "ab", &[Some("b")]),
+            ("[^-](?=[-])", "a-", &[Some("a")]),
+            (r"[#-[](?=[\w--[a]])", "+b", &[Some("+")]),
             (r"\p{Greek}+(?= )", "aΩμ ", &[Some("Ωμ")]),
             (r"(?U)a+(?=a)", "aaa", &[Some("a")]),
         ];
