@@ -5,12 +5,15 @@ the Rust crates, which are listed in `../rust/CHANGELOG.md`.
 
 The modules implement the specification in `../specification/`. A release
 that implements another specification version than the release before it
-says so; 0.1.0 implements specification 0.9 (#197), and 0.2.0 implements
-specification 0.11.
+says so; 0.1.0 implements specification 0.9 (#197), 0.2.0 implements
+specification 0.11, and 0.3.0 implements specification 0.13.
 
 ## Unreleased
 
-This release implements specification 0.13.
+## 0.3.0 (2026-12-17)
+
+This release implements specification 0.13. It includes the changes of
+specification 0.12, which no Kotlin release implemented on its own.
 
 ### Added
 
