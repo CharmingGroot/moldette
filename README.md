@@ -6,7 +6,7 @@ English | [한국어](https://github.com/CharmingGroot/moldette/blob/main/README
 
 # moldette
 
-**Check every record against a schema, and see why the bad ones failed.**
+**Turn JSON, CSV and log lines into records of your own schema, with rules written in YAML.**
 
 [![crates.io](https://img.shields.io/crates/v/moldette-cli?label=crates.io)](https://crates.io/crates/moldette-cli)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.charminggroot/moldette?label=maven%20central)](https://central.sonatype.com/artifact/io.github.charminggroot/moldette)
@@ -21,19 +21,23 @@ English | [한국어](https://github.com/CharmingGroot/moldette/blob/main/README
 
 ## What is moldette?
 
-Data sources change without notice. A number turns into `"n/a"`, a field gets
-renamed, and you find out weeks later from a table full of nulls.
+The same order can reach you as JSON from one system, a CSV row from another and a
+log line from a third, each with its own field names and date format.
 
-moldette catches this while the data is being ingested. You describe the input
-and the schema you want in one YAML file. It reads JSON, CSV or log lines,
-converts the fields to their types, and gives you a result for each record: the
-converted fields, or the reason it failed.
+moldette reads those records and maps them to the schema you want. A YAML file
+says where each value comes from and how to convert it, so a new format doesn't
+mean writing another parser.
 
-- The YAML file is checked before anything runs, so a typo in a field name is an
-  error with a line number.
-- A bad record doesn't stop the run. You get a result for it like any other.
-- The same file works from the command line, over HTTP, and in Rust and Kotlin.
-- `moldette explain` shows how each value was read and converted.
+- **Reads many formats.** JSON, CSV, `key=value` pairs and log lines, including
+  JSON inside a log line.
+- **Cleans up and converts values.** Extract, replace, look up in a table, classify
+  by pattern, parse timestamps or combine fields, in any order.
+- **Validates the result.** A record that doesn't fit the schema is reported with
+  the reason, and the rest keep going.
+- **Finds mistakes before it runs.** A wrong field name or rule in the YAML file is
+  an error with a line number.
+- **Runs where you need it.** The same file works from the command line, over HTTP,
+  and in Rust and Kotlin.
 
 ## Quick start
 

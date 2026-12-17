@@ -6,7 +6,7 @@
 
 # moldette
 
-**레코드를 스키마와 대조하고, 맞지 않는 이유까지 알려 주는 도구**
+**JSON, CSV, 로그를 원하는 스키마로 변환하는 레코드 매퍼. 규칙은 YAML로 작성합니다.**
 
 [![crates.io](https://img.shields.io/crates/v/moldette-cli?label=crates.io)](https://crates.io/crates/moldette-cli)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.charminggroot/moldette?label=maven%20central)](https://central.sonatype.com/artifact/io.github.charminggroot/moldette)
@@ -21,18 +21,23 @@
 
 ## moldette란?
 
-원본 데이터의 형식은 예고 없이 바뀝니다. 숫자 필드에 `"n/a"`가 섞이거나 필드
-이름이 바뀌고, 몇 주가 지나 테이블에 쌓인 빈 값을 보고서야 알게 됩니다.
+같은 주문 데이터도 보내는 곳에 따라 JSON, CSV, 로그 한 줄로 형식이 다릅니다.
+필드 이름과 시각 표기도 제각각입니다.
 
-moldette는 데이터를 수집하는 시점에 이 문제를 찾습니다. 입력 형식과 원하는
-스키마를 YAML 파일 하나에 작성하면 JSON, CSV, 로그를 읽어 필드를 타입에 맞게
-변환하고, 레코드별로 변환한 값이나 실패한 이유를 알려 줍니다.
+moldette는 이런 레코드를 읽어 원하는 스키마로 바꿉니다. 값을 어디서 읽고 어떻게
+변환할지 YAML 파일에 작성하면 되므로, 형식이 하나 늘 때마다 변환 코드를 새로 짤
+필요가 없습니다.
 
-- 실행하기 전에 YAML 파일을 검사합니다. 필드 이름에 오타가 있으면 줄 번호와 함께
-  오류를 표시합니다.
-- 잘못된 레코드가 있어도 멈추지 않습니다. 실패한 레코드도 결과로 남습니다.
-- 같은 파일을 명령줄, HTTP, Rust, Kotlin에서 그대로 사용할 수 있습니다.
-- `moldette explain`으로 값을 어디서 읽어 어떻게 변환했는지 볼 수 있습니다.
+- **다양한 형식을 읽습니다.** JSON, CSV, `key=value`, 로그를 읽고, 로그 안에 JSON이
+  들어 있는 경우도 처리합니다.
+- **값을 정리하고 변환합니다.** 추출, 치환, 표 조회, 패턴 분류, 시각 파싱, 여러 필드
+  합치기를 조합할 수 있습니다.
+- **결과를 스키마로 검증합니다.** 실패한 레코드는 이유와 함께 남기고 나머지는 계속
+  처리합니다.
+- **설정의 실수를 미리 찾습니다.** 실행하기 전에 잘못된 필드 이름이나 규칙을 줄
+  번호와 함께 알려 줍니다.
+- **어디서든 같은 설정을 씁니다.** 명령줄, HTTP, Rust, Kotlin에서 같은 파일을 사용할
+  수 있습니다.
 
 ## 빠른 시작
 
