@@ -11,8 +11,9 @@ The crates implement the specification in `../specification/`. A release
 that implements another specification version than the release before it
 says so; 0.9.0 and 0.9.1 implement specification 0.9 (#197), 0.10.0
 implements specification 0.10, 0.11.0 and 0.12.0 implement
-specification 0.11, 0.13.0 and 0.14.0 implement specification 0.12, and
-0.15.0 implements specification 0.13.
+specification 0.11, 0.13.0 and 0.14.0 implement specification 0.12,
+0.15.0 implements specification 0.13, and 0.16.0 implements
+specification 0.14.
 
 - A minor release (0.5 to 0.6) may change the public Rust API, the
   configuration format, the output of the `moldette` command and the HTTP
@@ -25,6 +26,10 @@ specification 0.11, 0.13.0 and 0.14.0 implement specification 0.12, and
 
 ## Unreleased
 
+## 0.16.0 (2026-12-17)
+
+This release implements specification 0.14.
+
 ### Added
 
 - `moldette-config`: the key `limits.backtrack_steps`. Above 0, it allows
@@ -35,7 +40,9 @@ specification 0.11, 0.13.0 and 0.14.0 implement specification 0.12, and
   it failed, so that a pattern without backreferences takes steps about in
   proportion to the length of the text (#196).
 - `moldette-parser` and `moldette-mapper`: `backtrack_steps` on the builders of
-  `ParserSpec` and `MapperSpec`.
+  `ParserSpec` and `MapperSpec`; `moldette-core`: `BacktrackRegex`, `Spans`,
+  `StepLimitError`, `RegexLimits::backtrack_steps` and
+  `RegexLimits::backtracking` (#196).
 - `moldette-cli`: `--report-fields` makes `run` and `explain` list, after the
   status counts, each field of the output schema with the number of `ok`
   records that have a value for it. It is off by default (#271).

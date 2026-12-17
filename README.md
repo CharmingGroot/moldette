@@ -163,7 +163,7 @@ allocator; the [crate documentation](https://docs.rs/moldette) explains why.
 
 Release binaries and images carry build provenance attestations:
 
-    gh attestation verify moldette-cli-0.15.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
+    gh attestation verify moldette-cli-0.16.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
 
 ## Documentation
 
@@ -184,8 +184,8 @@ Release binaries and images carry build provenance attestations:
 
 moldette is at version 0.x and maintained by one person. A minor release may
 change the configuration format, the output and the public API; a patch release
-does not. The Rust crates 0.15 implement version 0.13 of the specification, and
-the Kotlin modules 0.2 version 0.11. The crates require Rust 1.88 or later.
+does not. The Rust crates 0.16 implement version 0.14 of the specification, and
+the Kotlin modules 0.3 version 0.13. The crates require Rust 1.88 or later.
 
 ## Contributing
 
