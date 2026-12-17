@@ -4,5 +4,6 @@
 !crates/
 !benches/
 !examples/
+!playground/
 !tools/
 crates/**/target/

@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - rust/.dockerignore
+      - rust/Cargo.toml
       - .github/workflows/sidecar-image.yml
       - rust/crates/moldette-sidecar/Cargo.toml
       - rust/deploy/sidecar/Dockerfile
