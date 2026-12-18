@@ -47,6 +47,13 @@ count above, decide which of them it rejects. `BacktrackRegex` runs the patterns
 that need backtracking. It counts the same steps as the Rust implementation and
 remembers the same failures (#196).
 
+The `regex` parser format runs a pattern on `OnePassMatcher` when the pattern
+is anchored at both ends, with `^` and `$` or `\A` and `\z`, and the next
+character or the end of the text decides every branch, the conditions of Go's
+one-pass matcher. The matcher finds the match and its capture groups in one
+scan, where RE2/J runs its NFA twice for a match with capture groups. Other
+patterns run on RE2/J (#181).
+
 ## Conversions and timestamps
 
 The JVM parsers of numbers, addresses and dates accept other text than
