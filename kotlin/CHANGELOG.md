@@ -11,6 +11,19 @@ specification 0.14.
 
 ## Unreleased
 
+### Added
+
+- `regex`: `OnePassMatcher` and `RustRegex.onePass`. For a pattern anchored at
+  both ends in which the next character decides every branch, the matcher
+  finds the match and its capture groups in one scan (#181).
+
+### Changed
+
+- `parser`: the `regex` format runs such patterns on `OnePassMatcher` instead
+  of RE2/J, which runs its NFA twice for a match with capture groups. Parsing a
+  1 MiB batch of the access log benchmark takes 8.9 ms instead of 131 ms
+  (#181).
+
 ## 0.4.0 (2026-12-18)
 
 This release implements specification 0.14.
