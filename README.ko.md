@@ -35,6 +35,10 @@ moldette는 이런 레코드를 읽어 원하는 스키마로 바꿉니다. 값�
   들어 있는 경우도 처리합니다.
 - **값을 정리하고 변환합니다.** 추출, 치환, 표 조회, 패턴 분류, 시각 파싱, 여러 필드
   합치기를 조합할 수 있습니다.
+- **새 언어를 배울 필요가 없습니다.** 규칙은 표현식 언어가 아니라 YAML 키로
+  작성합니다. 그래서 모든 규칙을 실행하기 전에 검사할 수 있습니다.
+- **필요한 변환을 직접 추가할 수 있습니다.** 기본 변환으로 부족하면 Rust나 Kotlin
+  애플리케이션에서 변환이나 입력 형식을 등록하고, YAML에서 이름으로 사용합니다.
 - **결과를 스키마로 검증합니다.** 실패한 레코드는 이유와 함께 남기고 나머지는 계속
   처리합니다.
 - **설정의 실수를 미리 찾습니다.** 실행하기 전에 잘못된 필드 이름이나 규칙을 줄
@@ -165,6 +169,8 @@ for response in pipeline.process_iter(records, &Context::default()) {
 }
 ```
 
+직접 만든 변환이나 입력 형식은 `Registry`에 등록합니다([방법](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md#formats-and-ops-registered-by-programs)).
+
 musl로 빌드해 여러 스레드를 쓴다면 전역 할당기를 지정하세요. 이유는
 [crate 문서](https://docs.rs/moldette)에 있습니다.
 
@@ -181,6 +187,8 @@ val specs = Config.fromYaml(yaml).build(Registry())
 val pipeline = Pipeline.fromSpecs(specs)
 val response = pipeline.process(record)
 ```
+
+직접 만든 변환이나 입력 형식은 Rust와 마찬가지로 `Registry`에 등록합니다.
 
 결과는 Rust 버전과 같지만 일부 정규식은 지원하지 않습니다. 목록은
 [Kotlin README](https://github.com/CharmingGroot/moldette/blob/main/kotlin/README.md)에 있습니다.
@@ -213,8 +221,8 @@ val response = pipeline.process(record)
 
 ## 다른 도구가 나은 경우
 
-- 규칙에 조건문이나 계산이 필요할 때. YAML에서는 정해진 변환만 쓸 수 있고, 그
-  이상은 Rust나 Kotlin으로 작성해야 합니다.
+- YAML 안에서 조건문이나 계산을 써야 할 때. 표현식 언어가 없으므로, 그런 로직은
+  Rust나 Kotlin에서 등록한 변환으로 작성합니다.
 - 레코드를 조인, 집계, 중복 제거하거나 나눠야 할 때. moldette는 레코드를 한 건씩만
   봅니다.
 - 데이터를 가져와 저장하는 일까지 맡기고 싶을 때. moldette는 파일, 표준 입력, HTTP

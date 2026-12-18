@@ -35,6 +35,11 @@ mean writing another parser.
   JSON inside a log line.
 - **Cleans up and converts values.** Extract, replace, look up in a table, classify
   by pattern, parse timestamps or combine fields, in any order.
+- **No new language to learn.** Rules are YAML keys, not code in an expression
+  language, so every rule can be checked before it runs.
+- **Takes your own ops.** When the built-in ops aren't enough, register an op or
+  an input format in your Rust or Kotlin application and use it by name in the
+  YAML file.
 - **Validates the result.** A record that doesn't fit the schema is reported with
   the reason, and the rest keep going.
 - **Finds mistakes before it runs.** A wrong field name or rule in the YAML file is
@@ -164,6 +169,9 @@ for response in pipeline.process_iter(records, &Context::default()) {
 }
 ```
 
+To add your own ops or input formats, register them in the `Registry`
+([how](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md#formats-and-ops-registered-by-programs)).
+
 If you build for musl and use several threads, set a global allocator. The
 [crate documentation](https://docs.rs/moldette) explains why.
 
@@ -180,6 +188,8 @@ val specs = Config.fromYaml(yaml).build(Registry())
 val pipeline = Pipeline.fromSpecs(specs)
 val response = pipeline.process(record)
 ```
+
+Your own ops and input formats go in the `Registry`, as in Rust.
 
 It gives the same results as the Rust version, except that it rejects a few
 regular expressions. They are listed in the [Kotlin README](https://github.com/CharmingGroot/moldette/blob/main/kotlin/README.md).
@@ -212,8 +222,9 @@ records and find out why a field is empty:
 
 ## When to use something else
 
-- Your rules need `if` statements or arithmetic. The YAML file has a fixed set of
-  operations. Anything more has to be written in Rust or Kotlin.
+- Your rules need `if` statements or arithmetic inside the YAML file. There is no
+  expression language, so logic like that goes into an op you register from Rust
+  or Kotlin.
 - You need to join, aggregate, deduplicate or split records. moldette looks at
   one record at a time.
 - You want one tool that also fetches and stores the data. moldette reads files,
