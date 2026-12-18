@@ -1,5 +1,26 @@
-//! Turns one raw record into one [`Response`] by running the parser, mapper
-//! and resp layers in turn (#2).
+//! Maps raw records in JSON, CSV, `key=value` pairs or log lines to records of
+//! a schema you declare, with the rules in one YAML or JSON configuration.
+//!
+//! - The parser reads fields from each record, the mapper cleans them up and
+//!   converts them with ops such as `trim`, `split`, `replace`, `lookup`,
+//!   `classify` and `timestamp`, and resp checks the result against the
+//!   schema.
+//! - Each record gets one [`Response`]: `Ok`, which lists the fields whose
+//!   text could not be converted, `MissingRequired`, `Malformed`, or
+//!   `Emptied` when strict mode rejects such fields. A bad record does not
+//!   stop the others.
+//! - A configuration is checked when it is built. An unknown field, a wrong op
+//!   or a required field with no source is an error before any record is
+//!   read.
+//! - Rules are configuration keys, not an expression language. A program can
+//!   register its own ops and input formats in the `Registry` of the `config`
+//!   module.
+//! - The same configuration gives the same responses in this crate, in the
+//!   `moldette` command, in the `moldette-sidecar` HTTP server and in the
+//!   Kotlin library on the JVM. The library does no I/O and builds for
+//!   `wasm32-unknown-unknown`.
+//!
+//! `Pipeline` runs the parser, mapper and resp layers in turn (#2).
 //!
 //! Each layer crate is behind the feature of the same name and re-exported as
 //! the module `parser`, `mapper`, `resp` or `config`. The `config` feature is
