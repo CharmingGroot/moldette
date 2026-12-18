@@ -17,7 +17,10 @@ English | [한국어](https://github.com/CharmingGroot/moldette/blob/main/README
 
 </div>
 
-![Four input records processed by the parser, the mapper and resp. The first is ok, the second is ok with a failed conversion of paid_at, the third is missing_required because the required field total has no value, and the fourth is malformed because it is not JSON. The same pipeline runs as a CLI, an HTTP sidecar, a Rust or Kotlin library and in the browser.](https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/architecture.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/pipeline-dark.svg">
+  <img src="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/pipeline.svg" alt="One configuration file defines the parser, the mapper and resp. Of four records, the first is ok, the second is ok with paid_at emptied, the third is missing_required because total has no value, and the fourth is malformed because it is not JSON.">
+</picture>
 
 ## What is moldette?
 
@@ -120,6 +123,11 @@ A few options help when you run it on a schedule:
 | `--report-fields` | Counts how many records had each field, so you notice when one disappears |
 
 ## Use it in your application
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/runtimes-dark.svg">
+  <img src="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/runtimes.svg" alt="The same configuration gives the same results in the moldette command, the moldette-sidecar HTTP server, the Rust and Kotlin libraries and the browser playground.">
+</picture>
 
 <details open>
 <summary><b>HTTP</b> - from any language, as a sidecar</summary>

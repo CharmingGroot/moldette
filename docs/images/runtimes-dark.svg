@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1030 112" width="1030" height="112" role="img" aria-label="The same configuration gives the same results in the moldette command, the moldette-sidecar HTTP server, the Rust and Kotlin libraries and the browser playground." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',Helvetica,Arial,sans-serif">
+<text x="24" y="26" fill="#e6edf3" font-size="14" font-weight="600" text-anchor="start">The same configuration gives the same results in</text>
+<rect x="24" y="42" width="186.8" height="56" rx="8" fill="#0d1117" stroke="#3d444d"/>
+<text x="117.4" y="66" fill="#e6edf3" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">moldette</text>
+<text x="117.4" y="86" fill="#9198a1" font-size="12.5" font-weight="400" text-anchor="middle">command line</text>
+<rect x="222.8" y="42" width="186.8" height="56" rx="8" fill="#0d1117" stroke="#3d444d"/>
+<text x="316.2" y="66" fill="#e6edf3" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">moldette-sidecar</text>
+<text x="316.2" y="86" fill="#9198a1" font-size="12.5" font-weight="400" text-anchor="middle">HTTP, any language</text>
+<rect x="421.6" y="42" width="186.8" height="56" rx="8" fill="#0d1117" stroke="#3d444d"/>
+<text x="515" y="66" fill="#e6edf3" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">Rust</text>
+<text x="515" y="86" fill="#9198a1" font-size="12.5" font-weight="400" text-anchor="middle">library</text>
+<rect x="620.4" y="42" width="186.8" height="56" rx="8" fill="#0d1117" stroke="#3d444d"/>
+<text x="713.8" y="66" fill="#e6edf3" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">Kotlin</text>
+<text x="713.8" y="86" fill="#9198a1" font-size="12.5" font-weight="400" text-anchor="middle">JVM library</text>
+<rect x="819.2" y="42" width="186.8" height="56" rx="8" fill="#0d1117" stroke="#3d444d"/>
+<text x="912.6" y="66" fill="#e6edf3" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">Playground</text>
+<text x="912.6" y="86" fill="#9198a1" font-size="12.5" font-weight="400" text-anchor="middle">browser</text>
+</svg>

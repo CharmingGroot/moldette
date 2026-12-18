@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1030 380" width="1030" height="380" role="img" aria-label="설정 파일 order.yaml 하나가 세 단계를 정의한다. parser는 필드를 추출하고, mapper는 값을 변환하고, resp는 결과를 검증한다. 레코드 4건 중 첫째는 ok이다. 둘째는 yesterday가 시각이 아니어서 paid_at이 비었지만 ok이다. 셋째는 n/a가 숫자가 아니고 total이 필수 필드여서 missing_required이다. 넷째는 JSON이 아니어서 malformed이다." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',Helvetica,Arial,sans-serif">
+<rect x="288" y="20" width="556" height="40" rx="8" fill="#2a313c"/>
+<text x="304" y="45" fill="#f0f6fc" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">order.yaml</text>
+<text x="404" y="45" fill="#9198a1" font-size="13" font-weight="400" text-anchor="start">레코드를 처리하기 전에 검사</text>
+<rect x="288" y="76" width="160" height="284" rx="8" fill="#151b23" stroke="#3d444d"/>
+<path d="M368 60V76" stroke="#2a313c" stroke-width="1.5"/>
+<text x="368" y="102" fill="#e6edf3" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">parser</text>
+<text x="368" y="122" fill="#9198a1" font-size="12.5" font-weight="400" text-anchor="middle">필드 추출</text>
+<rect x="464" y="76" width="180" height="284" rx="8" fill="#151b23" stroke="#3d444d"/>
+<path d="M554 60V76" stroke="#2a313c" stroke-width="1.5"/>
+<text x="554" y="102" fill="#e6edf3" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">mapper</text>
+<text x="554" y="122" fill="#9198a1" font-size="12.5" font-weight="400" text-anchor="middle">매핑, 타입 변환</text>
+<rect x="660" y="76" width="184" height="284" rx="8" fill="#151b23" stroke="#3d444d"/>
+<path d="M752 60V76" stroke="#2a313c" stroke-width="1.5"/>
+<text x="752" y="102" fill="#e6edf3" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">resp</text>
+<text x="752" y="122" fill="#9198a1" font-size="12.5" font-weight="400" text-anchor="middle">스키마 검증</text>
+<text x="24" y="102" fill="#e6edf3" font-size="14" font-weight="600" text-anchor="start">입력 레코드</text>
+<text x="868" y="102" fill="#e6edf3" font-size="14" font-weight="600" text-anchor="start">상태</text>
+<path d="M174 97H275V97" stroke="#656c76" stroke-width="1.5" fill="none"/>
+<path d="M282 97l-8 -4.5v9z" fill="#656c76"/>
+<path d="M452 97H453V97" stroke="#656c76" stroke-width="1.5" fill="none"/>
+<path d="M460 97l-8 -4.5v9z" fill="#656c76"/>
+<path d="M648 97H649V97" stroke="#656c76" stroke-width="1.5" fill="none"/>
+<path d="M656 97l-8 -4.5v9z" fill="#656c76"/>
+<path d="M848 97H851V97" stroke="#656c76" stroke-width="1.5" fill="none"/>
+<path d="M858 97l-8 -4.5v9z" fill="#656c76"/>
+<text x="24" y="177" fill="#e6edf3" font-size="13.5" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">{…"total":25.5}</text>
+<text x="368" y="177" fill="#656c76" font-size="16" font-weight="400" text-anchor="middle">✓</text>
+<text x="554" y="177" fill="#656c76" font-size="16" font-weight="400" text-anchor="middle">✓</text>
+<text x="752" y="177" fill="#656c76" font-size="16" font-weight="400" text-anchor="middle">✓</text>
+<text x="868" y="177" fill="#4493f8" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">ok</text>
+<path d="M24 198H1006V198" stroke="#262c36" stroke-width="1" fill="none"/>
+<text x="24" y="229" fill="#e6edf3" font-size="13.5" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">{…"paid_at":"yesterday"}</text>
+<text x="368" y="229" fill="#656c76" font-size="16" font-weight="400" text-anchor="middle">✓</text>
+<text x="554" y="229" fill="#d29922" font-size="13" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">paid_at → 빈 값</text>
+<text x="752" y="229" fill="#656c76" font-size="16" font-weight="400" text-anchor="middle">✓</text>
+<text x="868" y="224" fill="#4493f8" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">ok</text>
+<text x="868" y="243" fill="#9198a1" font-size="12" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">emptied: paid_at</text>
+<path d="M24 250H1006V250" stroke="#262c36" stroke-width="1" fill="none"/>
+<text x="24" y="281" fill="#e6edf3" font-size="13.5" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">{…"total":"n/a"}</text>
+<text x="368" y="281" fill="#656c76" font-size="16" font-weight="400" text-anchor="middle">✓</text>
+<text x="554" y="281" fill="#d29922" font-size="13" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">total → 빈 값</text>
+<text x="752" y="281" fill="#d29922" font-size="13" font-weight="600" text-anchor="middle">필수 필드, 값 없음</text>
+<text x="868" y="281" fill="#d29922" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">missing_required</text>
+<path d="M24 302H1006V302" stroke="#262c36" stroke-width="1" fill="none"/>
+<text x="24" y="333" fill="#e6edf3" font-size="13.5" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">not json</text>
+<text x="368" y="333" fill="#f85149" font-size="13" font-weight="600" text-anchor="middle">JSON 아님</text>
+<text x="554" y="333" fill="#656c76" font-size="16" font-weight="400" text-anchor="middle">–</text>
+<text x="752" y="333" fill="#656c76" font-size="16" font-weight="400" text-anchor="middle">–</text>
+<text x="868" y="333" fill="#f85149" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">malformed</text>
+</svg>

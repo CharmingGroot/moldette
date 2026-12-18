@@ -17,7 +17,10 @@
 
 </div>
 
-![입력 레코드 4건을 parser, mapper, resp 순서로 처리한 결과. 첫째는 ok, 둘째는 paid_at의 변환에 실패한 ok, 셋째는 필수 필드 total이 없는 missing_required, 넷째는 JSON 파싱에 실패한 malformed이다. 동일한 파이프라인을 CLI, HTTP 사이드카, Rust와 Kotlin 라이브러리, 브라우저에서 실행한다.](https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/architecture.ko.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/pipeline-dark.ko.svg">
+  <img src="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/pipeline.ko.svg" alt="설정 파일 하나가 parser, mapper, resp를 정의합니다. 레코드 4건 중 첫째는 ok, 둘째는 paid_at이 빈 ok, 셋째는 total의 값이 없는 missing_required, 넷째는 JSON이 아닌 malformed입니다.">
+</picture>
 
 ## moldette란?
 
@@ -120,6 +123,11 @@ warning: order.yaml: parser.fields.totl: no rule reads field `totl` at line 12, 
 | `--report-fields` | 필드별로 값이 있는 레코드 수를 셉니다. 사라진 필드를 알아챌 수 있습니다 |
 
 ## 애플리케이션에서 사용하기
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/runtimes-dark.ko.svg">
+  <img src="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/runtimes.ko.svg" alt="동일한 설정을 moldette 명령, moldette-sidecar HTTP 서버, Rust와 Kotlin 라이브러리, 브라우저 체험 페이지에서 실행해 같은 결과를 얻습니다.">
+</picture>
 
 <details open>
 <summary><b>HTTP</b> - 어떤 언어에서든 사이드카로</summary>
