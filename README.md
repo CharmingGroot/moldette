@@ -19,7 +19,7 @@ English | [한국어](https://github.com/CharmingGroot/moldette/blob/main/README
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/pipeline-dark.svg">
-  <img src="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/pipeline.svg" alt="One configuration file defines the parser, the mapper and resp. Of four records, the first is ok, the second is ok with paid_at emptied, the third is missing_required because total has no value, and the fourth is malformed because it is not JSON.">
+  <img src="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/pipeline.svg" alt="Three orders arrive as JSON, a CSV row and a log line. moldette maps each with rules written in YAML: two come out as records of the same schema with id and total, and the third is missing_required because its total &quot;n/a&quot; is not a number.">
 </picture>
 
 ## What is moldette?

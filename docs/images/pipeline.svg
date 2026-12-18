@@ -1,51 +1,42 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1030 380" width="1030" height="380" role="img" aria-label="One configuration file, order.yaml, defines three stages: the parser extracts fields, the mapper converts them and resp validates the result. Of four records, the first is ok. The second is ok, but paid_at is emptied because yesterday is not a timestamp. The third is missing_required because n/a is not a number and total is required. The fourth is malformed because it is not JSON." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',Helvetica,Arial,sans-serif">
-<rect x="288" y="20" width="556" height="40" rx="8" fill="#32383f"/>
-<text x="304" y="45" fill="#ffffff" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">order.yaml</text>
-<text x="404" y="45" fill="#c9d1d9" font-size="13" font-weight="400" text-anchor="start">checked before any record is processed</text>
-<rect x="288" y="76" width="160" height="284" rx="8" fill="#f6f8fa" stroke="#d1d9e0"/>
-<path d="M368 60V76" stroke="#32383f" stroke-width="1.5"/>
-<text x="368" y="102" fill="#1f2328" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">parser</text>
-<text x="368" y="122" fill="#59636e" font-size="12.5" font-weight="400" text-anchor="middle">extract fields</text>
-<rect x="464" y="76" width="180" height="284" rx="8" fill="#f6f8fa" stroke="#d1d9e0"/>
-<path d="M554 60V76" stroke="#32383f" stroke-width="1.5"/>
-<text x="554" y="102" fill="#1f2328" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">mapper</text>
-<text x="554" y="122" fill="#59636e" font-size="12.5" font-weight="400" text-anchor="middle">map and convert types</text>
-<rect x="660" y="76" width="184" height="284" rx="8" fill="#f6f8fa" stroke="#d1d9e0"/>
-<path d="M752 60V76" stroke="#32383f" stroke-width="1.5"/>
-<text x="752" y="102" fill="#1f2328" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">resp</text>
-<text x="752" y="122" fill="#59636e" font-size="12.5" font-weight="400" text-anchor="middle">validate against the schema</text>
-<text x="24" y="102" fill="#1f2328" font-size="14" font-weight="600" text-anchor="start">Input records</text>
-<text x="868" y="102" fill="#1f2328" font-size="14" font-weight="600" text-anchor="start">Status</text>
-<path d="M174 97H275V97" stroke="#8c959f" stroke-width="1.5" fill="none"/>
-<path d="M282 97l-8 -4.5v9z" fill="#8c959f"/>
-<path d="M452 97H453V97" stroke="#8c959f" stroke-width="1.5" fill="none"/>
-<path d="M460 97l-8 -4.5v9z" fill="#8c959f"/>
-<path d="M648 97H649V97" stroke="#8c959f" stroke-width="1.5" fill="none"/>
-<path d="M656 97l-8 -4.5v9z" fill="#8c959f"/>
-<path d="M848 97H851V97" stroke="#8c959f" stroke-width="1.5" fill="none"/>
-<path d="M858 97l-8 -4.5v9z" fill="#8c959f"/>
-<text x="24" y="177" fill="#1f2328" font-size="13.5" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">{…"total":25.5}</text>
-<text x="368" y="177" fill="#8c959f" font-size="16" font-weight="400" text-anchor="middle">✓</text>
-<text x="554" y="177" fill="#8c959f" font-size="16" font-weight="400" text-anchor="middle">✓</text>
-<text x="752" y="177" fill="#8c959f" font-size="16" font-weight="400" text-anchor="middle">✓</text>
-<text x="868" y="177" fill="#0969da" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">ok</text>
-<path d="M24 198H1006V198" stroke="#eaeef2" stroke-width="1" fill="none"/>
-<text x="24" y="229" fill="#1f2328" font-size="13.5" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">{…"paid_at":"yesterday"}</text>
-<text x="368" y="229" fill="#8c959f" font-size="16" font-weight="400" text-anchor="middle">✓</text>
-<text x="554" y="229" fill="#9a6700" font-size="13" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">paid_at → empty</text>
-<text x="752" y="229" fill="#8c959f" font-size="16" font-weight="400" text-anchor="middle">✓</text>
-<text x="868" y="224" fill="#0969da" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">ok</text>
-<text x="868" y="243" fill="#59636e" font-size="12" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">emptied: paid_at</text>
-<path d="M24 250H1006V250" stroke="#eaeef2" stroke-width="1" fill="none"/>
-<text x="24" y="281" fill="#1f2328" font-size="13.5" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">{…"total":"n/a"}</text>
-<text x="368" y="281" fill="#8c959f" font-size="16" font-weight="400" text-anchor="middle">✓</text>
-<text x="554" y="281" fill="#9a6700" font-size="13" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">total → empty</text>
-<text x="752" y="281" fill="#9a6700" font-size="13" font-weight="600" text-anchor="middle">required, no value</text>
-<text x="868" y="281" fill="#9a6700" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">missing_required</text>
-<path d="M24 302H1006V302" stroke="#eaeef2" stroke-width="1" fill="none"/>
-<text x="24" y="333" fill="#1f2328" font-size="13.5" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">not json</text>
-<text x="368" y="333" fill="#cf222e" font-size="13" font-weight="600" text-anchor="middle">invalid JSON</text>
-<text x="554" y="333" fill="#8c959f" font-size="16" font-weight="400" text-anchor="middle">–</text>
-<text x="752" y="333" fill="#8c959f" font-size="16" font-weight="400" text-anchor="middle">–</text>
-<text x="868" y="333" fill="#cf222e" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">malformed</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 300" width="1040" height="300" role="img" aria-label="Three orders arrive in different formats: JSON with orderId and amount, a CSV row, and a log line. moldette maps each with rules written in YAML for the schema order. The first two come out as records of the same schema with id and total, with the amount text &quot;25.50&quot; converted to the number 25.5. The third fails with missing_required, because its total &quot;n/a&quot; is not a number." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',Helvetica,Arial,sans-serif">
+<defs><linearGradient id="steel" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#6e767d"/><stop offset="1" stop-color="#3f454b"/></linearGradient><linearGradient id="cast" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7f8f9"/><stop offset="1" stop-color="#dfe3e6"/></linearGradient></defs>
+<text x="24" y="30" fill="#17211f" font-size="14" font-weight="600" text-anchor="start">Different formats</text>
+<text x="520" y="30" fill="#17211f" font-size="14" font-weight="600" text-anchor="middle">Rules in YAML</text>
+<text x="708" y="30" fill="#17211f" font-size="14" font-weight="600" text-anchor="start">Records of your schema</text>
+<path d="M24 56h330v60h-330z" fill="#ffffff" stroke="#c9d2cf" stroke-width="1"/>
+<text x="38" y="78" fill="#5b6966" font-size="12" font-weight="600" text-anchor="start">JSON</text>
+<text x="38" y="100" fill="#17211f" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">{"orderId":"A-1","amount":"25.50"}</text>
+<path d="M24 132h330v60h-330z" fill="#ffffff" stroke="#c9d2cf" stroke-width="1"/>
+<text x="38" y="154" fill="#5b6966" font-size="12" font-weight="600" text-anchor="start">CSV</text>
+<text x="38" y="176" fill="#17211f" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">A-2,12.00,paid</text>
+<path d="M24 208h330v60h-330z" fill="#ffffff" stroke="#c9d2cf" stroke-width="1"/>
+<text x="38" y="230" fill="#5b6966" font-size="12" font-weight="600" text-anchor="start">log</text>
+<text x="38" y="252" fill="#17211f" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">09:41 order=A-3 total=n/a</text>
+<path d="M446 54H594L616 76V260L594 282H446L424 260V76Z" fill="#2c3136"/>
+<path d="M446 48H594L616 70V254L594 276H446L424 254V70Z" fill="url(#steel)" stroke="#2c3136" stroke-width="1"/>
+<path d="M450 60H590L604 74V250L590 264H450L436 250V74Z" fill="none" stroke="#c3c9ce" stroke-width="1"/>
+<g transform="translate(493 80) scale(1.5)"><path d="M0 30V7L7 0H15L18 3L21 0H29L36 7V30H28V10L26 8H24L22 10V30H14V10L12 8H10L8 10V30Z" fill="#f2f4f5"/></g>
+<text x="520" y="160" fill="#f2f4f5" font-size="16" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">moldette</text>
+<text x="520" y="188" fill="#c3c9ce" font-size="12" font-weight="400" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">parser → mapper → resp</text>
+<path d="M464 214h112v26h-112z" fill="#2c3136"/>
+<text x="520" y="232" fill="#f2f4f5" font-size="13" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">schema: order</text>
+<path d="M360 86C390 86 390 135.4 413 135.4" fill="none" stroke="#9aa5a2" stroke-width="1.5"/>
+<path d="M420 135.4l-8 -4.5v9z" fill="#9aa5a2"/>
+<path d="M360 162C390 162 390 162 413 162" fill="none" stroke="#9aa5a2" stroke-width="1.5"/>
+<path d="M420 162l-8 -4.5v9z" fill="#9aa5a2"/>
+<path d="M360 238C390 238 390 188.6 413 188.6" fill="none" stroke="#9aa5a2" stroke-width="1.5"/>
+<path d="M420 188.6l-8 -4.5v9z" fill="#9aa5a2"/>
+<path d="M620 135.4C661 135.4 661 86 695 86" fill="none" stroke="#9aa5a2" stroke-width="1.5"/>
+<path d="M702 86l-8 -4.5v9z" fill="#9aa5a2"/>
+<path d="M718 56H1006L1016 66V106L1006 116H718L708 106V66Z" fill="url(#cast)" stroke="#9aa3a9" stroke-width="1"/>
+<text x="724" y="91" fill="#17211f" font-size="14" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">{"id":"A-1","total":25.5}</text>
+<path d="M620 162C661 162 661 162 695 162" fill="none" stroke="#9aa5a2" stroke-width="1.5"/>
+<path d="M702 162l-8 -4.5v9z" fill="#9aa5a2"/>
+<path d="M718 132H1006L1016 142V182L1006 192H718L708 182V142Z" fill="url(#cast)" stroke="#9aa3a9" stroke-width="1"/>
+<text x="724" y="167" fill="#17211f" font-size="14" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">{"id":"A-2","total":12.0}</text>
+<path d="M620 188.6C661 188.6 661 238 695 238" fill="none" stroke="#9aa5a2" stroke-width="1.5"/>
+<path d="M702 238l-8 -4.5v9z" fill="#9aa5a2"/>
+<path d="M718 208H1006L1016 218V258L1006 268H718L708 258V218Z" fill="#fdf6e7" stroke="#8f5a00" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="724" y="234" fill="#8f5a00" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">missing_required</text>
+<text x="724" y="254" fill="#5b6966" font-size="12.5" font-weight="400" text-anchor="start">"n/a" is not a number</text>
 </svg>

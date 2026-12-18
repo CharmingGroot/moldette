@@ -19,7 +19,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/pipeline-dark.ko.svg">
-  <img src="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/pipeline.ko.svg" alt="설정 파일 하나가 parser, mapper, resp를 정의합니다. 레코드 4건 중 첫째는 ok, 둘째는 paid_at이 빈 ok, 셋째는 total의 값이 없는 missing_required, 넷째는 JSON이 아닌 malformed입니다.">
+  <img src="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/pipeline.ko.svg" alt="주문 세 건이 JSON, CSV 한 줄, 로그 한 줄로 들어옵니다. moldette는 YAML로 작성한 규칙으로 각각을 매핑해, 두 건은 id와 total을 가진 같은 스키마의 레코드가 되고 셋째는 total이 &quot;n/a&quot;여서 missing_required가 됩니다.">
 </picture>
 
 ## moldette란?
