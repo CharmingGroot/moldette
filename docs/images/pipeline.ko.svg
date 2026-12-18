@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 300" width="1040" height="300" role="img" aria-label="주문 세 건이 서로 다른 형식으로 들어온다. orderId와 amount를 쓰는 JSON, CSV 한 줄, 로그 한 줄이다. moldette는 스키마 order에 맞춰 YAML로 작성한 규칙으로 각각을 매핑한다. 앞의 두 건은 id와 total을 가진 같은 스키마의 레코드가 되고, 텍스트 &quot;25.50&quot;은 숫자 25.5로 변환된다. 셋째는 total이 &quot;n/a&quot;여서 숫자로 변환하지 못해 missing_required가 된다." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',Helvetica,Arial,sans-serif">
+<defs><linearGradient id="steel" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#6e767d"/><stop offset="1" stop-color="#3f454b"/></linearGradient><linearGradient id="cast" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7f8f9"/><stop offset="1" stop-color="#dfe3e6"/></linearGradient></defs>
+<text x="24" y="30" fill="#17211f" font-size="14" font-weight="600" text-anchor="start">형식이 다른 입력</text>
+<text x="520" y="30" fill="#17211f" font-size="14" font-weight="600" text-anchor="middle">YAML로 작성한 규칙</text>
+<text x="708" y="30" fill="#17211f" font-size="14" font-weight="600" text-anchor="start">원하는 스키마의 레코드</text>
+<path d="M24 56h330v60h-330z" fill="#ffffff" stroke="#c9d2cf" stroke-width="1"/>
+<text x="38" y="78" fill="#5b6966" font-size="12" font-weight="600" text-anchor="start">JSON</text>
+<text x="38" y="100" fill="#17211f" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">{"orderId":"A-1","amount":"25.50"}</text>
+<path d="M24 132h330v60h-330z" fill="#ffffff" stroke="#c9d2cf" stroke-width="1"/>
+<text x="38" y="154" fill="#5b6966" font-size="12" font-weight="600" text-anchor="start">CSV</text>
+<text x="38" y="176" fill="#17211f" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">A-2,12.00,paid</text>
+<path d="M24 208h330v60h-330z" fill="#ffffff" stroke="#c9d2cf" stroke-width="1"/>
+<text x="38" y="230" fill="#5b6966" font-size="12" font-weight="600" text-anchor="start">log</text>
+<text x="38" y="252" fill="#17211f" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">09:41 order=A-3 total=n/a</text>
+<path d="M446 54H594L616 76V260L594 282H446L424 260V76Z" fill="#2c3136"/>
+<path d="M446 48H594L616 70V254L594 276H446L424 254V70Z" fill="url(#steel)" stroke="#2c3136" stroke-width="1"/>
+<path d="M450 60H590L604 74V250L590 264H450L436 250V74Z" fill="none" stroke="#c3c9ce" stroke-width="1"/>
+<g transform="translate(493 80) scale(1.5)"><path d="M0 30V7L7 0H15L18 3L21 0H29L36 7V30H28V10L26 8H24L22 10V30H14V10L12 8H10L8 10V30Z" fill="#f2f4f5"/></g>
+<text x="520" y="160" fill="#f2f4f5" font-size="16" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">moldette</text>
+<text x="520" y="188" fill="#c3c9ce" font-size="12" font-weight="400" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">parser → mapper → resp</text>
+<path d="M464 214h112v26h-112z" fill="#2c3136"/>
+<text x="520" y="232" fill="#f2f4f5" font-size="13" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">schema: order</text>
+<path d="M360 86C390 86 390 135.4 413 135.4" fill="none" stroke="#9aa5a2" stroke-width="1.5"/>
+<path d="M420 135.4l-8 -4.5v9z" fill="#9aa5a2"/>
+<path d="M360 162C390 162 390 162 413 162" fill="none" stroke="#9aa5a2" stroke-width="1.5"/>
+<path d="M420 162l-8 -4.5v9z" fill="#9aa5a2"/>
+<path d="M360 238C390 238 390 188.6 413 188.6" fill="none" stroke="#9aa5a2" stroke-width="1.5"/>
+<path d="M420 188.6l-8 -4.5v9z" fill="#9aa5a2"/>
+<path d="M620 135.4C661 135.4 661 86 695 86" fill="none" stroke="#9aa5a2" stroke-width="1.5"/>
+<path d="M702 86l-8 -4.5v9z" fill="#9aa5a2"/>
+<path d="M718 56H1006L1016 66V106L1006 116H718L708 106V66Z" fill="url(#cast)" stroke="#9aa3a9" stroke-width="1"/>
+<text x="724" y="91" fill="#17211f" font-size="14" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">{"id":"A-1","total":25.5}</text>
+<path d="M620 162C661 162 661 162 695 162" fill="none" stroke="#9aa5a2" stroke-width="1.5"/>
+<path d="M702 162l-8 -4.5v9z" fill="#9aa5a2"/>
+<path d="M718 132H1006L1016 142V182L1006 192H718L708 182V142Z" fill="url(#cast)" stroke="#9aa3a9" stroke-width="1"/>
+<text x="724" y="167" fill="#17211f" font-size="14" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">{"id":"A-2","total":12.0}</text>
+<path d="M620 188.6C661 188.6 661 238 695 238" fill="none" stroke="#9aa5a2" stroke-width="1.5"/>
+<path d="M702 238l-8 -4.5v9z" fill="#9aa5a2"/>
+<path d="M718 208H1006L1016 218V258L1006 268H718L708 258V218Z" fill="#fdf6e7" stroke="#8f5a00" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="724" y="234" fill="#8f5a00" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">missing_required</text>
+<text x="724" y="254" fill="#5b6966" font-size="12.5" font-weight="400" text-anchor="start">"n/a"는 숫자가 아님</text>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 114" width="1040" height="114" role="img" aria-label="동일한 설정을 moldette 명령, moldette-sidecar HTTP 서버, Rust와 Kotlin 라이브러리, 브라우저 체험 페이지에서 실행해 같은 결과를 얻는다." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',Helvetica,Arial,sans-serif">
+<defs><linearGradient id="steel" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#7c848b"/><stop offset="1" stop-color="#4a5157"/></linearGradient><linearGradient id="cast" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4147"/><stop offset="1" stop-color="#2a3035"/></linearGradient></defs>
+<text x="24" y="26" fill="#e3e9e7" font-size="14" font-weight="600" text-anchor="start">동일한 설정으로 같은 결과를 내는 실행 환경</text>
+<path d="M34 42H202.8L212.8 52V90L202.8 100H34L24 90V52Z" fill="url(#cast)" stroke="#6e767d" stroke-width="1"/>
+<text x="118.4" y="67" fill="#e3e9e7" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">moldette</text>
+<text x="118.4" y="87" fill="#94a3a0" font-size="12.5" font-weight="400" text-anchor="middle">명령줄</text>
+<path d="M234.8 42H403.6L413.6 52V90L403.6 100H234.8L224.8 90V52Z" fill="url(#cast)" stroke="#6e767d" stroke-width="1"/>
+<text x="319.2" y="67" fill="#e3e9e7" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">moldette-sidecar</text>
+<text x="319.2" y="87" fill="#94a3a0" font-size="12.5" font-weight="400" text-anchor="middle">HTTP, 모든 언어</text>
+<path d="M435.6 42H604.4L614.4 52V90L604.4 100H435.6L425.6 90V52Z" fill="url(#cast)" stroke="#6e767d" stroke-width="1"/>
+<text x="520" y="67" fill="#e3e9e7" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">Rust</text>
+<text x="520" y="87" fill="#94a3a0" font-size="12.5" font-weight="400" text-anchor="middle">라이브러리</text>
+<path d="M636.4 42H805.2L815.2 52V90L805.2 100H636.4L626.4 90V52Z" fill="url(#cast)" stroke="#6e767d" stroke-width="1"/>
+<text x="720.8" y="67" fill="#e3e9e7" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">Kotlin</text>
+<text x="720.8" y="87" fill="#94a3a0" font-size="12.5" font-weight="400" text-anchor="middle">JVM 라이브러리</text>
+<path d="M837.2 42H1006L1016 52V90L1006 100H837.2L827.2 90V52Z" fill="url(#cast)" stroke="#6e767d" stroke-width="1"/>
+<text x="921.6" y="67" fill="#e3e9e7" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">Playground</text>
+<text x="921.6" y="87" fill="#94a3a0" font-size="12.5" font-weight="400" text-anchor="middle">브라우저</text>
+</svg>
