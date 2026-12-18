@@ -11,6 +11,8 @@ specification 0.14.
 
 ## Unreleased
 
+## 0.5.0 (2026-12-18)
+
 ### Added
 
 - `regex`: `OnePassMatcher` and `RustRegex.onePass`. For a pattern anchored at
