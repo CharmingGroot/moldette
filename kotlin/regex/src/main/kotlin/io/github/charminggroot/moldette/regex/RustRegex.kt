@@ -27,6 +27,11 @@ public class RustRegex private constructor(
      * `can_match_empty` of `moldette-core` decides it (#209).
      */
     public val canMatchEmpty: Boolean,
+    /**
+     * A matcher that finds the same match in one scan, when the pattern is
+     * anchored at both ends and one-pass (#181); `null` otherwise.
+     */
+    public val onePass: OnePassMatcher?,
 ) {
     /** The number of capture groups, including the whole match at index 0. */
     public val captureCount: Int get() = captureNames.size
@@ -50,7 +55,13 @@ public class RustRegex private constructor(
                     )
                 }
             check(compiled.groupCount() + 1 == translation.captureNames.size) { "capture groups of `$pattern`" }
-            return RustRegex(pattern, compiled, Collections.unmodifiableList(translation.captureNames.toList()), ast.canMatchEmpty())
+            return RustRegex(
+                pattern,
+                compiled,
+                Collections.unmodifiableList(translation.captureNames.toList()),
+                ast.canMatchEmpty(),
+                OnePassMatcher.of(pattern, ast, translation.captureNames.size),
+            )
         }
     }
 }

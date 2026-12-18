@@ -30,12 +30,15 @@ internal class RegexGroups(
             names.map { name -> known.indexOf(name).takeIf { it >= 0 } ?: throw SpecException.InvalidPath(name) }
         }
 
-    fun matcher(): Matcher? = linear?.compiled?.matcher("")
+    fun matcher(): Matcher? = if (linear?.onePass == null) linear?.compiled?.matcher("") else null
+
+    fun slots(): IntArray? = linear?.onePass?.let { IntArray(it.slotCount) }
 
     fun find(
         raw: String,
         values: Array<String?>,
         matcher: Matcher?,
+        slots: IntArray?,
     ) {
         val text = withoutLineBreak(raw)
         if (backtracking != null) {
@@ -48,7 +51,17 @@ internal class RegexGroups(
             for ((i, group) in groups.withIndex()) values[i] = search.group(group)
             return
         }
-        val matched = matcher?.reset(text) ?: linear!!.compiled.matcher(text)
+        val onePass = linear!!.onePass
+        if (onePass != null) {
+            val found = slots ?: IntArray(onePass.slotCount)
+            if (!onePass.match(text, found)) noMatch()
+            for ((i, group) in groups.withIndex()) {
+                val start = found[group * 2]
+                values[i] = if (start < 0) null else text.substring(start, found[group * 2 + 1])
+            }
+            return
+        }
+        val matched = matcher?.reset(text) ?: linear.compiled.matcher(text)
         if (!matched.find()) noMatch()
         for ((i, group) in groups.withIndex()) values[i] = matched.group(group)
     }

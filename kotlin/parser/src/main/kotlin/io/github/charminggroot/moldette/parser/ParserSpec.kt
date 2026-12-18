@@ -43,26 +43,27 @@ public class ParserSpec private constructor(
     /** Reads one record, or tells why it does not match the format. */
     public fun parse(raw: String): ParseResult = parse(raw, null)
 
-    /** The matcher [parseWithScratch] reuses. Used by `Pipeline`; not part of the stable API (#223). */
-    public fun scratch(): ParseScratch = ParseScratch((paths as? Paths.Regex)?.groups?.matcher())
+    /** The matcher and slots [parseWithScratch] reuses. Used by `Pipeline`; not part of the stable API (#223). */
+    public fun scratch(): ParseScratch =
+        (paths as? Paths.Regex)?.groups.let { ParseScratch(it?.matcher(), it?.slots()) }
 
     /**
-     * Reads one record like [parse], reusing the matcher of `scratch`, which
+     * Reads one record like [parse], reusing the matcher and slots of `scratch`, which
      * comes from [scratch] of this spec. Used by `Pipeline`; not part of the
      * stable API (#223).
      */
     public fun parseWithScratch(
         raw: String,
         scratch: ParseScratch,
-    ): ParseResult = parse(raw, scratch.matcher)
+    ): ParseResult = parse(raw, scratch)
 
     private fun parse(
         raw: String,
-        matcher: Matcher?,
+        scratch: ParseScratch?,
     ): ParseResult {
         val record = FieldRecord()
         return try {
-            read(raw, record, matcher)
+            read(raw, record, scratch)
             ParseResult.Ok(record)
         } catch (e: MalformedException) {
             ParseResult.Malformed(Malformed(e.reason))
@@ -72,11 +73,11 @@ public class ParserSpec private constructor(
     private fun read(
         raw: String,
         record: FieldRecord,
-        matcher: Matcher?,
+        scratch: ParseScratch?,
     ) {
         val values = arrayOfNulls<String>(fields.size + bodies.size)
         val items = arrayOfNulls<MutableList<String>>(paths.listCount())
-        paths.find(raw, values, items, matcher)
+        paths.find(raw, values, items, scratch)
         emit(values, items, record)
     }
 
@@ -231,11 +232,12 @@ public sealed interface HeaderResult {
 }
 
 /**
- * The matcher that [ParserSpec.parseWithScratch] reuses from one record to the
+ * The matcher and slots that [ParserSpec.parseWithScratch] reuses from one record to the
  * next. Used by `Pipeline`; not part of the stable API (#223).
  */
 public class ParseScratch internal constructor(
     internal val matcher: Matcher?,
+    internal val slots: IntArray?,
 )
 
 private sealed interface Paths {
@@ -243,7 +245,7 @@ private sealed interface Paths {
         raw: String,
         values: Array<String?>,
         items: Array<MutableList<String>?>,
-        matcher: Matcher?,
+        scratch: ParseScratch?,
     )
 
     fun listCount(): Int = 0
@@ -255,7 +257,7 @@ private sealed interface Paths {
             raw: String,
             values: Array<String?>,
             items: Array<MutableList<String>?>,
-            matcher: Matcher?,
+            scratch: ParseScratch?,
         ) = json.find(raw, values, items)
 
         override fun listCount(): Int = if (true in json.lists) json.lists.size else 0
@@ -268,7 +270,7 @@ private sealed interface Paths {
             raw: String,
             values: Array<String?>,
             items: Array<MutableList<String>?>,
-            matcher: Matcher?,
+            scratch: ParseScratch?,
         ) = columns.find(raw, values)
     }
 
@@ -279,8 +281,8 @@ private sealed interface Paths {
             raw: String,
             values: Array<String?>,
             items: Array<MutableList<String>?>,
-            matcher: Matcher?,
-        ) = groups.find(raw, values, matcher)
+            scratch: ParseScratch?,
+        ) = groups.find(raw, values, scratch?.matcher, scratch?.slots)
     }
 
     class Kv(
@@ -290,7 +292,7 @@ private sealed interface Paths {
             raw: String,
             values: Array<String?>,
             items: Array<MutableList<String>?>,
-            matcher: Matcher?,
+            scratch: ParseScratch?,
         ) = keys.find(raw, values)
     }
 
@@ -301,7 +303,7 @@ private sealed interface Paths {
             raw: String,
             values: Array<String?>,
             items: Array<MutableList<String>?>,
-            matcher: Matcher?,
+            scratch: ParseScratch?,
         ) = resolved.find(raw, values)
     }
 
