@@ -237,6 +237,8 @@ README 외의 문서는 영어로 되어 있습니다.
   `moldette check` 메시지
 - [사이드카 안내](https://github.com/CharmingGroot/moldette/blob/main/docs/SIDECAR.md)
 - [설정 예시](https://github.com/CharmingGroot/moldette/tree/main/examples/configs): nginx access log, syslog, JSON API 응답, CSV
+- [직접 읽은 행 넘기기](https://github.com/CharmingGroot/moldette/tree/main/examples/reader-rows): CSV 파일을 이미 직접 읽는
+  프로그램이 mapper와 resp 레이어만 사용하는 예시
 - [명세](https://github.com/CharmingGroot/moldette/tree/main/specification): 모든 설정 키의 정확한 동작과 Rust, Kotlin 버전이 함께
   통과하는 테스트 사례
 - [계획](https://github.com/CharmingGroot/moldette/blob/main/docs/PLAN.md)

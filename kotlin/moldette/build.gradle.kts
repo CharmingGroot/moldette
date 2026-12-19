@@ -17,6 +17,7 @@ tasks.named<Test>("test") {
     inputs
         .files(
             repository.resolve("specification/conformance"),
+            repository.resolve("examples/reader-rows"),
             repository.resolve("rust/crates/moldette/tests/data"),
             repository.resolve("rust/crates/moldette-config/tests/fixtures"),
             repository.resolve("rust/Cargo.lock"),

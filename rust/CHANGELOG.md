@@ -36,6 +36,8 @@ implement specification 0.14.
   builds and no output changes (#289).
 - `moldette-mapper`: `has_year_without_century`, which tells whether a format
   has such a branch (#289).
+- An example, `examples/reader-rows`, for a program that reads CSV files with
+  its own reader and gives the rows to the mapper and resp layers (#290).
 
 ### Fixed
 
