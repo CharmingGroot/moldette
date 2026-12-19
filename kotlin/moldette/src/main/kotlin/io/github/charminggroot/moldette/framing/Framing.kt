@@ -460,9 +460,9 @@ private fun frameLines(
         line(start, to)
         start = newline + 1
     }
-    if (bytes.length - start > maxLen) throw Failure(FrameErrorKind.TooLong(maxLen))
+    val to = if (bytes.length > start && bytes[bytes.length - 1] == '\r'.code) bytes.length - 1 else bytes.length
+    if (to - start > maxLen) throw Failure(FrameErrorKind.TooLong(maxLen))
     if (end && start < bytes.length) {
-        val to = if (bytes[bytes.length - 1] == '\r'.code) bytes.length - 1 else bytes.length
         line(start, to)
         start = bytes.length
     }

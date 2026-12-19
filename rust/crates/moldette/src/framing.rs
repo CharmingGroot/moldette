@@ -282,11 +282,12 @@ fn frame_lines(
         start += offset + 1;
     }
     let rest = &text[start..];
-    if rest.len() > max_len {
+    let unfinished = rest.strip_suffix('\r').unwrap_or(rest);
+    if unfinished.len() > max_len {
         return Err(FrameErrorKind::TooLong(max_len));
     }
     if end && !rest.is_empty() {
-        line(rest.strip_suffix('\r').unwrap_or(rest))?;
+        line(unfinished)?;
         start = text.len();
     }
     Ok(start)
@@ -1024,6 +1025,24 @@ mod tests {
             ),
             (vec![], FrameErrorKind::TooLong(5), 1)
         );
+    }
+
+    #[test]
+    fn a_carriage_return_at_the_end_of_a_line_is_not_counted() {
+        let lines = FramerBuilder::lines().max_record_len(3);
+        assert_eq!(records(&lines, "abc\r\nabc\r"), ["abc", "abc"]);
+        assert_eq!(
+            error(&lines, b"abc\r\nabcd\r\n"),
+            (vec!["abc".to_owned()], FrameErrorKind::TooLong(3), 2)
+        );
+        assert_eq!(
+            error(&lines, b"abc\rd\n"),
+            (vec![], FrameErrorKind::TooLong(3), 1)
+        );
+        let multiline = FramerBuilder::multiline("^S")
+            .expect("valid pattern")
+            .max_record_len(3);
+        assert_eq!(records(&multiline, "S12\r\nS34\r\n"), ["S12", "S34"]);
     }
 
     #[test]

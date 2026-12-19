@@ -40,6 +40,24 @@ multiline	c3	invalid_utf8:1		invalid_utf8:1
 lines/4	c3	invalid_utf8:1		invalid_utf8:1	
 json/6	c3	invalid_utf8:1		invalid_utf8:1	
 multiline/6	c3	invalid_utf8:1		invalid_utf8:1	
+lines	0a616263640d0a62	ok	,61626364,62	ok	,61626364,62
+json	0a616263640d0a62	ok	61626364,62	ok	61626364,62
+multiline	0a616263640d0a62	ok	0a616263640a62	ok	0a616263640a62
+lines/4	0a616263640d0a62	ok	,61626364,62	ok	,61626364,62
+json/6	0a616263640d0a62	ok	61626364,62	ok	61626364,62
+multiline/6	0a616263640d0a62	too_long 6:1		too_long 6:1	
+lines	610a5331323334350d0a	ok	61,533132333435	ok	61,533132333435
+json	610a5331323334350d0a	ok	61,533132333435	ok	61,533132333435
+multiline	610a5331323334350d0a	ok	61,533132333435	ok	61,533132333435
+lines/4	610a5331323334350d0a	too_long 4:2	61	too_long 4:2	61
+json/6	610a5331323334350d0a	ok	61,533132333435	ok	61,533132333435
+multiline/6	610a5331323334350d0a	ok	61,533132333435	ok	61,533132333435
+lines	616263640d	ok	61626364	ok	61626364
+json	616263640d	ok	61626364	ok	61626364
+multiline	616263640d	ok	61626364	ok	61626364
+lines/4	616263640d	ok	61626364	ok	61626364
+json/6	616263640d	ok	61626364	ok	61626364
+multiline/6	616263640d	ok	61626364	ok	61626364
 lines	5d2c092d5d61610d0ac3a9200c095c0a0c090a2c22ff3a5c205d3a22533a7dc3c35c53c3a931	invalid_utf8:4	5d2c092d5d6161,c3a9200c095c,0c09	invalid_utf8:4	5d2c092d5d6161,c3a9200c095c,0c09
 json	5d2c092d5d61610d0ac3a9200c095c0a0c090a2c22ff3a5c205d3a22533a7dc3c35c53c3a931	unexpected 5d:1		unexpected 5d:1	
 multiline	5d2c092d5d61610d0ac3a9200c095c0a0c090a2c22ff3a5c205d3a22533a7dc3c35c53c3a931	invalid_utf8:1		invalid_utf8:1	
@@ -207,7 +225,7 @@ json	20222c617b090dc3226120095b312c2231535c0d535b09610c7d315c2d2d5b	invalid_utf8
 multiline	20222c617b090dc3226120095b312c2231535c0d535b09610c7d315c2d2d5b	invalid_utf8:1		invalid_utf8:1	
 lines/4	20222c617b090dc3226120095b312c2231535c0d535b09610c7d315c2d2d5b	too_long 4:1		too_long 4:1	
 json/6	20222c617b090dc3226120095b312c2231535c0d535b09610c7d315c2d2d5b	invalid_utf8:1		invalid_utf8:1	
-multiline/6	20222c617b090dc3226120095b312c2231535c0d535b09610c7d315c2d2d5b	too_long 6:1		too_long 6:1	
+multiline/6	20222c617b090dc3226120095b312c2231535c0d535b09610c7d315c2d2d5b	invalid_utf8:1		invalid_utf8:1	
 lines	53	ok	53	ok	53
 json	53	ok	53	ok	53
 multiline	53	ok	53	ok	53
@@ -307,7 +325,7 @@ multiline/6	0c617bc3a97b61317b7d3a5c093a09c3a95b0dc3a90d2c5c	too_long 6:1		too_l
 lines	223a220ac3a95d310d0a530c5b2c0a5bff22205b7b532209	invalid_utf8:4	223a22,c3a95d31,530c5b2c	invalid_utf8:4	223a22,c3a95d31,530c5b2c
 json	223a220ac3a95d310d0a530c5b2c0a5bff22205b7b532209	unexpected 5d:3	223a22,c3a9	unexpected 5d:3	223a22,c3a9
 multiline	223a220ac3a95d310d0a530c5b2c0a5bff22205b7b532209	invalid_utf8:2	223a220ac3a95d31	invalid_utf8:2	223a220ac3a95d31
-lines/4	223a220ac3a95d310d0a530c5b2c0a5bff22205b7b532209	invalid_utf8:4	223a22,c3a95d31,530c5b2c	too_long 4:2	223a22
+lines/4	223a220ac3a95d310d0a530c5b2c0a5bff22205b7b532209	invalid_utf8:4	223a22,c3a95d31,530c5b2c	invalid_utf8:4	223a22,c3a95d31,530c5b2c
 json/6	223a220ac3a95d310d0a530c5b2c0a5bff22205b7b532209	unexpected 5d:3	223a22,c3a9	unexpected 5d:3	223a22,c3a9
 multiline/6	223a220ac3a95d310d0a530c5b2c0a5bff22205b7b532209	too_long 6:1		too_long 6:1	
 lines	2d533a0a095b2c7b5b5c5d0a5d5c5d0a5d7d2dc3a9ff7b5b7b0a7b5b2d3a7b3a	invalid_utf8:4	2d533a,095b2c7b5b5c5d,5d5c5d	invalid_utf8:4	2d533a,095b2c7b5b5c5d,5d5c5d
@@ -4581,7 +4599,7 @@ json	2c0c09220d610dc35b0d7d53	unexpected 2c:1		unexpected 2c:1
 multiline	2c0c09220d610dc35b0d7d53	invalid_utf8:1		invalid_utf8:1	
 lines/4	2c0c09220d610dc35b0d7d53	too_long 4:1		too_long 4:1	
 json/6	2c0c09220d610dc35b0d7d53	unexpected 2c:1		unexpected 2c:1	
-multiline/6	2c0c09220d610dc35b0d7d53	too_long 6:1		too_long 6:1	
+multiline/6	2c0c09220d610dc35b0d7d53	invalid_utf8:1		invalid_utf8:1	
 lines	315b317b2d612d7d617b200a2d200c7bc3a93ac3a931205c53535c2c53532d7d5c7b6131	ok	315b317b2d612d7d617b20,2d200c7bc3a93ac3a931205c53535c2c53532d7d5c7b6131	ok	315b317b2d612d7d617b20,2d200c7bc3a93ac3a931205c53535c2c53532d7d5c7b6131
 json	315b317b2d612d7d617b200a2d200c7bc3a93ac3a931205c53535c2c53532d7d5c7b6131	unterminated:2	31	unterminated:2	31
 multiline	315b317b2d612d7d617b200a2d200c7bc3a93ac3a931205c53535c2c53532d7d5c7b6131	ok	315b317b2d612d7d617b200a2d200c7bc3a93ac3a931205c53535c2c53532d7d5c7b6131	ok	315b317b2d612d7d617b200a2d200c7bc3a93ac3a931205c53535c2c53532d7d5c7b6131
@@ -6115,7 +6133,7 @@ multiline/6	22ff315b7b227b093a5b3a3a5dc3a95353097d31095c5b09c361	invalid_utf8:1	
 lines	2231220d0dff0ac30d530a0a31095bc3227b093a2d0c0c3a5b31c3a9093a310a0a61222d	invalid_utf8:1		invalid_utf8:1	
 json	2231220d0dff0ac30d530a0a31095bc3227b093a2d0c0c3a5b31c3a9093a310a0a61222d	invalid_utf8:2	223122	invalid_utf8:2	223122
 multiline	2231220d0dff0ac30d530a0a31095bc3227b093a2d0c0c3a5b31c3a9093a310a0a61222d	invalid_utf8:1		invalid_utf8:1	
-lines/4	2231220d0dff0ac30d530a0a31095bc3227b093a2d0c0c3a5b31c3a9093a310a0a61222d	too_long 4:1		too_long 4:1	
+lines/4	2231220d0dff0ac30d530a0a31095bc3227b093a2d0c0c3a5b31c3a9093a310a0a61222d	invalid_utf8:1		invalid_utf8:1	
 json/6	2231220d0dff0ac30d530a0a31095bc3227b093a2d0c0c3a5b31c3a9093a310a0a61222d	invalid_utf8:2	223122	invalid_utf8:2	223122
 multiline/6	2231220d0dff0ac30d530a0a31095bc3227b093a2d0c0c3a5b31c3a9093a310a0a61222d	invalid_utf8:1		invalid_utf8:1	
 lines	0d2c5b220d5b205c5b3ac35b220c09615b532c205b617b225b7d20c3a93a	invalid_utf8:1		invalid_utf8:1	
@@ -6837,7 +6855,7 @@ json	7d203a5cc3a90dc3532c5d0ac3a90d5d2c20203a0d7d2d2d5dc30d61ff227d0922c3a9530c2
 multiline	7d203a5cc3a90dc3532c5d0ac3a90d5d2c20203a0d7d2d2d5dc30d61ff227d0922c3a9530c20	invalid_utf8:1		invalid_utf8:1	
 lines/4	7d203a5cc3a90dc3532c5d0ac3a90d5d2c20203a0d7d2d2d5dc30d61ff227d0922c3a9530c20	too_long 4:1		too_long 4:1	
 json/6	7d203a5cc3a90dc3532c5d0ac3a90d5d2c20203a0d7d2d2d5dc30d61ff227d0922c3a9530c20	unexpected 7d:1		unexpected 7d:1	
-multiline/6	7d203a5cc3a90dc3532c5d0ac3a90d5d2c20203a0d7d2d2d5dc30d61ff227d0922c3a9530c20	too_long 6:1		too_long 6:1	
+multiline/6	7d203a5cc3a90dc3532c5d0ac3a90d5d2c20203a0d7d2d2d5dc30d61ff227d0922c3a9530c20	invalid_utf8:1		invalid_utf8:1	
 lines	ff5d53616120c3a96109535b09095d5c2020200d0a7b7d3a3a227d2c0a	invalid_utf8:1		invalid_utf8:1	
 json	ff5d53616120c3a96109535b09095d5c2020200d0a7b7d3a3a227d2c0a	invalid_utf8:1		invalid_utf8:1	
 multiline	ff5d53616120c3a96109535b09095d5c2020200d0a7b7d3a3a227d2c0a	invalid_utf8:1		invalid_utf8:1	
@@ -7177,7 +7195,7 @@ multiline/6	0ac3a909533a0c09c33a	too_long 6:1		too_long 6:1
 lines	5c7b7b310dff5d09610d2d5b0d22c3a97b3a31613a7d7b2cc3a95d0a2c3a2d	invalid_utf8:1		invalid_utf8:1	
 json	5c7b7b310dff5d09610d2d5b0d22c3a97b3a31613a7d7b2cc3a95d0a2c3a2d	invalid_utf8:2	5c	invalid_utf8:2	5c
 multiline	5c7b7b310dff5d09610d2d5b0d22c3a97b3a31613a7d7b2cc3a95d0a2c3a2d	invalid_utf8:1		invalid_utf8:1	
-lines/4	5c7b7b310dff5d09610d2d5b0d22c3a97b3a31613a7d7b2cc3a95d0a2c3a2d	too_long 4:1		too_long 4:1	
+lines/4	5c7b7b310dff5d09610d2d5b0d22c3a97b3a31613a7d7b2cc3a95d0a2c3a2d	invalid_utf8:1		invalid_utf8:1	
 json/6	5c7b7b310dff5d09610d2d5b0d22c3a97b3a31613a7d7b2cc3a95d0a2c3a2d	invalid_utf8:2	5c	invalid_utf8:2	5c
 multiline/6	5c7b7b310dff5d09610d2d5b0d22c3a97b3a31613a7d7b2cc3a95d0a2c3a2d	invalid_utf8:1		invalid_utf8:1	
 lines	2d0d2c2c5d0a20	ok	2d0d2c2c5d,20	ok	2d0d2c2c5d,20
@@ -8187,7 +8205,7 @@ json	22097d537b7d0d	unterminated:1		unterminated:1
 multiline	22097d537b7d0d	ok	22097d537b7d	ok	22097d537b7d
 lines/4	22097d537b7d0d	too_long 4:1		too_long 4:1	
 json/6	22097d537b7d0d	too_long 6:1		too_long 6:1	
-multiline/6	22097d537b7d0d	too_long 6:1		too_long 6:1	
+multiline/6	22097d537b7d0d	ok	22097d537b7d	ok	22097d537b7d
 lines	3a0d3a53220a613a310dc3a9c3a9202c0d220c310d315b0d22	ok	3a0d3a5322,613a310dc3a9c3a9202c0d220c310d315b0d22	ok	3a0d3a5322,613a310dc3a9c3a9202c0d220c310d315b0d22
 json	3a0d3a53220a613a310dc3a9c3a9202c0d220c310d315b0d22	unexpected 3a:1		unexpected 3a:1	
 multiline	3a0d3a53220a613a310dc3a9c3a9202c0d220c310d315b0d22	ok	3a0d3a53220a613a310dc3a9c3a9202c0d220c310d315b0d22	ok	3a0d3a53220a613a310dc3a9c3a9202c0d220c310d315b0d22
@@ -9295,7 +9313,7 @@ json	3a310c225d220d	unexpected 3a:1		unexpected 3a:1
 multiline	3a310c225d220d	ok	3a310c225d22	ok	3a310c225d22
 lines/4	3a310c225d220d	too_long 4:1		too_long 4:1	
 json/6	3a310c225d220d	unexpected 3a:1		unexpected 3a:1	
-multiline/6	3a310c225d220d	too_long 6:1		too_long 6:1	
+multiline/6	3a310c225d220d	ok	3a310c225d22	ok	3a310c225d22
 lines+replace	3a310c225d220d	ok	3a310c225d22	ok	3a310c225d22
 json+replace	3a310c225d220d	unexpected 3a:1		unexpected 3a:1	
 multiline+replace	3a310c225d220d	ok	3a310c225d22	ok	3a310c225d22
@@ -9573,13 +9591,13 @@ lines/4+replace	20e28280e282ac315b0dc3e2827df09f982c0a2d7b227d0cc3a9efbbbf	too_l
 lines	7d205d2d0ac3a97d5b0d	ok	7d205d2d,c3a97d5b	ok	7d205d2d,c3a97d5b
 json	7d205d2d0ac3a97d5b0d	unexpected 7d:1		unexpected 7d:1	
 multiline	7d205d2d0ac3a97d5b0d	ok	7d205d2d0ac3a97d5b	ok	7d205d2d0ac3a97d5b
-lines/4	7d205d2d0ac3a97d5b0d	too_long 4:2	7d205d2d	too_long 4:2	7d205d2d
+lines/4	7d205d2d0ac3a97d5b0d	ok	7d205d2d,c3a97d5b	ok	7d205d2d,c3a97d5b
 json/6	7d205d2d0ac3a97d5b0d	unexpected 7d:1		unexpected 7d:1	
 multiline/6	7d205d2d0ac3a97d5b0d	too_long 6:1		too_long 6:1	
 lines+replace	7d205d2d0ac3a97d5b0d	ok	7d205d2d,c3a97d5b	ok	7d205d2d,c3a97d5b
 json+replace	7d205d2d0ac3a97d5b0d	unexpected 7d:1		unexpected 7d:1	
 multiline+replace	7d205d2d0ac3a97d5b0d	ok	7d205d2d0ac3a97d5b	ok	7d205d2d0ac3a97d5b
-lines/4+replace	7d205d2d0ac3a97d5b0d	too_long 4:2	7d205d2d	too_long 4:2	7d205d2d
+lines/4+replace	7d205d2d0ac3a97d5b0d	ok	7d205d2d,c3a97d5b	ok	7d205d2d,c3a97d5b
 lines	0ceda080e0800ac3a9f09f985cc3a9800a5c7d8022f09f982c5dc0afe282f09f98802d	invalid_utf8:1		invalid_utf8:1	
 json	0ceda080e0800ac3a9f09f985cc3a9800a5c7d8022f09f982c5dc0afe282f09f98802d	invalid_utf8:1		invalid_utf8:1	
 multiline	0ceda080e0800ac3a9f09f985cc3a9800a5c7d8022f09f982c5dc0afe282f09f98802d	invalid_utf8:1		invalid_utf8:1	
@@ -13423,13 +13441,13 @@ lines/4+replace	c3	ok replaced 1	efbfbd	ok replaced 1	efbfbd
 lines	f09f98800df4908080	invalid_utf8:1		invalid_utf8:1	
 json	f09f98800df4908080	invalid_utf8:2	f09f9880	invalid_utf8:2	f09f9880
 multiline	f09f98800df4908080	invalid_utf8:1		invalid_utf8:1	
-lines/4	f09f98800df4908080	too_long 4:1		too_long 4:1	
+lines/4	f09f98800df4908080	invalid_utf8:1		invalid_utf8:1	
 json/6	f09f98800df4908080	invalid_utf8:2	f09f9880	invalid_utf8:2	f09f9880
 multiline/6	f09f98800df4908080	invalid_utf8:1		invalid_utf8:1	
 lines+replace	f09f98800df4908080	ok replaced 4	f09f98800defbfbdefbfbdefbfbdefbfbd	ok replaced 4	f09f98800defbfbdefbfbdefbfbdefbfbd
 json+replace	f09f98800df4908080	ok replaced 4	f09f9880,efbfbdefbfbdefbfbdefbfbd	ok replaced 4	f09f9880,efbfbdefbfbdefbfbdefbfbd
 multiline+replace	f09f98800df4908080	ok replaced 4	f09f98800defbfbdefbfbdefbfbdefbfbd	ok replaced 4	f09f98800defbfbdefbfbdefbfbdefbfbd
-lines/4+replace	f09f98800df4908080	too_long 4:1 replaced 4		too_long 4:1	
+lines/4+replace	f09f98800df4908080	too_long 4:1 replaced 4		too_long 4:1 replaced 4	
 lines	3a7df4908080e282f49080800ce080e0805ce080f09f98802d612d2d3a5cf09f9809	invalid_utf8:1		invalid_utf8:1	
 json	3a7df4908080e282f49080800ce080e0805ce080f09f98802d612d2d3a5cf09f9809	unexpected 3a:1		unexpected 3a:1	
 multiline	3a7df4908080e282f49080800ce080e0805ce080f09f98802d612d2d3a5cf09f9809	invalid_utf8:1		invalid_utf8:1	
@@ -13583,13 +13601,13 @@ lines/4+replace	7df490808061313a09c0afe282acefbbbf2c61	too_long 4:1 replaced 6		
 lines	610d203a0de080537d2c7beda080	invalid_utf8:1		invalid_utf8:1	
 json	610d203a0de080537d2c7beda080	unexpected 3a:2	61	unexpected 3a:2	61
 multiline	610d203a0de080537d2c7beda080	invalid_utf8:1		invalid_utf8:1	
-lines/4	610d203a0de080537d2c7beda080	too_long 4:1		too_long 4:1	
+lines/4	610d203a0de080537d2c7beda080	invalid_utf8:1		invalid_utf8:1	
 json/6	610d203a0de080537d2c7beda080	unexpected 3a:2	61	unexpected 3a:2	61
 multiline/6	610d203a0de080537d2c7beda080	invalid_utf8:1		invalid_utf8:1	
 lines+replace	610d203a0de080537d2c7beda080	ok replaced 5	610d203a0defbfbdefbfbd537d2c7befbfbdefbfbdefbfbd	ok replaced 5	610d203a0defbfbdefbfbd537d2c7befbfbdefbfbdefbfbd
 json+replace	610d203a0de080537d2c7beda080	unexpected 3a:2 replaced 5	61	unexpected 3a:2	61
 multiline+replace	610d203a0de080537d2c7beda080	ok replaced 5	610d203a0defbfbdefbfbd537d2c7befbfbdefbfbdefbfbd	ok replaced 5	610d203a0defbfbdefbfbd537d2c7befbfbdefbfbdefbfbd
-lines/4+replace	610d203a0de080537d2c7beda080	too_long 4:1 replaced 5		too_long 4:1	
+lines/4+replace	610d203a0de080537d2c7beda080	too_long 4:1 replaced 5		too_long 4:1 replaced 2	
 lines		ok		ok	
 json		ok		ok	
 multiline		ok		ok	
@@ -23543,7 +23561,7 @@ json@iso-2022-jp	31223a334d5d0dde	invalid_encoding ISO-2022-JP:2	31	invalid_enco
 multiline@iso-2022-jp	31223a334d5d0dde	invalid_encoding ISO-2022-JP:1		invalid_encoding ISO-2022-JP:1	
 lines/4@iso-2022-jp	31223a334d5d0dde	too_long 4:1		too_long 4:1	
 json/6@iso-2022-jp	31223a334d5d0dde	invalid_encoding ISO-2022-JP:2	31	invalid_encoding ISO-2022-JP:2	31
-multiline/6@iso-2022-jp	31223a334d5d0dde	too_long 6:1		too_long 6:1	
+multiline/6@iso-2022-jp	31223a334d5d0dde	invalid_encoding ISO-2022-JP:1		invalid_encoding ISO-2022-JP:1	
 lines+replace@iso-2022-jp	31223a334d5d0dde	ok replaced 1	31223a334d5d0defbfbd	ok replaced 1	31223a334d5d0defbfbd
 json+replace@iso-2022-jp	31223a334d5d0dde	unterminated:2 replaced 1	31	unterminated:2 replaced 1	31
 multiline+replace@iso-2022-jp	31223a334d5d0dde	ok replaced 1	31223a334d5d0defbfbd	ok replaced 1	31223a334d5d0defbfbd

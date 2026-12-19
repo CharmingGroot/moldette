@@ -2,7 +2,7 @@
 
 Status: Draft\
 Version: 0.11\
-Date: 2026-12-11
+Date: 2026-12-19
 
 ## Scope
 
@@ -19,7 +19,8 @@ decompresses it. What the parser does with a record, defined in `parser.md`.
 
 - **line**: the bytes up to a line feed, without the line feed and without a
   carriage return just before it. The bytes after the last line feed form a
-  last line when there are any.
+  last line when there are any, without a carriage return at the end of the
+  input.
 - **chunk**: a part of the input as it arrives. A chunk may end anywhere, even
   inside an encoded character, and decoding and splitting MUST NOT depend on
   where chunks end.
@@ -89,7 +90,7 @@ are kept.
 |---|---|
 | not valid UTF-8 | the input holds an invalid sequence of UTF-8, with `error` |
 | not valid, with the name of the encoding | the input holds an invalid sequence of another encoding, with `error` |
-| too long | a record, or a line while it is read, is longer than the record limit |
+| too long | a record, or a line while it is read, is longer than the record limit; a carriage return at the end of the text read so far is not counted, as a line feed may follow it |
 | unexpected JSON | a byte that cannot appear between JSON values, or a closing bracket that does not match the open one |
 | unterminated JSON | the input ends inside a JSON value or array |
 

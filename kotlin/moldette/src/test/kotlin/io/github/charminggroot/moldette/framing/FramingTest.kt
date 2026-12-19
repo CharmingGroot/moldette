@@ -268,6 +268,21 @@ class FramingTest {
     }
 
     @Test
+    fun aCarriageReturnAtTheEndOfALineIsNotCounted() {
+        val lines = FramerBuilder.lines().maxRecordLen(3)
+        assertEquals(listOf("abc", "abc"), records(lines, "abc\r\nabc\r"))
+        assertEquals(
+            Triple(listOf("abc"), FrameErrorKind.TooLong(3), 2L),
+            error(lines, "abc\r\nabcd\r\n".toByteArray()),
+        )
+        assertEquals(
+            Triple(emptyList<String>(), FrameErrorKind.TooLong(3), 1L),
+            error(lines, "abc\rd\n".toByteArray()),
+        )
+        assertEquals(listOf("S12", "S34"), records(FramerBuilder.multiline("^S").maxRecordLen(3), "S12\r\nS34\r\n"))
+    }
+
+    @Test
     fun anUnfinishedRecordFailsOnceItPassesTheLimit() {
         val unfinished =
             listOf(
