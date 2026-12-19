@@ -458,6 +458,50 @@ resp:
 
 `total` has no rule and reads the parser field `total`.
 
+`coalesce` reads the first field that is present, and an empty text is
+present. A record whose columns are always there, such as a delimited one,
+needs `empty_as_none: true` in the parser for `coalesce` to pass over an
+empty column.
+
+```yaml
+schemas:
+  - name: entry
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: amount, type: float}
+
+parser:
+  format: delimited
+  delimiter: ","
+  empty_as_none: true
+  fields:
+    id: "0"
+    debit: "1"
+    credit: "2"
+
+mapper:
+  schema: {name: entry, version: 1}
+  rules:
+    - {target: amount, coalesce: [debit, credit]}
+
+resp:
+  schema: {name: entry, version: 1}
+```
+
+```text input
+E-1,12.50,
+E-2,,40.00
+```
+
+```json output
+{"status":"ok","fields":{"id":"E-1","amount":12.5},"emptied":[]}
+{"status":"ok","fields":{"id":"E-2","amount":40.0},"emptied":[]}
+```
+
+Without `empty_as_none`, the second record reads the empty `debit`, and
+`amount` is listed in `emptied`.
+
 ### Ops
 
 `via` applies ops in order to the text before it converts: `trim`, `split`,
