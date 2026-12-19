@@ -51,7 +51,8 @@ implement specification 0.14.
   when the input ends with the carriage return. The unfinished line was
   measured with the carriage return, so the same input failed as too long in
   one split and not in another. Text one byte over the limit that ends with a
-  carriage return before an invalid sequence now fails as not valid (#292).
+  carriage return before an invalid sequence now fails as not valid.
+  Specification 0.15 states the rule (#292).
 
 ## 0.16.1 (2026-12-18)
 
