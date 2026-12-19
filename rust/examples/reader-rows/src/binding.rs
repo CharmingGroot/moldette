@@ -3,12 +3,15 @@
 
 use std::error::Error;
 
-use moldette::config::{Config, Registry, Severity, Specs};
-use moldette::{FieldRecord, Malformed, Response};
+use moldette::config::{Config, Registry, Severity};
+use moldette::mapper::MapperSpec;
+use moldette::resp::RespSpec;
+use moldette::{FieldRecord, Response};
 
 /// The mapper and resp of one configuration, checked and built once.
 pub struct Mapping {
-    specs: Specs,
+    mapper: MapperSpec,
+    resp: RespSpec,
     reads: Vec<String>,
 }
 
@@ -23,9 +26,9 @@ impl Mapping {
             return Err(error.to_string().into());
         }
         let specs = config.build(&Registry::new())?;
-        if specs.mapper().is_none() || specs.resp().is_none() {
+        let (Some(mapper), Some(resp)) = (specs.mapper(), specs.resp()) else {
             return Err("the configuration needs a mapper and a resp section".into());
-        }
+        };
         let mut reads: Vec<String> = Vec::new();
         for field in specs
             .lineage()
@@ -38,7 +41,11 @@ impl Mapping {
                 }
             }
         }
-        Ok(Self { specs, reads })
+        Ok(Self {
+            mapper: mapper.clone(),
+            resp: resp.clone(),
+            reads,
+        })
     }
 
     /// The names of the source fields the rules read.
@@ -91,10 +98,7 @@ impl Binding<'_> {
                 record.insert(name, cell.as_str());
             }
         }
-        let specs = &self.mapping.specs;
-        match (specs.mapper(), specs.resp()) {
-            (Some(mapper), Some(resp)) => resp.respond(mapper.map(&record)),
-            _ => Response::Malformed(Malformed::new("no mapper or resp section")),
-        }
+        let Mapping { mapper, resp, .. } = self.mapping;
+        resp.respond(mapper.map(&record))
     }
 }

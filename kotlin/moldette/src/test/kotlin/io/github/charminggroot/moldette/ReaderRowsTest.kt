@@ -23,22 +23,19 @@ class ReaderRowsTest {
     private class Mapping(
         yaml: String,
     ) {
-        val specs: Specs
-        val reads: List<String>
-
-        init {
-            val config = Config.fromYaml(yaml)
-            check(!config.check().hasErrors()) { "the configuration has errors" }
-            specs = config.build(Registry())
-            checkNotNull(specs.mapper) { "the configuration needs a mapper section" }
-            checkNotNull(specs.resp) { "the configuration needs a resp section" }
-            reads =
-                specs.lineage
-                    ?.fields
-                    .orEmpty()
-                    .flatMap { field -> field.reads.map { it.field } }
-                    .distinct()
-        }
+        private val specs: Specs =
+            Config.fromYaml(yaml).let { config ->
+                check(!config.check().hasErrors()) { "the configuration has errors" }
+                config.build(Registry())
+            }
+        val mapper = checkNotNull(specs.mapper) { "the configuration needs a mapper section" }
+        val resp = checkNotNull(specs.resp) { "the configuration needs a resp section" }
+        val reads: List<String> =
+            specs.lineage
+                ?.fields
+                .orEmpty()
+                .flatMap { field -> field.reads.map { it.field } }
+                .distinct()
 
         /** Ties the mapping to one input: `column` gives the position of the column that holds a source field. */
         fun bind(column: (String) -> Int?): Binding {
@@ -60,7 +57,7 @@ class ReaderRowsTest {
         ): Response {
             val record = FieldRecord()
             for ((name, position) in columns) row.getOrNull(position)?.takeIf(present)?.let { record.insert(name, it) }
-            return mapping.specs.resp!!.respond(mapping.specs.mapper!!.map(record))
+            return mapping.resp.respond(mapping.mapper.map(record))
         }
     }
 
