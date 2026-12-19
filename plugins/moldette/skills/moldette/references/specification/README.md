@@ -1,8 +1,8 @@
 # moldette specification
 
 Status: Draft\
-Version: 0.14\
-Date: 2026-12-17
+Version: 0.15\
+Date: 2026-12-19
 
 This directory defines what every implementation of moldette does: which
 configurations it accepts, how it splits, parses, maps and writes a record,
@@ -47,6 +47,8 @@ version.
 | 0.11 | the behavior of the Rust crates 0.11: the decoding of the input before it is split, in UTF-8 or another encoding of the WHATWG Encoding Standard, the choice between an error and U+FFFD for invalid sequences, and the byte order mark at its start (#195, #207); the `time_zone` argument of the `timestamp` op (#208); the `replace`, `lowercase` and `uppercase` ops and the `template` source of a rule (#209) |
 | 0.12 | the `emptied` member of a `missing_required` response and the `record` number of a response other than `ok` (#250); the `ignored` paths of the parser (#252) |
 | 0.13 | the `columns` and `header` of the `delimited` format (#125) |
+| 0.14 | the `backtrack_steps` limit of a configuration, which allows look-around, backreferences, atomic groups and possessive repetitions and bounds their steps (#196) |
+| 0.15 | a year that the `timestamp` op reads as a century and its last two digits is kept, where `year` and the reference time replaced it (#289) |
 
 Each implementation records the specification version it implements in its
 README and CHANGELOG. A release of an implementation that fixes a difference

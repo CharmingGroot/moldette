@@ -179,6 +179,46 @@ class TimestampTest {
     }
 
     @Test
+    fun yearReadAsCenturyAndLastTwoDigitsIsKept() {
+        val century = "[day].[month].[year repr:century][year repr:last_two]"
+        val optionalCentury = "[optional [[year repr:century]:]][year repr:last_two]-[month]-[day]"
+        val firstCentury = "[first [[year repr:century][year repr:last_two]] [[year repr:last_two]]]-[month]-[day]"
+        val isoCentury = "[year base:iso_week repr:century][year base:iso_week repr:last_two]-W[week_number]-[weekday repr:monday]"
+        val centuryOfTheWeekYear = "[year base:iso_week repr:century][year repr:last_two]-[month]-[day]"
+        val december2026 = Timestamp.of(1_797_638_400, 0, 0)
+
+        data class Case(val format: String, val defaults: TimestampDefaults, val reference: Timestamp?, val text: String, val date: String?)
+
+        fun year(value: Int) = TimestampDefaults().year(value)
+        val cases =
+            listOf(
+                Case(century, year(1999), null, "07.11.2026", "2026-11-07"),
+                Case(century, year(1999), null, "29.02.2024", "2024-02-29"),
+                Case(century, TimestampDefaults(), december2026, "07.11.1999", "1999-11-07"),
+                Case(century, TimestampDefaults(), december2026, "29.02.2024", "2024-02-29"),
+                Case(century, TimestampDefaults(), null, "07.11.2026", "2026-11-07"),
+                Case(optionalCentury, year(1999), null, "20:26-11-07", "2026-11-07"),
+                Case(optionalCentury, year(1999), null, "26-11-07", "1999-11-07"),
+                Case(firstCentury, year(1999), null, "2026-11-07", "2026-11-07"),
+                Case(firstCentury, year(1999), null, "26-11-07", "1999-11-07"),
+                Case(isoCentury, year(1999), null, "2026-W45-6", "2026-11-07"),
+                Case(isoCentury, TimestampDefaults(), december2026, "1999-W44-7", "1999-11-07"),
+                Case(centuryOfTheWeekYear, year(1999), null, "2026-11-07", "1999-11-07"),
+                Case(century, year(1999), null, "29.02.2023", null),
+                Case(century, year(2024), null, "29.02.2023", null),
+            )
+        for (case in cases) {
+            val spec = MapperSpec.builder(orderSchema()).rule(Rule("order_id", "at").timestampWith(listOf(case.format), case.defaults)).build()
+            val context = case.reference?.let { Context.withReference(it) } ?: Context()
+            assertEquals(
+                case.date?.let { Value.Str("${it}T00:00:00Z") },
+                spec.mapWith(record("at" to case.text), context).get("order_id"),
+                "${case.format} ${case.defaults} ${case.reference} ${case.text}",
+            )
+        }
+    }
+
+    @Test
     fun timestampReadsADateAloneAsTheStartOfTheDay() {
         fun at(
             defaults: TimestampDefaults,

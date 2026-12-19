@@ -749,12 +749,14 @@ impl TimeReader {
             parsed.set_minute(0)?;
             parsed.set_second(0)?;
         }
-        match (parsed.year(), self.year, reference) {
-            (None, Some(year), _) => {
+        let reads_year = parsed.year().is_some()
+            || (parsed.year_century().is_some() && parsed.year_last_two().is_some());
+        match (reads_year, self.year, reference) {
+            (false, Some(year), _) => {
                 parsed.set_year(year)?;
                 self.complete(parsed)
             }
-            (None, None, Some(reference)) => self.nearest_year(parsed, reference),
+            (false, None, Some(reference)) => self.nearest_year(parsed, reference),
             _ => self.complete(parsed),
         }
     }

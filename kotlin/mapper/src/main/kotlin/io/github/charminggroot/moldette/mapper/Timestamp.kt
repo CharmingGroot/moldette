@@ -125,12 +125,13 @@ internal class TimeReader(
             parsed.setMinute(0)
             parsed.setSecond(0)
         }
+        val readsYear = parsed.year != null || (parsed.yearCentury != null && parsed.yearLastTwo != null)
         return when {
-            parsed.year == null && year != null -> {
+            !readsYear && year != null -> {
                 parsed.setYear(year)
                 TimeParser.complete(parsed, zone)
             }
-            parsed.year == null && reference != null -> nearestYear(parsed, reference)
+            !readsYear && reference != null -> nearestYear(parsed, reference)
             else -> TimeParser.complete(parsed, zone)
         }
     }
