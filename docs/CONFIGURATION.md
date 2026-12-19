@@ -115,6 +115,13 @@ this guide uses this format, and [Lists](#lists) shows `-`.
 A path is a zero-based column index such as `"0"`. A column starting with `"`
 may contain the delimiter, and `""` inside it stands for one quote.
 
+A record is one line, so a quoted column cannot hold a line break. The line
+that opens such a column is `malformed`, and the rest of the column is read
+as the next record, which is `ok` when its columns fit the configuration. A
+program whose files hold line breaks in quoted columns reads them with its
+own CSV reader and gives the rows to the mapper and resp layers, as
+[`examples/reader-rows`](https://github.com/CharmingGroot/moldette/tree/main/examples/reader-rows) does.
+
 ```yaml
 schemas:
   - name: export
