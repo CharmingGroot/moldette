@@ -109,8 +109,9 @@ user guide release `v0.8.0`, the reference time, classification and lists
 release `v0.9.0`, the specification and regular expression limits release
 `v0.10.0`, the encodings, time zones and text ops release `v0.11.0`, the
 record buffers release `v0.12.0`, the rejection reasons release `v0.13.0`,
-the error messages release `v0.14.0`, the CSV header release `v0.15.0` and the
-backtracking patterns release `v0.16.0`.
+the error messages release `v0.14.0`, the CSV header release `v0.15.0`, the
+backtracking patterns release `v0.16.0` and the year parts and line limit
+release `v0.17.0`.
 
 ### M0 core
 
@@ -282,7 +283,14 @@ backtracking patterns release `v0.16.0`.
 2. `--report-fields`, the number of `ok` records with a value for each output field (#271)
 3. `CHANGELOG.md` and the plugin version updated; release 0.16.0, confirmed by the maintainer first
 
-## After v0.16
+### v0.17 year parts and line limit
+
+1. a year that the `timestamp` op reads as a century and its last two digits is kept, and the configuration check warns about a two-digit year without a century, in Rust and Kotlin, specification 0.15 (#289)
+2. a carriage return at the end of a chunk or of the input is left out of the record limit, in Rust and Kotlin, specification 0.15 (#292)
+3. the `reader-rows` example for rows read by the program's own reader (#290)
+4. `CHANGELOG.md` and the plugin version updated; release 0.17.0, confirmed by the maintainer first
+
+## After v0.17
 
 | Item | Content |
 |---|---|
