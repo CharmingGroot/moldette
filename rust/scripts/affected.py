@@ -66,6 +66,7 @@ EXAMPLE_TESTS = {
     "docs/SIDECAR.md": ("moldette-config", "--test docs", None),
     "docs/TROUBLESHOOTING.md": ("moldette-config", "--test docs", None),
     EXAMPLES_DIR: ("moldette-cli", "--test cli", {"examples::"}),
+    "examples/reader-rows/": ("moldette-reader-rows-example", "--bins", None),
     "specification/conformance/": ("moldette", "--test conformance --features encoding,time-zone", None),
     "specification/README.md": ("moldette-config", "--test docs", None),
     "specification/configuration.md": ("moldette-config", "--test docs", None),

@@ -982,6 +982,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "moldette-reader-rows-example"
+version = "0.16.1"
+dependencies = [
+ "moldette",
+ "moldette-spec",
+ "serde_json",
+]
+
+[[package]]
 name = "moldette-reference-cases"
 version = "0.16.1"
 dependencies = [

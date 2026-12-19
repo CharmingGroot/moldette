@@ -1,0 +1,7 @@
+Order ID,Customer ID,Customer Email,Phone,Mobile,Status,Quantity,Placed At,Note
+A-1,C-100,ann@example.com,555-0100,555-0199,Shipped,3,2026-11-18 09:30,
+A-2,,bo@example.com,,555-0142,,1,2026-11-18 09:31,"Leave at the
+side door"
+A-3, C-102 ,,,,delivered,many,2026-11-18 09:32,
+,C-103,,555-0103,,open,2,2026-11-18 09:33,
+A-5,C-104

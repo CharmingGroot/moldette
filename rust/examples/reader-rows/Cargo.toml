@@ -1,0 +1,13 @@
+[package]
+name = "moldette-reader-rows-example"
+version.workspace = true
+description = "Maps rows that the caller's own CSV reader has already split"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+moldette = { path = "../../crates/moldette" }
+moldette-spec = { path = "../../crates/moldette-spec" }
+serde_json = "1.0.157"

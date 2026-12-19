@@ -239,6 +239,8 @@ records and find out why a field is empty:
 - [Sidecar guide](https://github.com/CharmingGroot/moldette/blob/main/docs/SIDECAR.md)
 - [Example configurations](https://github.com/CharmingGroot/moldette/tree/main/examples/configs) for an nginx access log,
   syslog, a JSON API response and a CSV export
+- [Rows from your own reader](https://github.com/CharmingGroot/moldette/tree/main/examples/reader-rows), for a program that
+  already reads its CSV files and uses only the mapper and resp layers
 - [Specification](https://github.com/CharmingGroot/moldette/tree/main/specification), the exact behavior of every key, with the
   test cases that the Rust and Kotlin versions both pass
 - [Plan](https://github.com/CharmingGroot/moldette/blob/main/docs/PLAN.md)

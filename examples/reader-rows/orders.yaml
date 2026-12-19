@@ -1,0 +1,37 @@
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: customer, type: string, required: true}
+      - {name: contact, type: string}
+      - {name: status, type: string}
+      - {name: quantity, type: int}
+      - {name: placed_at, type: timestamp}
+      - {name: reference, type: string}
+
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - {target: id, from: order id, via: [trim]}
+    - {target: customer, from: customer id, fallback: customer email, via: [trim]}
+    - {target: contact, coalesce: [phone, mobile], via: [trim]}
+    - target: status
+      from: status
+      default: open
+      via:
+        - trim
+        - lowercase
+        - lookup:
+            table: {shipped: sent, delivered: sent}
+            keep_unmatched: true
+    - {target: quantity, from: quantity, via: [trim]}
+    - target: placed_at
+      from: placed at
+      via:
+        - trim
+        - timestamp: {formats: ["[year]-[month]-[day] [hour]:[minute]"]}
+    - {target: reference, template: "{order id}/{customer id}"}
+
+resp:
+  schema: {name: order, version: 1}
