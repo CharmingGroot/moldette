@@ -265,6 +265,45 @@ const CASES: &[Case] = &[
         texts: &["23-11-14", "11/14 22:13", "02/29 00:00"],
     },
     Case {
+        formats: &["[year repr:century][year repr:last_two]-[month]-[day]"],
+        year: Some(1999),
+        offset: None,
+        time_zone: None,
+        reference: None,
+        texts: &["2026-11-07", "2024-02-29", "1999-02-29", "2023-02-29"],
+    },
+    Case {
+        formats: &[
+            "[year repr:century][year repr:last_two]-[month]-[day]",
+            "[month]/[day]",
+        ],
+        year: None,
+        offset: None,
+        time_zone: None,
+        reference: Some(NOV_2026),
+        texts: &["1999-11-07", "2024-02-29", "11/07", "02/29"],
+    },
+    Case {
+        formats: &[
+            "[optional [[year repr:century]]][year repr:last_two]-[month]-[day]",
+            "[first [[year repr:century][year repr:last_two]] [[year repr:last_two]]]/[month]/[day]",
+            "[year base:iso_week repr:century][year repr:last_two].[month].[day]",
+            "[year base:iso_week repr:century][year base:iso_week repr:last_two]-W[week_number]-[weekday repr:monday]",
+        ],
+        year: Some(1999),
+        offset: None,
+        time_zone: None,
+        reference: None,
+        texts: &[
+            "2026-11-07",
+            "26-11-07",
+            "2026/11/07",
+            "26/11/07",
+            "2026.11.07",
+            "2026-W45-6",
+        ],
+    },
+    Case {
         formats: &[
             "[month]/[day] [hour]:[minute]",
             "[month repr:short] [day padding:space] [hour]:[minute]:[second]",

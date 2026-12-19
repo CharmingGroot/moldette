@@ -26,6 +26,14 @@ implement specification 0.14.
 
 ## Unreleased
 
+### Fixed
+
+- `moldette-mapper`: a year that a `timestamp` format reads as
+  `[year repr:century]` and `[year repr:last_two]` is kept. `year` and the
+  reference time replaced it, so that `2026-11-07` became 1999-11-07 with
+  `year: 1999`, and 29 February of a leap year gave no value next to a year
+  that is not one. Specification 0.15 states the rule (#289).
+
 ## 0.16.1 (2026-12-18)
 
 The crates are the same as in 0.16.0.

@@ -1,8 +1,8 @@
 # Mapper
 
 Status: Draft\
-Version: 0.11\
-Date: 2026-12-11
+Version: 0.15\
+Date: 2026-12-19
 
 ## Scope
 
@@ -129,6 +129,12 @@ crate, such as `[day]/[month]/[year] [hour]:[minute]`.
 - A format that reads no year takes `year` (up to 9999). Without `year`, it
   takes the year that puts the time closest to the reference time. Without
   either, it gives no value.
+- The century and the last two digits of a year, `[year repr:century]` and
+  `[year repr:last_two]`, are a year when a text gives both: `year` and the
+  reference time are then not used. One without the other is not used, and
+  the format reads no year. The calendar year and the year of an ISO week
+  date, `base:iso_week`, are separate: the century of one does not complete
+  the two digits of the other.
 - A format that reads no offset takes `offset`, the offset of the local time in
   `time_zone`, or UTC without either. `time_zone` is defined in
   `syntax/timestamps.md`.

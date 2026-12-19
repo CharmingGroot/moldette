@@ -8,10 +8,12 @@ schemas:
       - {name: syslog, type: timestamp}
       - {name: fixed_year, type: timestamp}
       - {name: calendar, type: timestamp}
+      - {name: century, type: timestamp}
+      - {name: century_fixed_year, type: timestamp}
 
 parser:
   format: json
-  fields: {id: /id, logged: /logged, syslog: /syslog, calendar: /calendar}
+  fields: {id: /id, logged: /logged, syslog: /syslog, calendar: /calendar, century: /century}
 
 mapper:
   schema: {name: times, version: 1}
@@ -49,6 +51,17 @@ mapper:
               - "[year]-[ordinal]"
               - "[year base:iso_week]-W[week_number]-[weekday repr:monday]"
               - "[hour repr:12]:[minute] [period] [first [[year]-[month]-[day]] [[day].[month].[year]]]"
+    - target: century
+      from: century
+      via:
+        - timestamp:
+            formats: ["[year repr:century][year repr:last_two]-[month]-[day]"]
+    - target: century_fixed_year
+      from: century
+      via:
+        - timestamp:
+            formats: ["[year repr:century][year repr:last_two]-[month]-[day]"]
+            year: 2024
 
 resp:
   schema: {name: times, version: 1}
