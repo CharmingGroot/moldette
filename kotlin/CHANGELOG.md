@@ -28,6 +28,9 @@ specification 0.14.
   and `[year repr:last_two]` is kept. `year` and the reference time replaced
   it, as in the Rust implementation. Specification 0.15 states the rule
   (#289).
+- `moldette`: a line as long as the record limit is read when a chunk ends
+  between its carriage return and its line feed, and when the input ends with
+  the carriage return, as in the Rust implementation (#292).
 
 ## 0.5.0 (2026-12-18)
 

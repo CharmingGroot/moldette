@@ -68,6 +68,9 @@ pub(crate) fn write() {
         b"{\"a\":1}{\"b\":2} 3 true",
         b"\xc3\xa9\n\xff\n",
         b"\xc3",
+        b"\nabcd\r\nb",
+        b"a\nS12345\r\n",
+        b"abcd\r",
     ]
     .iter()
     .map(|input| input.to_vec())
