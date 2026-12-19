@@ -48,7 +48,7 @@ version.
 | 0.12 | the `emptied` member of a `missing_required` response and the `record` number of a response other than `ok` (#250); the `ignored` paths of the parser (#252) |
 | 0.13 | the `columns` and `header` of the `delimited` format (#125) |
 | 0.14 | the `backtrack_steps` limit of a configuration, which allows look-around, backreferences, atomic groups and possessive repetitions and bounds their steps (#196) |
-| 0.15 | a year that the `timestamp` op reads as a century and its last two digits is kept, where `year` and the reference time replaced it, and the warning of the configuration check about a `timestamp` format in which a branch reads the last two digits of a year alone (#289) |
+| 0.15 | a year that the `timestamp` op reads as a century and its last two digits is kept, where `year` and the reference time replaced it, and the warning of the configuration check about a `timestamp` format in which a branch reads the last two digits of a year alone (#289); a carriage return at the end of the text read so far is not counted toward the record limit, and one at the end of the input is not part of the last line (#292) |
 
 Each implementation records the specification version it implements in its
 README and CHANGELOG. A release of an implementation that fixes a difference
