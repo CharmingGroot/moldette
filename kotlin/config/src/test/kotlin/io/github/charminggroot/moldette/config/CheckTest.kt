@@ -287,7 +287,82 @@ mapper:
         )
     }
 
+    @Test
+    fun warnsAboutTimestampFormatsThatCanReadTwoDigitsOfAYearAlone() {
+        fun warning(
+            format: String,
+            path: String,
+        ) = Located(DiagnosticKind.YearWithoutCentury(format), Severity.WARNING, path, null)
+        val expected =
+            listOf(
+                warning("[day].[month].[year repr:last_two]", "mapper.rules[0].via[1].timestamp.formats[1]"),
+                warning(
+                    "[first [[year]-[month]-[day]] [[year repr:last_two]-[month]-[day]]]",
+                    "mapper.rules[1].via[0].timestamp.formats[1]",
+                ),
+                warning(
+                    "[year base:iso_week repr:last_two]-W[week_number]-[weekday repr:monday]",
+                    "mapper.rules[2].via[0].timestamp.formats[1]",
+                ),
+            )
+        assertEquals(expected, diagnostics(checkYaml(TWO_DIGIT_YEARS)))
+        val specs = buildYaml(TWO_DIGIT_YEARS, Registry())
+        assertEquals(expected, diagnostics(specs.report))
+        assertEquals(
+            "mapper.rules[0].via[1].timestamp.formats[1]: format `[day].[month].[year repr:last_two]` " +
+                "can read the last two digits of a year without its century, which are not used as a year",
+            specs.report.diagnostics[0].message,
+        )
+
+        val withoutMapperSchema = TWO_DIGIT_YEARS.replace("  - name: order\n", "  - name: orders\n")
+        assertEquals(expected, diagnostics(checkYaml(withoutMapperSchema)))
+        val invalid = TWO_DIGIT_YEARS.replace("[year repr:last_two]\"", "[year repr:last_two\"")
+        assertEquals(expected.drop(1), diagnostics(checkYaml(invalid)))
+    }
+
     private companion object {
+        const val TWO_DIGIT_YEARS = """schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: placed_at, type: timestamp}
+      - {name: shipped_at, type: timestamp}
+      - {name: week, type: timestamp}
+parser:
+  format: delimited
+  delimiter: ";"
+  fields: {id: "0", placed: "1", shipped: "2", week: "3"}
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - target: placed_at
+      from: placed
+      via:
+        - trim
+        - timestamp:
+            year: 1999
+            formats:
+              - "[day].[month].[year]"
+              - "[day].[month].[year repr:last_two]"
+    - target: shipped_at
+      from: shipped
+      via:
+        - timestamp:
+            formats:
+              - "[day].[month].[year repr:century][year repr:last_two]"
+              - "[first [[year]-[month]-[day]] [[year repr:last_two]-[month]-[day]]]"
+    - target: week
+      from: week
+      via:
+        - timestamp:
+            formats:
+              - "[year base:iso_week]-W[week_number]-[weekday repr:monday]"
+              - "[year base:iso_week repr:last_two]-W[week_number]-[weekday repr:monday]"
+resp:
+  schema: {name: order, version: 1}
+"""
+
         const val UNKNOWN_SOURCES = """schemas:
   - name: order
     version: 1

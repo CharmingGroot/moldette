@@ -21,8 +21,8 @@ public class Report internal constructor(
 }
 
 /**
- * A problem between sections, with the key path and, for YAML, the position
- * of the node it concerns.
+ * A problem between sections or in a `timestamp` format, with the key path
+ * and, for YAML, the position of the node it concerns.
  */
 @ConsistentCopyVisibility
 public data class Diagnostic internal constructor(
@@ -44,6 +44,7 @@ public data class Diagnostic internal constructor(
                 is DiagnosticKind.AbsentField,
                 is DiagnosticKind.UnreadField,
                 is DiagnosticKind.DeprecatedField,
+                is DiagnosticKind.YearWithoutCentury,
                 -> Severity.WARNING
             }
 
@@ -57,7 +58,7 @@ public enum class Severity {
     WARNING,
 }
 
-/** What is wrong between sections. */
+/** What is wrong between sections or in a `timestamp` format. */
 public sealed interface DiagnosticKind {
     public val message: String
 
@@ -148,5 +149,17 @@ public sealed interface DiagnosticKind {
         public val source: String,
     ) : DiagnosticKind {
         override val message: String get() = "the template of field `${this.field}` names parser field `$source`, which gives a list"
+    }
+
+    /**
+     * A branch of the `timestamp` format reads the last two digits of a year
+     * without the century or the full year of the same calendar. A text that
+     * takes the branch gets no year from the digits (#289). A warning,
+     * reported with the key path of the format and without a position.
+     */
+    public data class YearWithoutCentury(
+        public val format: String,
+    ) : DiagnosticKind {
+        override val message: String get() = "format `$format` can read the last two digits of a year without its century, which are not used as a year"
     }
 }

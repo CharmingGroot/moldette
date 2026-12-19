@@ -70,6 +70,48 @@ public data class TimestampDefaults private constructor(
     }
 }
 
+/**
+ * Whether a branch of a `timestamp` format reads the last two digits of a
+ * year without the century or the full year of the same calendar, in which
+ * case the digits give no year (#289). The answer follows the structure of
+ * the format, so a branch that no text can take counts as well. `false` for
+ * a format that does not compile.
+ */
+public fun hasYearWithoutCentury(format: String): Boolean {
+    val item =
+        try {
+            parseTimeFormat(format)
+        } catch (e: FormatException) {
+            return false
+        }
+    return yearDigits(item, false).second || yearDigits(item, true).second
+}
+
+/**
+ * Whether some branch of the item reads no part of the year, and whether
+ * some branch reads its last two digits and no other part.
+ */
+private fun yearDigits(
+    item: FormatItem,
+    isoWeek: Boolean,
+): Pair<Boolean, Boolean> =
+    when (item) {
+        is FormatItem.Component -> {
+            val year = item.component as? TimeComponent.Year
+            if (year != null && year.iso == isoWeek) false to (year.repr == TimeComponent.YearRepr.LAST_TWO) else true to false
+        }
+        is FormatItem.Compound -> {
+            val parts = item.items.map { yearDigits(it, isoWeek) }
+            parts.all { it.first } to (parts.all { it.first || it.second } && parts.any { it.second })
+        }
+        is FormatItem.Optional -> true to yearDigits(item.item, isoWeek).second
+        is FormatItem.First -> {
+            val parts = item.items.map { yearDigits(it, isoWeek) }
+            if (parts.isEmpty()) true to false else parts.any { it.first } to parts.any { it.second }
+        }
+        is FormatItem.Literal -> true to false
+    }
+
 /** The offset of a local time whose format reads no offset. */
 internal sealed interface Zone {
     fun assume(local: LocalDateTime): OffsetTime

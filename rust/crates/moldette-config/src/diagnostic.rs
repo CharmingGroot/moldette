@@ -29,8 +29,8 @@ impl Report {
     }
 }
 
-/// A problem between sections, with the key path and, for YAML, the position
-/// of the node it concerns.
+/// A problem between sections or in a `timestamp` format, with the key path
+/// and, for YAML, the position of the node it concerns.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diagnostic {
     kind: DiagnosticKind,
@@ -61,7 +61,8 @@ impl Diagnostic {
             | DiagnosticKind::ListSourceInTemplate { .. } => Severity::Error,
             DiagnosticKind::AbsentField(_)
             | DiagnosticKind::UnreadField(_)
-            | DiagnosticKind::DeprecatedField(_) => Severity::Warning,
+            | DiagnosticKind::DeprecatedField(_)
+            | DiagnosticKind::YearWithoutCentury(_) => Severity::Warning,
         }
     }
 
@@ -89,7 +90,7 @@ pub enum Severity {
     Warning,
 }
 
-/// What is wrong between sections.
+/// What is wrong between sections or in a `timestamp` format.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DiagnosticKind {
@@ -120,6 +121,11 @@ pub enum DiagnosticKind {
     /// The `template` of a rule names a parser field whose JSON path reads
     /// every element of an array (#209). An error.
     ListSourceInTemplate { field: String, source: String },
+    /// A branch of the `timestamp` format reads the last two digits of a year
+    /// without the century or the full year of the same calendar. A text that
+    /// takes the branch gets no year from the digits (#289). A warning,
+    /// reported with the key path of the format and without a position.
+    YearWithoutCentury(String),
 }
 
 impl fmt::Display for DiagnosticKind {
@@ -146,6 +152,10 @@ impl fmt::Display for DiagnosticKind {
             Self::ListSourceInTemplate { field, source } => write!(
                 f,
                 "the template of field `{field}` names parser field `{source}`, which gives a list"
+            ),
+            Self::YearWithoutCentury(format) => write!(
+                f,
+                "format `{format}` can read the last two digits of a year without its century, which are not used as a year"
             ),
         }
     }

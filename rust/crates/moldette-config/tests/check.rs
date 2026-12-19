@@ -501,3 +501,87 @@ mapper:
             .contains("the template of field `tags` names parser field `tags`, which gives a list")
     );
 }
+
+const TWO_DIGIT_YEARS: &str = r#"schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: placed_at, type: timestamp}
+      - {name: shipped_at, type: timestamp}
+      - {name: week, type: timestamp}
+parser:
+  format: delimited
+  delimiter: ";"
+  fields: {id: "0", placed: "1", shipped: "2", week: "3"}
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - target: placed_at
+      from: placed
+      via:
+        - trim
+        - timestamp:
+            year: 1999
+            formats:
+              - "[day].[month].[year]"
+              - "[day].[month].[year repr:last_two]"
+    - target: shipped_at
+      from: shipped
+      via:
+        - timestamp:
+            formats:
+              - "[day].[month].[year repr:century][year repr:last_two]"
+              - "[first [[year]-[month]-[day]] [[year repr:last_two]-[month]-[day]]]"
+    - target: week
+      from: week
+      via:
+        - timestamp:
+            formats:
+              - "[year base:iso_week]-W[week_number]-[weekday repr:monday]"
+              - "[year base:iso_week repr:last_two]-W[week_number]-[weekday repr:monday]"
+resp:
+  schema: {name: order, version: 1}
+"#;
+
+#[test]
+fn warns_about_timestamp_formats_that_can_read_two_digits_of_a_year_alone() {
+    let warning = |format: &str, path| {
+        (
+            DiagnosticKind::YearWithoutCentury(format.into()),
+            Severity::Warning,
+            path,
+            None,
+        )
+    };
+    let expected = [
+        warning(
+            "[day].[month].[year repr:last_two]",
+            "mapper.rules[0].via[1].timestamp.formats[1]",
+        ),
+        warning(
+            "[first [[year]-[month]-[day]] [[year repr:last_two]-[month]-[day]]]",
+            "mapper.rules[1].via[0].timestamp.formats[1]",
+        ),
+        warning(
+            "[year base:iso_week repr:last_two]-W[week_number]-[weekday repr:monday]",
+            "mapper.rules[2].via[0].timestamp.formats[1]",
+        ),
+    ];
+    assert_eq!(diagnostics(&check_yaml(TWO_DIGIT_YEARS)), expected);
+    let specs = build_yaml(TWO_DIGIT_YEARS, &Registry::new()).expect("specs are built");
+    assert_eq!(diagnostics(specs.report()), expected);
+    assert_eq!(
+        specs.report().diagnostics()[0].to_string(),
+        "mapper.rules[0].via[1].timestamp.formats[1]: format `[day].[month].[year repr:last_two]` \
+         can read the last two digits of a year without its century, which are not used as a year"
+    );
+
+    let without_mapper_schema = TWO_DIGIT_YEARS.replace("  - name: order\n", "  - name: orders\n");
+    assert_eq!(
+        diagnostics(&check_yaml(&without_mapper_schema)),
+        expected[..]
+    );
+    let invalid = TWO_DIGIT_YEARS.replace("[year repr:last_two]\"", "[year repr:last_two\"");
+    assert_eq!(diagnostics(&check_yaml(&invalid)), expected[1..]);
+}

@@ -100,6 +100,7 @@ error: order.yaml: parser: unknown key `separator` at line 10, column 3
 | ``no rule reads field `x` `` (warning) | a parser field nothing uses | remove it, or map it |
 | ``field `x` has no source in any record`` (warning) | an optional field that can never be filled | add a source, or remove the field |
 | ``deprecated field `x` is mapped`` (warning) | a field marked `deprecated` still gets a value | stop mapping it when readers no longer need it |
+| ``format `x` can read the last two digits of a year without its century, which are not used as a year`` (warning) | a branch of a `timestamp` format has `[year repr:last_two]` without `[year repr:century]`; a text that takes it gets `year` or the reference time, or no value | read a four-digit year, or write the century with a `replace` before the op |
 
 Op arguments are checked too: an `extract` pattern needs exactly one capture
 group, a `replace` pattern must not match the empty text and its `with` may

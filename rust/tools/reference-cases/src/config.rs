@@ -126,6 +126,7 @@ fn bases(root: &Path) -> Vec<(&'static str, String, bool)> {
             false,
         ));
     }
+    bases.push(("yaml", TWO_DIGIT_YEARS.to_owned(), false));
     bases
 }
 
@@ -398,6 +399,48 @@ mapper:
     - {target: id, template: "{region}-{number}", default: none}
     - {target: placed_at, template: "{date}T{time}Z", fallback: date}
     - {target: label, template: "{{{region}}}", via: [trim]}
+resp:
+  schema: {name: order, version: 1}
+"#;
+
+const TWO_DIGIT_YEARS: &str = r#"schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: placed_at, type: timestamp}
+      - {name: shipped_at, type: timestamp}
+      - {name: week, type: timestamp}
+parser:
+  format: delimited
+  delimiter: ";"
+  fields: {id: "0", placed: "1", shipped: "2", week: "3"}
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - target: placed_at
+      from: placed
+      via:
+        - trim
+        - timestamp:
+            year: 1999
+            formats:
+              - "[day].[month].[year]"
+              - "[day].[month].[year repr:last_two]"
+    - target: shipped_at
+      from: shipped
+      via:
+        - timestamp:
+            formats:
+              - "[day].[month].[year repr:century][year repr:last_two]"
+              - "[first [[year]-[month]-[day]] [[year repr:last_two]-[month]-[day]]]"
+    - target: week
+      from: week
+      via:
+        - timestamp:
+            formats:
+              - "[year base:iso_week]-W[week_number]-[weekday repr:monday]"
+              - "[year base:iso_week repr:last_two]-W[week_number]-[weekday repr:monday]"
 resp:
   schema: {name: order, version: 1}
 "#;

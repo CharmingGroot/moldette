@@ -26,6 +26,17 @@ implement specification 0.14.
 
 ## Unreleased
 
+### Added
+
+- `moldette-config`: `Config::check` warns about a `timestamp` format in which
+  a branch reads the last two digits of a year without the century or the
+  full year of the same calendar, as `DiagnosticKind::YearWithoutCentury`
+  with the key path of the format. Such digits give no year, so the text takes
+  `year` or the reference time, or gives no value. The configuration still
+  builds and no output changes (#289).
+- `moldette-mapper`: `has_year_without_century`, which tells whether a format
+  has such a branch (#289).
+
 ### Fixed
 
 - `moldette-mapper`: a year that a `timestamp` format reads as

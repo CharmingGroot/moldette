@@ -1,6 +1,7 @@
 package io.github.charminggroot.moldette.config
 
 import io.github.charminggroot.moldette.core.templateFields
+import io.github.charminggroot.moldette.mapper.hasYearWithoutCentury
 
 private class Mapped(
     val section: MapperSection,
@@ -21,6 +22,7 @@ internal fun checkSections(config: Config): Report {
     if (mapped != null) ruleTargetsAndSources(mapped, outputs, diagnostics)
     if (config.parser != null && mapped != null) listSources(mapped, listFieldNames(config.parser), diagnostics)
     val mapper = config.mapper
+    if (mapper != null) timestampFormats(mapper, diagnostics)
     val resp = config.resp
     if (mapper != null && resp != null && mapper.schema != resp.schema) {
         diagnostics.add(
@@ -137,6 +139,24 @@ private fun listSources(
                     else -> continue
                 }
             diagnostics.add(Diagnostic(kind, path, position))
+        }
+    }
+}
+
+private fun timestampFormats(
+    section: MapperSection,
+    diagnostics: MutableList<Diagnostic>,
+) {
+    section.rules.forEachIndexed { i, rule ->
+        val viaPath = keyPath(indexPath("mapper.rules", i), "via")
+        rule.via.forEachIndexed { j, op ->
+            if (op !is OpEntry.Timestamp) return@forEachIndexed
+            val formatsPath = keyPath(indexPath(viaPath, j), "timestamp.formats")
+            op.formats.forEachIndexed { k, format ->
+                if (hasYearWithoutCentury(format)) {
+                    diagnostics.add(Diagnostic(DiagnosticKind.YearWithoutCentury(format), indexPath(formatsPath, k), null))
+                }
+            }
         }
     }
 }
