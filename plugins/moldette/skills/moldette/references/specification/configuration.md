@@ -1,8 +1,8 @@
 # Configuration
 
 Status: Draft\
-Version: 0.11\
-Date: 2026-12-11
+Version: 0.15\
+Date: 2026-12-19
 
 ## Scope
 
@@ -81,6 +81,11 @@ error fails the build and a warning does not.
 | a field that is not a list reads a parser field whose path has `-` | error |
 | a rule splits with a `split` without `index` a parser field whose path has `-` | error |
 | a `template` names a parser field whose path has `-` | error |
+| a branch of a `timestamp` format reads the last two digits of a year without the century or the full year of the same calendar | warning |
+
+The last finding concerns the mapper section alone: `mapper.md` defines which
+formats it names. It is reported for each such format, with the key path of
+the format and without a line and column.
 
 ## Formats and ops beyond the built-in ones
 

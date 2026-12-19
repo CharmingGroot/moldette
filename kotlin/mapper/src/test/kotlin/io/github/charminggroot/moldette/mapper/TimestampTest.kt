@@ -179,6 +179,70 @@ class TimestampTest {
     }
 
     @Test
+    fun findsFormatsThatCanReadTwoDigitsOfAYearWithoutTheCentury() {
+        val cases =
+            listOf(
+                "[day].[month].[year repr:last_two]" to true,
+                "[year base:iso_week repr:last_two]-W[week_number]-[weekday repr:monday]" to true,
+                "[year repr:century][year base:iso_week repr:last_two]-W[week_number]-[weekday repr:monday]" to true,
+                "[optional [[year repr:century]:]][year repr:last_two]-[month]-[day]" to true,
+                "[first [[year]-[month]-[day]] [[year repr:last_two]-[month]-[day]]]" to true,
+                "[first [[year repr:century]] [c]][year repr:last_two]" to true,
+                "[first [[year repr:century]] [[year repr:last_two]]]-[month]-[day]" to true,
+                "[day].[month].[year]" to false,
+                "[year repr:last_two]/[year]" to false,
+                "[day].[month].[year repr:century][year repr:last_two]" to false,
+                "[year repr:last_two]/[year repr:century]" to false,
+                "[year base:iso_week repr:century][year base:iso_week repr:last_two]-W[week_number]-[weekday repr:monday]" to false,
+                "[optional [[year repr:last_two] ]][year]" to false,
+                "[year repr:century]-[month]-[day]" to false,
+                "[month]/[day] [hour]:[minute]" to false,
+                "\\[year repr:last_two\\]" to false,
+                "[first]" to false,
+                "[year repr:last_two" to false,
+            )
+        for ((format, expected) in cases) assertEquals(expected, hasYearWithoutCentury(format), format)
+    }
+
+    @Test
+    fun twoDigitsOfAYearWithoutTheCenturyGiveNoYear() {
+        val twoDigits = "[day].[month].[year repr:last_two]"
+        val optionalCentury = "[optional [[year repr:century]:]][year repr:last_two]-[month]-[day]"
+        val isoTwoDigits = "[year base:iso_week repr:last_two]-W[week_number]-[weekday repr:monday]"
+        val isoWeek = "[year base:iso_week]-W[week_number]-[weekday repr:monday]"
+        val december2026 = Timestamp.of(1_797_638_400, 0, 0)
+
+        data class Case(val format: String, val defaults: TimestampDefaults, val reference: Timestamp?, val text: String, val expected: String?)
+
+        fun year1999() = TimestampDefaults().year(1999)
+        val cases =
+            listOf(
+                Case(twoDigits, TimestampDefaults(), null, "07.11.26", null),
+                Case(twoDigits, year1999(), null, "07.11.26", "1999-11-07T00:00:00Z"),
+                Case(twoDigits, year1999(), null, "07.11.99", "1999-11-07T00:00:00Z"),
+                Case(twoDigits, TimestampDefaults(), december2026, "07.11.99", "2026-11-07T00:00:00Z"),
+                Case(twoDigits, year1999(), null, "29.02.24", null),
+                Case(twoDigits, TimestampDefaults(), december2026, "29.02.24", null),
+                Case(optionalCentury, TimestampDefaults(), null, "20:26-11-07", "2026-11-07T00:00:00Z"),
+                Case(optionalCentury, TimestampDefaults(), null, "26-11-07", null),
+                Case(optionalCentury, year1999(), null, "26-11-07", "1999-11-07T00:00:00Z"),
+                Case(isoTwoDigits, TimestampDefaults(), null, "26-W45-6", null),
+                Case(isoTwoDigits, year1999(), null, "26-W45-6", null),
+                Case(isoTwoDigits, TimestampDefaults(), december2026, "26-W45-6", null),
+                Case(isoWeek, year1999(), null, "2026-W45-6", "2026-11-07T00:00:00Z"),
+            )
+        for (case in cases) {
+            val spec = MapperSpec.builder(orderSchema()).rule(Rule("order_id", "at").timestampWith(listOf(case.format), case.defaults)).build()
+            val context = case.reference?.let { Context.withReference(it) } ?: Context()
+            assertEquals(
+                case.expected?.let { Value.Str(it) },
+                spec.mapWith(record("at" to case.text), context).get("order_id"),
+                "${case.format} ${case.defaults} ${case.reference} ${case.text}",
+            )
+        }
+    }
+
+    @Test
     fun yearReadAsCenturyAndLastTwoDigitsIsKept() {
         val century = "[day].[month].[year repr:century][year repr:last_two]"
         val optionalCentury = "[optional [[year repr:century]:]][year repr:last_two]-[month]-[day]"

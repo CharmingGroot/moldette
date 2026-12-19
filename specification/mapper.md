@@ -134,7 +134,11 @@ crate, such as `[day]/[month]/[year] [hour]:[minute]`.
   reference time are then not used. One without the other is not used, and
   the format reads no year. The calendar year and the year of an ISO week
   date, `base:iso_week`, are separate: the century of one does not complete
-  the two digits of the other.
+  the two digits of the other. The configuration check warns about a format
+  in which a branch reads the last two digits without the century or the
+  full year of the same calendar, also when the branch is inside an
+  `[optional ...]` or a `[first ...]`. It decides on the structure of the
+  format, without regard to whether a text can take the branch.
 - A format that reads no offset takes `offset`, the offset of the local time in
   `time_zone`, or UTC without either. `time_zone` is defined in
   `syntax/timestamps.md`.

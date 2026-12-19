@@ -16,7 +16,7 @@ use regex::{CaptureLocations, Regex, RegexBuilder, RegexSet, RegexSetBuilder};
 use crate::case;
 use time::error::TryFromParsed;
 use time::format_description::well_known::Rfc3339;
-use time::format_description::{self, OwnedFormatItem};
+use time::format_description::{self, Component, OwnedFormatItem};
 use time::parsing::Parsed;
 use time::{Date, OffsetDateTime, PrimitiveDateTime, UtcOffset};
 
@@ -215,6 +215,67 @@ fn parse_offset(text: &str) -> Option<UtcOffset> {
     UtcOffset::parse(text, &format)
         .ok()
         .filter(|offset| offset.whole_seconds().unsigned_abs() < 24 * 60 * 60)
+}
+
+/// Whether a branch of a `timestamp` format reads the last two digits of a
+/// year without the century or the full year of the same calendar, in which
+/// case the digits give no year (#289). The answer follows the structure of
+/// the format, so a branch that no text can take counts as well. `false` for
+/// a format that does not compile.
+pub fn has_year_without_century(format: &str) -> bool {
+    format_description::parse_owned::<2>(format).is_ok_and(|item| {
+        [false, true]
+            .into_iter()
+            .any(|iso_week| year_digits(&item, iso_week).1)
+    })
+}
+
+/// Whether some branch of the item reads no part of the year, and whether
+/// some branch reads its last two digits and no other part.
+fn year_digits(item: &OwnedFormatItem, iso_week: bool) -> (bool, bool) {
+    match item {
+        OwnedFormatItem::Component(component) => match year_part(component) {
+            Some((system, last_two)) if system == iso_week => (false, last_two),
+            _ => (true, false),
+        },
+        OwnedFormatItem::Compound(items) => {
+            let parts: Vec<_> = items
+                .iter()
+                .map(|item| year_digits(item, iso_week))
+                .collect();
+            (
+                parts.iter().all(|(none, _)| *none),
+                parts.iter().all(|(none, alone)| *none || *alone)
+                    && parts.iter().any(|(_, alone)| *alone),
+            )
+        }
+        OwnedFormatItem::Optional(item) => (true, year_digits(item, iso_week).1),
+        OwnedFormatItem::First(items) if !items.is_empty() => {
+            let parts = items.iter().map(|item| year_digits(item, iso_week));
+            parts.fold((false, false), |(none, alone), part| {
+                (none || part.0, alone || part.1)
+            })
+        }
+        _ => (true, false),
+    }
+}
+
+/// Whether a year component belongs to the ISO week year, and whether it is
+/// the last two digits.
+fn year_part(component: &Component) -> Option<(bool, bool)> {
+    match component {
+        Component::CalendarYearLastTwo(_) => Some((false, true)),
+        Component::IsoYearLastTwo(_) => Some((true, true)),
+        Component::CalendarYearFullExtendedRange(_)
+        | Component::CalendarYearFullStandardRange(_)
+        | Component::CalendarYearCenturyExtendedRange(_)
+        | Component::CalendarYearCenturyStandardRange(_) => Some((false, false)),
+        Component::IsoYearFullExtendedRange(_)
+        | Component::IsoYearFullStandardRange(_)
+        | Component::IsoYearCenturyExtendedRange(_)
+        | Component::IsoYearCenturyStandardRange(_) => Some((true, false)),
+        _ => None,
+    }
 }
 
 #[derive(Debug, Clone)]

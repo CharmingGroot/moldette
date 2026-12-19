@@ -35,10 +35,10 @@ public data class Config internal constructor(
     public fun build(registry: Registry): Specs = buildSpecs(this, registry)
 
     /**
-     * Checks the sections against each other on the model alone, without a
-     * [Registry]. A check runs only when every section it reads is present
-     * (#14); a mapper section referencing an undefined schema is left to
-     * [build].
+     * Checks the sections against each other, and the `timestamp` formats of
+     * the mapper section, on the model alone, without a [Registry]. A check
+     * runs only when every section it reads is present (#14); a mapper
+     * section referencing an undefined schema is left to [build].
      */
     public fun check(): Report = checkSections(this)
 

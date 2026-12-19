@@ -1025,6 +1025,163 @@ mod tests {
     }
 
     #[test]
+    fn finds_formats_that_can_read_two_digits_of_a_year_without_the_century() {
+        let cases = [
+            ("[day].[month].[year repr:last_two]", true),
+            (
+                "[year base:iso_week repr:last_two]-W[week_number]-[weekday repr:monday]",
+                true,
+            ),
+            (
+                "[year repr:century][year base:iso_week repr:last_two]-W[week_number]-[weekday repr:monday]",
+                true,
+            ),
+            (
+                "[optional [[year repr:century]:]][year repr:last_two]-[month]-[day]",
+                true,
+            ),
+            (
+                "[first [[year]-[month]-[day]] [[year repr:last_two]-[month]-[day]]]",
+                true,
+            ),
+            (
+                "[first [[year repr:century]] [c]][year repr:last_two]",
+                true,
+            ),
+            (
+                "[first [[year repr:century]] [[year repr:last_two]]]-[month]-[day]",
+                true,
+            ),
+            ("[day].[month].[year]", false),
+            ("[year repr:last_two]/[year]", false),
+            (
+                "[day].[month].[year repr:century][year repr:last_two]",
+                false,
+            ),
+            ("[year repr:last_two]/[year repr:century]", false),
+            (
+                "[year base:iso_week repr:century][year base:iso_week repr:last_two]-W[week_number]-[weekday repr:monday]",
+                false,
+            ),
+            ("[optional [[year repr:last_two] ]][year]", false),
+            ("[year repr:century]-[month]-[day]", false),
+            ("[month]/[day] [hour]:[minute]", false),
+            ("\\[year repr:last_two\\]", false),
+            ("[first]", false),
+            ("[year repr:last_two", false),
+        ];
+        for (format, expected) in cases {
+            assert_eq!(
+                crate::has_year_without_century(format),
+                expected,
+                "{format}"
+            );
+        }
+    }
+
+    #[test]
+    fn two_digits_of_a_year_without_the_century_give_no_year() {
+        const TWO_DIGITS: &str = "[day].[month].[year repr:last_two]";
+        const OPTIONAL_CENTURY: &str =
+            "[optional [[year repr:century]:]][year repr:last_two]-[month]-[day]";
+        const ISO_TWO_DIGITS: &str =
+            "[year base:iso_week repr:last_two]-W[week_number]-[weekday repr:monday]";
+        const ISO_WEEK: &str = "[year base:iso_week]-W[week_number]-[weekday repr:monday]";
+        let december_2026 = Timestamp::new(1_797_638_400, 0, 0);
+        let year_1999 = || TimestampDefaults::new().year(1999);
+        let cases = [
+            (TWO_DIGITS, TimestampDefaults::new(), None, "07.11.26", None),
+            (
+                TWO_DIGITS,
+                year_1999(),
+                None,
+                "07.11.26",
+                Some("1999-11-07T00:00:00Z"),
+            ),
+            (
+                TWO_DIGITS,
+                year_1999(),
+                None,
+                "07.11.99",
+                Some("1999-11-07T00:00:00Z"),
+            ),
+            (
+                TWO_DIGITS,
+                TimestampDefaults::new(),
+                december_2026,
+                "07.11.99",
+                Some("2026-11-07T00:00:00Z"),
+            ),
+            (TWO_DIGITS, year_1999(), None, "29.02.24", None),
+            (
+                TWO_DIGITS,
+                TimestampDefaults::new(),
+                december_2026,
+                "29.02.24",
+                None,
+            ),
+            (
+                OPTIONAL_CENTURY,
+                TimestampDefaults::new(),
+                None,
+                "20:26-11-07",
+                Some("2026-11-07T00:00:00Z"),
+            ),
+            (
+                OPTIONAL_CENTURY,
+                TimestampDefaults::new(),
+                None,
+                "26-11-07",
+                None,
+            ),
+            (
+                OPTIONAL_CENTURY,
+                year_1999(),
+                None,
+                "26-11-07",
+                Some("1999-11-07T00:00:00Z"),
+            ),
+            (
+                ISO_TWO_DIGITS,
+                TimestampDefaults::new(),
+                None,
+                "26-W45-6",
+                None,
+            ),
+            (ISO_TWO_DIGITS, year_1999(), None, "26-W45-6", None),
+            (
+                ISO_TWO_DIGITS,
+                TimestampDefaults::new(),
+                december_2026,
+                "26-W45-6",
+                None,
+            ),
+            (
+                ISO_WEEK,
+                year_1999(),
+                None,
+                "2026-W45-6",
+                Some("2026-11-07T00:00:00Z"),
+            ),
+        ];
+        for (format, defaults, reference, text, expected) in cases {
+            let spec = MapperSpec::builder(order_schema())
+                .rule(Rule::new("order_id", "at").timestamp_with([format], defaults.clone()))
+                .build()
+                .expect("valid rule");
+            let context = reference.map_or_else(Context::default, Context::with_reference);
+            assert_eq!(
+                spec.map_with(&record(&[("at", text)]), &context)
+                    .get("order_id"),
+                expected
+                    .map(|text| Value::Str(Cow::Borrowed(text)))
+                    .as_ref(),
+                "{format} {defaults:?} {reference:?} {text:?}"
+            );
+        }
+    }
+
+    #[test]
     fn year_read_as_century_and_last_two_digits_is_kept() {
         const CENTURY: &str = "[day].[month].[year repr:century][year repr:last_two]";
         const OPTIONAL_CENTURY: &str =

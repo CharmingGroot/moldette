@@ -473,6 +473,17 @@ received: `--reference-time` of the `moldette` command, the arrival time or
 the `moldette-reference-time` header in the sidecar, or `Context` in the
 library. A long-running process therefore leaves `year` out.
 
+The last two digits of a year, `[year repr:last_two]`, are a year only next
+to `[year repr:century]`: `[year repr:century][year repr:last_two]` reads
+`2026` as a year, and `year` is then not used. Without the century the two
+digits are not used: the text takes `year` or the reference time like one
+whose format reads no year, and gives no value without either.
+`moldette check` warns about a format with a branch that reads the two digits
+alone, also inside an `[optional ...]` or a `[first ...]`. The warning does
+not tell whether a text takes that branch. When every year of the input is in
+one century, a `replace` before the op can write it, such as `(\d\d)$`
+replaced with `20${1}` for a format that then reads `[year]`.
+
 A format that reads no offset takes `offset`, a fixed offset for input from a
 place without daylight saving time, or `time_zone`, an IANA time zone name
 such as `Europe/Berlin`, for local time that changes its offset during the

@@ -11,6 +11,17 @@ specification 0.14.
 
 ## Unreleased
 
+### Added
+
+- `config`: `Config.check` warns about a `timestamp` format in which a branch
+  reads the last two digits of a year without the century or the full year
+  of the same calendar, as `DiagnosticKind.YearWithoutCentury` with the key
+  path of the format. The configuration still builds and no output changes.
+  A `when` that lists every `DiagnosticKind` without `else` needs a branch
+  for the new kind to compile (#289).
+- `mapper`: `hasYearWithoutCentury`, which tells whether a format has such a
+  branch (#289).
+
 ### Fixed
 
 - `mapper`: a year that a `timestamp` format reads as `[year repr:century]`

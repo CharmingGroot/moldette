@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use moldette_core::template_fields;
+use moldette_mapper::has_year_without_century;
 
 use crate::diagnostic::{Diagnostic, DiagnosticKind, Report};
 use crate::fields::{list_field_names, parser_field_names};
@@ -11,7 +12,8 @@ use crate::position::Position;
 type Declared<'c> = (&'c str, String, Option<Position>);
 
 impl Config {
-    /// Checks the sections against each other on the model alone, without a
+    /// Checks the sections against each other, and the `timestamp` formats of
+    /// the mapper section, on the model alone, without a
     /// [`Registry`](crate::Registry). A check runs only when every section it
     /// reads is present (#14); a mapper section referencing an undefined
     /// schema is left to [`Config::build`].
@@ -47,6 +49,9 @@ impl Config {
                 &list_field_names(parser),
                 &mut diagnostics,
             );
+        }
+        if let Some(section) = &self.mapper {
+            timestamp_formats(section, &mut diagnostics);
         }
         let schemas = self.mapper.as_ref().zip(self.resp.as_ref());
         if let Some((mapper, resp)) = schemas.filter(|(mapper, resp)| mapper.schema != resp.schema)
@@ -214,6 +219,27 @@ fn list_sources(
                 continue;
             };
             diagnostics.push(Diagnostic::new(kind, path, position));
+        }
+    }
+}
+
+fn timestamp_formats(section: &MapperSection, diagnostics: &mut Vec<Diagnostic>) {
+    for (i, rule) in section.rules.iter().enumerate() {
+        let via_path = key_path(&index_path("mapper.rules", i), "via");
+        for (j, op) in rule.via.iter().enumerate() {
+            let OpEntry::Timestamp { formats, .. } = op else {
+                continue;
+            };
+            let formats_path = key_path(&index_path(&via_path, j), "timestamp.formats");
+            for (k, format) in formats.iter().enumerate() {
+                if has_year_without_century(format) {
+                    diagnostics.push(Diagnostic::new(
+                        DiagnosticKind::YearWithoutCentury(format.clone()),
+                        index_path(&formats_path, k),
+                        None,
+                    ));
+                }
+            }
         }
     }
 }
