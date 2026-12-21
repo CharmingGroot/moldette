@@ -220,6 +220,25 @@ records and find out why a field is empty:
 | Regular expressions | the syntax of the Rust `regex` crate, in linear time. Look-around and backreferences work too once you set a [step limit](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md#backtrack_steps). |
 | Encodings | UTF-8, EUC-KR, Shift_JIS and the rest of the WHATWG Encoding Standard |
 
+## Performance
+
+`moldette run` 0.17.0 with three of the [example configurations](https://github.com/CharmingGroot/moldette/tree/main/examples/configs). Each
+input is 524 MB and the output goes to `/dev/null`.
+
+| Input | Records | Threads | Time | Throughput | Records per second | Peak memory |
+|---|---:|---:|---:|---:|---:|---:|
+| nginx access log (`access-log`) | 3,859,650 | 10 | 0.99 s | 528 MB/s | 3,889,000 | 56 MiB |
+| | | 1 | 8.46 s | 62 MB/s | 456,000 | 11 MiB |
+| JSON array of orders (`json-api`) | 1,950,920 | 10 | 1.23 s | 427 MB/s | 1,588,000 | 12 MiB |
+| | | 1 | 4.28 s | 123 MB/s | 456,000 | 8 MiB |
+| CSV order lines (`csv-export`) | 8,091,958 | 10 | 1.16 s | 451 MB/s | 6,955,000 | 28 MiB |
+| | | 1 | 9.50 s | 55 MB/s | 852,000 | 6 MiB |
+
+The figures are medians of ten runs on an Apple M4 with 10 cores (4 performance
+and 6 efficiency) under macOS. The access log is a sample of 51,462 lines
+repeated, and the orders and order lines are generated. Every record comes out
+`ok`. Other inputs, rules and machines give other figures.
+
 ## When to use something else
 
 - Your rules need `if` statements or arithmetic inside the YAML file. There is no

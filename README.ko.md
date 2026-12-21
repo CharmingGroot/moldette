@@ -219,6 +219,25 @@ val response = pipeline.process(record)
 | 정규식 | Rust `regex` crate의 문법을 선형 시간에 처리합니다. [단계 수 제한](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md#backtrack_steps)을 지정하면 전후방 탐색과 역참조도 쓸 수 있습니다. |
 | 인코딩 | UTF-8, EUC-KR, Shift_JIS 등 WHATWG Encoding Standard의 모든 인코딩 |
 
+## 성능
+
+`moldette run` 0.17.0을 [예제 설정](https://github.com/CharmingGroot/moldette/tree/main/examples/configs) 세 개로 실행한 결과입니다. 입력은 각각
+524 MB이고 출력은 `/dev/null`로 보냈습니다.
+
+| 입력 | 레코드 | 스레드 | 시간 | 처리량 | 초당 레코드 | 최대 메모리 |
+|---|---:|---:|---:|---:|---:|---:|
+| nginx access log (`access-log`) | 3,859,650 | 10 | 0.99 s | 528 MB/s | 3,889,000 | 56 MiB |
+| | | 1 | 8.46 s | 62 MB/s | 456,000 | 11 MiB |
+| 주문 JSON 배열 (`json-api`) | 1,950,920 | 10 | 1.23 s | 427 MB/s | 1,588,000 | 12 MiB |
+| | | 1 | 4.28 s | 123 MB/s | 456,000 | 8 MiB |
+| 주문 항목 CSV (`csv-export`) | 8,091,958 | 10 | 1.16 s | 451 MB/s | 6,955,000 | 28 MiB |
+| | | 1 | 9.50 s | 55 MB/s | 852,000 | 6 MiB |
+
+수치는 10코어(성능 코어 4개, 효율 코어 6개) Apple M4, macOS에서 10회 실행한
+중앙값입니다. access log는 51,462줄 표본을 반복한 것이고, 주문과 주문 항목은 생성한
+데이터입니다. 모든 레코드의 결과는 `ok`입니다. 입력, 규칙, 기계가 다르면 수치도
+달라집니다.
+
 ## 다른 도구가 나은 경우
 
 - YAML 안에서 조건문이나 계산을 써야 할 때. 표현식 언어가 없으므로, 그런 로직은
