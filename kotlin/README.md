@@ -8,7 +8,7 @@ each other in the same direction:
     spec -> core
     parser, mapper -> regex -> core
 
-Every module is ported. Version 0.6.0 implements the specification 0.15 in
+Every module is ported. Version 0.7.0 implements the specification 0.16 in
 `../specification`. The Rust implementation is the reference implementation,
 and both run the cases in `../specification/conformance` (#158, #197).
 
