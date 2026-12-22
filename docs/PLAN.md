@@ -110,8 +110,8 @@ release `v0.9.0`, the specification and regular expression limits release
 `v0.10.0`, the encodings, time zones and text ops release `v0.11.0`, the
 record buffers release `v0.12.0`, the rejection reasons release `v0.13.0`,
 the error messages release `v0.14.0`, the CSV header release `v0.15.0`, the
-backtracking patterns release `v0.16.0` and the year parts and line limit
-release `v0.17.0`.
+backtracking patterns release `v0.16.0`, the year parts and line limit
+release `v0.17.0` and the conditions release `v0.18.0`.
 
 ### M0 core
 
@@ -293,8 +293,9 @@ release `v0.17.0`.
 ### v0.18 conditions
 
 1. `when` on a rule, a condition on one parser field with `equals`, `in`, `matches` or `exists`, and several rules for one field, in Rust and Kotlin, specification 0.16 (#309)
+2. `CHANGELOG.md` and the plugin version updated; release 0.18.0, confirmed by the maintainer first
 
-## After v0.17
+## After v0.18
 
 | Item | Content |
 |---|---|
