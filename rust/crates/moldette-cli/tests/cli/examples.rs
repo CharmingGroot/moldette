@@ -6,10 +6,11 @@ const EXAMPLES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../examples/c
 
 /// Each directory of `examples/configs`, its input and the options of
 /// `moldette run`, as listed in its README.
-const RUNS: [(&str, &str, &[&str]); 4] = [
+const RUNS: [(&str, &str, &[&str]); 5] = [
     ("access-log", "input.log", &[]),
     ("csv-export", "input.csv", &[]),
     ("json-api", "input.json", &["--records", "json"]),
+    ("payment-events", "input.ndjson", &[]),
     (
         "syslog",
         "input.log",

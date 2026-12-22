@@ -124,7 +124,6 @@ fn exits_with_usage_error_on_unknown_arguments() {
         &["run", "--records", "multiline", "a.yaml"],
         &["run", "--record-start", "^A", "a.yaml"],
         &["run", "--records", "json", "--record-start", "^A", "a.yaml"],
-        &["run", "--records", "json", "--records", "lines", "a.yaml"],
         &["run", "a.yaml", "--records"],
         &["check", "--records", "json", "a.yaml"],
         &["check", "--require-ok", "a.yaml"],
@@ -145,10 +144,43 @@ fn exits_with_usage_error_on_unknown_arguments() {
 }
 
 #[test]
+fn names_an_option_it_does_not_expect() {
+    for (args, option) in [
+        (&["run", "--thread", "2", "a.yaml"][..], "--thread"),
+        (&["explain", "a.yaml", "--strict"], "--strict"),
+        (&["check", "--json", "a.yaml"], "--json"),
+        (&["run", "--record=json", "a.yaml"], "--record=json"),
+        (
+            &["run", "--records", "json", "--records", "lines", "a.yaml"],
+            "--records",
+        ),
+    ] {
+        let output = moldette(args);
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert_eq!(
+            stderr(&output),
+            format!("error: unexpected option `{option}`; `moldette --help` lists the options\n")
+        );
+    }
+}
+
+#[test]
 fn prints_usage_and_version_on_request() {
-    let help = moldette(&["--help"]);
-    assert!(help.status.success());
-    assert!(String::from_utf8_lossy(&help.stdout).starts_with("Usage: moldette"));
+    for args in [
+        &["--help"][..],
+        &["-h"],
+        &["check", "--help"],
+        &["run", "-h"],
+        &["explain", "--help"],
+        &["run", "a.yaml", "--threads", "2", "--help"],
+    ] {
+        let help = moldette(args);
+        assert!(help.status.success(), "{args:?}");
+        assert!(
+            String::from_utf8_lossy(&help.stdout).starts_with("Usage: moldette"),
+            "{args:?}"
+        );
+    }
     let version = moldette(&["--version"]);
     assert_eq!(
         String::from_utf8_lossy(&version.stdout),

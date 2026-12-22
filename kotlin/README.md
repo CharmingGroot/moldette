@@ -1,6 +1,64 @@
 # moldette for Kotlin
 
-A Kotlin implementation of the moldette libraries for the JVM, in progress.
+The moldette libraries for the JVM, for Kotlin and Java programs. A
+configuration gives the same responses here as in the Rust crates and the
+`moldette` command, apart from the differences listed below.
+
+## Quick start
+
+Add the library from Maven Central. It needs Java 17 or later.
+
+```kotlin
+dependencies {
+    implementation("io.github.charminggroot:moldette:0.7.0")
+    // JSON output of responses; optional
+    implementation("io.github.charminggroot:moldette-spec:0.7.0")
+}
+```
+
+With the `order.yaml` of the [README](../README.md#quick-start):
+
+```kotlin
+import io.github.charminggroot.moldette.Pipeline
+import io.github.charminggroot.moldette.config.Config
+import io.github.charminggroot.moldette.config.Registry
+import io.github.charminggroot.moldette.core.Response
+import io.github.charminggroot.moldette.spec.JsonResponse
+import java.io.File
+
+val specs = Config.fromYaml(File("order.yaml").readText()).build(Registry())
+val pipeline = Pipeline.fromSpecs(specs)
+
+when (val response = pipeline.process("""{"id":"A-1","status":"paid","total":25.5}""")) {
+    is Response.Ok -> println(response.mapped.get("total")) // Float(value=25.5)
+    is Response.MissingRequired -> println("no value for ${response.fields}")
+    is Response.Malformed -> println(response.malformed.reason)
+    is Response.Emptied -> println("not converted: ${response.fields}")
+}
+
+println(JsonResponse(pipeline.process("""{"id":"A-3","total":"n/a"}""")).toJson())
+// {"status":"missing_required","fields":["total"],"emptied":["total"]}
+```
+
+The same in Java:
+
+```java
+var specs = Config.fromYaml(Files.readString(Path.of("order.yaml"))).build(new Registry());
+var pipeline = Pipeline.fromSpecs(specs);
+if (pipeline.process("{\"id\":\"A-1\",\"total\":25.5}") instanceof Response.Ok ok) {
+    System.out.println(ok.getMapped().get("total"));
+}
+```
+
+A `Pipeline` can be shared between threads. `processIter` processes many
+records and reuses its buffers. A configuration that cannot be read or built
+throws a `LoadException` with the key path of the value.
+
+The [configuration guide](../docs/CONFIGURATION.md) describes the keys, and
+[Offline use](#offline-use) a build without access to Maven Central.
+
+## Modules
+
 The modules match the Rust crates in `../rust/crates` one to one and depend on
 each other in the same direction:
 
@@ -8,9 +66,9 @@ each other in the same direction:
     spec -> core
     parser, mapper -> regex -> core
 
-Every module is ported. Version 0.7.0 implements the specification 0.16 in
-`../specification`. The Rust implementation is the reference implementation,
-and both run the cases in `../specification/conformance` (#158, #197).
+Version 0.7.0 implements the specification 0.16 in `../specification`. The
+Rust implementation is the reference implementation, and both run the cases in
+`../specification/conformance` (#158, #197).
 
 The build uses JDK 21 and produces Java 17 bytecode:
 

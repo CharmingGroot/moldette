@@ -113,6 +113,19 @@ fn main() -> ExitCode {
         || require_ok
         || report_unknown
         || report_fields;
+    if args.iter().any(|arg| arg == "--help" || arg == "-h") {
+        println!("{USAGE}");
+        return ExitCode::SUCCESS;
+    }
+    if let [_, rest @ ..] = args.as_slice()
+        && let Some(option) = rest.iter().find(|arg| is_option(arg))
+    {
+        eprintln!(
+            "error: unexpected option `{}`; `moldette --help` lists the options",
+            option.display()
+        );
+        return ExitCode::from(USAGE_ERROR);
+    }
     match args.as_slice() {
         [command, config] if command == "check" && !options => check::run(Path::new(config)),
         [command, config, input @ ..] if input.len() <= 1 => {
@@ -147,16 +160,16 @@ fn main() -> ExitCode {
                 },
             )
         }
-        [flag] if flag == "--help" || flag == "-h" => {
-            println!("{USAGE}");
-            ExitCode::SUCCESS
-        }
         [flag] if flag == "--version" || flag == "-V" => {
             println!("moldette {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
         _ => usage_error(),
     }
+}
+
+fn is_option(arg: &OsString) -> bool {
+    arg.to_str().is_some_and(|arg| arg.starts_with("--"))
 }
 
 fn take_flag(args: &mut Vec<OsString>, name: &str) -> bool {
