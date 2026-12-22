@@ -194,7 +194,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
 name = "moldette"
-version = "0.10.0"
+version = "0.18.0"
 dependencies = [
  "encoding_rs",
  "moldette-config",
@@ -207,7 +207,7 @@ dependencies = [
 
 [[package]]
 name = "moldette-config"
-version = "0.10.0"
+version = "0.18.0"
 dependencies = [
  "moldette-core",
  "moldette-mapper",
@@ -221,7 +221,7 @@ dependencies = [
 
 [[package]]
 name = "moldette-core"
-version = "0.10.0"
+version = "0.18.0"
 dependencies = [
  "regex-syntax",
 ]
@@ -236,16 +236,18 @@ dependencies = [
 
 [[package]]
 name = "moldette-mapper"
-version = "0.10.0"
+version = "0.18.0"
 dependencies = [
+ "aho-corasick",
  "moldette-core",
  "regex",
+ "regex-automata",
  "time",
 ]
 
 [[package]]
 name = "moldette-parser"
-version = "0.10.0"
+version = "0.18.0"
 dependencies = [
  "moldette-core",
  "regex",
@@ -255,7 +257,7 @@ dependencies = [
 
 [[package]]
 name = "moldette-resp"
-version = "0.10.0"
+version = "0.18.0"
 dependencies = [
  "moldette-core",
 ]

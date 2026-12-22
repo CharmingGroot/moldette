@@ -15,6 +15,7 @@
 
 mod case;
 mod case_tables;
+mod classify;
 mod coerce;
 mod condition;
 mod op;

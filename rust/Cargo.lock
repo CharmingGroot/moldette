@@ -940,10 +940,12 @@ dependencies = [
 name = "moldette-mapper"
 version = "0.18.0"
 dependencies = [
+ "aho-corasick",
  "jiff",
  "moldette-core",
  "moldette-test-tracing",
  "regex",
+ "regex-automata",
  "time",
  "tracing",
 ]

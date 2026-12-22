@@ -41,12 +41,12 @@ impl fmt::Display for PatternErrorKind {
 #[non_exhaustive]
 pub struct RegexLimits {
     /// The compiled size of a pattern, or of the patterns of a `classify` op
-    /// together, in bytes.
+    /// without a required text together (#316), in bytes.
     pub size: usize,
     /// The lazy DFA cache of a single pattern, kept by each thread, in bytes.
     pub cache: usize,
-    /// The lazy DFA cache of the patterns of a `classify` op, kept by each
-    /// thread, in bytes.
+    /// The lazy DFA cache of the patterns of a `classify` op without a
+    /// required text, kept by each thread, in bytes.
     pub classify_cache: usize,
     /// The steps that the patterns of one parser or op may take on one text
     /// when they need backtracking; with 0 such patterns are rejected (#196).

@@ -125,7 +125,8 @@ impl MapperSpecBuilder {
     }
 
     /// Fails an `extract` or `classify` pattern whose compiled form is larger
-    /// than `bytes`; 10 MiB by default (#193).
+    /// than `bytes`, and the patterns of a `classify` op that require no text
+    /// when they are larger together; 10 MiB by default (#193, #316).
     pub fn regex_size_limit(mut self, bytes: usize) -> Self {
         self.regex_limits.size = bytes;
         self

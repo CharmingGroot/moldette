@@ -8,12 +8,12 @@ use std::sync::Arc;
 #[cfg(feature = "time-zone")]
 use jiff::tz::AmbiguousOffset;
 use moldette_core::{
-    BacktrackRegex, Context, PatternErrorKind, RegexLimits, Spans, SpecError, Timestamp,
-    can_match_empty,
+    BacktrackRegex, Context, RegexLimits, Spans, SpecError, Timestamp, can_match_empty,
 };
-use regex::{CaptureLocations, Regex, RegexBuilder, RegexSet, RegexSetBuilder};
+use regex::{CaptureLocations, Regex, RegexBuilder};
 
 use crate::case;
+use crate::classify::{Classifier, invalid_pattern};
 use time::error::TryFromParsed;
 use time::format_description::well_known::Rfc3339;
 use time::format_description::{self, Component, OwnedFormatItem};
@@ -346,7 +346,7 @@ pub(crate) enum CompiledOp {
     },
     Timestamp(TimeReader),
     Classify {
-        patterns: RegexSet,
+        patterns: Box<Classifier>,
         values: Vec<String>,
         default: Option<String>,
     },
@@ -367,9 +367,8 @@ pub(crate) enum BacktrackOp {
         with: Vec<Piece>,
     },
     Classify {
-        /// The patterns without backtracking, and the rule of each.
-        patterns: RegexSet,
-        rules: Vec<usize>,
+        /// The patterns without backtracking.
+        patterns: Box<Classifier>,
         backtracking: Vec<(usize, BacktrackRegex)>,
         values: Vec<String>,
         default: Option<String>,
@@ -454,12 +453,12 @@ impl DeclaredOp {
                 let mut linear = Vec::new();
                 let mut backtracking = Vec::new();
                 for (i, (pattern, _)) in rules.iter().enumerate() {
-                    match compile(pattern, "classify.pattern", limits)? {
-                        Pattern::Linear(_) => linear.push((i, pattern.as_str())),
-                        Pattern::Backtracking(regex) => backtracking.push((i, regex)),
+                    match backtracking_pattern(pattern, "classify.pattern", limits)? {
+                        None => linear.push((i, pattern.as_str())),
+                        Some(regex) => backtracking.push((i, regex)),
                     }
                 }
-                let patterns = compile_set(&linear, limits)?;
+                let patterns = Box::new(Classifier::new(&linear, limits)?);
                 let values = rules.iter().map(|(_, value)| value.clone()).collect();
                 let default = default.clone();
                 if backtracking.is_empty() {
@@ -472,7 +471,6 @@ impl DeclaredOp {
                     CompiledOp::Backtracking {
                         op: BacktrackOp::Classify {
                             patterns,
-                            rules: linear.iter().map(|(i, _)| *i).collect(),
                             backtracking,
                             values,
                             default,
@@ -501,19 +499,27 @@ impl Pattern {
     }
 }
 
-pub(crate) fn compile(
+/// The compiled pattern when it needs backtracking, or `None`.
+fn backtracking_pattern(
     pattern: &str,
     name: &str,
     limits: &RegexLimits,
-) -> Result<Pattern, SpecError> {
-    let backtracking = limits
+) -> Result<Option<BacktrackRegex>, SpecError> {
+    limits
         .backtracking(pattern)
         .map_err(|kind| SpecError::InvalidPattern {
             name: name.into(),
             pattern: pattern.into(),
             kind,
-        })?;
-    match backtracking {
+        })
+}
+
+pub(crate) fn compile(
+    pattern: &str,
+    name: &str,
+    limits: &RegexLimits,
+) -> Result<Pattern, SpecError> {
+    match backtracking_pattern(pattern, name, limits)? {
         Some(regex) => Ok(Pattern::Backtracking(regex)),
         None => RegexBuilder::new(pattern)
             .size_limit(limits.size)
@@ -522,22 +528,6 @@ pub(crate) fn compile(
             .map(Pattern::Linear)
             .map_err(|err| invalid_pattern(name, pattern, &err)),
     }
-}
-
-/// Compiles the patterns of a `classify` op, each with the index of its rule.
-fn compile_set(rules: &[(usize, &str)], limits: &RegexLimits) -> Result<RegexSet, SpecError> {
-    let build = |count: usize| {
-        RegexSetBuilder::new(rules.iter().take(count).map(|(_, pattern)| pattern))
-            .size_limit(limits.size)
-            .dfa_size_limit(limits.classify_cache)
-            .build()
-    };
-    build(rules.len()).map_err(|err| {
-        let shorter: Vec<usize> = (1..rules.len()).collect();
-        let at = shorter.partition_point(|&count| build(count).is_ok());
-        let (rule, pattern) = rules.get(at).copied().unwrap_or_default();
-        invalid_pattern(&format!("classify.rules[{rule}].pattern"), pattern, &err)
-    })
 }
 
 #[derive(Debug, Clone)]
@@ -640,13 +630,11 @@ impl BacktrackOp {
             }
             Self::Classify {
                 patterns,
-                rules,
                 backtracking,
                 values,
                 default,
             } => {
-                let matches = patterns.matches(&text);
-                let mut first = matches.iter().next().and_then(|i| rules.get(i)).copied();
+                let mut first = patterns.first_match(&text);
                 for (rule, regex) in backtracking {
                     if first.is_some_and(|first| first < *rule) {
                         break;
@@ -662,17 +650,6 @@ impl BacktrackOp {
                     .map(|value| Cow::Borrowed(value.as_str()))
             }
         }
-    }
-}
-
-fn invalid_pattern(name: &str, pattern: &str, err: &regex::Error) -> SpecError {
-    SpecError::InvalidPattern {
-        name: name.into(),
-        pattern: pattern.into(),
-        kind: match err {
-            regex::Error::CompiledTooBig(_) => PatternErrorKind::Limit,
-            _ => PatternErrorKind::Syntax,
-        },
     }
 }
 
@@ -745,9 +722,7 @@ impl CompiledOp {
                 values,
                 default,
             } => patterns
-                .matches(&text)
-                .iter()
-                .next()
+                .first_match(&text)
                 .and_then(|index| values.get(index))
                 .or(default.as_ref())
                 .map(|value| Cow::Borrowed(value.as_str())),
