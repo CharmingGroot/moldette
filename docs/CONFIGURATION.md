@@ -410,6 +410,7 @@ A rule reads one parser field (`from`), the first present of several
 text (`template`, with `{name}` for a field and `{{`, `}}` for braces), with
 an optional `fallback` field and `default` text. A `template` reads no text
 when a field it names is missing, so `fallback` and `default` apply.
+A rule can also have a condition, `when` ([Conditions](#conditions)).
 
 ```yaml
 schemas:
@@ -501,6 +502,69 @@ E-2,,40.00
 
 Without `empty_as_none`, the second record reads the empty `debit`, and
 `amount` is listed in `emptied`.
+
+### Conditions
+
+A rule with `when` applies only to the records whose parser field passes one
+test: `equals` a text, `in` a list of texts, `matches` a regular expression
+anywhere in the text, or `exists` (`true` when the field is in the record,
+`false` when it is not). The text is compared as it is, without trimming, and
+a field that is missing passes only `exists: false`.
+
+A field can have several rules. They are tried in the order they are written
+and the first one that applies fills the field, so a rule without `when` goes
+last. When none applies, the field has no value and is not listed in
+`emptied`.
+
+```yaml
+schemas:
+  - name: payment
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: amount, type: float}
+      - {name: retry_after, type: int}
+
+parser:
+  format: json
+  fields:
+    id: /id
+    type: /type
+    status: /status
+    charge_amount: /charge/amount
+    refund_amount: /refund/amount
+    retry_after: /retry_after
+
+mapper:
+  schema: {name: payment, version: 1}
+  rules:
+    - {target: amount, from: refund_amount, when: {field: type, equals: refund}}
+    - {target: amount, from: charge_amount, when: {field: type, in: [charge, capture]}}
+    - {target: amount, constant: "0"}
+    - {target: retry_after, from: retry_after, when: {field: status, matches: "^5"}}
+
+resp:
+  schema: {name: payment, version: 1}
+```
+
+```text input
+{"id":"P-1","type":"refund","status":200,"refund":{"amount":5.5},"retry_after":30}
+{"id":"P-2","type":"capture","status":503,"charge":{"amount":40},"retry_after":30}
+{"id":"P-3","type":"void","status":200}
+```
+
+```json output
+{"status":"ok","fields":{"id":"P-1","amount":5.5},"emptied":[]}
+{"status":"ok","fields":{"id":"P-2","amount":40.0,"retry_after":30},"emptied":[]}
+{"status":"ok","fields":{"id":"P-3","amount":0.0},"emptied":[]}
+```
+
+`amount` comes from a different parser field for each `type`, and from the
+constant for any other record. `retry_after` is read only when `status` starts
+with `5`, so the first record has none.
+
+A condition tests one parser field. A rule that depends on several fields or
+on a calculation needs an op registered by the program.
 
 ### Ops
 
@@ -824,10 +888,12 @@ the configuration:
 | `(?<=user=)\w+` | a value after a text that is not part of the match |
 | `(\w+) \1` | the same text twice |
 
-The number is the most steps that one record, or one run of an op, may take.
+The number is the most steps that one record, one run of an op or one test of
+a condition may take.
 One million steps take a few milliseconds whatever the length of the record. A
-record that needs more is `malformed`, and an op that needs more gives no
-value, so that one record cannot hold up the others. Patterns without these
+record that needs more is `malformed`, an op that needs more gives no value,
+and a condition that needs more does not hold, so that one record cannot hold
+up the others. Patterns without these
 constructs are matched as before, in linear time.
 
 A pattern with look-around usually needs 3 to 12 steps for each character of a

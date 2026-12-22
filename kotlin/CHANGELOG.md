@@ -11,6 +11,33 @@ specification 0.14, and 0.6.0 implements specification 0.15.
 
 ## Unreleased
 
+This release implements specification 0.16.
+
+### Added
+
+- A rule takes a condition, the key `when` of a configuration: a parser field
+  and one test, `equals`, `in`, `matches` or `exists`. The rule applies only to
+  a record for which the condition holds. A field can have several rules, and
+  the first that applies fills it; when none applies, the field has no value
+  and is not emptied. `mapper` adds `Condition` and ``Rule.`when` ``, and
+  `config` adds `RuleEntry.condition`, `ConditionEntry` and `TestEntry` (#309).
+- `config`: `Config.check` reports the field of a `when` that the parser does
+  not output as `DiagnosticKind.UnknownSourceField`, counts it as read, and
+  rejects a test on the text of a parser field whose path has `-` as
+  `DiagnosticKind.ListSourceInCondition`. A `when` that lists every
+  `DiagnosticKind` without `else` needs a branch for the new kind to compile.
+  The lineage has one `LineageField` for each rule of a field, with
+  `LineageField.condition`.
+- `core`: `ExplainField.conditions` lists the condition of each rule tried for
+  a field, as `ExplainCondition`. The JSON form of `spec` writes them as the
+  member `conditions` of a field that has any.
+
+### Changed
+
+- `SpecException.DuplicateRule` is thrown for a rule that follows a rule
+  without a condition for the same field, and its message says so. Two rules
+  for one field were rejected before in every case.
+
 ## 0.6.0 (2026-12-19)
 
 This release implements specification 0.15.

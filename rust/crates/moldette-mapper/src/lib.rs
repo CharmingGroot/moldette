@@ -16,12 +16,14 @@
 mod case;
 mod case_tables;
 mod coerce;
+mod condition;
 mod op;
 mod recorder;
 mod rule;
 mod spec;
 mod telemetry;
 
+pub use condition::Condition;
 pub use op::{MapScratch, Op, TimestampDefaults, Unmatched, has_year_without_century};
 pub use rule::Rule;
 pub use spec::{MapperSpec, MapperSpecBuilder};
@@ -41,6 +43,7 @@ mod tests {
         assert_send_sync::<MapperSpec>();
         assert_send_sync::<MapperSpecBuilder>();
         assert_send_sync::<Rule>();
+        assert_send_sync::<Condition>();
         assert_send_sync::<TimestampDefaults>();
         assert_send_sync::<Unmatched>();
         assert_send_sync::<Box<dyn Op>>();

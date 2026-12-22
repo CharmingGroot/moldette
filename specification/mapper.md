@@ -1,8 +1,8 @@
 # Mapper
 
 Status: Draft\
-Version: 0.15\
-Date: 2026-12-19
+Version: 0.16\
+Date: 2026-12-22
 
 ## Scope
 
@@ -22,6 +22,8 @@ formats, defined in `syntax/timestamps.md`.
   `constant` or `template`.
 - **op**: a step that changes the text of a rule before it converts to the
   field type.
+- **condition**: the `when` of a rule, a test on one parser field that decides
+  whether the rule applies to a record.
 - **reference time**: a time given with the records by the caller, such as
   when they were received.
 
@@ -36,14 +38,16 @@ formats, defined in `syntax/timestamps.md`.
 A field without a rule reads the parser field of the same name, unless
 `explicit_rules` is `true`.
 
-A field has no value when no source text is read for it. When a source text is
+A field has no value when no source text is read for it, or when it has
+rules and none of them applies to the record (Conditions). When a source text is
 read but the field still ends without a value, because an op cannot handle the
 text or the text does not convert to the field type, the field is emptied
 (`core.md`).
 
 ## Rules
 
-Each rule fills one schema field. A field has at most one rule.
+Each rule fills one schema field. A field has more than one rule only with
+conditions (Conditions).
 
 | Key | Value | Required |
 |---|---|---|
@@ -55,6 +59,7 @@ Each rule fills one schema field. A field has at most one rule.
 | `fallback` | the parser field read when the source gives no value, after ops and conversion | no |
 | `default` | the text taken when no source text is read; it MUST convert to the field type | no |
 | `via` | ops applied in order to the text before conversion | no |
+| `when` | the condition under which the rule applies | no |
 
 The ops run on the fallback text as well, but not on `default`.
 
@@ -64,6 +69,45 @@ that is not part of `}}` MUST be rejected. When a field the template names is
 not in the record, no source text is read, as for a `from` whose field is not
 in the record, so `fallback` and `default` apply. An empty text is a text, so
 `{date}T{time}` with an empty `time` reads `2026-11-18T`.
+
+## Conditions
+
+`when` is a map with `field`, the parser field the condition tests, and
+exactly one test (#309).
+
+| Key | Value | The condition holds when |
+|---|---|---|
+| `equals` | a text | the text of the field is this text |
+| `in` | a list of one or more texts | the text of the field is one of them |
+| `matches` | a regular expression | it matches anywhere in the text of the field |
+| `exists` | `true` or `false` | with `true`, the field is in the record; with `false`, it is not |
+
+Texts are compared character for character, without trimming and without
+regard to the field type. An empty text is a text, so `exists: true` holds for
+it, and so does `equals: ""`. `equals`, `in` and `matches` do not hold when
+the field is not in the record. A parser field whose path has `-`
+(`parser.md`) is in the record when its list is, also when the list is empty,
+and has no text. A `matches` pattern that needs backtracking and takes more
+steps than `backtrack_steps` allows (`configuration.md`) does not hold.
+
+A rule without `when` applies to every record. The rules of a field are tried
+in the order they are written, and the first rule that applies fills the
+field: its source, `fallback`, `default` and ops decide the value as for a
+field with one rule, and the rules after it are not tried, also when the rule
+gives no value or the field is emptied. When no rule applies, the field has no
+value and is not emptied, and the parser field of the same name is not read.
+
+A rule without `when` is the last rule of its field: a rule for the same field
+after it MUST be rejected. Rules of different fields may be written in any
+order.
+
+```yaml
+rules:
+  - {target: amount, from: refund_amount, when: {field: type, equals: refund}}
+  - {target: amount, from: charge_amount, when: {field: type, in: [charge, capture]}}
+  - {target: amount, constant: "0"}
+  - {target: retry_after, from: retry_after, when: {field: status, matches: "^5"}}
+```
 
 ## Ops
 
@@ -168,5 +212,5 @@ rule has no `split` without `index`.
 
 | Error | When |
 |---|---|
-| configuration rejected | a rule for a field not in the schema, two rules for one field, none or more than one of `from`, `coalesce`, `constant` and `template`, a `template` with a `{` not closed, an empty name or a lone `}`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, `offset` with `time_zone`, a `time_zone` not in the time zone database, a `replace` pattern that can match the empty text, a `with` that refers to a group the pattern does not have or has another `$`, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
+| configuration rejected | a rule for a field not in the schema, a rule after a rule without `when` for the same field, a `when` without `field` or with none or more than one of `equals`, `in`, `matches` and `exists`, an empty `in`, an invalid `matches` pattern, none or more than one of `from`, `coalesce`, `constant` and `template`, a `template` with a `{` not closed, an empty name or a lone `}`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, `offset` with `time_zone`, a `time_zone` not in the time zone database, a `replace` pattern that can match the empty text, a `with` that refers to a group the pattern does not have or has another `$`, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
 | emptied | a source text was read and the field or an item ends without a value |

@@ -3,8 +3,8 @@ use sha2::{Digest, Sha256};
 
 use crate::arguments::Arguments;
 use crate::model::{
-    BodyEntry, Config, FieldEntry, FormatEntry, LimitsSection, MapperSection, OpEntry,
-    ParserSection, RespSection, RuleEntry, SchemaEntry, SchemaRef, SourceEntry,
+    BodyEntry, ConditionEntry, Config, FieldEntry, FormatEntry, LimitsSection, MapperSection,
+    OpEntry, ParserSection, RespSection, RuleEntry, SchemaEntry, SchemaRef, SourceEntry, TestEntry,
 };
 use crate::node::{Node, NodeValue, Scalar};
 
@@ -235,27 +235,29 @@ impl Encoder {
             fallback,
             via,
             default,
+            when,
             target_position: _,
             source_positions: _,
             fallback_position: _,
         } = entry;
         self.text(target);
         let with_default = if default.is_some() { 3 } else { 0 };
+        let with_when = if when.is_some() { 8 } else { 0 };
         match source {
             SourceEntry::From(name) => {
-                self.tag(with_default);
+                self.tag(with_when + with_default);
                 self.text(name);
             }
             SourceEntry::Coalesce(names) => {
-                self.tag(with_default + 1);
+                self.tag(with_when + with_default + 1);
                 self.list(names, |encoder, name| encoder.text(name));
             }
             SourceEntry::Constant(value) => {
-                self.tag(with_default + 2);
+                self.tag(with_when + with_default + 2);
                 self.text(value);
             }
             SourceEntry::Template(template) => {
-                self.tag(6 + with_default / 3);
+                self.tag(with_when + 6 + with_default / 3);
                 self.text(template);
             }
         }
@@ -263,6 +265,36 @@ impl Encoder {
         self.list(via, Self::op);
         if let Some(value) = default {
             self.text(value);
+        }
+        if let Some(condition) = when {
+            self.condition(condition);
+        }
+    }
+
+    fn condition(&mut self, entry: &ConditionEntry) {
+        let ConditionEntry {
+            field,
+            test,
+            field_position: _,
+        } = entry;
+        self.text(field);
+        match test {
+            TestEntry::Equals(text) => {
+                self.tag(0);
+                self.text(text);
+            }
+            TestEntry::In(texts) => {
+                self.tag(1);
+                self.list(texts, |encoder, text| encoder.text(text));
+            }
+            TestEntry::Matches(pattern) => {
+                self.tag(2);
+                self.text(pattern);
+            }
+            TestEntry::Exists(expected) => {
+                self.tag(3);
+                self.flag(*expected);
+            }
         }
     }
 

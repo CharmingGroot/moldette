@@ -1,4 +1,6 @@
-use moldette::config::{Lineage, LineageField, LineagePath, LineageRead, LineageSource};
+use moldette::config::{
+    Lineage, LineageCondition, LineageField, LineagePath, LineageRead, LineageSource, TestEntry,
+};
 use serde_json::{Value, json};
 
 pub(crate) fn to_json(lineage: &Lineage) -> Value {
@@ -16,6 +18,22 @@ fn field(field: &LineageField) -> Value {
         "reads": field.reads().iter().map(read).collect::<Vec<_>>(),
         "ops": field.ops(),
         "default": field.default(),
+        "when": field.when().map(condition),
+    })
+}
+
+fn condition(condition: &LineageCondition) -> Value {
+    let (key, test) = match condition.test() {
+        TestEntry::Equals(text) => ("equals", json!(text)),
+        TestEntry::In(texts) => ("in", json!(texts)),
+        TestEntry::Matches(pattern) => ("matches", json!(pattern)),
+        TestEntry::Exists(expected) => ("exists", json!(expected)),
+        _ => ("test", Value::Null),
+    };
+    json!({
+        "field": condition.field(),
+        key: test,
+        "origin": condition.origin().iter().map(path).collect::<Vec<_>>(),
     })
 }
 

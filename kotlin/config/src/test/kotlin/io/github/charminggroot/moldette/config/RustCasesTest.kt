@@ -52,6 +52,8 @@ class RustCasesTest {
         return built(specs)
     }
 
+    private fun origin(paths: List<LineagePath>): String = paths.joinToString(">") { "${it.format}:${it.path}" }
+
     private fun error(err: LoadException): String = if (err.kind is LoadErrorKind.Syntax) "syntax" else err.message.orEmpty()
 
     private fun built(specs: Specs): String =
@@ -74,8 +76,17 @@ class RustCasesTest {
                     }
                 append("\nfield ${field.name} $source ops=[${field.ops.joinToString(",")}] default=${field.default ?: "-"}")
                 for (read in field.reads) {
-                    val origin = read.origin.joinToString(">") { "${it.format}:${it.path}" }
-                    append("\n  read ${read.field} fallback=${read.isFallback} origin=$origin")
+                    append("\n  read ${read.field} fallback=${read.isFallback} origin=${origin(read.origin)}")
+                }
+                field.condition?.let { condition ->
+                    val test =
+                        when (val test = condition.test) {
+                            is TestEntry.Equals -> "equals:${test.text}"
+                            is TestEntry.In -> "in:[${test.texts.joinToString(",")}]"
+                            is TestEntry.Matches -> "matches:${test.pattern}"
+                            is TestEntry.Exists -> "exists:${test.isExpected}"
+                        }
+                    append("\n  when ${condition.field} $test origin=${origin(condition.origin)}")
                 }
             }
         }

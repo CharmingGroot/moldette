@@ -468,11 +468,138 @@ class MapperSpecTest {
         }
     }
 
+    private fun paymentSpec(): MapperSpec =
+        MapperSpec
+            .builder(orderSchema())
+            .rule(Rule("order_id", "id"))
+            .rule(Rule("amount", "refunded").`when`(Condition.equals("kind", "refund")))
+            .rule(Rule("amount", "charged").`when`(Condition.oneOf("kind", listOf("charge", "capture"))))
+            .rule(Rule.constant("amount", "0").`when`(Condition.matches("kind", "^void")))
+            .rule(Rule("quantity", "qty").`when`(Condition.exists("sku")))
+            .rule(Rule.constant("quantity", "1").`when`(Condition.absent("qty")))
+            .rule(Rule("paid", "settled").`when`(Condition.equals("kind", "charge")))
+            .rule(Rule.constant("paid", "false"))
+            .build()
+
+    @Test
+    fun aFieldTakesTheFirstRuleWhoseConditionHolds() {
+        data class Case(
+            val fields: List<Pair<String, String>>,
+            val amount: Double?,
+            val quantity: Long?,
+            val paid: Boolean,
+        )
+        val spec = paymentSpec()
+        val cases =
+            listOf(
+                Case(listOf("kind" to "refund", "refunded" to "5.5", "charged" to "9"), 5.5, 1, false),
+                Case(listOf("kind" to "capture", "charged" to "9", "qty" to "2"), 9.0, null, false),
+                Case(listOf("kind" to "voided", "sku" to "S-1", "qty" to "3"), 0.0, 3, false),
+                Case(listOf("kind" to "charge", "settled" to "true", "sku" to ""), null, null, true),
+                Case(listOf("kind" to "Refund", "refunded" to "5.5"), null, 1, false),
+                Case(listOf("refunded" to "5.5", "qty" to "4"), null, null, false),
+            )
+        for (case in cases) {
+            val mapped = spec.map(record(*case.fields.toTypedArray()))
+            assertEquals(case.amount?.let(Value::Float), mapped.get("amount"), case.fields.toString())
+            assertEquals(case.quantity?.let(Value::Int), mapped.get("quantity"), case.fields.toString())
+            assertEquals(Value.Bool(case.paid), mapped.get("paid"), case.fields.toString())
+            assertTrue(mapped.emptied.isEmpty(), case.fields.toString())
+        }
+    }
+
+    @Test
+    fun aRuleThatAppliesEndsTheChoiceEvenWithoutAValue() {
+        val spec = paymentSpec()
+        val refund = spec.map(record("kind" to "refund", "refunded" to "x"))
+        assertNull(refund.get("amount"))
+        assertEquals(listOf("amount"), refund.emptied)
+
+        val charge = spec.map(record("kind" to "charge", "charged" to "9"))
+        assertEquals(Value.Float(9.0), charge.get("amount"))
+        assertNull(charge.get("paid"))
+        assertTrue(charge.emptied.isEmpty())
+    }
+
+    @Test
+    fun conditionsTestListsOnlyForPresence() {
+        val spec =
+            MapperSpec
+                .builder(orderSchema())
+                .rule(Rule.constant("order_id", "listed").`when`(Condition.exists("tags")))
+                .rule(Rule.constant("quantity", "1").`when`(Condition.absent("tags")))
+                .rule(Rule.constant("amount", "1").`when`(Condition.matches("tags", "")))
+                .build()
+        val mapped = spec.map(FieldRecord().apply { insertList("tags", listOf("gift")) })
+        assertEquals(str("listed"), mapped.get("order_id"))
+        assertNull(mapped.get("quantity"))
+        assertNull(mapped.get("amount"))
+    }
+
+    @Test
+    fun conditionsAreCheckedWhenTheSpecIsBuilt() {
+        fun build(vararg rules: Rule): MapperSpec = rules.fold(MapperSpec.builder(orderSchema())) { builder, rule -> builder.rule(rule) }.build()
+        val repeated =
+            assertFailsWith<SpecException.DuplicateRule> {
+                build(
+                    Rule("amount", "a").`when`(Condition.exists("a")),
+                    Rule("amount", "b"),
+                    Rule("amount", "c").`when`(Condition.exists("c")),
+                )
+            }
+        assertEquals("amount", repeated.name)
+        val empty = assertFailsWith<SpecException.InvalidArgument> { build(Rule("amount", "a").`when`(Condition.oneOf("kind", emptyList()))) }
+        assertEquals("when.in" to "", empty.name to empty.value)
+        val invalid = assertFailsWith<SpecException.InvalidPattern> { build(Rule("amount", "a").`when`(Condition.matches("kind", "("))) }
+        assertEquals("when.matches" to "(", invalid.name to invalid.pattern)
+        val lookAround =
+            assertFailsWith<SpecException.InvalidPattern> { build(Rule("amount", "a").`when`(Condition.matches("kind", "(?=refund)"))) }
+        assertEquals("when.matches", lookAround.name)
+    }
+
+    @Test
+    fun aBacktrackingConditionHoldsWithinItsSteps() {
+        val spec =
+            MapperSpec
+                .builder(orderSchema())
+                .backtrackSteps(1_000)
+                .rule(Rule.constant("order_id", "refund").`when`(Condition.matches("kind", "^(?!charge)(a+)+$")))
+                .build()
+        assertEquals(str("refund"), spec.map(record("kind" to "aaa")).get("order_id"))
+        assertNull(spec.map(record("kind" to "a".repeat(40) + "b")).get("order_id"))
+    }
+
+    @Test
+    fun explainRecordsTheConditionOfEachRuleTried() {
+        val spec = paymentSpec()
+        val record = record("kind" to "capture", "charged" to "9")
+        val (mapped, explain) = spec.explain(record)
+        assertEquals(spec.map(record), mapped)
+
+        fun conditions(name: String) = explain.field(name)!!.conditions.map { Triple(it.field, it.text, it.holds) }
+        assertEquals(listOf(Triple("kind", "capture", false), Triple("kind", "capture", true)), conditions("amount"))
+        assertEquals(listOf(Triple("sku", null, false), Triple("qty", null, true)), conditions("quantity"))
+        assertEquals(listOf(Triple("kind", "capture", false)), conditions("paid"))
+        assertTrue(conditions("order_id").isEmpty())
+
+        fun reads(name: String) = explain.field(name)!!.reads.map(ExplainRead::source)
+        assertEquals(listOf<ExplainSource>(ExplainSource.Field("charged")), reads("amount"))
+        assertEquals(listOf<ExplainSource>(ExplainSource.Constant), reads("paid"))
+    }
+
     private class Events : Recorder {
         val events = ArrayList<String>()
 
         override fun field(name: String) {
             events.add("field $name")
+        }
+
+        override fun condition(
+            field: String,
+            text: String?,
+            holds: Boolean,
+        ) {
+            events.add("condition $field $text $holds")
         }
 
         override fun read(

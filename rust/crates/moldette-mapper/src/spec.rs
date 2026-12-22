@@ -13,7 +13,7 @@ use crate::telemetry;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapperSpec {
     schema: OutputSchema,
-    rules: Vec<Option<CompiledRule>>,
+    rules: Vec<Vec<CompiledRule>>,
     regex_limits: RegexLimits,
 }
 
@@ -92,10 +92,10 @@ impl MapperSpec {
     ) -> Mapped<'a> {
         telemetry::map_span(&self.schema).in_scope(|| {
             let mut mapped = Mapped::with_capacity(self.schema.fields().len());
-            for (field, rule) in self.schema.fields().iter().zip(&self.rules) {
-                match rule {
-                    Some(rule) => rule.run(field, record, context, &mut mapped, recorder, scratch),
-                    None => recorder.field(field.name()),
+            for (field, rules) in self.schema.fields().iter().zip(&self.rules) {
+                recorder.field(field.name());
+                if let Some(rule) = rules.iter().find(|rule| rule.applies(record, recorder)) {
+                    rule.run(field, record, context, &mut mapped, recorder, scratch);
                 }
             }
             mapped
@@ -145,17 +145,20 @@ impl MapperSpecBuilder {
         self
     }
 
-    /// Accepts `extract`, `replace` and `classify` patterns with look-around,
-    /// backreferences, atomic groups or possessive repetitions, which may take
-    /// `steps` steps each time the op runs; an op that needs more gives no
-    /// value. 0, the default, rejects such patterns (#196).
+    /// Accepts `extract`, `replace` and `classify` patterns, and those of
+    /// conditions, with look-around, backreferences, atomic groups or
+    /// possessive repetitions, which may take `steps` steps each time the op
+    /// runs or the condition is tested. An op that needs more gives no value,
+    /// and a condition that needs more does not hold. 0, the default, rejects
+    /// such patterns (#196).
     pub fn backtrack_steps(mut self, steps: u64) -> Self {
         self.regex_limits.backtrack_steps = steps;
         self
     }
 
-    /// Fails when a rule targets a field missing from the schema or a field
-    /// that already has a rule, or when an op argument is not valid.
+    /// Fails when a rule targets a field missing from the schema or follows
+    /// a rule of the same field that has no condition, or when an argument
+    /// of an op or a condition is not valid.
     pub fn build(self) -> Result<MapperSpec, SpecError> {
         let span = telemetry::build_span(&self.schema, self.rules.len(), self.explicit_rules);
         span.in_scope(|| self.compile().inspect_err(telemetry::spec_error))
@@ -166,28 +169,30 @@ impl MapperSpecBuilder {
             if self.schema.field(&rule.target).is_none() {
                 return Err(SpecError::UnknownField(rule.target.clone()));
             }
-            if self.rules[..i].iter().any(|r| r.target == rule.target) {
+            if self.rules[..i]
+                .iter()
+                .any(|r| r.target == rule.target && !r.is_conditional())
+            {
                 return Err(SpecError::DuplicateRule(rule.target.clone()));
             }
         }
         let mut declared = self.rules;
-        let mut rules = self
-            .schema
-            .fields()
-            .iter()
-            .map(
-                |field| match declared.iter().position(|r| r.target == field.name()) {
-                    Some(i) => declared
-                        .swap_remove(i)
-                        .compile(field, &self.regex_limits)
-                        .map(Some),
-                    None if self.explicit_rules => Ok(None),
-                    None => Rule::new(field.name(), field.name())
-                        .compile(field, &self.regex_limits)
-                        .map(Some),
-                },
-            )
-            .collect::<Result<Vec<_>, _>>()?;
+        let mut rules = Vec::with_capacity(self.schema.fields().len());
+        for field in self.schema.fields() {
+            let (mut of_field, rest): (Vec<Rule>, Vec<Rule>) = declared
+                .into_iter()
+                .partition(|rule| rule.target == field.name());
+            declared = rest;
+            if of_field.is_empty() && !self.explicit_rules {
+                of_field.push(Rule::new(field.name(), field.name()));
+            }
+            rules.push(
+                of_field
+                    .into_iter()
+                    .map(|rule| rule.compile(field, &self.regex_limits))
+                    .collect::<Result<Vec<_>, _>>()?,
+            );
+        }
         let mut next = 0;
         for rule in rules.iter_mut().flatten() {
             rule.number_extracts(&mut next);
@@ -213,7 +218,7 @@ mod tests {
 
     use super::*;
     use crate::op::CompiledOp;
-    use crate::{Op, TimestampDefaults, Unmatched};
+    use crate::{Condition, Op, TimestampDefaults, Unmatched};
 
     const LOG_TIME: &str =
         "[day]/[month repr:short]/[year]:[hour]:[minute]:[second] [offset_hour][offset_minute]";
@@ -1616,12 +1621,216 @@ mod tests {
         });
     }
 
+    fn payment_spec() -> MapperSpec {
+        MapperSpec::builder(order_schema())
+            .rule(Rule::new("order_id", "id"))
+            .rule(Rule::new("amount", "refunded").when(Condition::equals("kind", "refund")))
+            .rule(
+                Rule::new("amount", "charged")
+                    .when(Condition::one_of("kind", ["charge", "capture"])),
+            )
+            .rule(Rule::constant("amount", "0").when(Condition::matches("kind", "^void")))
+            .rule(Rule::new("quantity", "qty").when(Condition::exists("sku")))
+            .rule(Rule::constant("quantity", "1").when(Condition::absent("qty")))
+            .rule(Rule::new("paid", "settled").when(Condition::equals("kind", "charge")))
+            .rule(Rule::constant("paid", "false"))
+            .build()
+            .expect("valid rules")
+    }
+
+    #[test]
+    fn a_field_takes_the_first_rule_whose_condition_holds() {
+        let spec = payment_spec();
+        type Case<'c> = (&'c [(&'c str, &'c str)], Option<f64>, Option<i64>, bool);
+        let cases: [Case<'_>; 6] = [
+            (
+                &[("kind", "refund"), ("refunded", "5.5"), ("charged", "9")],
+                Some(5.5),
+                Some(1),
+                false,
+            ),
+            (
+                &[("kind", "capture"), ("charged", "9"), ("qty", "2")],
+                Some(9.0),
+                None,
+                false,
+            ),
+            (
+                &[("kind", "voided"), ("sku", "S-1"), ("qty", "3")],
+                Some(0.0),
+                Some(3),
+                false,
+            ),
+            (
+                &[("kind", "charge"), ("settled", "true"), ("sku", "")],
+                None,
+                None,
+                true,
+            ),
+            (
+                &[("kind", "Refund"), ("refunded", "5.5")],
+                None,
+                Some(1),
+                false,
+            ),
+            (&[("refunded", "5.5"), ("qty", "4")], None, None, false),
+        ];
+        for (fields, amount, quantity, paid) in cases {
+            let mapped = spec.map(&record(fields));
+            assert_eq!(
+                mapped.get("amount"),
+                amount.map(Value::Float).as_ref(),
+                "{fields:?}"
+            );
+            assert_eq!(
+                mapped.get("quantity"),
+                quantity.map(Value::Int).as_ref(),
+                "{fields:?}"
+            );
+            assert_eq!(mapped.get("paid"), Some(&Value::Bool(paid)), "{fields:?}");
+            assert_eq!(mapped.emptied().count(), 0, "{fields:?}");
+        }
+    }
+
+    #[test]
+    fn a_rule_that_applies_ends_the_choice_even_without_a_value() {
+        let spec = payment_spec();
+        let mapped = spec.map(&record(&[("kind", "refund"), ("refunded", "x")]));
+        assert_eq!(mapped.get("amount"), None);
+        assert_eq!(mapped.emptied().collect::<Vec<_>>(), ["amount"]);
+
+        let mapped = spec.map(&record(&[("kind", "charge"), ("charged", "9")]));
+        assert_eq!(mapped.get("amount"), Some(&Value::Float(9.0)));
+        assert_eq!(mapped.get("paid"), None);
+        assert_eq!(mapped.emptied().count(), 0);
+    }
+
+    #[test]
+    fn conditions_test_lists_only_for_presence() {
+        let spec = MapperSpec::builder(order_schema())
+            .rule(Rule::constant("order_id", "listed").when(Condition::exists("tags")))
+            .rule(Rule::constant("quantity", "1").when(Condition::absent("tags")))
+            .rule(Rule::constant("amount", "1").when(Condition::matches("tags", "")))
+            .build()
+            .expect("valid rules");
+        let mut record = FieldRecord::new();
+        record.insert_list("tags", vec!["gift".into()]);
+        let mapped = spec.map(&record);
+        assert_eq!(mapped.get("order_id"), Some(&Value::Str("listed".into())));
+        assert_eq!(mapped.get("quantity"), None);
+        assert_eq!(mapped.get("amount"), None);
+    }
+
+    #[test]
+    fn conditions_are_checked_when_the_spec_is_built() {
+        let build = |rules: Vec<Rule>| {
+            rules
+                .into_iter()
+                .fold(MapperSpec::builder(order_schema()), |builder, rule| {
+                    builder.rule(rule)
+                })
+                .build()
+        };
+        assert_eq!(
+            build(vec![
+                Rule::new("amount", "a").when(Condition::exists("a")),
+                Rule::new("amount", "b"),
+                Rule::new("amount", "c").when(Condition::exists("c")),
+            ]),
+            Err(SpecError::DuplicateRule("amount".into()))
+        );
+        assert_eq!(
+            build(vec![
+                Rule::new("amount", "a").when(Condition::one_of("kind", [""; 0]))
+            ]),
+            Err(SpecError::InvalidArgument {
+                name: "when.in".into(),
+                value: String::new(),
+            })
+        );
+        assert!(matches!(
+            build(vec![Rule::new("amount", "a").when(Condition::matches("kind", "("))]),
+            Err(SpecError::InvalidPattern { name, pattern, .. })
+                if name == "when.matches" && pattern == "("
+        ));
+        assert!(matches!(
+            build(vec![
+                Rule::new("amount", "a").when(Condition::matches("kind", "(?=refund)"))
+            ]),
+            Err(SpecError::InvalidPattern { name, .. }) if name == "when.matches"
+        ));
+    }
+
+    #[test]
+    fn a_backtracking_condition_holds_within_its_steps() {
+        let spec = |steps| {
+            MapperSpec::builder(order_schema())
+                .backtrack_steps(steps)
+                .rule(
+                    Rule::constant("order_id", "refund")
+                        .when(Condition::matches("kind", "^(?!charge)(a+)+$")),
+                )
+                .build()
+                .expect("valid rule")
+        };
+        let short = record(&[("kind", "aaa")]);
+        assert_eq!(
+            spec(1_000).map(&short).get("order_id"),
+            Some(&Value::Str("refund".into()))
+        );
+        let long = "a".repeat(40) + "b";
+        let slow = record(&[("kind", &long)]);
+        assert_eq!(spec(1_000).map(&slow).get("order_id"), None);
+    }
+
+    #[test]
+    fn explain_records_the_condition_of_each_rule_tried() {
+        let spec = payment_spec();
+        let record = record(&[("kind", "capture"), ("charged", "9")]);
+        let (mapped, explain) = spec.explain(&record);
+        assert_eq!(mapped, spec.map(&record));
+
+        let conditions = |name: &str| -> Vec<_> {
+            let field = explain.field(name).expect("explained field");
+            field
+                .conditions()
+                .iter()
+                .map(|condition| (condition.field(), condition.text(), condition.holds()))
+                .collect()
+        };
+        assert_eq!(
+            conditions("amount"),
+            [
+                ("kind", Some("capture"), false),
+                ("kind", Some("capture"), true)
+            ]
+        );
+        assert_eq!(
+            conditions("quantity"),
+            [("sku", None, false), ("qty", None, true)]
+        );
+        assert_eq!(conditions("paid"), [("kind", Some("capture"), false)]);
+        assert!(conditions("order_id").is_empty());
+
+        let reads = |name: &str| -> Vec<_> {
+            let field = explain.field(name).expect("explained field");
+            field.reads().iter().map(ExplainRead::source).collect()
+        };
+        assert_eq!(reads("amount"), [&ExplainSource::Field("charged".into())]);
+        assert_eq!(reads("paid"), [&ExplainSource::Constant]);
+        assert_eq!(explain.clone().into_owned(), explain);
+    }
+
     #[derive(Default)]
     struct Events(Vec<String>);
 
     impl<'a> Recorder<'a> for Events {
         fn field(&mut self, name: &'a str) {
             self.0.push(format!("field {name}"));
+        }
+
+        fn condition(&mut self, field: &'a str, text: Option<&Cow<'a, str>>, holds: bool) {
+            self.0.push(format!("condition {field} {text:?} {holds}"));
         }
 
         fn read(&mut self, field: &'a str, text: Option<&Cow<'a, str>>) {

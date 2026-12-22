@@ -6,6 +6,7 @@ use moldette_core::{
 };
 
 use crate::coerce::{coerce, to_timestamp};
+use crate::condition::{CompiledCondition, Condition};
 use crate::op::MapScratch;
 use crate::op::{
     self, CompiledOp, CustomOp, DeclaredOp, Op, TimestampDefaults, Unmatched, invalid_argument,
@@ -25,6 +26,7 @@ pub struct Rule {
     fallback: Option<String>,
     via: Vec<DeclaredOp>,
     default: Option<String>,
+    when: Option<Condition>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,6 +76,7 @@ impl Rule {
             fallback: None,
             via: Vec::new(),
             default: None,
+            when: None,
         }
     }
 
@@ -91,6 +94,19 @@ impl Rule {
     pub fn default(mut self, value: impl Into<String>) -> Self {
         self.default = Some(value.into());
         self
+    }
+
+    /// Applies the rule only to a record for which `condition` holds. A
+    /// field takes the first of its rules, in the order they are added, that
+    /// has no condition or whose condition holds, and has no value when none
+    /// applies (#309).
+    pub fn when(mut self, condition: Condition) -> Self {
+        self.when = Some(condition);
+        self
+    }
+
+    pub(crate) fn is_conditional(&self) -> bool {
+        self.when.is_some()
     }
 
     /// Removes leading and trailing whitespace.
@@ -231,6 +247,11 @@ impl Rule {
         field: &Field,
         limits: &RegexLimits,
     ) -> Result<CompiledRule, SpecError> {
+        let when = self
+            .when
+            .as_ref()
+            .map(|condition| condition.compile(limits))
+            .transpose()?;
         if matches!(&self.source, Source::Coalesce(from) if from.is_empty()) {
             return Err(invalid_argument("coalesce.from", ""));
         }
@@ -258,6 +279,7 @@ impl Rule {
             .collect::<Result<_, _>>()?;
         Ok(CompiledRule {
             declared: self,
+            when,
             template,
             via,
             list_op: list_ops.first().copied(),
@@ -281,6 +303,7 @@ fn classify(
 #[derive(Debug, Clone)]
 pub(crate) struct CompiledRule {
     declared: Rule,
+    when: Option<CompiledCondition>,
     template: Vec<TemplatePiece>,
     via: Vec<CompiledOp>,
     list_op: Option<usize>,
@@ -295,6 +318,16 @@ impl PartialEq for CompiledRule {
 impl Eq for CompiledRule {}
 
 impl CompiledRule {
+    pub(crate) fn applies<'a, R: Recorder<'a>>(
+        &'a self,
+        record: &FieldRecord<'a>,
+        recorder: &mut R,
+    ) -> bool {
+        self.when
+            .as_ref()
+            .is_none_or(|when| when.holds(record, recorder))
+    }
+
     pub(crate) fn run<'a, R: Recorder<'a>>(
         &'a self,
         field: &'a Field,
@@ -304,7 +337,6 @@ impl CompiledRule {
         recorder: &mut R,
         scratch: &mut MapScratch,
     ) {
-        recorder.field(field.name());
         let list = field.is_list();
         let primary = self.read(record, list, recorder);
         let mut found = primary.is_some();

@@ -17,7 +17,7 @@ import io.github.charminggroot.moldette.regex.BacktrackLimits
 @ConsistentCopyVisibility
 public data class MapperSpec private constructor(
     public val schema: OutputSchema,
-    private val rules: List<CompiledRule?>,
+    private val rules: List<List<CompiledRule>>,
     private val limits: BacktrackLimits,
 ) {
     /** Maps one record with an empty [Context]. */
@@ -30,7 +30,7 @@ public data class MapperSpec private constructor(
     ): Mapped = run(record, context, Discard, null)
 
     /** The matchers [mapWithScratch] reuses. Used by `Pipeline`; not part of the stable API (#223). */
-    public fun scratch(): MapScratch = MapScratch(rules.flatMap { it?.matchers().orEmpty() })
+    public fun scratch(): MapScratch = MapScratch(rules.flatMap { ofField -> ofField.flatMap { it.matchers() } })
 
     /**
      * Maps one record like [mapWith], reusing the matchers of `scratch`, which
@@ -66,12 +66,9 @@ public data class MapperSpec private constructor(
         scratch: MapScratch?,
     ): Mapped {
         val mapped = Mapped()
-        for ((field, rule) in schema.fields.zip(rules)) {
-            if (rule != null) {
-                rule.run(field, record, context, mapped, recorder, scratch)
-            } else {
-                recorder.field(field.name)
-            }
+        for ((field, ofField) in schema.fields.zip(rules)) {
+            recorder.field(field.name)
+            ofField.firstOrNull { it.applies(record, recorder) }?.run(field, record, context, mapped, recorder, scratch)
         }
         return mapped
     }
@@ -93,11 +90,12 @@ public data class MapperSpec private constructor(
         public fun explicitRules(): Builder = apply { explicitRules = true }
 
         /**
-         * Accepts `extract`, `replace` and `classify` patterns with
-         * look-around, backreferences, atomic groups or possessive
-         * repetitions, which may take `steps` steps each time the op runs; an
-         * op that needs more gives no value. 0, the default, rejects such
-         * patterns (#196).
+         * Accepts `extract`, `replace` and `classify` patterns, and those of
+         * conditions, with look-around, backreferences, atomic groups or
+         * possessive repetitions, which may take `steps` steps each time the
+         * op runs or the condition is tested. An op that needs more gives no
+         * value, and a condition that needs more does not hold. 0, the
+         * default, rejects such patterns (#196).
          */
         public fun backtrackSteps(steps: Long): Builder = apply { limits = limits.copy(steps = steps) }
 
@@ -109,26 +107,26 @@ public data class MapperSpec private constructor(
         public fun regexSizeLimit(bytes: Long): Builder = apply { limits = limits.copy(size = bytes) }
 
         /**
-         * Fails when a rule targets a field missing from the schema or a field
-         * that already has a rule, or when an op argument is not valid.
+         * Fails when a rule targets a field missing from the schema or
+         * follows a rule of the same field that has no condition, or when an
+         * argument of an op or a condition is not valid.
          *
          * @throws SpecException
          */
         public fun build(): MapperSpec {
             for ((i, rule) in rules.withIndex()) {
                 if (schema.field(rule.target) == null) throw SpecException.UnknownField(rule.target)
-                if (rules.subList(0, i).any { it.target == rule.target }) throw SpecException.DuplicateRule(rule.target)
+                if (rules.subList(0, i).any { it.target == rule.target && it.condition == null }) {
+                    throw SpecException.DuplicateRule(rule.target)
+                }
             }
             var slots = 0
             val nextSlot = { slots++ }
             val compiled =
                 schema.fields.map { field ->
-                    val rule = rules.find { it.target == field.name }
-                    when {
-                        rule != null -> rule.compile(field, limits, nextSlot)
-                        explicitRules -> null
-                        else -> Rule(field.name, field.name).compile(field, limits, nextSlot)
-                    }
+                    val ofField = rules.filter { it.target == field.name }
+                    val declared = if (ofField.isEmpty() && !explicitRules) listOf(Rule(field.name, field.name)) else ofField
+                    declared.map { it.compile(field, limits, nextSlot) }
                 }
             return MapperSpec(schema, compiled, limits)
         }

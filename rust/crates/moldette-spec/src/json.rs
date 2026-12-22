@@ -23,7 +23,8 @@
 //! them; the representation is chosen for JSON.
 
 use moldette_core::{
-    Explain, ExplainRead, ExplainSource, ExplainStep, Mapped, Response, Timestamp, Value,
+    Explain, ExplainCondition, ExplainRead, ExplainSource, ExplainStep, Mapped, Response,
+    Timestamp, Value,
 };
 use serde_core::ser::{SerializeMap, SerializeStruct};
 use serde_core::{Serialize, Serializer};
@@ -170,9 +171,27 @@ struct ExplainFieldJson<'r, 'a>(&'r moldette_core::ExplainField<'a>);
 
 impl Serialize for ExplainFieldJson<'_, '_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut map = serializer.serialize_struct("ExplainField", 2)?;
+        let mut map = serializer.serialize_struct("ExplainField", 3)?;
+        if self.0.conditions().is_empty() {
+            map.skip_field("conditions")?;
+        } else {
+            let conditions = Seq(self.0.conditions(), ExplainConditionJson);
+            map.serialize_field("conditions", &conditions)?;
+        }
         map.serialize_field("name", self.0.name())?;
         map.serialize_field("reads", &Seq(self.0.reads(), ExplainReadJson))?;
+        map.end()
+    }
+}
+
+struct ExplainConditionJson<'r, 'a>(&'r ExplainCondition<'a>);
+
+impl Serialize for ExplainConditionJson<'_, '_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_struct("ExplainCondition", 3)?;
+        map.serialize_field("field", self.0.field())?;
+        map.serialize_field("holds", &self.0.holds())?;
+        map.serialize_field("text", &self.0.text())?;
         map.end()
     }
 }
@@ -341,17 +360,23 @@ mod tests {
             "gift".into(),
             1,
         ));
+        let mut refund = ExplainField::new("refund");
+        refund.push_condition(ExplainCondition::new("kind", Some("charge".into()), false));
+        refund.push_condition(ExplainCondition::new("voided", None, true));
         let mut explain = Explain::new("order", 2);
         explain.push(total);
         explain.push(region);
         explain.push(tags);
+        explain.push(refund);
         assert_eq!(
             text(&JsonExplain::new(&explain)),
             concat!(
                 r#"{"fields":[{"name":"total","reads":[{"source":{"field":"total"},"#,
                 r#""steps":[{"op":"float","output":"12.5"}],"text":"12.50","value":12.5}]},"#,
                 r#"{"name":"region","reads":[{"source":"constant","steps":[],"text":null,"value":null}]},"#,
-                r#"{"name":"tags","reads":[{"element":1,"source":{"field":"tags"},"steps":[],"text":"gift","value":null}]}],"#,
+                r#"{"name":"tags","reads":[{"element":1,"source":{"field":"tags"},"steps":[],"text":"gift","value":null}]},"#,
+                r#"{"conditions":[{"field":"kind","holds":false,"text":"charge"},"#,
+                r#"{"field":"voided","holds":true,"text":null}],"name":"refund","reads":[]}],"#,
                 r#""schema":"order","version":2}"#
             )
         );

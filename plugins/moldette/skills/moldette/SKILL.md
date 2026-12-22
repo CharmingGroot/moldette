@@ -122,6 +122,11 @@ version is unknown.
 - **`fallback` versus `coalesce`.** `fallback` is read when the source gives no
   value after its ops and conversion. `coalesce` picks the first source field
   present in the record and does not move on when that value fails to convert.
+- **A rule that depends on another field takes `when`**, from moldette 0.18:
+  `when: {field: type, equals: refund}`, with `in`, `matches` or `exists` in
+  place of `equals`. A field may have several such rules, tried in order, and a
+  rule without `when` goes last. A condition tests one field; there is no
+  `and`, `or` or arithmetic.
 - **`default` applies only when no source text is read.** An empty string is a
   text, so it is converted (and usually emptied) rather than replaced by the
   default; use `empty_as_none` or `none_values` for such values.

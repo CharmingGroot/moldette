@@ -1,14 +1,15 @@
 # Regular expressions
 
 Status: Draft\
-Version: 0.14\
-Date: 2026-12-17
+Version: 0.16\
+Date: 2026-12-22
 
 ## Scope
 
 This document defines the regular expressions of a configuration: the
 `pattern` of the `regex` format, the patterns of the `extract`, `replace` and
-`classify` ops, and the start pattern of multi-line records.
+`classify` ops, the `matches` pattern of a condition (`../mapper.md`), and the
+start pattern of multi-line records.
 
 ## Out of scope
 
@@ -86,13 +87,15 @@ empty text then takes steps about in proportion to the length of the text.
 Matching takes steps: each instruction of the compiled pattern and each
 character looked at is one. An implementation MUST count the steps that
 `../reference-cases/backtrack.tsv` gives, so that the same texts reach the
-limit everywhere. One record of a `regex` parser, and one run of an
-op on one text, MUST take at most `backtrack_steps` steps, over all matches of
-a `replace` and all rules of a `classify`. When they run out:
+limit everywhere. One record of a `regex` parser, one run of an
+op on one text, and one test of a condition, MUST take at most
+`backtrack_steps` steps, over all matches of a `replace` and all rules of a
+`classify`. When they run out:
 
 - a record read with the `regex` format is `malformed`
 - an op gives no value, so a `classify` does not go on to its next rule or to
   its `default`
+- a condition does not hold
 
 ## Limits
 
@@ -102,7 +105,7 @@ patterns (#193). The size and cache keys are in MiB, and each key is optional.
 | Key | Default | Limits |
 |---|---|---|
 | `regex_size_mib` | 10 | the compiled size of each pattern, and of the patterns of a `classify` op together |
-| `regex_cache_mib` | 2 | the cache of the matching automaton of each pattern of the `regex` format and the `extract` op, kept by each thread |
+| `regex_cache_mib` | 2 | the cache of the matching automaton of each pattern of the `regex` format, the `extract` op and the `matches` of a condition, kept by each thread |
 | `classify_cache_mib` | 32 | the cache of the matching automaton of the patterns of each `classify` op, kept by each thread |
 | `backtrack_steps` | 0 | the steps of the patterns that need backtracking (Backtracking patterns) |
 

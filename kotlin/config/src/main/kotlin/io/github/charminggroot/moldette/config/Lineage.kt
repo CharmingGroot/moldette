@@ -10,15 +10,20 @@ import io.github.charminggroot.moldette.core.templateFields
 public data class Lineage internal constructor(
     public val schema: String,
     public val version: Long,
-    /** Fields in output schema order. */
+    /**
+     * Fields in output schema order. A field with several rules has one entry
+     * for each, in the order they are tried (#309).
+     */
     public val fields: List<LineageField>,
 ) {
+    /** The first entry of the field `name`. */
     public fun field(name: String): LineageField? = fields.find { it.name == name }
 }
 
 /**
  * The source of one output field, the parser fields it reads in the order
- * they are tried and the names of the ops applied to each of them.
+ * they are tried and the names of the ops applied to each of them, for one
+ * rule of the field.
  */
 @ConsistentCopyVisibility
 public data class LineageField internal constructor(
@@ -33,6 +38,17 @@ public data class LineageField internal constructor(
     public val ops: List<String>,
     /** The value taken when none of the reads finds text (#95). */
     public val default: String?,
+    /** The condition under which the rule applies (#309). */
+    public val condition: LineageCondition?,
+)
+
+/** The condition of a rule: the parser field it tests and the test. */
+@ConsistentCopyVisibility
+public data class LineageCondition internal constructor(
+    public val field: String,
+    public val test: TestEntry,
+    /** The paths that lead from the raw record to the field, as [LineageRead.origin] gives them. */
+    public val origin: List<LineagePath>,
 )
 
 /** How an output field takes its value. */
@@ -90,12 +106,15 @@ internal fun lineageOf(config: Config): Lineage? {
     val schema = config.schemas.find { it.name == section.schema.name && it.version == section.schema.version } ?: return null
     val origins = config.parser?.let { parserOrigins(it, emptyList()) } ?: emptyList()
     val fields =
-        schema.fields.map { field ->
-            val rule = section.rules.find { it.target == field.name }
+        schema.fields.flatMap { field ->
+            val ofField = section.rules.filter { it.target == field.name }
             when {
-                rule != null -> ruleLineage(rule, origins)
-                section.isExplicitRules -> LineageField(field.name, LineageSource.Absent, emptyList(), emptyList(), null)
-                else -> LineageField(field.name, LineageSource.SameName, listOf(read(field.name, false, origins)), emptyList(), null)
+                ofField.isNotEmpty() -> ofField.map { ruleLineage(it, origins) }
+                section.isExplicitRules -> listOf(LineageField(field.name, LineageSource.Absent, emptyList(), emptyList(), null, null))
+                else -> {
+                    val reads = listOf(read(field.name, false, origins))
+                    listOf(LineageField(field.name, LineageSource.SameName, reads, emptyList(), null, null))
+                }
             }
         }
     return Lineage(schema.name, schema.version, fields.readOnly())
@@ -124,14 +143,20 @@ private fun ruleLineage(
             is SourceEntry.Template -> LineageSource.Template(entry.template) to (templateFields(entry.template) ?: emptyList()).distinct()
         }
     val reads = primary.map { read(it, false, origins) } + listOfNotNull(rule.fallback).map { read(it, true, origins) }
-    return LineageField(rule.target, source, reads.readOnly(), rule.via.map(::opName).readOnly(), rule.default)
+    val condition = rule.condition?.let { LineageCondition(it.field, it.test, origin(it.field, origins)) }
+    return LineageField(rule.target, source, reads.readOnly(), rule.via.map(::opName).readOnly(), rule.default, condition)
 }
 
 private fun read(
     field: String,
     fallback: Boolean,
     origins: List<Pair<String, List<LineagePath>>>,
-): LineageRead = LineageRead(field, fallback, origins.find { it.first == field }?.second?.readOnly() ?: emptyList())
+): LineageRead = LineageRead(field, fallback, origin(field, origins))
+
+private fun origin(
+    field: String,
+    origins: List<Pair<String, List<LineagePath>>>,
+): List<LineagePath> = origins.find { it.first == field }?.second?.readOnly() ?: emptyList()
 
 private fun formatName(format: FormatEntry): String =
     when (format) {

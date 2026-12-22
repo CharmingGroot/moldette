@@ -194,18 +194,56 @@ public class RuleEntry internal constructor(
     public val via: List<OpEntry>,
     /** The value taken when no source text is read (#95). */
     public val default: String?,
+    /** The condition under which the rule applies (#309). */
+    public val condition: ConditionEntry?,
     internal val targetPosition: Position?,
     internal val sourcePositions: List<Position?>,
     internal val fallbackPosition: Position?,
 ) {
-    private fun key(): List<Any?> = listOf(target, source, fallback, via, default)
+    private fun key(): List<Any?> = listOf(target, source, fallback, via, default, condition)
 
     override fun equals(other: Any?): Boolean = other is RuleEntry && key() == other.key()
 
     override fun hashCode(): Int = key().hashCode()
 
     override fun toString(): String =
-        "RuleEntry(target=$target, source=$source, fallback=$fallback, via=$via, default=$default)"
+        "RuleEntry(target=$target, source=$source, fallback=$fallback, via=$via, default=$default, condition=$condition)"
+}
+
+/** The `when` of a rule: a parser field and exactly one test on it (#309). */
+public class ConditionEntry internal constructor(
+    public val field: String,
+    public val test: TestEntry,
+    internal val fieldPosition: Position?,
+) {
+    override fun equals(other: Any?): Boolean = other is ConditionEntry && field == other.field && test == other.test
+
+    override fun hashCode(): Int = 31 * field.hashCode() + test.hashCode()
+
+    override fun toString(): String = "ConditionEntry(field=$field, test=$test)"
+}
+
+/** The test of a condition, written as the key `equals`, `in`, `matches` or `exists`. */
+public sealed interface TestEntry {
+    @ConsistentCopyVisibility
+    public data class Equals internal constructor(
+        public val text: String,
+    ) : TestEntry
+
+    @ConsistentCopyVisibility
+    public data class In internal constructor(
+        public val texts: List<String>,
+    ) : TestEntry
+
+    @ConsistentCopyVisibility
+    public data class Matches internal constructor(
+        public val pattern: String,
+    ) : TestEntry
+
+    @ConsistentCopyVisibility
+    public data class Exists internal constructor(
+        public val isExpected: Boolean,
+    ) : TestEntry
 }
 
 /** The source of a rule: exactly one of `from`, `coalesce`, `constant` and `template`. */
@@ -504,7 +542,7 @@ private fun schemaRef(cursor: Cursor): SchemaRef {
 
 private fun rule(cursor: Cursor): RuleEntry {
     val map = cursor.map()
-    map.allow(listOf("target", "from", "coalesce", "constant", "template", "fallback", "via", "default"))
+    map.allow(listOf("target", "from", "coalesce", "constant", "template", "fallback", "via", "default", "when"))
     val (key, sourceCursor) = map.oneOf(listOf("from", "coalesce", "constant", "template"))
     val source: SourceEntry
     val sourcePositions: List<Position?>
@@ -539,7 +577,23 @@ private fun rule(cursor: Cursor): RuleEntry {
         fallbackPosition = fallbackCursor?.node?.position,
         via = map.get("via")?.list(::op).orEmpty().readOnly(),
         default = map.get("default")?.string(),
+        condition = map.get("when")?.let(::condition),
     )
+}
+
+private fun condition(cursor: Cursor): ConditionEntry {
+    val map = cursor.map()
+    map.allow(listOf("field", "equals", "in", "matches", "exists"))
+    val field = map.require("field")
+    val (key, testCursor) = map.oneOf(listOf("equals", "in", "matches", "exists"))
+    val test =
+        when (key) {
+            "equals" -> TestEntry.Equals(testCursor.string())
+            "in" -> TestEntry.In(testCursor.list { it.string() }.readOnly())
+            "matches" -> TestEntry.Matches(testCursor.string())
+            else -> TestEntry.Exists(testCursor.bool())
+        }
+    return ConditionEntry(field.string(), test, field.node.position)
 }
 
 private fun op(cursor: Cursor): OpEntry =

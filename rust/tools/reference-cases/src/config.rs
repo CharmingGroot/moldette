@@ -17,7 +17,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use moldette_config::{
-    Arguments, Config, LineageSource, LoadError, LoadErrorKind, Registry, Severity, Specs,
+    Arguments, Config, LineagePath, LineageSource, LoadError, LoadErrorKind, Registry, Severity,
+    Specs, TestEntry,
 };
 use moldette_core::{Malformed, SpecError};
 use moldette_mapper::Op;
@@ -77,9 +78,21 @@ fn bases(root: &Path) -> Vec<(&'static str, String, bool)> {
     ] {
         bases.push(("yaml", read(path), true));
     }
-    for text in [FIXED_ORDERS, DEPRECATED_FIELDS, NO_RULES, LISTS, TEMPLATES] {
+    for text in [
+        FIXED_ORDERS,
+        DEPRECATED_FIELDS,
+        NO_RULES,
+        LISTS,
+        TEMPLATES,
+        CONDITIONS,
+    ] {
         bases.push(("yaml", text.to_owned(), true));
     }
+    bases.push((
+        "yaml",
+        CONDITIONS.replacen("exists: true", "equals: gift", 1),
+        false,
+    ));
     for (from, to) in [
         ("{region}-{number}", "{region"),
         ("{region}-{number}", "{region}-{zone}"),
@@ -263,21 +276,38 @@ fn built(specs: &Specs) -> String {
                 field.default().unwrap_or("-")
             ));
             for read in field.reads() {
-                let origin: Vec<String> = read
-                    .origin()
-                    .iter()
-                    .map(|path| format!("{}:{}", path.format(), path.path()))
-                    .collect();
                 out.push_str(&format!(
                     "\n  read {} fallback={} origin={}",
                     read.field(),
                     read.is_fallback(),
-                    origin.join(">")
+                    origin(read.origin())
+                ));
+            }
+            if let Some(when) = field.when() {
+                let test = match when.test() {
+                    TestEntry::Equals(text) => format!("equals:{text}"),
+                    TestEntry::In(texts) => format!("in:[{}]", texts.join(",")),
+                    TestEntry::Matches(pattern) => format!("matches:{pattern}"),
+                    TestEntry::Exists(expected) => format!("exists:{expected}"),
+                    _ => "unknown".to_owned(),
+                };
+                out.push_str(&format!(
+                    "\n  when {} {test} origin={}",
+                    when.field(),
+                    origin(when.origin())
                 ));
             }
         }
     }
     out
+}
+
+fn origin(paths: &[LineagePath]) -> String {
+    let paths: Vec<String> = paths
+        .iter()
+        .map(|path| format!("{}:{}", path.format(), path.path()))
+        .collect();
+    paths.join(">")
 }
 
 const FIXED_ORDERS: &str = r#"
@@ -401,6 +431,53 @@ mapper:
     - {target: label, template: "{{{region}}}", via: [trim]}
 resp:
   schema: {name: order, version: 1}
+"#;
+
+const CONDITIONS: &str = r#"schemas:
+  - name: payment
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: amount, type: float}
+      - {name: retry_after, type: int}
+      - {name: tagged, type: bool}
+parser:
+  format: json
+  fields:
+    id: /id
+    type: /type
+    status: /status
+    refunded: /refund/amount
+    charged: /charge/amount
+    retry: /retry_after
+    tags: /tags/-
+mapper:
+  schema: {name: payment, version: 1}
+  rules:
+    - target: amount
+      from: refunded
+      when:
+        field: type
+        equals: refund
+    - target: amount
+      from: charged
+      when:
+        field: type
+        in: [charge, capture]
+    - target: amount
+      constant: "0"
+    - target: retry_after
+      from: retry
+      when:
+        field: status
+        matches: "^5"
+    - target: tagged
+      constant: "true"
+      when:
+        field: tags
+        exists: true
+resp:
+  schema: {name: payment, version: 1}
 "#;
 
 const TWO_DIGIT_YEARS: &str = r#"schemas:

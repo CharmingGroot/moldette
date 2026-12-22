@@ -1,0 +1,11 @@
+{"id":"P-1","type":"refund","status":200,"refund":{"amount":5.5},"charge":{"amount":40},"memo":""}
+{"id":"P-2","type":"capture","status":503,"charge":{"amount":40},"retry_after":30,"source":" pos","memo":"gift"}
+{"id":"P-3","type":"charge","refund":{"amount":7},"source":" POS "}
+{"id":"P-4","type":"","charge":{"amount":"x"}}
+{"id":"P-5","status":"500","tags":[]}
+{"id":"P-6","type":"Refund","refund":{"amount":5.5},"tags":["a"]}
+{"id":"P-7","type":"refund","refund":{"amount":1},"status":"x5","retry_after":9,"reason":"card fraud"}
+{"id":"P-8","type":"refund","refund":{"amount":1},"reason":"test card fraud"}
+{"id":"P-9","type":"refund","refund":{"amount":1},"reason":"card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card card fraud"}
+{"id":"P-10","type":" refund","charge":{"amount":3}}
+{"id":"P-11","type":"","charge":{"amount":3},"status":"503"}

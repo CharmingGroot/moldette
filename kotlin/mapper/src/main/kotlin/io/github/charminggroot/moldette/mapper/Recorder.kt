@@ -1,6 +1,7 @@
 package io.github.charminggroot.moldette.mapper
 
 import io.github.charminggroot.moldette.core.Explain
+import io.github.charminggroot.moldette.core.ExplainCondition
 import io.github.charminggroot.moldette.core.ExplainField
 import io.github.charminggroot.moldette.core.ExplainRead
 import io.github.charminggroot.moldette.core.ExplainSource
@@ -11,6 +12,13 @@ import io.github.charminggroot.moldette.core.Value
 // One execution path for map and explain; see #39.
 internal interface Recorder {
     fun field(name: String)
+
+    /** Records the test of a rule's condition on `field` (#309). */
+    fun condition(
+        field: String,
+        text: String?,
+        holds: Boolean,
+    )
 
     fun read(
         field: String,
@@ -44,6 +52,12 @@ internal interface Recorder {
 
 internal object Discard : Recorder {
     override fun field(name: String) {}
+
+    override fun condition(
+        field: String,
+        text: String?,
+        holds: Boolean,
+    ) {}
 
     override fun read(
         field: String,
@@ -105,6 +119,14 @@ internal class ExplainRecorder(
     override fun field(name: String) {
         closeField()
         field = ExplainField(name)
+    }
+
+    override fun condition(
+        field: String,
+        text: String?,
+        holds: Boolean,
+    ) {
+        this.field?.pushCondition(ExplainCondition(field, text, holds))
     }
 
     override fun read(

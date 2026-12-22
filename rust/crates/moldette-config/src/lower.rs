@@ -1,5 +1,5 @@
 use moldette_core::{Field, OutputSchema, SpecError};
-use moldette_mapper::{MapperSpec, Rule, TimestampDefaults, Unmatched};
+use moldette_mapper::{Condition, MapperSpec, Rule, TimestampDefaults, Unmatched};
 use moldette_parser::{Format, ParserSpec};
 use moldette_resp::RespSpec;
 
@@ -9,8 +9,8 @@ use crate::error::{LoadError, LoadErrorKind};
 use crate::fields::{body_path, parser_field_names};
 use crate::lineage::Lineage;
 use crate::model::{
-    Config, FieldEntry, FormatEntry, LimitsSection, MapperSection, OpEntry, ParserSection,
-    RespSection, RuleEntry, SchemaEntry, SchemaRef, SourceEntry,
+    ConditionEntry, Config, FieldEntry, FormatEntry, LimitsSection, MapperSection, OpEntry,
+    ParserSection, RespSection, RuleEntry, SchemaEntry, SchemaRef, SourceEntry, TestEntry,
 };
 use crate::node::{index_path, key_path};
 use crate::registry::Registry;
@@ -395,6 +395,10 @@ fn rule(entry: &RuleEntry, registry: &Registry) -> Result<Rule, LoadError> {
         Some(value) => rule.default(value),
         None => rule,
     };
+    let rule = match &entry.when {
+        Some(when) => rule.when(condition(when)),
+        None => rule,
+    };
     entry.via.iter().try_fold(rule, |rule, op| {
         Ok(match op {
             OpEntry::Trim => rule.trim(),
@@ -454,30 +458,40 @@ fn rule(entry: &RuleEntry, registry: &Registry) -> Result<Rule, LoadError> {
     })
 }
 
+fn condition(entry: &ConditionEntry) -> Condition {
+    match &entry.test {
+        TestEntry::Equals(text) => Condition::equals(&entry.field, text),
+        TestEntry::In(texts) => Condition::one_of(&entry.field, texts),
+        TestEntry::Matches(pattern) => Condition::matches(&entry.field, pattern),
+        TestEntry::Exists(true) => Condition::exists(&entry.field),
+        TestEntry::Exists(false) => Condition::absent(&entry.field),
+    }
+}
+
 fn rule_error_path(rules: &[RuleEntry], schema: &OutputSchema, err: &SpecError) -> String {
     let rule_path = |i: usize, suffix: &str| key_path(&index_path("mapper.rules", i), suffix);
-    let target_path = |target: &str, occurrence: usize| {
+    let of_target = |target: &str| {
+        let target = target.to_owned();
         rules
             .iter()
             .enumerate()
-            .filter(|(_, rule)| rule.target == target)
-            .nth(occurrence)
-            .map(|(i, _)| rule_path(i, "target"))
+            .filter(move |(_, rule)| rule.target == target)
     };
     let located = match err {
-        SpecError::UnknownField(target) => target_path(target, 0),
-        SpecError::DuplicateRule(target) => target_path(target, 1),
+        SpecError::UnknownField(target) => of_target(target)
+            .next()
+            .map(|(i, _)| rule_path(i, "target")),
+        SpecError::DuplicateRule(target) => of_target(target)
+            .skip_while(|(_, rule)| rule.when.is_some())
+            .nth(1)
+            .map(|(i, _)| rule_path(i, "target")),
         SpecError::InvalidArgument { name, value }
         | SpecError::InvalidPattern {
             name,
             pattern: value,
             ..
-        } => rules_in_schema_order(rules, schema).find_map(|i| {
-            let suffix = rules
-                .get(i)
-                .and_then(|rule| argument_path(rule, name, value))?;
-            Some(rule_path(i, &suffix))
-        }),
+        } => rules_in_schema_order(rules, schema)
+            .find_map(|(i, rule)| Some(rule_path(i, &argument_path(rule, name, value)?))),
         _ => None,
     };
     located.unwrap_or_else(|| "mapper".to_owned())
@@ -486,11 +500,13 @@ fn rule_error_path(rules: &[RuleEntry], schema: &OutputSchema, err: &SpecError) 
 fn rules_in_schema_order<'r>(
     rules: &'r [RuleEntry],
     schema: &'r OutputSchema,
-) -> impl Iterator<Item = usize> + 'r {
-    schema
-        .fields()
-        .iter()
-        .filter_map(|field| rules.iter().position(|rule| rule.target == field.name()))
+) -> impl Iterator<Item = (usize, &'r RuleEntry)> + 'r {
+    schema.fields().iter().flat_map(|field| {
+        rules
+            .iter()
+            .enumerate()
+            .filter(|(_, rule)| rule.target == field.name())
+    })
 }
 
 fn argument_path(rule: &RuleEntry, name: &str, value: &str) -> Option<String> {
@@ -500,6 +516,14 @@ fn argument_path(rule: &RuleEntry, name: &str, value: &str) -> Option<String> {
     if name == "template" {
         return matches!(&rule.source, SourceEntry::Template(template) if template == value)
             .then(|| "template".to_owned());
+    }
+    if name == "when.in" {
+        return matches!(&rule.when, Some(when) if matches!(&when.test, TestEntry::In(texts) if texts.is_empty()))
+            .then(|| "when.in".to_owned());
+    }
+    if name == "when.matches" {
+        return matches!(&rule.when, Some(when) if matches!(&when.test, TestEntry::Matches(pattern) if pattern == value))
+            .then(|| "when.matches".to_owned());
     }
     if name == "coalesce.from" {
         return matches!(&rule.source, SourceEntry::Coalesce(from) if from.is_empty())
