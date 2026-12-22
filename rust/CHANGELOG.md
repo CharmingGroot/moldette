@@ -13,7 +13,8 @@ says so; 0.9.0 and 0.9.1 implement specification 0.9 (#197), 0.10.0
 implements specification 0.10, 0.11.0 and 0.12.0 implement
 specification 0.11, 0.13.0 and 0.14.0 implement specification 0.12,
 0.15.0 implements specification 0.13, 0.16.0 and 0.16.1 implement
-specification 0.14, and 0.17.0 implements specification 0.15.
+specification 0.14, 0.17.0 implements specification 0.15, and 0.18.0
+implements specification 0.16.
 
 - A minor release (0.5 to 0.6) may change the public Rust API, the
   configuration format, the output of the `moldette` command and the HTTP
@@ -25,6 +26,8 @@ specification 0.14, and 0.17.0 implements specification 0.15.
   (#78).
 
 ## Unreleased
+
+## 0.18.0 (2026-12-22)
 
 This release implements specification 0.16.
 
