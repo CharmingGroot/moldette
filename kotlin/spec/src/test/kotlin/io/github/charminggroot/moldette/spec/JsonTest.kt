@@ -1,6 +1,7 @@
 package io.github.charminggroot.moldette.spec
 
 import io.github.charminggroot.moldette.core.Explain
+import io.github.charminggroot.moldette.core.ExplainCondition
 import io.github.charminggroot.moldette.core.ExplainField
 import io.github.charminggroot.moldette.core.ExplainRead
 import io.github.charminggroot.moldette.core.ExplainSource
@@ -66,16 +67,24 @@ class JsonTest {
         val total = ExplainField("total").apply { push(read) }
         val region = ExplainField("region").apply { push(ExplainRead(ExplainSource.Constant, null)) }
         val tags = ExplainField("tags").apply { push(ExplainRead.withElement(ExplainSource.Field("tags"), "gift", 1)) }
+        val refund =
+            ExplainField("refund").apply {
+                pushCondition(ExplainCondition("kind", "charge", false))
+                pushCondition(ExplainCondition("voided", null, true))
+            }
         val explain = Explain("order", 2).apply {
             push(total)
             push(region)
             push(tags)
+            push(refund)
         }
         assertEquals(
             """{"fields":[{"name":"total","reads":[{"source":{"field":"total"},""" +
                 """"steps":[{"op":"float","output":"12.5"}],"text":"12.50","value":12.5}]},""" +
                 """{"name":"region","reads":[{"source":"constant","steps":[],"text":null,"value":null}]},""" +
-                """{"name":"tags","reads":[{"element":1,"source":{"field":"tags"},"steps":[],"text":"gift","value":null}]}],""" +
+                """{"name":"tags","reads":[{"element":1,"source":{"field":"tags"},"steps":[],"text":"gift","value":null}]},""" +
+                """{"conditions":[{"field":"kind","holds":false,"text":"charge"},""" +
+                """{"field":"voided","holds":true,"text":null}],"name":"refund","reads":[]}],""" +
                 """"schema":"order","version":2}""",
             JsonExplain(explain).toJson(),
         )

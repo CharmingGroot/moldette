@@ -3,6 +3,7 @@ package io.github.charminggroot.moldette.config
 import io.github.charminggroot.moldette.core.Field
 import io.github.charminggroot.moldette.core.OutputSchema
 import io.github.charminggroot.moldette.core.SpecException
+import io.github.charminggroot.moldette.mapper.Condition
 import io.github.charminggroot.moldette.mapper.MapperSpec
 import io.github.charminggroot.moldette.mapper.Rule
 import io.github.charminggroot.moldette.mapper.TimestampDefaults
@@ -229,6 +230,7 @@ private fun rule(
         }
     entry.fallback?.let { rule = rule.fallback(it) }
     entry.default?.let { rule = rule.default(it) }
+    entry.condition?.let { rule = rule.`when`(condition(it)) }
     for (op in entry.via) {
         rule =
             when (op) {
@@ -262,6 +264,14 @@ private fun rule(
     return rule
 }
 
+private fun condition(entry: ConditionEntry): Condition =
+    when (val test = entry.test) {
+        is TestEntry.Equals -> Condition.equals(entry.field, test.text)
+        is TestEntry.In -> Condition.oneOf(entry.field, test.texts)
+        is TestEntry.Matches -> Condition.matches(entry.field, test.pattern)
+        is TestEntry.Exists -> if (test.isExpected) Condition.exists(entry.field) else Condition.absent(entry.field)
+    }
+
 private fun ruleErrorPath(
     rules: List<RuleEntry>,
     schema: OutputSchema,
@@ -272,19 +282,16 @@ private fun ruleErrorPath(
         suffix: String,
     ): String = keyPath(indexPath("mapper.rules", i), suffix)
 
-    fun targetPath(
-        target: String,
-        occurrence: Int,
-    ): String? =
-        rules.indices
-            .filter { rules[it].target == target }
-            .getOrNull(occurrence)
-            ?.let { rulePath(it, "target") }
+    fun ofTarget(target: String): List<Int> = rules.indices.filter { rules[it].target == target }
 
     val located =
         when (err) {
-            is SpecException.UnknownField -> targetPath(err.name, 0)
-            is SpecException.DuplicateRule -> targetPath(err.name, 1)
+            is SpecException.UnknownField -> ofTarget(err.name).firstOrNull()?.let { rulePath(it, "target") }
+            is SpecException.DuplicateRule ->
+                ofTarget(err.name)
+                    .dropWhile { rules[it].condition != null }
+                    .getOrNull(1)
+                    ?.let { rulePath(it, "target") }
             is SpecException.InvalidArgument ->
                 rulesInSchemaOrder(rules, schema).firstNotNullOfOrNull { i ->
                     argumentPath(rules[i], err.name, err.value)?.let { rulePath(i, it) }
@@ -301,7 +308,7 @@ private fun ruleErrorPath(
 private fun rulesInSchemaOrder(
     rules: List<RuleEntry>,
     schema: OutputSchema,
-): List<Int> = schema.fields.map { field -> rules.indexOfFirst { it.target == field.name } }.filter { it >= 0 }
+): List<Int> = schema.fields.flatMap { field -> rules.indices.filter { rules[it].target == field.name } }
 
 private fun argumentPath(
     rule: RuleEntry,
@@ -312,6 +319,14 @@ private fun argumentPath(
     if (name == "template") {
         val source = rule.source
         return if (source is SourceEntry.Template && source.template == value) "template" else null
+    }
+    if (name == "when.in") {
+        val test = rule.condition?.test
+        return if (test is TestEntry.In && test.texts.isEmpty()) "when.in" else null
+    }
+    if (name == "when.matches") {
+        val test = rule.condition?.test
+        return if (test is TestEntry.Matches && test.pattern == value) "when.matches" else null
     }
     if (name == "coalesce.from") {
         val source = rule.source

@@ -118,27 +118,34 @@ private fun listSources(
     val section = mapped.section
     val entry = mapped.entry
     entry.fields.forEachIndexed { k, field ->
-        val index = section.rules.indexOfFirst { it.target == field.name }
-        val rule = section.rules.getOrNull(index)
-        val sources =
-            when {
-                rule != null -> ruleSources(rule, index)
-                section.isExplicitRules -> return@forEachIndexed
-                else -> listOf(Declared(field.name, indexPath(fieldsPath(mapped.schemaIndex), k), field.position))
-            }
-        val splits = rule != null && rule.via.any { it is OpEntry.Split && it.index == null }
-        val template = if (rule?.source is SourceEntry.Template) keyPath(indexPath("mapper.rules", index), "template") else null
-        for ((source, path, position) in sources) {
-            if (source !in lists) continue
-            val kind =
-                when {
-                    path == template -> DiagnosticKind.ListSourceInTemplate(field.name, source)
-                    !entry.fields.any { it.name == field.name && it.isList } ->
-                        DiagnosticKind.ListSourceOfScalarField(field.name, source)
-                    splits -> DiagnosticKind.SplitOfListSource(field.name, source)
-                    else -> continue
+        val ofField: List<Int?> = section.rules.indices.filter { section.rules[it].target == field.name }
+        val indexes = if (ofField.isEmpty() && !section.isExplicitRules) listOf(null) else ofField
+        for (index in indexes) {
+            val rule = index?.let { section.rules[it] }
+            val sources =
+                if (rule != null) {
+                    ruleSources(rule, index)
+                } else {
+                    listOf(Declared(field.name, indexPath(fieldsPath(mapped.schemaIndex), k), field.position))
                 }
-            diagnostics.add(Diagnostic(kind, path, position))
+            val splits = rule != null && rule.via.any { it is OpEntry.Split && it.index == null }
+            val template = index?.let { keyPath(indexPath("mapper.rules", it), "template") }
+            val condition = index?.let { keyPath(indexPath("mapper.rules", it), "when.field") }
+            val testsText = rule?.condition != null && rule.condition.test !is TestEntry.Exists
+            for ((source, path, position) in sources) {
+                if (source !in lists) continue
+                val kind =
+                    when {
+                        path == condition ->
+                            if (testsText) DiagnosticKind.ListSourceInCondition(field.name, source) else continue
+                        path == template -> DiagnosticKind.ListSourceInTemplate(field.name, source)
+                        !entry.fields.any { it.name == field.name && it.isList } ->
+                            DiagnosticKind.ListSourceOfScalarField(field.name, source)
+                        splits -> DiagnosticKind.SplitOfListSource(field.name, source)
+                        else -> continue
+                    }
+                diagnostics.add(Diagnostic(kind, path, position))
+            }
         }
     }
 }
@@ -184,5 +191,6 @@ private fun ruleSources(
             }
         }
     rule.fallback?.let { sources.add(Declared(it, keyPath(rulePath, "fallback"), rule.fallbackPosition)) }
+    rule.condition?.let { sources.add(Declared(it.field, keyPath(rulePath, "when.field"), it.fieldPosition)) }
     return sources
 }

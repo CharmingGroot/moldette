@@ -290,6 +290,10 @@ release `v0.17.0`.
 3. the `reader-rows` example for rows read by the program's own reader (#290)
 4. `CHANGELOG.md` and the plugin version updated; release 0.17.0, confirmed by the maintainer first
 
+### v0.18 conditions
+
+1. `when` on a rule, a condition on one parser field with `equals`, `in`, `matches` or `exists`, and several rules for one field, in Rust and Kotlin, specification 0.16 (#309)
+
 ## After v0.17
 
 | Item | Content |

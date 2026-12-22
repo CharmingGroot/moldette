@@ -40,6 +40,7 @@ public data class Diagnostic internal constructor(
                 is DiagnosticKind.ListSourceOfScalarField,
                 is DiagnosticKind.SplitOfListSource,
                 is DiagnosticKind.ListSourceInTemplate,
+                is DiagnosticKind.ListSourceInCondition,
                 -> Severity.ERROR
                 is DiagnosticKind.AbsentField,
                 is DiagnosticKind.UnreadField,
@@ -62,7 +63,7 @@ public enum class Severity {
 public sealed interface DiagnosticKind {
     public val message: String
 
-    /** A `from`, `coalesce` or `fallback` names a field the parser never outputs. An error. */
+    /** A `from`, `coalesce`, `template`, `fallback` or `when` names a field the parser never outputs. An error. */
     public data class UnknownSourceField(
         public val name: String,
     ) : DiagnosticKind {
@@ -149,6 +150,18 @@ public sealed interface DiagnosticKind {
         public val source: String,
     ) : DiagnosticKind {
         override val message: String get() = "the template of field `${this.field}` names parser field `$source`, which gives a list"
+    }
+
+    /**
+     * The `when` of a rule tests the text of a parser field whose JSON path
+     * reads every element of an array, which has no text (#309). An error.
+     */
+    public data class ListSourceInCondition(
+        public val field: String,
+        public val source: String,
+    ) : DiagnosticKind {
+        override val message: String
+            get() = "the condition of field `${this.field}` tests the text of parser field `$source`, which gives a list"
     }
 
     /**

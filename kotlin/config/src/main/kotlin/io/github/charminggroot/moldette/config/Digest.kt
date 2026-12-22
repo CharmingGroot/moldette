@@ -159,27 +159,51 @@ private class Encoder {
     private fun rule(entry: RuleEntry) {
         text(entry.target)
         val withDefault = if (entry.default != null) 3 else 0
+        val withCondition = if (entry.condition != null) 8 else 0
         when (val source = entry.source) {
             is SourceEntry.From -> {
-                tag(withDefault)
+                tag(withCondition + withDefault)
                 text(source.name)
             }
             is SourceEntry.Coalesce -> {
-                tag(withDefault + 1)
+                tag(withCondition + withDefault + 1)
                 list(source.names, ::text)
             }
             is SourceEntry.Constant -> {
-                tag(withDefault + 2)
+                tag(withCondition + withDefault + 2)
                 text(source.value)
             }
             is SourceEntry.Template -> {
-                tag(6 + withDefault / 3)
+                tag(withCondition + 6 + withDefault / 3)
                 text(source.template)
             }
         }
         option(entry.fallback, ::text)
         list(entry.via, ::op)
         entry.default?.let(::text)
+        entry.condition?.let(::condition)
+    }
+
+    private fun condition(entry: ConditionEntry) {
+        text(entry.field)
+        when (val test = entry.test) {
+            is TestEntry.Equals -> {
+                tag(0)
+                text(test.text)
+            }
+            is TestEntry.In -> {
+                tag(1)
+                list(test.texts, ::text)
+            }
+            is TestEntry.Matches -> {
+                tag(2)
+                text(test.pattern)
+            }
+            is TestEntry.Exists -> {
+                tag(3)
+                flag(test.isExpected)
+            }
+        }
     }
 
     private fun op(op: OpEntry) {

@@ -144,7 +144,7 @@ internal sealed interface DeclaredOp {
         }
 }
 
-private fun compileBacktracking(
+internal fun compileBacktracking(
     pattern: String,
     name: String,
     limits: BacktrackLimits,
@@ -155,7 +155,7 @@ private fun compileBacktracking(
         throw SpecException.InvalidPattern(name, pattern, e.kind)
     }
 
-private fun compileRegex(
+internal fun compileRegex(
     pattern: String,
     name: String,
 ): RustRegex =

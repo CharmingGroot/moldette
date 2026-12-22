@@ -25,6 +25,7 @@ public data class Rule private constructor(
     internal val fallback: String?,
     internal val via: List<DeclaredOp>,
     internal val default: String?,
+    internal val condition: Condition?,
 ) {
     internal sealed interface Source {
         data class Field(val name: String) : Source
@@ -37,7 +38,7 @@ public data class Rule private constructor(
     }
 
     /** Reads the output field `target` from the source field `from`. */
-    public constructor(target: String, from: String) : this(target, Source.Field(from), null, emptyList(), null)
+    public constructor(target: String, from: String) : this(target, Source.Field(from), null, emptyList(), null, null)
 
     /** Reads the source field `from` when the primary source yields no value. The ops of the rule run on it as well. */
     public fun fallback(from: String): Rule = copy(fallback = from)
@@ -49,6 +50,14 @@ public data class Rule private constructor(
      * schema type.
      */
     public fun default(value: String): Rule = copy(default = value)
+
+    /**
+     * Applies the rule only to a record for which `condition` holds. A field
+     * takes the first of its rules, in the order they are added, that has no
+     * condition or whose condition holds, and has no value when none applies
+     * (#309).
+     */
+    public fun `when`(condition: Condition): Rule = copy(condition = condition)
 
     /** Removes leading and trailing whitespace. */
     public fun trim(): Rule = push(DeclaredOp.Trim)
@@ -159,6 +168,7 @@ public data class Rule private constructor(
         limits: BacktrackLimits,
         nextSlot: () -> Int,
     ): CompiledRule {
+        val compiledCondition = condition?.compile(limits)
         if (source is Source.Coalesce && source.names.isEmpty()) throw invalidArgument("coalesce.from", "")
         val template =
             if (source is Source.Template) {
@@ -171,7 +181,7 @@ public data class Rule private constructor(
         }
         val listOps = via.indices.filter { via[it] is DeclaredOp.SplitAll }
         if (listOps.size > (if (field.isList) 1 else 0)) throw invalidArgument("split.index", "")
-        return CompiledRule(this, template, via.map { it.compile(limits, nextSlot) }, listOps.firstOrNull())
+        return CompiledRule(this, compiledCondition, template, via.map { it.compile(limits, nextSlot) }, listOps.firstOrNull())
     }
 
     public companion object {
@@ -180,14 +190,14 @@ public data class Rule private constructor(
         public fun coalesce(
             target: String,
             from: List<String>,
-        ): Rule = Rule(target, Source.Coalesce(from.toList()), null, emptyList(), null)
+        ): Rule = Rule(target, Source.Coalesce(from.toList()), null, emptyList(), null, null)
 
         /** Takes `value` without reading the record. */
         @JvmStatic
         public fun constant(
             target: String,
             value: String,
-        ): Rule = Rule(target, Source.Const(value), null, emptyList(), null)
+        ): Rule = Rule(target, Source.Const(value), null, emptyList(), null, null)
 
         /**
          * Writes `template`, where `{name}` is the text of the source field
@@ -200,12 +210,13 @@ public data class Rule private constructor(
         public fun template(
             target: String,
             template: String,
-        ): Rule = Rule(target, Source.Template(template), null, emptyList(), null)
+        ): Rule = Rule(target, Source.Template(template), null, emptyList(), null, null)
     }
 }
 
 internal class CompiledRule(
     private val declared: Rule,
+    private val condition: CompiledCondition?,
     private val template: List<TemplatePiece>,
     private val via: List<CompiledOp>,
     private val listOp: Int?,
@@ -222,6 +233,11 @@ internal class CompiledRule(
 
     fun matchers(): List<Matcher> = via.filterIsInstance<CompiledOp.Extract>().map { it.matcher() }
 
+    fun applies(
+        record: FieldRecord,
+        recorder: Recorder,
+    ): Boolean = condition == null || condition.holds(record, recorder)
+
     fun run(
         field: Field,
         record: FieldRecord,
@@ -230,7 +246,6 @@ internal class CompiledRule(
         recorder: Recorder,
         scratch: MapScratch?,
     ) {
-        recorder.field(field.name)
         val list = field.isList
         val primary = read(record, list, recorder)
         var found = primary != null

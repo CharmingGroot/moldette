@@ -14,7 +14,7 @@ public sealed class SpecException(message: String) : IllegalArgumentException(me
         SpecException("field `$name` is not in the output schema")
 
     public class DuplicateRule(public val name: String) :
-        SpecException("field `$name` has more than one rule")
+        SpecException("field `$name` has a rule after a rule without `when`")
 
     public class InvalidPath(public val path: String) : SpecException("path `$path` is not valid")
 

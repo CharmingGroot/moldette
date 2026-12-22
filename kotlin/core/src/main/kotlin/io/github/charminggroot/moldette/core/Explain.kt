@@ -28,21 +28,45 @@ public data class Explain private constructor(
     public fun field(name: String): ExplainField? = fieldList.find { it.name == name }
 }
 
-/** The reads made for one output field, in the order they were tried. */
+/** The conditions tested and the reads made for one output field, in the order they were tried. */
 @ConsistentCopyVisibility
 public data class ExplainField private constructor(
     public val name: String,
+    private val conditionList: MutableList<ExplainCondition>,
     private val readList: MutableList<ExplainRead>,
 ) {
-    public constructor(name: String) : this(name, ArrayList())
+    public constructor(name: String) : this(name, ArrayList(), ArrayList())
 
     public fun push(read: ExplainRead) {
         readList.add(read)
     }
 
+    public fun pushCondition(condition: ExplainCondition) {
+        conditionList.add(condition)
+    }
+
+    /**
+     * The condition of each rule tried for the field. The reads are those of
+     * the rule whose condition holds, or of a rule without a condition that
+     * follows them (#309).
+     */
+    public val conditions: List<ExplainCondition>
+        get() = Collections.unmodifiableList(conditionList)
+
     public val reads: List<ExplainRead>
         get() = Collections.unmodifiableList(readList)
 }
+
+/**
+ * The condition of one rule: the source field it tests, the text found there
+ * and whether the condition holds (#309).
+ */
+public data class ExplainCondition(
+    public val field: String,
+    /** The text of the field, or `null` when the record has no text for it. */
+    public val text: String?,
+    public val holds: Boolean,
+)
 
 /**
  * One source read: the text found, the output of each op applied to it and

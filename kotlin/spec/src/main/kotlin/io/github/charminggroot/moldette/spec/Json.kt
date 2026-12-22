@@ -159,7 +159,20 @@ private fun writeExplain(
     out.append("{\"fields\":[")
     explain.fields.forEachIndexed { index, field ->
         if (index > 0) out.append(',')
-        out.append("{\"name\":")
+        out.append('{')
+        if (field.conditions.isNotEmpty()) {
+            out.append("\"conditions\":[")
+            field.conditions.forEachIndexed { conditionIndex, condition ->
+                if (conditionIndex > 0) out.append(',')
+                out.append("{\"field\":")
+                writeString(out, condition.field)
+                out.append(",\"holds\":").append(condition.holds.toString()).append(",\"text\":")
+                condition.text?.let { writeString(out, it) } ?: out.append("null")
+                out.append('}')
+            }
+            out.append("],")
+        }
+        out.append("\"name\":")
         writeString(out, field.name)
         out.append(",\"reads\":[")
         field.reads.forEachIndexed { readIndex, read ->
