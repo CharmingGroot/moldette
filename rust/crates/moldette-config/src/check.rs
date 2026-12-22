@@ -5,7 +5,9 @@ use moldette_mapper::has_year_without_century;
 
 use crate::diagnostic::{Diagnostic, DiagnosticKind, Report};
 use crate::fields::{list_field_names, parser_field_names};
-use crate::model::{Config, MapperSection, OpEntry, RuleEntry, SchemaEntry, SourceEntry};
+use crate::model::{
+    Config, MapperSection, OpEntry, RuleEntry, SchemaEntry, SourceEntry, TestEntry,
+};
 use crate::node::{index_path, key_path};
 use crate::position::Position;
 
@@ -182,43 +184,56 @@ fn list_sources(
 ) {
     let fields_path = key_path(&index_path("schemas", schema_index), "fields");
     for (k, field) in entry.fields.iter().enumerate() {
-        let rule = section
+        let mut rules = section
             .rules
             .iter()
             .enumerate()
-            .find(|(_, rule)| rule.target == field.name);
-        let sources = match rule {
-            Some((i, rule)) => rule_sources(rule, i),
-            None if section.explicit_rules => continue,
-            None => vec![(
-                field.name.as_str(),
-                index_path(&fields_path, k),
-                field.position,
-            )],
-        };
-        let splits = rule.is_some_and(|(_, rule)| {
-            rule.via
-                .iter()
-                .any(|op| matches!(op, OpEntry::Split { index: None, .. }))
-        });
-        let template = rule
-            .filter(|(_, rule)| matches!(rule.source, SourceEntry::Template(_)))
-            .map(|(i, _)| key_path(&index_path("mapper.rules", i), "template"));
-        for (source, path, position) in sources {
-            if !lists.contains(&source) {
-                continue;
-            }
-            let (field, source) = (field.name.clone(), source.to_owned());
-            let kind = if template.as_ref() == Some(&path) {
-                DiagnosticKind::ListSourceInTemplate { field, source }
-            } else if !field_is_list(entry, &field) {
-                DiagnosticKind::ListSourceOfScalarField { field, source }
-            } else if splits {
-                DiagnosticKind::SplitOfListSource { field, source }
-            } else {
-                continue;
+            .filter(|(_, rule)| rule.target == field.name)
+            .map(Some)
+            .peekable();
+        let without_rule = rules.peek().is_none() && !section.explicit_rules;
+        for rule in rules.chain(without_rule.then_some(None)) {
+            let sources = match rule {
+                Some((i, rule)) => rule_sources(rule, i),
+                None => vec![(
+                    field.name.as_str(),
+                    index_path(&fields_path, k),
+                    field.position,
+                )],
             };
-            diagnostics.push(Diagnostic::new(kind, path, position));
+            let splits = rule.is_some_and(|(_, rule)| {
+                rule.via
+                    .iter()
+                    .any(|op| matches!(op, OpEntry::Split { index: None, .. }))
+            });
+            let rule_key =
+                |key: &str| rule.map(|(i, _)| key_path(&index_path("mapper.rules", i), key));
+            let template = rule_key("template");
+            let condition = rule_key("when.field");
+            let tests_text = rule.is_some_and(|(_, rule)| {
+                matches!(&rule.when, Some(when) if !matches!(when.test, TestEntry::Exists(_)))
+            });
+            for (source, path, position) in sources {
+                if !lists.contains(&source) {
+                    continue;
+                }
+                let (field, source) = (field.name.clone(), source.to_owned());
+                let kind = if condition.as_ref() == Some(&path) {
+                    if !tests_text {
+                        continue;
+                    }
+                    DiagnosticKind::ListSourceInCondition { field, source }
+                } else if template.as_ref() == Some(&path) {
+                    DiagnosticKind::ListSourceInTemplate { field, source }
+                } else if !field_is_list(entry, &field) {
+                    DiagnosticKind::ListSourceOfScalarField { field, source }
+                } else if splits {
+                    DiagnosticKind::SplitOfListSource { field, source }
+                } else {
+                    continue;
+                };
+                diagnostics.push(Diagnostic::new(kind, path, position));
+            }
         }
     }
 }
@@ -279,6 +294,13 @@ fn rule_sources(rule: &RuleEntry, index: usize) -> Vec<Declared<'_>> {
             fallback.as_str(),
             key_path(&rule_path, "fallback"),
             rule.fallback_position,
+        ));
+    }
+    if let Some(when) = &rule.when {
+        sources.push((
+            when.field.as_str(),
+            key_path(&rule_path, "when.field"),
+            when.field_position,
         ));
     }
     sources

@@ -34,7 +34,9 @@ impl fmt::Display for SpecError {
             }
             Self::DuplicateField(name) => write!(f, "field `{name}` is declared more than once"),
             Self::UnknownField(name) => write!(f, "field `{name}` is not in the output schema"),
-            Self::DuplicateRule(name) => write!(f, "field `{name}` has more than one rule"),
+            Self::DuplicateRule(name) => {
+                write!(f, "field `{name}` has a rule after a rule without `when`")
+            }
             Self::InvalidPath(path) => write!(f, "path `{path}` is not valid"),
             Self::InvalidArgument { name, value } => {
                 write!(f, "argument `{name}` has invalid value `{value}`")

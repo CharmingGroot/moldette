@@ -1,8 +1,8 @@
 # moldette specification
 
 Status: Draft\
-Version: 0.15\
-Date: 2026-12-19
+Version: 0.16\
+Date: 2026-12-22
 
 This directory defines what every implementation of moldette does: which
 configurations it accepts, how it splits, parses, maps and writes a record,
@@ -49,6 +49,7 @@ version.
 | 0.13 | the `columns` and `header` of the `delimited` format (#125) |
 | 0.14 | the `backtrack_steps` limit of a configuration, which allows look-around, backreferences, atomic groups and possessive repetitions and bounds their steps (#196) |
 | 0.15 | a year that the `timestamp` op reads as a century and its last two digits is kept, where `year` and the reference time replaced it, and the warning of the configuration check about a `timestamp` format in which a branch reads the last two digits of a year alone (#289); a carriage return at the end of the text read so far is not counted toward the record limit, and one at the end of the input is not part of the last line (#292) |
+| 0.16 | the `when` of a rule, a condition on one parser field with `equals`, `in`, `matches` or `exists`, and more than one rule for a field, of which the first that applies fills it (#309) |
 
 Each implementation records the specification version it implements in its
 README and CHANGELOG. A release of an implementation that fixes a difference

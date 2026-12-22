@@ -1,7 +1,8 @@
 use std::borrow::Cow;
 
 use moldette_core::{
-    Explain, ExplainField, ExplainRead, ExplainSource, ExplainStep, OutputSchema, Value,
+    Explain, ExplainCondition, ExplainField, ExplainRead, ExplainSource, ExplainStep, OutputSchema,
+    Value,
 };
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
@@ -13,6 +14,9 @@ pub(crate) trait Recorder<'a> {
     const RECORDS: bool = true;
 
     fn field(&mut self, name: &'a str);
+
+    /// Records the test of a rule's condition on `field` (#309).
+    fn condition(&mut self, field: &'a str, text: Option<&Cow<'a, str>>, holds: bool);
 
     fn read(&mut self, field: &'a str, text: Option<&Cow<'a, str>>);
 
@@ -48,6 +52,8 @@ impl<'a> Recorder<'a> for Discard {
     const RECORDS: bool = false;
 
     fn field(&mut self, _name: &'a str) {}
+
+    fn condition(&mut self, _field: &'a str, _text: Option<&Cow<'a, str>>, _holds: bool) {}
 
     fn read(&mut self, _field: &'a str, _text: Option<&Cow<'a, str>>) {}
 
@@ -111,6 +117,12 @@ impl<'a> Recorder<'a> for ExplainRecorder<'a> {
     fn field(&mut self, name: &'a str) {
         self.close_field();
         self.field = Some(ExplainField::new(name));
+    }
+
+    fn condition(&mut self, field: &'a str, text: Option<&Cow<'a, str>>, holds: bool) {
+        if let Some(explained) = &mut self.field {
+            explained.push_condition(ExplainCondition::new(field, text.cloned(), holds));
+        }
     }
 
     fn read(&mut self, field: &'a str, text: Option<&Cow<'a, str>>) {

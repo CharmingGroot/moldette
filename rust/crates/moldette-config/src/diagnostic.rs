@@ -58,7 +58,8 @@ impl Diagnostic {
             | DiagnosticKind::SchemaMismatch { .. }
             | DiagnosticKind::ListSourceOfScalarField { .. }
             | DiagnosticKind::SplitOfListSource { .. }
-            | DiagnosticKind::ListSourceInTemplate { .. } => Severity::Error,
+            | DiagnosticKind::ListSourceInTemplate { .. }
+            | DiagnosticKind::ListSourceInCondition { .. } => Severity::Error,
             DiagnosticKind::AbsentField(_)
             | DiagnosticKind::UnreadField(_)
             | DiagnosticKind::DeprecatedField(_)
@@ -94,8 +95,8 @@ pub enum Severity {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DiagnosticKind {
-    /// A `from`, `coalesce` or `fallback` names a field the parser never
-    /// outputs. An error.
+    /// A `from`, `coalesce`, `template`, `fallback` or `when` names a field
+    /// the parser never outputs. An error.
     UnknownSourceField(String),
     /// A required schema field has no rule and no parser field of the same
     /// name to read, so every record misses it. An error.
@@ -121,6 +122,9 @@ pub enum DiagnosticKind {
     /// The `template` of a rule names a parser field whose JSON path reads
     /// every element of an array (#209). An error.
     ListSourceInTemplate { field: String, source: String },
+    /// The `when` of a rule tests the text of a parser field whose JSON path
+    /// reads every element of an array, which has no text (#309). An error.
+    ListSourceInCondition { field: String, source: String },
     /// A branch of the `timestamp` format reads the last two digits of a year
     /// without the century or the full year of the same calendar. A text that
     /// takes the branch gets no year from the digits (#289). A warning,
@@ -152,6 +156,10 @@ impl fmt::Display for DiagnosticKind {
             Self::ListSourceInTemplate { field, source } => write!(
                 f,
                 "the template of field `{field}` names parser field `{source}`, which gives a list"
+            ),
+            Self::ListSourceInCondition { field, source } => write!(
+                f,
+                "the condition of field `{field}` tests the text of parser field `{source}`, which gives a list"
             ),
             Self::YearWithoutCentury(format) => write!(
                 f,

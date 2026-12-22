@@ -54,10 +54,12 @@ impl<'a> Explain<'a> {
     }
 }
 
-/// The reads made for one output field, in the order they were tried.
+/// The conditions tested and the reads made for one output field, in the
+/// order they were tried.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExplainField<'a> {
     name: Cow<'a, str>,
+    conditions: Vec<ExplainCondition<'a>>,
     reads: Vec<ExplainRead<'a>>,
 }
 
@@ -65,6 +67,7 @@ impl<'a> ExplainField<'a> {
     pub fn new(name: impl Into<Cow<'a, str>>) -> Self {
         Self {
             name: name.into(),
+            conditions: Vec::new(),
             reads: Vec::new(),
         }
     }
@@ -73,8 +76,19 @@ impl<'a> ExplainField<'a> {
         self.reads.push(read);
     }
 
+    pub fn push_condition(&mut self, condition: ExplainCondition<'a>) {
+        self.conditions.push(condition);
+    }
+
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    /// The condition of each rule tried for the field. The reads are those of
+    /// the rule whose condition holds, or of a rule without a condition that
+    /// follows them (#309).
+    pub fn conditions(&self) -> &[ExplainCondition<'a>] {
+        &self.conditions
     }
 
     pub fn reads(&self) -> &[ExplainRead<'a>] {
@@ -84,11 +98,56 @@ impl<'a> ExplainField<'a> {
     pub fn into_owned(self) -> ExplainField<'static> {
         ExplainField {
             name: Cow::Owned(self.name.into_owned()),
+            conditions: self
+                .conditions
+                .into_iter()
+                .map(ExplainCondition::into_owned)
+                .collect(),
             reads: self
                 .reads
                 .into_iter()
                 .map(ExplainRead::into_owned)
                 .collect(),
+        }
+    }
+}
+
+/// The condition of one rule: the source field it tests, the text found
+/// there and whether the condition holds (#309).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExplainCondition<'a> {
+    field: Cow<'a, str>,
+    text: Option<Cow<'a, str>>,
+    holds: bool,
+}
+
+impl<'a> ExplainCondition<'a> {
+    pub fn new(field: impl Into<Cow<'a, str>>, text: Option<Cow<'a, str>>, holds: bool) -> Self {
+        Self {
+            field: field.into(),
+            text,
+            holds,
+        }
+    }
+
+    pub fn field(&self) -> &str {
+        &self.field
+    }
+
+    /// The text of the field, or `None` when the record has no text for it.
+    pub fn text(&self) -> Option<&str> {
+        self.text.as_deref()
+    }
+
+    pub fn holds(&self) -> bool {
+        self.holds
+    }
+
+    pub fn into_owned(self) -> ExplainCondition<'static> {
+        ExplainCondition {
+            field: Cow::Owned(self.field.into_owned()),
+            text: self.text.map(|text| Cow::Owned(text.into_owned())),
+            holds: self.holds,
         }
     }
 }

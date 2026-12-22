@@ -1,0 +1,46 @@
+schemas:
+  - name: payment
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: amount, type: float, required: true}
+      - {name: retry_after, type: int}
+      - {name: channel, type: string}
+      - {name: note, type: string}
+      - {name: tagged, type: bool}
+      - {name: risk, type: string}
+
+parser:
+  format: json
+  fields:
+    id: /id
+    type: /type
+    status: /status
+    charge_amount: /charge/amount
+    refund_amount: /refund/amount
+    retry_after: /retry_after
+    source: /source
+    memo: /memo
+    tags: /tags/-
+    reason: /reason
+
+mapper:
+  schema: {name: payment, version: 1}
+  rules:
+    - {target: retry_after, from: retry_after, when: {field: status, matches: "^5"}}
+    - {target: amount, from: refund_amount, when: {field: type, equals: refund}}
+    - {target: amount, from: charge_amount, fallback: refund_amount, when: {field: type, in: [charge, capture, ""]}}
+    - {target: amount, constant: "0", when: {field: type, exists: false}}
+    - {target: channel, constant: store, when: {field: source, equals: " pos"}}
+    - {target: channel, from: source, default: unknown, via: [trim, lowercase]}
+    - {target: note, from: memo, when: {field: memo, exists: true}}
+    - {target: tagged, constant: "true", when: {field: tags, exists: true}}
+    - {target: tagged, constant: "false", when: {field: tags, exists: false}}
+    - {target: risk, constant: review, when: {field: reason, matches: "^(?!test)(\\w+\\s?)+fraud$"}}
+    - {target: risk, constant: none}
+
+limits:
+  backtrack_steps: 300
+
+resp:
+  schema: {name: payment, version: 1}

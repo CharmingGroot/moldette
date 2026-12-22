@@ -487,7 +487,7 @@ impl DeclaredOp {
     }
 }
 
-enum Pattern {
+pub(crate) enum Pattern {
     Linear(Regex),
     Backtracking(BacktrackRegex),
 }
@@ -501,7 +501,11 @@ impl Pattern {
     }
 }
 
-fn compile(pattern: &str, name: &str, limits: &RegexLimits) -> Result<Pattern, SpecError> {
+pub(crate) fn compile(
+    pattern: &str,
+    name: &str,
+    limits: &RegexLimits,
+) -> Result<Pattern, SpecError> {
     let backtracking = limits
         .backtracking(pattern)
         .map_err(|kind| SpecError::InvalidPattern {

@@ -26,6 +26,33 @@ specification 0.14, and 0.17.0 implements specification 0.15.
 
 ## Unreleased
 
+This release implements specification 0.16.
+
+### Added
+
+- A rule takes a condition, the key `when` of a configuration: a parser field
+  and one test, `equals`, `in`, `matches` or `exists`. The rule applies only to
+  a record for which the condition holds. A field can have several rules, and
+  the first that applies fills it; when none applies, the field has no value
+  and is not emptied. `moldette-mapper` adds `Condition` and `Rule::when`, and
+  `moldette-config` adds `RuleEntry::when`, `ConditionEntry` and `TestEntry`
+  (#309).
+- `moldette-config`: `Config::check` reports the field of a `when` that the
+  parser does not output as `DiagnosticKind::UnknownSourceField`, counts it as
+  read, and rejects a test on the text of a parser field whose path has `-` as
+  `DiagnosticKind::ListSourceInCondition`. The lineage has one `LineageField`
+  for each rule of a field, with `LineageField::when`.
+- `moldette-core`: `ExplainField::conditions` lists the condition of each rule
+  tried for a field, as `ExplainCondition`. The JSON form of `moldette-spec`
+  writes them as the member `conditions` of a field that has any, and
+  `moldette check` writes the member `when` of each lineage field.
+
+### Changed
+
+- `SpecError::DuplicateRule` is returned for a rule that follows a rule without
+  a condition for the same field, and its message says so. Two rules for one
+  field were rejected before in every case.
+
 ## 0.17.0 (2026-12-19)
 
 This release implements specification 0.15.

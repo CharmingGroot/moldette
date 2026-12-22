@@ -2,7 +2,9 @@ use std::slice;
 
 use moldette_core::template_fields;
 
-use crate::model::{Config, FormatEntry, OpEntry, ParserSection, RuleEntry, SourceEntry};
+use crate::model::{
+    ConditionEntry, Config, FormatEntry, OpEntry, ParserSection, RuleEntry, SourceEntry, TestEntry,
+};
 
 /// Where each field of the mapper's output schema comes from, computed from
 /// the configuration model when the specs are built (#4, #14).
@@ -22,18 +24,21 @@ impl Lineage {
         self.version
     }
 
-    /// Fields in output schema order.
+    /// Fields in output schema order. A field with several rules has one
+    /// entry for each, in the order they are tried (#309).
     pub fn fields(&self) -> &[LineageField] {
         &self.fields
     }
 
+    /// The first entry of the field `name`.
     pub fn field(&self, name: &str) -> Option<&LineageField> {
         self.fields.iter().find(|field| field.name == name)
     }
 }
 
 /// The source of one output field, the parser fields it reads in the order
-/// they are tried and the names of the ops applied to each of them.
+/// they are tried and the names of the ops applied to each of them, for one
+/// rule of the field.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LineageField {
     name: String,
@@ -41,6 +46,7 @@ pub struct LineageField {
     reads: Vec<LineageRead>,
     ops: Vec<String>,
     default: Option<String>,
+    when: Option<LineageCondition>,
 }
 
 impl LineageField {
@@ -67,6 +73,35 @@ impl LineageField {
     /// The value taken when none of the reads finds text (#95).
     pub fn default(&self) -> Option<&str> {
         self.default.as_deref()
+    }
+
+    /// The condition under which the rule applies (#309).
+    pub fn when(&self) -> Option<&LineageCondition> {
+        self.when.as_ref()
+    }
+}
+
+/// The condition of a rule: the parser field it tests and the test.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineageCondition {
+    field: String,
+    test: TestEntry,
+    origin: Vec<LineagePath>,
+}
+
+impl LineageCondition {
+    pub fn field(&self) -> &str {
+        &self.field
+    }
+
+    pub fn test(&self) -> &TestEntry {
+        &self.test
+    }
+
+    /// The paths that lead from the raw record to the field, as
+    /// [`LineageRead::origin`] gives them.
+    pub fn origin(&self) -> &[LineagePath] {
+        &self.origin
     }
 }
 
@@ -151,28 +186,36 @@ impl Config {
             .as_ref()
             .map(|parser| parser_origins(parser, &[]))
             .unwrap_or_default();
+        let without_rule = |name: &str| {
+            let (source, reads) = if section.explicit_rules {
+                (LineageSource::Absent, Vec::new())
+            } else {
+                (LineageSource::SameName, vec![read(name, false, &origins)])
+            };
+            LineageField {
+                name: name.to_owned(),
+                source,
+                reads,
+                ops: Vec::new(),
+                default: None,
+                when: None,
+            }
+        };
         let fields = schema
             .fields
             .iter()
-            .map(
-                |field| match section.rules.iter().find(|rule| rule.target == field.name) {
-                    Some(rule) => rule_lineage(rule, &origins),
-                    None if section.explicit_rules => LineageField {
-                        name: field.name.clone(),
-                        source: LineageSource::Absent,
-                        reads: Vec::new(),
-                        ops: Vec::new(),
-                        default: None,
-                    },
-                    None => LineageField {
-                        name: field.name.clone(),
-                        source: LineageSource::SameName,
-                        reads: vec![read(&field.name, false, &origins)],
-                        ops: Vec::new(),
-                        default: None,
-                    },
-                },
-            )
+            .flat_map(|field| {
+                let mut of_field: Vec<LineageField> = section
+                    .rules
+                    .iter()
+                    .filter(|rule| rule.target == field.name)
+                    .map(|rule| rule_lineage(rule, &origins))
+                    .collect();
+                if of_field.is_empty() {
+                    of_field.push(without_rule(&field.name));
+                }
+                of_field
+            })
             .collect();
         Some(Lineage {
             schema: schema.name.clone(),
@@ -235,6 +278,15 @@ fn rule_lineage(rule: &RuleEntry, origins: &Origins<'_>) -> LineageField {
         reads,
         ops: rule.via.iter().map(|op| op_name(op).to_owned()).collect(),
         default: rule.default.clone(),
+        when: rule.when.as_ref().map(|when| condition(when, origins)),
+    }
+}
+
+fn condition(when: &ConditionEntry, origins: &Origins<'_>) -> LineageCondition {
+    LineageCondition {
+        field: when.field.clone(),
+        test: when.test.clone(),
+        origin: origin(&when.field, origins),
     }
 }
 
@@ -242,12 +294,16 @@ fn read(field: &str, fallback: bool, origins: &Origins<'_>) -> LineageRead {
     LineageRead {
         field: field.to_owned(),
         fallback,
-        origin: origins
-            .iter()
-            .find(|(name, _)| *name == field)
-            .map(|(_, origin)| origin.clone())
-            .unwrap_or_default(),
+        origin: origin(field, origins),
     }
+}
+
+fn origin(field: &str, origins: &Origins<'_>) -> Vec<LineagePath> {
+    origins
+        .iter()
+        .find(|(name, _)| *name == field)
+        .map(|(_, origin)| origin.clone())
+        .unwrap_or_default()
 }
 
 fn format_name(format: &FormatEntry) -> &str {

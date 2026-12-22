@@ -186,6 +186,8 @@ pub struct RuleEntry {
     pub via: Vec<OpEntry>,
     /// The value taken when no source text is read (#95).
     pub default: Option<String>,
+    /// The condition under which the rule applies (#309).
+    pub when: Option<ConditionEntry>,
     pub(crate) target_position: Option<Position>,
     pub(crate) source_positions: Vec<Option<Position>>,
     pub(crate) fallback_position: Option<Position>,
@@ -199,14 +201,42 @@ impl PartialEq for RuleEntry {
             &self.fallback,
             &self.via,
             &self.default,
+            &self.when,
         ) == (
             &other.target,
             &other.source,
             &other.fallback,
             &other.via,
             &other.default,
+            &other.when,
         )
     }
+}
+
+/// The `when` of a rule: a parser field and exactly one test on it (#309).
+#[derive(Debug, Clone, Eq)]
+#[non_exhaustive]
+pub struct ConditionEntry {
+    pub field: String,
+    pub test: TestEntry,
+    pub(crate) field_position: Option<Position>,
+}
+
+impl PartialEq for ConditionEntry {
+    fn eq(&self, other: &Self) -> bool {
+        (&self.field, &self.test) == (&other.field, &other.test)
+    }
+}
+
+/// The test of a condition, written as the key `equals`, `in`, `matches` or
+/// `exists`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TestEntry {
+    Equals(String),
+    In(Vec<String>),
+    Matches(String),
+    Exists(bool),
 }
 
 /// The source of a rule: exactly one of `from`, `coalesce`, `constant` and
@@ -529,7 +559,7 @@ fn schema_ref(cursor: Cursor<'_>) -> Result<SchemaRef, LoadError> {
 fn rule(cursor: Cursor<'_>) -> Result<RuleEntry, LoadError> {
     let map = cursor.map()?;
     map.allow(&[
-        "target", "from", "coalesce", "constant", "template", "fallback", "via", "default",
+        "target", "from", "coalesce", "constant", "template", "fallback", "via", "default", "when",
     ])?;
     let (source, source_positions) =
         match map.one_of(&["from", "coalesce", "constant", "template"])? {
@@ -568,6 +598,24 @@ fn rule(cursor: Cursor<'_>) -> Result<RuleEntry, LoadError> {
             .get("default")
             .map(|cursor| cursor.string())
             .transpose()?,
+        when: map.get("when").map(condition).transpose()?,
+    })
+}
+
+fn condition(cursor: Cursor<'_>) -> Result<ConditionEntry, LoadError> {
+    let map = cursor.map()?;
+    map.allow(&["field", "equals", "in", "matches", "exists"])?;
+    let field = map.require("field")?;
+    let test = match map.one_of(&["equals", "in", "matches", "exists"])? {
+        ("equals", cursor) => TestEntry::Equals(cursor.string()?),
+        ("in", cursor) => TestEntry::In(cursor.list(|item| item.string())?),
+        ("matches", cursor) => TestEntry::Matches(cursor.string()?),
+        (_, cursor) => TestEntry::Exists(cursor.bool()?),
+    };
+    Ok(ConditionEntry {
+        field: field.string()?,
+        field_position: field.node.position,
+        test,
     })
 }
 
