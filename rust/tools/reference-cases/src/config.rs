@@ -140,6 +140,11 @@ fn bases(root: &Path) -> Vec<(&'static str, String, bool)> {
         ));
     }
     bases.push(("yaml", TWO_DIGIT_YEARS.to_owned(), false));
+    bases.push((
+        "yaml",
+        read("examples/configs/payment-events/config.yaml"),
+        false,
+    ));
     bases
 }
 

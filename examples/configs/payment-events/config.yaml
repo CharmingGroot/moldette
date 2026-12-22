@@ -1,0 +1,31 @@
+# Payment events whose amount is in a different field for each type.
+schemas:
+  - name: payment
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: type, type: string, required: true}
+      - {name: amount, type: float, required: true}
+      - {name: retry_after, type: int}
+      - {name: created_at, type: timestamp, required: true}
+
+parser:
+  format: json
+  fields:
+    id: /id
+    type: /type
+    status: /status
+    charged: /charge/amount
+    refunded: /refund/amount
+    retry_after: /retry_after
+    created_at: /created_at
+
+mapper:
+  schema: {name: payment, version: 1}
+  rules:
+    - {target: amount, from: refunded, when: {field: type, equals: refund}}
+    - {target: amount, from: charged, when: {field: type, in: [charge, capture]}}
+    - {target: retry_after, from: retry_after, when: {field: status, matches: "^5"}}
+
+resp:
+  schema: {name: payment, version: 1}

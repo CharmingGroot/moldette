@@ -27,6 +27,12 @@ implements specification 0.16.
 
 ## Unreleased
 
+### Fixed
+
+- `moldette`: `--help` and `-h` after a command print the usage, and an unknown
+  or repeated option is an error that names it, with exit status 2. `--help`
+  and an unknown option were read as the name of a file.
+
 ## 0.18.0 (2026-12-22)
 
 This release implements specification 0.16.
