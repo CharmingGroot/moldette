@@ -12,6 +12,13 @@ implements specification 0.16.
 
 ## Unreleased
 
+### Changed
+
+- `config`: a `LoadException` for an error a layer builder returns while a YAML
+  configuration is built has the line and column of the node at its key path,
+  such as a `target` that is not in the schema or a path that is not valid. A
+  hint now follows the position in the message (#314).
+
 ## 0.7.0 (2026-12-22)
 
 This release implements specification 0.16.

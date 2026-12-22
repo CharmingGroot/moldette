@@ -1,6 +1,6 @@
 mod common;
 
-use common::{build_error, build_yaml, invalid_argument, location, spec};
+use common::{build_error, build_yaml, invalid_argument, placed, spec};
 use moldette_config::{
     Config, DiagnosticKind, LoadErrorKind, Registry, Severity, SourceEntry, TestEntry,
 };
@@ -195,7 +195,7 @@ fn locates_spec_errors_of_conditions() {
     ];
     for (rules, kind, path) in cases {
         let err = build_error(&payments(rules), &Registry::new());
-        assert_eq!(location(&err), (&kind, path, None), "{rules}");
+        assert_eq!(placed(&err), (&kind, path), "{rules}");
     }
     let err = build_error(
         &payments(
@@ -205,7 +205,7 @@ fn locates_spec_errors_of_conditions() {
     );
     assert_eq!(
         err.to_string(),
-        "mapper.rules[1].target: field `amount` has a rule after a rule without `when`"
+        "mapper.rules[1].target: field `amount` has a rule after a rule without `when` at line 23, column 16"
     );
 }
 

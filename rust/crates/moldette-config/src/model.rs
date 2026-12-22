@@ -3,7 +3,7 @@ use moldette_core::Type;
 use crate::arguments::Arguments;
 use crate::cursor::{Cursor, MapReader};
 use crate::error::{LoadError, LoadErrorKind, ValueKind};
-use crate::node::{Node, NodeValue, Scalar, key_path, reject_duplicate_keys};
+use crate::node::{Node, NodeValue, Scalar, Source, key_path, position_at, reject_duplicate_keys};
 use crate::position::Position;
 use crate::{json, yaml};
 
@@ -17,6 +17,7 @@ pub struct Config {
     pub mapper: Option<MapperSection>,
     pub resp: Option<RespSection>,
     pub limits: Option<LimitsSection>,
+    pub(crate) source: Source,
 }
 
 /// Limits of the regular expressions of the configuration: sizes in MiB
@@ -346,15 +347,25 @@ fn without_bom(text: &str) -> &str {
 impl Config {
     /// A byte order mark at the start of `text` is skipped.
     pub fn from_yaml(text: &str) -> Result<Self, LoadError> {
-        Self::decode(&yaml::read(without_bom(text))?)
+        Self::decode(Source::new(yaml::read(without_bom(text))?))
     }
 
     /// A byte order mark at the start of `text` is skipped.
     pub fn from_json(text: &str) -> Result<Self, LoadError> {
-        Self::decode(&json::read(without_bom(text))?)
+        Self::decode(Source::new(json::read(without_bom(text))?))
     }
 
-    fn decode(root: &Node) -> Result<Self, LoadError> {
+    /// The position of the node at `path`, unless a program changed the
+    /// model since it was read.
+    pub(crate) fn position_at(&self, path: &str) -> Option<Position> {
+        let position = position_at(self.source.root(), path)?;
+        Self::decode(self.source.clone())
+            .is_ok_and(|read| read == *self)
+            .then_some(position)
+    }
+
+    fn decode(source: Source) -> Result<Self, LoadError> {
+        let root = source.root();
         reject_duplicate_keys(root, "")?;
         let map = Cursor::new(root, String::new()).map()?;
         map.allow(&["schemas", "parser", "mapper", "resp", "limits"])?;
@@ -371,6 +382,7 @@ impl Config {
             mapper: map.get("mapper").map(mapper).transpose()?,
             resp: map.get("resp").map(resp).transpose()?,
             limits: map.get("limits").map(limits).transpose()?,
+            source: source.clone(),
         })
     }
 }

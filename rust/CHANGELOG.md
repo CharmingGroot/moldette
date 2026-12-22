@@ -27,6 +27,14 @@ implements specification 0.16.
 
 ## Unreleased
 
+### Changed
+
+- `moldette-config`: an error a layer builder returns while a YAML
+  configuration is built has the line and column of the node at its key path,
+  such as a `target` that is not in the schema or a path that is not valid. It
+  has none when a program changed the `Config` after reading it, and none for
+  JSON. A hint now follows the position in the message (#314).
+
 ### Fixed
 
 - `moldette`: `--help` and `-h` after a command print the usage, and an unknown

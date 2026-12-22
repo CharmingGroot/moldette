@@ -1,4 +1,6 @@
 use std::collections::HashSet;
+use std::fmt;
+use std::sync::Arc;
 
 use crate::error::{LoadError, LoadErrorKind};
 use crate::position::Position;
@@ -41,6 +43,60 @@ pub(crate) enum Scalar {
     Number(String),
     Bool(bool),
     Null,
+}
+
+/// The nodes a [`Config`](crate::Config) was read from, kept to place the
+/// errors of its build. Not part of its value, so two are always equal (#314).
+#[derive(Clone)]
+pub(crate) struct Source(Arc<Node>);
+
+impl Source {
+    pub(crate) fn new(root: Node) -> Self {
+        Self(Arc::new(root))
+    }
+
+    pub(crate) fn root(&self) -> &Node {
+        &self.0
+    }
+}
+
+impl PartialEq for Source {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for Source {}
+
+impl fmt::Debug for Source {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Source")
+    }
+}
+
+/// The position of the node whose key path, as [`key_path`] and
+/// [`index_path`] write it, is `path`.
+pub(crate) fn position_at(root: &Node, path: &str) -> Option<Position> {
+    find(root, String::new(), path)?.position
+}
+
+fn find<'n>(node: &'n Node, at: String, path: &str) -> Option<&'n Node> {
+    if at == path {
+        return Some(node);
+    }
+    if !path.starts_with(&at) {
+        return None;
+    }
+    match &node.value {
+        NodeValue::Map(entries) => entries
+            .iter()
+            .find_map(|(key, value)| find(value, key_path(&at, &key.text), path)),
+        NodeValue::Sequence(items) => items
+            .iter()
+            .enumerate()
+            .find_map(|(i, item)| find(item, index_path(&at, i), path)),
+        NodeValue::Scalar(_) => None,
+    }
 }
 
 pub(crate) const MAX_DEPTH: usize = 128;

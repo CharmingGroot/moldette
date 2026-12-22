@@ -70,10 +70,18 @@ impl Config {
     /// Calls the layer builders, one builder method per key (#3), with the
     /// caller-defined ops and formats of `registry`. An error of a layer
     /// builder is reported as [`LoadErrorKind::Spec`] at the most specific key
-    /// path it can be traced to, without a position. After the layer builders
-    /// succeed, the first error of [`Config::check`] fails the build as
+    /// path it can be traced to, with the position of its node as long as the
+    /// configuration is the one read (#314). After the layer builders succeed,
+    /// the first error of [`Config::check`] fails the build as
     /// [`LoadErrorKind::Diagnostic`].
     pub fn build(&self, registry: &Registry) -> Result<Specs, LoadError> {
+        self.specs(registry).map_err(|error| {
+            let position = error.position().or_else(|| self.position_at(error.path()));
+            error.with_position(position)
+        })
+    }
+
+    fn specs(&self, registry: &Registry) -> Result<Specs, LoadError> {
         let schemas = output_schemas(&self.schemas)?;
         let parser = self
             .parser

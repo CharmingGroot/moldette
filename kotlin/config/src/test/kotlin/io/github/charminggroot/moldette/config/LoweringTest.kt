@@ -61,7 +61,7 @@ class LoweringTest {
                 "schemas:\n  - {name: order, version: 1, fields: [{name: id, type: string}, {name: id, type: int}]}\n",
                 Registry(),
             )
-        assertEquals(Triple(spec(SpecException.DuplicateField("id")), "schemas[0].fields[1].name", null), location(err))
+        assertEquals(Triple(spec(SpecException.DuplicateField("id")), "schemas[0].fields[1].name", 2 to 73), location(err))
     }
 
     @Test
@@ -82,7 +82,7 @@ class LoweringTest {
             )
         for ((fields, kind, path) in cases) {
             val err = buildError("schemas:\n  - {name: order, version: 1, fields: [$fields]}\n", Registry())
-            assertEquals(Triple(spec(kind), path, null), location(err), fields)
+            assertEquals(spec(kind) to path, placed(err), fields)
         }
     }
 
@@ -123,7 +123,7 @@ class LoweringTest {
                 ),
             )
         for ((text, kind, path) in cases) {
-            assertEquals(Triple(spec(kind), path, null), location(buildError(text, Registry())), text)
+            assertEquals(spec(kind) to path, placed(buildError(text, Registry())), text)
         }
     }
 
@@ -242,8 +242,8 @@ parser:
     @Test
     fun wrapsSpecErrorsOfRulesWithKeyPath() {
         val err = mapperError("    - {target: id, from: id}\n    - {target: discount, from: discount}\n")
-        assertEquals(Triple(spec(SpecException.UnknownField("discount")), "mapper.rules[1].target", null), location(err))
-        assertEquals("mapper.rules[1].target: field `discount` is not in the output schema", err.message)
+        assertEquals(Triple(spec(SpecException.UnknownField("discount")), "mapper.rules[1].target", 13 to 16), location(err))
+        assertEquals("mapper.rules[1].target: field `discount` is not in the output schema at line 13, column 16", err.message)
 
         val cases =
             listOf(
@@ -335,7 +335,7 @@ parser:
                 ),
             )
         for ((rules, kind, path) in cases) {
-            assertEquals(Triple(spec(kind), path, null), location(mapperError(rules)), rules)
+            assertEquals(spec(kind) to path, placed(mapperError(rules)), rules)
         }
     }
 
