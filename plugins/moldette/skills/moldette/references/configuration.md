@@ -888,10 +888,12 @@ the configuration:
 | `(?<=user=)\w+` | a value after a text that is not part of the match |
 | `(\w+) \1` | the same text twice |
 
-The number is the most steps that one record, or one run of an op, may take.
+The number is the most steps that one record, one run of an op or one test of
+a condition may take.
 One million steps take a few milliseconds whatever the length of the record. A
-record that needs more is `malformed`, and an op that needs more gives no
-value, so that one record cannot hold up the others. Patterns without these
+record that needs more is `malformed`, an op that needs more gives no value,
+and a condition that needs more does not hold, so that one record cannot hold
+up the others. Patterns without these
 constructs are matched as before, in linear time.
 
 A pattern with look-around usually needs 3 to 12 steps for each character of a

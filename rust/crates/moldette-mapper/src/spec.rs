@@ -145,10 +145,12 @@ impl MapperSpecBuilder {
         self
     }
 
-    /// Accepts `extract`, `replace` and `classify` patterns with look-around,
-    /// backreferences, atomic groups or possessive repetitions, which may take
-    /// `steps` steps each time the op runs; an op that needs more gives no
-    /// value. 0, the default, rejects such patterns (#196).
+    /// Accepts `extract`, `replace` and `classify` patterns, and those of
+    /// conditions, with look-around, backreferences, atomic groups or
+    /// possessive repetitions, which may take `steps` steps each time the op
+    /// runs or the condition is tested. An op that needs more gives no value,
+    /// and a condition that needs more does not hold. 0, the default, rejects
+    /// such patterns (#196).
     pub fn backtrack_steps(mut self, steps: u64) -> Self {
         self.regex_limits.backtrack_steps = steps;
         self

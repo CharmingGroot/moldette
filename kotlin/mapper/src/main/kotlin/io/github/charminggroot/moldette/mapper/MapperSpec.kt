@@ -90,11 +90,12 @@ public data class MapperSpec private constructor(
         public fun explicitRules(): Builder = apply { explicitRules = true }
 
         /**
-         * Accepts `extract`, `replace` and `classify` patterns with
-         * look-around, backreferences, atomic groups or possessive
-         * repetitions, which may take `steps` steps each time the op runs; an
-         * op that needs more gives no value. 0, the default, rejects such
-         * patterns (#196).
+         * Accepts `extract`, `replace` and `classify` patterns, and those of
+         * conditions, with look-around, backreferences, atomic groups or
+         * possessive repetitions, which may take `steps` steps each time the
+         * op runs or the condition is tested. An op that needs more gives no
+         * value, and a condition that needs more does not hold. 0, the
+         * default, rejects such patterns (#196).
          */
         public fun backtrackSteps(steps: Long): Builder = apply { limits = limits.copy(steps = steps) }
 
