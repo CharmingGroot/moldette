@@ -7,9 +7,12 @@ The modules implement the specification in `../specification/`. A release
 that implements another specification version than the release before it
 says so; 0.1.0 implements specification 0.9 (#197), 0.2.0 implements
 specification 0.11, 0.3.0 implements specification 0.13, 0.4.0 implements
-specification 0.14, and 0.6.0 implements specification 0.15.
+specification 0.14, 0.6.0 implements specification 0.15, and 0.7.0
+implements specification 0.16.
 
 ## Unreleased
+
+## 0.7.0 (2026-12-22)
 
 This release implements specification 0.16.
 
