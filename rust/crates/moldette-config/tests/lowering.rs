@@ -62,7 +62,9 @@ mod lower {
             use moldette_config::Registry;
             use moldette_core::SpecError;
 
-            use crate::common::{DEPRECATED_FIELDS, build_error, build_yaml, location, spec};
+            use crate::common::{
+                DEPRECATED_FIELDS, build_error, build_yaml, location, placed, spec,
+            };
             use crate::deprecated_schema;
 
             #[test]
@@ -76,7 +78,7 @@ mod lower {
                     (
                         &spec(SpecError::DuplicateField("id".into())),
                         "schemas[0].fields[1].name",
-                        None
+                        Some((2, 73))
                     )
                 );
             }
@@ -111,7 +113,7 @@ mod lower {
                         &format!("schemas:\n  - {{name: order, version: 1, fields: [{fields}]}}\n"),
                         &Registry::new(),
                     );
-                    assert_eq!(location(&err), (&spec(kind), path, None), "{fields}");
+                    assert_eq!(placed(&err), (&spec(kind), path), "{fields}");
                 }
             }
 
@@ -131,7 +133,7 @@ mod lower {
             use moldette_parser::{Format, ParserSpec};
 
             use crate::common::{
-                build_error, build_yaml, invalid_argument, invalid_pattern, location, spec,
+                build_error, build_yaml, invalid_argument, invalid_pattern, placed, spec,
             };
 
             #[test]
@@ -171,7 +173,7 @@ mod lower {
                 ];
                 for (text, kind, path) in cases {
                     let err = build_error(text, &registry);
-                    assert_eq!(location(&err), (&kind, path, None), "{text}");
+                    assert_eq!(placed(&err), (&kind, path), "{text}");
                 }
             }
 
@@ -343,7 +345,8 @@ parser:
             use moldette_mapper::{MapperSpec, Rule, TimestampDefaults, Unmatched};
 
             use crate::common::{
-                DEPRECATED_FIELDS, build_yaml, invalid_argument, invalid_pattern, location, spec,
+                DEPRECATED_FIELDS, build_yaml, invalid_argument, invalid_pattern, location, placed,
+                spec,
             };
             use crate::{access_log_specs, access_schema, deprecated_schema, mapper_error};
 
@@ -357,12 +360,12 @@ parser:
                     (
                         &spec(SpecError::UnknownField("discount".into())),
                         "mapper.rules[1].target",
-                        None
+                        Some((13, 16))
                     )
                 );
                 assert_eq!(
                     err.to_string(),
-                    "mapper.rules[1].target: field `discount` is not in the output schema"
+                    "mapper.rules[1].target: field `discount` is not in the output schema at line 13, column 16"
                 );
 
                 let cases = [
@@ -454,7 +457,7 @@ parser:
                 ];
                 for (rules, kind, path) in cases {
                     let err = mapper_error(rules);
-                    assert_eq!(location(&err), (&kind, path, None), "{rules}");
+                    assert_eq!(placed(&err), (&kind, path), "{rules}");
                 }
             }
 

@@ -8,6 +8,7 @@ import io.github.charminggroot.moldette.mapper.Op
 import io.github.charminggroot.moldette.parser.Parser
 import java.io.File
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 
 const val ORDER_SCHEMA: String = """
 schemas:
@@ -109,6 +110,12 @@ fun jsonError(text: String): LoadException = assertFailsWith<LoadException> { Co
 /** The kind, the key path and the line and column of an error. */
 fun location(err: LoadException): Triple<LoadErrorKind, String, Pair<Int, Int>?> =
     Triple(err.kind, err.path, err.position?.let { it.line to it.column })
+
+/** The kind and the key path of an error that has a position. */
+fun placed(err: LoadException): Pair<LoadErrorKind, String> {
+    assertNotNull(err.position, err.message)
+    return err.kind to err.path
+}
 
 fun spec(error: SpecException): LoadErrorKind = LoadErrorKind.Spec(error)
 

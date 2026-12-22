@@ -79,6 +79,7 @@ impl Encoder {
             mapper,
             resp,
             limits,
+            source: _,
         } = config;
         self.list(schemas, Self::schema);
         self.option(parser.as_ref(), Self::parser);

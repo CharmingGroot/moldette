@@ -103,6 +103,12 @@ pub fn location(err: &LoadError) -> (&LoadErrorKind, &str, Option<(usize, usize)
     )
 }
 
+/// The kind and the key path of an error that has a position.
+pub fn placed(err: &LoadError) -> (&LoadErrorKind, &str) {
+    assert!(err.position().is_some(), "no position: {err}");
+    (err.kind(), err.path())
+}
+
 pub fn spec(error: SpecError) -> LoadErrorKind {
     LoadErrorKind::Spec(error)
 }

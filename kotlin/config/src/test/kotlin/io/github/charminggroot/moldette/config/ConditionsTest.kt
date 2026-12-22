@@ -135,10 +135,10 @@ class ConditionsTest {
                 ),
             )
         for ((rules, error, path) in cases) {
-            assertEquals(Triple(spec(error), path, null), location(buildError(payments(rules), Registry())), rules)
+            assertEquals(spec(error) to path, placed(buildError(payments(rules), Registry())), rules)
         }
         val err = buildError(payments("    - {target: amount, constant: \"0\"}\n    - {target: amount, from: charged}\n"), Registry())
-        assertEquals("mapper.rules[1].target: field `amount` has a rule after a rule without `when`", err.message)
+        assertEquals("mapper.rules[1].target: field `amount` has a rule after a rule without `when` at line 23, column 16", err.message)
     }
 
     @Test

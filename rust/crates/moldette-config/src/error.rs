@@ -10,33 +10,31 @@ use crate::position::{Position, write_located};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoadError {
     kind: LoadErrorKind,
-    path: String,
-    detail: Detail,
-}
-
-// One field, since a hint comes without a position; see #260.
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Detail {
-    None,
-    Position(Position),
-    /// What a valid value looks like.
-    Hint(&'static str),
+    path: Box<str>,
+    position: Option<Position>,
+    /// What a valid value looks like (#260).
+    hint: Option<&'static str>,
 }
 
 impl LoadError {
     pub(crate) fn new(kind: LoadErrorKind, path: String, position: Option<Position>) -> Self {
         Self {
             kind,
-            path,
-            detail: position.map_or(Detail::None, Detail::Position),
+            path: path.into(),
+            position,
+            hint: None,
         }
     }
 
     pub(crate) fn with_hint(self, hint: &'static str) -> Self {
         Self {
-            detail: Detail::Hint(hint),
+            hint: Some(hint),
             ..self
         }
+    }
+
+    pub(crate) fn with_position(self, position: Option<Position>) -> Self {
+        Self { position, ..self }
     }
 
     pub(crate) fn from_diagnostic(diagnostic: &Diagnostic) -> Self {
@@ -59,19 +57,22 @@ impl LoadError {
 
     /// The position of the node. JSON reports positions for syntax errors only.
     pub fn position(&self) -> Option<Position> {
-        match self.detail {
-            Detail::Position(position) => Some(position),
-            _ => None,
-        }
+        self.position
     }
 }
 
 impl fmt::Display for LoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Self { kind, path, detail } = self;
-        match detail {
-            Detail::Hint(hint) => write_located(f, path, &format_args!("{kind}; {hint}"), None),
-            _ => write_located(f, path, kind, self.position()),
+        let Self {
+            kind,
+            path,
+            position,
+            hint,
+        } = self;
+        write_located(f, path, kind, *position)?;
+        match hint {
+            Some(hint) => write!(f, "; {hint}"),
+            None => Ok(()),
         }
     }
 }

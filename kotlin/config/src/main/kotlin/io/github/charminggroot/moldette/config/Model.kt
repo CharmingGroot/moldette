@@ -21,18 +21,28 @@ public data class Config internal constructor(
     public val mapper: MapperSection?,
     public val resp: RespSection?,
     public val limits: LimitsSection?,
+    internal val source: Source,
 ) {
     /**
      * Calls the layer builders, one builder method per key (#3), with the
      * caller-defined ops and formats of `registry`. An error of a layer
      * builder is reported as [LoadErrorKind.Spec] at the most specific key
-     * path it can be traced to, without a position. After the layer builders
-     * succeed, the first error of [check] fails the build as
-     * [LoadErrorKind.Diagnostic].
+     * path it can be traced to, with the position of its node (#314). After
+     * the layer builders succeed, the first error of [check] fails the build
+     * as [LoadErrorKind.Diagnostic].
      *
      * @throws LoadException
      */
-    public fun build(registry: Registry): Specs = buildSpecs(this, registry)
+    public fun build(registry: Registry): Specs =
+        try {
+            buildSpecs(this, registry)
+        } catch (err: LoadException) {
+            val position = if (err.position == null) positionAt(source.root, err.path) else null
+            throw if (position == null) err else err.withPosition(position)
+        }
+
+    override fun toString(): String =
+        "Config(schemas=$schemas, parser=$parser, mapper=$mapper, resp=$resp, limits=$limits)"
 
     /**
      * Checks the sections against each other, and the `timestamp` formats of
@@ -394,6 +404,7 @@ private fun decode(root: Node): Config {
         mapper = map.get("mapper")?.let(::mapper),
         resp = map.get("resp")?.let(::resp),
         limits = map.get("limits")?.let(::limits),
+        source = Source(root),
     )
 }
 

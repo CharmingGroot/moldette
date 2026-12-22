@@ -51,6 +51,38 @@ internal data class Entry(
     val node: Node,
 )
 
+/** The nodes a [Config] was read from, kept to place the errors of its build. Not part of its value, so two are always equal (#314). */
+internal class Source(
+    val root: Node,
+) {
+    override fun equals(other: Any?): Boolean = other is Source
+
+    override fun hashCode(): Int = 0
+
+    override fun toString(): String = "Source"
+}
+
+/** The position of the node whose key path, as [keyPath] and [indexPath] write it, is `path`. */
+internal fun positionAt(
+    root: Node,
+    path: String,
+): Position? = find(root, "", path)?.position
+
+private fun find(
+    node: Node,
+    at: String,
+    path: String,
+): Node? {
+    if (at == path) return node
+    if (!path.startsWith(at)) return null
+    return when (val value = node.value) {
+        is NodeValue.Map -> value.entries.firstNotNullOfOrNull { (key, child) -> find(child, keyPath(at, key.text), path) }
+        is NodeValue.Sequence ->
+            value.items.withIndex().firstNotNullOfOrNull { (i, item) -> find(item, indexPath(at, i), path) }
+        else -> null
+    }
+}
+
 internal const val MAX_DEPTH = 128
 
 internal fun keyPath(

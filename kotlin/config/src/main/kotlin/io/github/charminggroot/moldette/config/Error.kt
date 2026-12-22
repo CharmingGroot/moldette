@@ -15,9 +15,11 @@ public class LoadException internal constructor(
     public val path: String,
     /** The position of the node. JSON reports positions for syntax errors only. */
     public val position: Position?,
-    /** What a valid value looks like, shown after the kind (#260). */
-    hint: String? = null,
-) : IllegalArgumentException(located(path, if (hint == null) kind.message else "${kind.message}; $hint", position)) {
+    /** What a valid value looks like, shown at the end of the message (#260). */
+    private val hint: String? = null,
+) : IllegalArgumentException(located(path, kind.message, position) + if (hint == null) "" else "; $hint") {
+    internal fun withPosition(position: Position): LoadException = LoadException(kind, path, position, hint)
+
     internal companion object {
         fun fromDiagnostic(diagnostic: Diagnostic): LoadException =
             LoadException(LoadErrorKind.Diagnostic(diagnostic.kind), diagnostic.path, diagnostic.position)
