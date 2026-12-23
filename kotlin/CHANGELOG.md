@@ -7,10 +7,12 @@ The modules implement the specification in `../specification/`. A release
 that implements another specification version than the release before it
 says so; 0.1.0 implements specification 0.9 (#197), 0.2.0 implements
 specification 0.11, 0.3.0 implements specification 0.13, 0.4.0 implements
-specification 0.14, 0.6.0 implements specification 0.15, and 0.7.0
-implements specification 0.16.
+specification 0.14, 0.6.0 implements specification 0.15, 0.7.0
+implements specification 0.16, and 0.8.0 implements specification 0.19.
 
 ## Unreleased
+
+## 0.8.0 (2026-12-23)
 
 This release implements specification 0.19.
 
@@ -22,7 +24,6 @@ This release implements specification 0.19.
   `Condition.compare`, `all`, `any` and `withOps`, `Comparison`, `Ops` and
   `Rule.withOps`. The methods of `Rule` that add an op are inherited from
   `OpMethods`, so code compiled against 0.7.0 has to be compiled again.
-
 - The mapper section takes `classifiers`. Each reads one text, finds the first
   of its rules whose `pattern` matches and whose `when` holds, and gives the
   values of that rule as several fields, which the rules of the mapper read
@@ -32,11 +33,6 @@ This release implements specification 0.19.
   and two findings of the checks between sections, so a `when` that lists the
   `DiagnosticKind`s without `else` needs new branches.
 
-### Fixed
-
-- `config`: the position of an empty item that another item of the same
-  sequence follows is that of the Rust implementation (#318).
-
 ### Changed
 
 - `config`: `ConditionEntry` and `LineageCondition` are sealed interfaces with
@@ -45,11 +41,15 @@ This release implements specification 0.19.
   Configurations of 0.7.0 keep their results and digest (#318).
 - `core`: `ExplainCondition` has the position of its rule and the steps of its
   ops, and `ExplainField.conditions` lists each test made (#318).
-
 - `config`: a `LoadException` for an error a layer builder returns while a YAML
   configuration is built has the line and column of the node at its key path,
   such as a `target` that is not in the schema or a path that is not valid. A
   hint now follows the position in the message (#314).
+
+### Fixed
+
+- `config`: the position of an empty item that another item of the same
+  sequence follows is that of the Rust implementation (#318).
 
 ## 0.7.0 (2026-12-22)
 

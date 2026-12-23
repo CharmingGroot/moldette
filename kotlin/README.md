@@ -10,9 +10,9 @@ Add the library from Maven Central. It needs Java 17 or later.
 
 ```kotlin
 dependencies {
-    implementation("io.github.charminggroot:moldette:0.7.0")
+    implementation("io.github.charminggroot:moldette:0.8.0")
     // JSON output of responses; optional
-    implementation("io.github.charminggroot:moldette-spec:0.7.0")
+    implementation("io.github.charminggroot:moldette-spec:0.8.0")
 }
 ```
 
@@ -66,7 +66,7 @@ each other in the same direction:
     spec -> core
     parser, mapper -> regex -> core
 
-Version 0.7.0 implements the specification 0.16 in `../specification`. The
+Version 0.8.0 implements the specification 0.19 in `../specification`. The
 Rust implementation is the reference implementation, and both run the cases in
 `../specification/conformance` (#158, #197).
 
