@@ -1,8 +1,8 @@
 # Regular expressions
 
 Status: Draft\
-Version: 0.16\
-Date: 2026-12-22
+Version: 0.17\
+Date: 2026-12-23
 
 ## Scope
 
@@ -104,14 +104,14 @@ patterns (#193). The size and cache keys are in MiB, and each key is optional.
 
 | Key | Default | Limits |
 |---|---|---|
-| `regex_size_mib` | 10 | the compiled size of each pattern, and of the patterns of a `classify` op together |
+| `regex_size_mib` | 10 | the compiled size of each pattern |
 | `regex_cache_mib` | 2 | the cache of the matching automaton of each pattern of the `regex` format, the `extract` op and the `matches` of a condition, kept by each thread |
 | `classify_cache_mib` | 32 | the cache of the matching automaton of the patterns of each `classify` op, kept by each thread |
 | `backtrack_steps` | 0 | the steps of the patterns that need backtracking (Backtracking patterns) |
 
 A pattern larger than `regex_size_mib` is a configuration error of the kind
-`limit`. The cache
-limits change how fast a pattern matches, never what it matches. An
+`limit`. An implementation MAY apply it as well to patterns of a `classify` op
+that it compiles together (#316). The cache limits change how fast a pattern matches, never what it matches. An
 implementation whose engine has no such cache MUST accept the cache keys and
 MAY ignore them.
 

@@ -868,12 +868,18 @@ msg="ok"
 ```
 
 Unicode classes such as `\w` and `\d` make a pattern large. A pattern that
-fails with a size error usually repeats one, such as `\w{500}`, and a
-`classify` whose rules use them can fill its cache and match slowly when it has
-many rules and a small `classify_cache_mib`. The ASCII classes `(?-u:\w)` and
-`(?-u:\d)` are far smaller and avoid both; otherwise `regex_size_mib` or
-`classify_cache_mib` can be raised. Each thread keeps its own cache, so a
-process may use the cache limit once per pattern and thread.
+fails with a size error usually repeats one, such as `\w{500}`. The ASCII
+classes `(?-u:\w)` and `(?-u:\d)` are far smaller; otherwise `regex_size_mib`
+can be raised.
+
+A `classify` can have thousands of rules. It stays fast when each pattern
+contains a fixed text that few other rules have, such as `a7` in
+`disk.*a7.*failed`, as only the rules whose texts are in the record are tried.
+Patterns without a fixed text of two characters or more, such as `\d+ .* \w+`,
+are matched together: `regex_size_mib` applies to all of them, and many of them
+can fill `classify_cache_mib` and match slowly. Each thread keeps its own
+cache, so a process may use a cache limit once per pattern, or per `classify`,
+and thread.
 
 ### backtrack_steps
 

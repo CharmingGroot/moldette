@@ -27,7 +27,16 @@ implements specification 0.16.
 
 ## Unreleased
 
+This release implements specification 0.17.
+
 ### Changed
+
+- `moldette-mapper`: `classify` takes thousands of rules. It drops its lazy DFA
+  when the patterns have too many states for it, and then tries only the rules
+  whose fixed texts are in the record. `regex_size_mib` limits each pattern,
+  and together only the patterns without a fixed text, so more configurations
+  build. The results are the same (#316).
+- `moldette-core` adds `required_texts` and `fold_letters` (#316).
 
 - `moldette-config`: an error a layer builder returns while a YAML
   configuration is built has the line and column of the node at its key path,

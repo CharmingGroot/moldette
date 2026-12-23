@@ -11,9 +11,11 @@ keywords = ["etl", "schema", "mapping", "coercion"]
 categories = ["encoding", "text-processing"]
 
 [dependencies]
+aho-corasick = "1.1.4"
 jiff = { version = "1.0.3", default-features = false, features = ["tzdb-bundle-always"], optional = true }
 moldette-core = { workspace = true }
 regex = "1.13.1"
+regex-automata = { version = "0.4.18", default-features = false, features = ["std", "hybrid", "nfa-backtrack", "nfa-pikevm", "syntax", "unicode"] }
 time = { version = "0.3.55", default-features = false, features = ["formatting", "parsing"] }
 tracing = { workspace = true, optional = true }
 
