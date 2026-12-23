@@ -170,6 +170,23 @@ fn bases(root: &Path) -> Vec<(&'static str, String, bool)> {
     ] {
         bases.push(("yaml", CLASSIFIERS.replacen(from, to, 1), false));
     }
+    bases.push(("yaml", HIDDEN_RULES.to_owned(), false));
+    for (from, to) in [
+        ("'order|', when", "'', when"),
+        ("'login|'", "'^.*$'"),
+        ("'login|'", "'login|^'"),
+        ("'login|', values", "'login|', when: {}, values"),
+        (
+            "{pattern: 'disk', values: {code: J}}",
+            "{when: {field: service, exists: true}, values: {code: J}}",
+        ),
+        ("(?i)disk", ".*"),
+        ("exists: false", "gt: 1"),
+        ("equals: cart", "via: [trim], equals: payment"),
+        ("when: {field: service, equals: cart}, ", ""),
+    ] {
+        bases.push(("yaml", HIDDEN_RULES.replacen(from, to, 1), false));
+    }
     bases
 }
 
@@ -658,6 +675,45 @@ mapper:
     - {target: title, from: message}
 resp:
   schema: {name: event, version: 1}
+"#;
+
+const HIDDEN_RULES: &str = r#"schemas:
+  - name: event
+    version: 1
+    fields:
+      - {name: code, type: string}
+      - {name: kind, type: string}
+parser:
+  format: json
+  fields: {message: /m, service: /s}
+mapper:
+  schema: {name: event, version: 1}
+  classifiers:
+    - from: message
+      fields: [code]
+      rules:
+        - {pattern: 'timeout', when: {field: service, equals: payment}, values: {code: A}}
+        - {pattern: 'timeout', when: {field: service, equals: cart}, values: {code: B}}
+        - {pattern: 'timeout', when: {field: service, equals: payment}, values: {code: C}}
+        - {pattern: 'queue', values: {code: D}}
+        - {pattern: 'queue', when: {field: service, equals: cart}, values: {code: E}}
+        - {when: {field: service, exists: false}, values: {code: F}}
+        - {when: {field: service, exists: false}, values: {code: G}}
+        - {pattern: 'order|', when: {field: service, equals: order}, values: {code: H}}
+        - {pattern: 'login|', values: {code: I}}
+        - {pattern: 'disk', values: {code: J}}
+        - {pattern: 'disk', values: {code: K}}
+  rules:
+    - target: kind
+      from: message
+      via:
+        - trim
+        - classify:
+            rules:
+              - {pattern: 'disk', value: disk}
+              - {pattern: '(?i)disk', value: disk}
+              - {pattern: 'disk', value: storage}
+              - {pattern: '.*', value: other}
 "#;
 
 const TWO_DIGIT_YEARS: &str = r#"schemas:

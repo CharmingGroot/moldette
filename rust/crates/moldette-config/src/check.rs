@@ -1,22 +1,23 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
-use moldette_core::template_fields;
+use moldette_core::{matches_every_text, template_fields};
 use moldette_mapper::has_year_without_century;
 
 use crate::diagnostic::{Diagnostic, DiagnosticKind, Report};
+use crate::digest::condition_key;
 use crate::fields::{condition_tests, list_field_names, parser_field_names};
 use crate::model::{
     ClassifierEntry, ConditionEntry, Config, FieldTestEntry, MapperSection, OpEntry, RuleEntry,
     SchemaEntry, SourceEntry, TestEntry,
 };
-use crate::node::{index_path, key_path};
+use crate::node::{index_path, key_path, position_at};
 use crate::position::Position;
 
 type Declared<'c> = (&'c str, String, Option<Position>);
 
 impl Config {
-    /// Checks the sections against each other, and the `timestamp` formats of
-    /// the mapper section, on the model alone, without a
+    /// Checks the sections against each other, and the `timestamp` formats and
+    /// classification rules of the mapper section, on the model alone, without a
     /// [`Registry`](crate::Registry). A check runs only when every section it
     /// reads is present (#14); a mapper section referencing an undefined
     /// schema is left to [`Config::build`].
@@ -59,6 +60,14 @@ impl Config {
         }
         if let Some(section) = &self.mapper {
             timestamp_formats(section, &mut diagnostics);
+            let hidden = hidden_rules(section);
+            if !hidden.is_empty() {
+                let root = self.root();
+                diagnostics.extend(hidden.into_iter().map(|found| {
+                    let position = root.and_then(|root| position_at(root, found.path()));
+                    found.with_position(position)
+                }));
+            }
         }
         let schemas = self.mapper.as_ref().zip(self.resp.as_ref());
         if let Some((mapper, resp)) = schemas.filter(|(mapper, resp)| mapper.schema != resp.schema)
@@ -281,41 +290,112 @@ fn list_sources(
     }
 }
 
-fn timestamp_formats(section: &MapperSection, diagnostics: &mut Vec<Diagnostic>) {
+/// Each `via` of the mapper section, with its key path.
+fn vias(section: &MapperSection) -> Vec<(String, &[OpEntry])> {
+    let mut vias = Vec::new();
     for (i, classifier) in section.classifiers.iter().enumerate() {
         let path = index_path("mapper.classifiers", i);
-        op_formats(&classifier.via, &key_path(&path, "via"), diagnostics);
+        vias.push((key_path(&path, "via"), classifier.via.as_slice()));
         for (j, rule) in classifier.rules.iter().enumerate() {
             let rule_path = index_path(&key_path(&path, "rules"), j);
-            for (path, tested) in when_tests(rule.when.as_ref(), &rule_path) {
-                op_formats(&tested.via, &key_path(&path, "via"), diagnostics);
-            }
+            vias.extend(when_vias(rule.when.as_ref(), &rule_path));
         }
     }
     for (i, rule) in section.rules.iter().enumerate() {
         let rule_path = index_path("mapper.rules", i);
-        let conditions = (when_tests(rule.when.as_ref(), &rule_path).into_iter())
-            .map(|(path, tested)| (path, &tested.via));
-        for (path, via) in conditions.chain([(rule_path.clone(), &rule.via)]) {
-            op_formats(via, &key_path(&path, "via"), diagnostics);
+        vias.extend(when_vias(rule.when.as_ref(), &rule_path));
+        vias.push((key_path(&rule_path, "via"), &rule.via));
+    }
+    vias
+}
+
+fn when_vias<'c>(
+    when: Option<&'c ConditionEntry>,
+    rule_path: &str,
+) -> impl Iterator<Item = (String, &'c [OpEntry])> {
+    (when_tests(when, rule_path).into_iter())
+        .map(|(path, tested)| (key_path(&path, "via"), tested.via.as_slice()))
+}
+
+fn timestamp_formats(section: &MapperSection, diagnostics: &mut Vec<Diagnostic>) {
+    for (via_path, via) in vias(section) {
+        for (j, op) in via.iter().enumerate() {
+            let OpEntry::Timestamp { formats, .. } = op else {
+                continue;
+            };
+            let formats_path = key_path(&index_path(&via_path, j), "timestamp.formats");
+            for (k, format) in formats.iter().enumerate() {
+                if has_year_without_century(format) {
+                    diagnostics.push(Diagnostic::new(
+                        DiagnosticKind::YearWithoutCentury(format.clone()),
+                        index_path(&formats_path, k),
+                        None,
+                    ));
+                }
+            }
         }
     }
 }
 
-fn op_formats(via: &[OpEntry], via_path: &str, diagnostics: &mut Vec<Diagnostic>) {
-    for (j, op) in via.iter().enumerate() {
-        let OpEntry::Timestamp { formats, .. } = op else {
-            continue;
-        };
-        let formats_path = key_path(&index_path(via_path, j), "timestamp.formats");
-        for (k, format) in formats.iter().enumerate() {
-            if has_year_without_century(format) {
-                diagnostics.push(Diagnostic::new(
-                    DiagnosticKind::YearWithoutCentury(format.clone()),
-                    index_path(&formats_path, k),
-                    None,
-                ));
+/// The classification rules that another rule keeps from applying (#324).
+fn hidden_rules(section: &MapperSection) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+    for (i, classifier) in section.classifiers.iter().enumerate() {
+        let rules: Vec<_> = (classifier.rules.iter())
+            .map(|rule| (rule.pattern.as_deref(), rule.when.as_ref()))
+            .collect();
+        let path = key_path(&index_path("mapper.classifiers", i), "rules");
+        rules_after_others(&rules, &path, &mut diagnostics);
+    }
+    for (via_path, via) in vias(section) {
+        for (j, op) in via.iter().enumerate() {
+            if let OpEntry::Classify { rules, .. } = op {
+                let rules: Vec<_> = (rules.iter())
+                    .map(|(pattern, _)| (Some(pattern.as_str()), None))
+                    .collect();
+                let path = key_path(&index_path(&via_path, j), "classify.rules");
+                rules_after_others(&rules, &path, &mut diagnostics);
             }
+        }
+    }
+    diagnostics
+}
+
+fn rules_after_others(
+    rules: &[(Option<&str>, Option<&ConditionEntry>)],
+    rules_path: &str,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let last_with_pattern = rules.iter().rposition(|(pattern, _)| pattern.is_some());
+    let mut first = HashMap::new();
+    for (i, &(pattern, when)) in rules.iter().enumerate() {
+        let path = index_path(rules_path, i);
+        let when = when.map(condition_key);
+        let earlier = [None, when]
+            .iter()
+            .filter_map(|&when| first.get(&(pattern, when)))
+            .min();
+        if let Some(&earlier) = earlier {
+            let earlier = index_path(rules_path, earlier);
+            diagnostics.push(Diagnostic::new(
+                DiagnosticKind::RepeatedRule { earlier },
+                path,
+                None,
+            ));
+            continue;
+        }
+        first.insert((pattern, when), i);
+        if let Some(pattern) = pattern
+            && when.is_none()
+            && last_with_pattern > Some(i)
+            && matches_every_text(pattern)
+        {
+            diagnostics.push(Diagnostic::new(
+                DiagnosticKind::RuleForEveryText(pattern.to_owned()),
+                key_path(&path, "pattern"),
+                None,
+            ));
+            break;
         }
     }
 }

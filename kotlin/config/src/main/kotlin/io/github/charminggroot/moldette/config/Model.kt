@@ -46,9 +46,9 @@ public data class Config internal constructor(
         "Config(schemas=$schemas, parser=$parser, mapper=$mapper, resp=$resp, limits=$limits)"
 
     /**
-     * Checks the sections against each other, and the `timestamp` formats of
-     * the mapper section, on the model alone, without a [Registry]. A check
-     * runs only when every section it reads is present (#14); a mapper
+     * Checks the sections against each other, and the `timestamp` formats and
+     * classification rules of the mapper section, on the model alone, without
+     * a [Registry]. A check runs only when every section it reads is present (#14); a mapper
      * section referencing an undefined schema is left to [build].
      */
     public fun check(): Report = checkSections(this)

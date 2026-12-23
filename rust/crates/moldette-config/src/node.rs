@@ -77,24 +77,26 @@ impl fmt::Debug for Source {
 /// The position of the node whose key path, as [`key_path`] and
 /// [`index_path`] write it, is `path`.
 pub(crate) fn position_at(root: &Node, path: &str) -> Option<Position> {
-    find(root, String::new(), path)?.position
+    find(root, path)?.position
 }
 
-fn find<'n>(node: &'n Node, at: String, path: &str) -> Option<&'n Node> {
-    if at == path {
+fn find<'n>(node: &'n Node, path: &str) -> Option<&'n Node> {
+    if path.is_empty() {
         return Some(node);
     }
-    if !path.starts_with(&at) {
-        return None;
-    }
     match &node.value {
-        NodeValue::Map(entries) => entries
-            .iter()
-            .find_map(|(key, value)| find(value, key_path(&at, &key.text), path)),
-        NodeValue::Sequence(items) => items
-            .iter()
-            .enumerate()
-            .find_map(|(i, item)| find(item, index_path(&at, i), path)),
+        NodeValue::Map(entries) => {
+            let path = path.strip_prefix('.').unwrap_or(path);
+            entries.iter().find_map(|(key, value)| {
+                let rest = path.strip_prefix(key.text.as_str())?;
+                let is_key = rest.is_empty() || rest.starts_with(['.', '[']);
+                is_key.then(|| find(value, rest))?
+            })
+        }
+        NodeValue::Sequence(items) => {
+            let (index, rest) = path.strip_prefix('[')?.split_once(']')?;
+            find(items.get(index.parse::<usize>().ok()?)?, rest)
+        }
         NodeValue::Scalar(_) => None,
     }
 }

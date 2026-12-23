@@ -127,6 +127,23 @@ internal fun Ast.canMatchEmpty(): Boolean =
         is Ast.Concat -> asts.all { it.canMatchEmpty() }
     }
 
+private val HELD_AT_START = setOf(AssertionKind.START_LINE, AssertionKind.START_TEXT)
+private val HELD_AT_END = setOf(AssertionKind.END_LINE, AssertionKind.END_TEXT)
+
+/** `matches_every_text` of `moldette-core`: whether the syntax shows a match in every text (#324). */
+internal fun Ast.matchesEveryText(): Boolean = alwaysMatchesEmpty(HELD_AT_START) || alwaysMatchesEmpty(HELD_AT_END)
+
+/** Whether this matches the empty text wherever the assertions [held] hold. */
+private fun Ast.alwaysMatchesEmpty(held: Set<AssertionKind>): Boolean =
+    when (this) {
+        is Ast.Assertion -> kind in held
+        is Ast.Repetition -> min == 0 || ast.alwaysMatchesEmpty(held)
+        is Ast.Group -> ast.alwaysMatchesEmpty(held)
+        is Ast.Alternation -> asts.any { it.alwaysMatchesEmpty(held) }
+        is Ast.Concat -> asts.all { it.alwaysMatchesEmpty(held) }
+        else -> canMatchEmpty()
+    }
+
 internal fun concatAst(asts: MutableList<Ast>): Ast =
     when (asts.size) {
         0 -> Ast.Empty

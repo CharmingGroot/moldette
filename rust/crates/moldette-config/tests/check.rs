@@ -585,3 +585,112 @@ fn warns_about_timestamp_formats_that_can_read_two_digits_of_a_year_alone() {
     let invalid = TWO_DIGIT_YEARS.replace("[year repr:last_two]\"", "[year repr:last_two\"");
     assert_eq!(diagnostics(&check_yaml(&invalid)), expected[1..]);
 }
+
+const HIDDEN_RULES: &str = r#"schemas:
+  - name: event
+    version: 1
+    fields:
+      - {name: code, type: string}
+      - {name: kind, type: string}
+parser:
+  format: json
+  fields: {message: /m, service: /s}
+mapper:
+  schema: {name: event, version: 1}
+  classifiers:
+    - from: message
+      fields: [code]
+      rules:
+        - {pattern: 'timeout', when: {field: service, equals: payment}, values: {code: A}}
+        - {pattern: 'timeout', when: {field: service, equals: cart}, values: {code: B}}
+        - {pattern: 'timeout', when: {field: service, equals: payment}, values: {code: C}}
+        - {pattern: 'queue', values: {code: D}}
+        - {pattern: 'queue', when: {field: service, equals: cart}, values: {code: E}}
+        - {when: {field: service, exists: false}, values: {code: F}}
+        - {when: {field: service, exists: false}, values: {code: G}}
+        - {pattern: 'order|', when: {field: service, equals: order}, values: {code: H}}
+        - {pattern: 'login|', values: {code: I}}
+        - {pattern: 'disk', values: {code: J}}
+        - {pattern: 'disk', values: {code: K}}
+  rules:
+    - target: kind
+      from: message
+      via:
+        - trim
+        - classify:
+            rules:
+              - {pattern: 'disk', value: disk}
+              - {pattern: '(?i)disk', value: disk}
+              - {pattern: 'disk', value: storage}
+              - {pattern: '.*', value: other}
+"#;
+
+#[test]
+fn warns_about_classification_rules_that_never_apply() {
+    let repeated = |path, earlier: &str, position| {
+        let kind = DiagnosticKind::RepeatedRule {
+            earlier: earlier.into(),
+        };
+        (kind, Severity::Warning, path, position)
+    };
+    let expected = [
+        repeated(
+            "mapper.classifiers[0].rules[2]",
+            "mapper.classifiers[0].rules[0]",
+            Some((18, 11)),
+        ),
+        repeated(
+            "mapper.classifiers[0].rules[4]",
+            "mapper.classifiers[0].rules[3]",
+            Some((20, 11)),
+        ),
+        repeated(
+            "mapper.classifiers[0].rules[6]",
+            "mapper.classifiers[0].rules[5]",
+            Some((22, 11)),
+        ),
+        (
+            DiagnosticKind::RuleForEveryText("login|".into()),
+            Severity::Warning,
+            "mapper.classifiers[0].rules[8].pattern",
+            Some((24, 21)),
+        ),
+        repeated(
+            "mapper.rules[0].via[1].classify.rules[2]",
+            "mapper.rules[0].via[1].classify.rules[0]",
+            Some((36, 17)),
+        ),
+    ];
+    assert_eq!(diagnostics(&check_yaml(HIDDEN_RULES)), expected);
+    let specs = build_yaml(HIDDEN_RULES, &Registry::new()).expect("specs are built");
+    assert_eq!(diagnostics(specs.report()), expected);
+    let messages: Vec<_> = (specs.report().diagnostics().iter())
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        messages[0],
+        "mapper.classifiers[0].rules[2]: `mapper.classifiers[0].rules[0]` always applies \
+         before this rule at line 18, column 11"
+    );
+    assert_eq!(
+        messages[3],
+        "mapper.classifiers[0].rules[8].pattern: later rules with a pattern never apply, \
+         as every text matches `login|` at line 24, column 21"
+    );
+}
+
+#[test]
+fn accepts_a_rule_for_every_text_after_the_other_patterns() {
+    let last = HIDDEN_RULES
+        .replace("        - {pattern: 'disk', values: {code: J}}\n", "")
+        .replace(
+            "        - {pattern: 'disk', values: {code: K}}\n",
+            "        - {when: {field: service, equals: cart}, values: {code: K}}\n",
+        );
+    let report = check_yaml(&last);
+    assert!(
+        (report.diagnostics().iter())
+            .all(|found| matches!(found.kind(), DiagnosticKind::RepeatedRule { .. })),
+        "{report:?}"
+    );
+}

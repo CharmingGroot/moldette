@@ -4,7 +4,7 @@ use moldette_mapper::Comparison;
 use crate::arguments::Arguments;
 use crate::cursor::{Cursor, MapReader};
 use crate::error::{LoadError, LoadErrorKind, ValueKind};
-use crate::node::{Node, NodeValue, Scalar, Source, key_path, position_at, reject_duplicate_keys};
+use crate::node::{Node, NodeValue, Scalar, Source, key_path, reject_duplicate_keys};
 use crate::position::Position;
 use crate::{json, yaml};
 
@@ -418,13 +418,12 @@ impl Config {
         Self::decode(Source::new(json::read(without_bom(text))?))
     }
 
-    /// The position of the node at `path`, unless a program changed the
-    /// model since it was read.
-    pub(crate) fn position_at(&self, path: &str) -> Option<Position> {
-        let position = position_at(self.source.root(), path)?;
+    /// The node the model was read from, unless a program changed the model
+    /// since.
+    pub(crate) fn root(&self) -> Option<&Node> {
         Self::decode(self.source.clone())
             .is_ok_and(|read| read == *self)
-            .then_some(position)
+            .then_some(self.source.root())
     }
 
     fn decode(source: Source) -> Result<Self, LoadError> {

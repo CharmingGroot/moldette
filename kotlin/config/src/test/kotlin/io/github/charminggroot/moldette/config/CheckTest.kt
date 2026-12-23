@@ -320,7 +320,67 @@ mapper:
         assertEquals(expected.drop(1), diagnostics(checkYaml(invalid)))
     }
 
+    @Test
+    fun warnsAboutClassificationRulesThatNeverApply() {
+        fun repeated(
+            path: String,
+            earlier: String,
+            position: Pair<Int, Int>,
+        ) = Located(DiagnosticKind.RepeatedRule(earlier), Severity.WARNING, path, position)
+        val classifier = "mapper.classifiers[0].rules"
+        val op = "mapper.rules[0].via[1].classify.rules"
+        val expected =
+            listOf(
+                repeated("$classifier[2]", "$classifier[0]", 18 to 11),
+                repeated("$classifier[4]", "$classifier[3]", 20 to 11),
+                repeated("$classifier[6]", "$classifier[5]", 22 to 11),
+                Located(DiagnosticKind.RuleForEveryText("login|"), Severity.WARNING, "$classifier[8].pattern", 24 to 21),
+                repeated("$op[2]", "$op[0]", 36 to 17),
+            )
+        assertEquals(expected, diagnostics(checkYaml(HIDDEN_RULES)))
+        assertEquals(expected, diagnostics(buildYaml(HIDDEN_RULES, Registry()).report))
+    }
+
     private companion object {
+        const val HIDDEN_RULES = """schemas:
+  - name: event
+    version: 1
+    fields:
+      - {name: code, type: string}
+      - {name: kind, type: string}
+parser:
+  format: json
+  fields: {message: /m, service: /s}
+mapper:
+  schema: {name: event, version: 1}
+  classifiers:
+    - from: message
+      fields: [code]
+      rules:
+        - {pattern: 'timeout', when: {field: service, equals: payment}, values: {code: A}}
+        - {pattern: 'timeout', when: {field: service, equals: cart}, values: {code: B}}
+        - {pattern: 'timeout', when: {field: service, equals: payment}, values: {code: C}}
+        - {pattern: 'queue', values: {code: D}}
+        - {pattern: 'queue', when: {field: service, equals: cart}, values: {code: E}}
+        - {when: {field: service, exists: false}, values: {code: F}}
+        - {when: {field: service, exists: false}, values: {code: G}}
+        - {pattern: 'order|', when: {field: service, equals: order}, values: {code: H}}
+        - {pattern: 'login|', values: {code: I}}
+        - {pattern: 'disk', values: {code: J}}
+        - {pattern: 'disk', values: {code: K}}
+  rules:
+    - target: kind
+      from: message
+      via:
+        - trim
+        - classify:
+            rules:
+              - {pattern: 'disk', value: disk}
+              - {pattern: '(?i)disk', value: disk}
+              - {pattern: 'disk', value: storage}
+              - {pattern: '.*', value: other}
+"""
+
         const val TWO_DIGIT_YEARS = """schemas:
   - name: order
     version: 1

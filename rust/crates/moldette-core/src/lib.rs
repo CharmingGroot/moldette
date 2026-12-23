@@ -31,7 +31,9 @@ pub use explain::{
 };
 pub use mapped::Mapped;
 pub use names::validate_field_names;
-pub use pattern::{PatternErrorKind, RegexLimits, can_match_empty, check_pattern};
+pub use pattern::{
+    PatternErrorKind, RegexLimits, can_match_empty, check_pattern, matches_every_text,
+};
 pub use record::FieldRecord;
 pub use required::{fold_letters, required_texts};
 pub use response::{Malformed, Response, StatusCounts};

@@ -423,7 +423,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?m)^"	ok	empty
+P	"(?m)^"	ok	every
 I	""	[""]
 I	"abc"	[""]
 I	"ABC abc 123"	[""]
@@ -440,7 +440,7 @@ I	"tab\there\u000bvt\fff"	[""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
 I	"key=value; other=thing"	[""]
-P	"(?m)$"	ok	empty
+P	"(?m)$"	ok	every
 I	""	[""]
 I	"abc"	[""]
 I	"ABC abc 123"	[""]
@@ -2094,7 +2094,7 @@ P	"(?P<1a>x)"	error syntax
 P	"(?P<>x)"	error syntax
 P	"(?P<a>x)(?P<a>y)"	error syntax
 P	"(?P<a"	error syntax
-P	"()"	ok	empty
+P	"()"	ok	every
 I	""	["",""]
 I	"abc"	["",""]
 I	"ABC abc 123"	["",""]
@@ -2111,7 +2111,7 @@ I	"tab\there\u000bvt\fff"	["",""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["",""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["",""]
 I	"key=value; other=thing"	["",""]
-P	"(|a)"	ok	empty
+P	"(|a)"	ok	every
 I	""	["",""]
 I	"abc"	["",""]
 I	"ABC abc 123"	["",""]
@@ -2128,7 +2128,7 @@ I	"tab\there\u000bvt\fff"	["",""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["",""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["",""]
 I	"key=value; other=thing"	["",""]
-P	"(a|)"	ok	empty
+P	"(a|)"	ok	every
 I	""	["",""]
 I	"abc"	["a","a"]
 I	"ABC abc 123"	["",""]
@@ -2145,7 +2145,7 @@ I	"tab\there\u000bvt\fff"	["",""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["",""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	["",""]
 I	"key=value; other=thing"	["",""]
-P	"a|b|"	ok	empty
+P	"a|b|"	ok	every
 I	""	[""]
 I	"abc"	["a"]
 I	"ABC abc 123"	[""]
@@ -2162,7 +2162,7 @@ I	"tab\there\u000bvt\fff"	[""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
 I	"key=value; other=thing"	[""]
-P	"|"	ok	empty
+P	"|"	ok	every
 I	""	[""]
 I	"abc"	[""]
 I	"ABC abc 123"	[""]
@@ -2205,7 +2205,7 @@ P	"(a"	error syntax
 P	"a)"	error syntax
 P	"(?"	error syntax
 P	"(?)"	error syntax
-P	"(?:)"	ok	empty
+P	"(?:)"	ok	every
 I	""	[""]
 I	"abc"	[""]
 I	"ABC abc 123"	[""]
@@ -2222,7 +2222,7 @@ I	"tab\there\u000bvt\fff"	[""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
 I	"key=value; other=thing"	[""]
-P	"(?i)"	ok	empty
+P	"(?i)"	ok	every
 I	""	[""]
 I	"abc"	[""]
 I	"ABC abc 123"	[""]
@@ -2311,7 +2311,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"a*"	ok	empty
+P	"a*"	ok	every
 I	""	[""]
 I	"abc"	["a"]
 I	"ABC abc 123"	[""]
@@ -2545,7 +2545,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"a{0}"	ok	empty
+P	"a{0}"	ok	every
 I	""	[""]
 I	"abc"	[""]
 I	"ABC abc 123"	[""]
@@ -2579,7 +2579,7 @@ I	"tab\there\u000bvt\fff"	["ab"]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["b"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"a|"	ok	empty
+P	"a|"	ok	every
 I	""	[""]
 I	"abc"	["a"]
 I	"ABC abc 123"	[""]
@@ -2613,7 +2613,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["ac"]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?:a|b*)c?"	ok	empty
+P	"(?:a|b*)c?"	ok	every
 I	""	[""]
 I	"abc"	["a"]
 I	"ABC abc 123"	[""]
@@ -2630,7 +2630,7 @@ I	"tab\there\u000bvt\fff"	[""]
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
 I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
 I	"key=value; other=thing"	[""]
-P	"[^\\s\\S]*"	ok	empty
+P	"[^\\s\\S]*"	ok	every
 I	""	[""]
 I	"abc"	[""]
 I	"ABC abc 123"	[""]
@@ -2664,7 +2664,7 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
-P	"(?i)(?-i)"	ok	empty
+P	"(?i)(?-i)"	ok	every
 I	""	[""]
 I	"abc"	[""]
 I	"ABC abc 123"	[""]
@@ -2698,6 +2698,176 @@ I	"tab\there\u000bvt\fff"	null
 I	"[brackets] {braces} (parens) $dollar ^caret .dot"	null
 I	"2026-12-04T05:58:46Z GET /index.html 200"	null
 I	"key=value; other=thing"	null
+P	"disk|"	ok	every
+I	""	[""]
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"^.*"	ok	every
+I	""	[""]
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC abc 123"]
+I	"foo bar\nbaz qux\n"	["foo bar"]
+I	"line1\r\nline2\r\n"	["line1\r"]
+I	"a1b22c333"	["a1b22c333"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin K and k, sharp ß ẞ, sigma Σσς"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣ arabic-indic and ٤٥ and 0x1F"]
+I	"nbsp here em　ideo"	["nbsp here em　ideo"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café naïve Ωμέγα Привет 日本語 ひらがな"]
+I	"snake_case kebab-case CamelCase"	["snake_case kebab-case CamelCase"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"]
+I	"tab\there\u000bvt\fff"	["tab\there\u000bvt\fff"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets] {braces} (parens) $dollar ^caret .dot"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z GET /index.html 200"]
+I	"key=value; other=thing"	["key=value; other=thing"]
+P	".*$"	ok	every
+I	""	[""]
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC abc 123"]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	["a1b22c333"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin K and k, sharp ß ẞ, sigma Σσς"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣ arabic-indic and ٤٥ and 0x1F"]
+I	"nbsp here em　ideo"	["nbsp here em　ideo"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café naïve Ωμέγα Привет 日本語 ひらがな"]
+I	"snake_case kebab-case CamelCase"	["snake_case kebab-case CamelCase"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"]
+I	"tab\there\u000bvt\fff"	["tab\there\u000bvt\fff"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets] {braces} (parens) $dollar ^caret .dot"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z GET /index.html 200"]
+I	"key=value; other=thing"	["key=value; other=thing"]
+P	"^.*$"	ok	empty
+I	""	[""]
+I	"abc"	["abc"]
+I	"ABC abc 123"	["ABC abc 123"]
+I	"foo bar\nbaz qux\n"	null
+I	"line1\r\nline2\r\n"	null
+I	"a1b22c333"	["a1b22c333"]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	["Kelvin K and k, sharp ß ẞ, sigma Σσς"]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	["١٢٣ arabic-indic and ٤٥ and 0x1F"]
+I	"nbsp here em　ideo"	["nbsp here em　ideo"]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	["café naïve Ωμέγα Привет 日本語 ひらがな"]
+I	"snake_case kebab-case CamelCase"	["snake_case kebab-case CamelCase"]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	["emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"]
+I	"tab\there\u000bvt\fff"	["tab\there\u000bvt\fff"]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	["[brackets] {braces} (parens) $dollar ^caret .dot"]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	["2026-12-04T05:58:46Z GET /index.html 200"]
+I	"key=value; other=thing"	["key=value; other=thing"]
+P	"\\Ax*"	ok	every
+I	""	[""]
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"x?\\z"	ok	every
+I	""	[""]
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"(?:^)+"	ok	every
+I	""	[""]
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"^disk|$"	ok	every
+I	""	[""]
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"x*(?-u:\\b)"	ok	empty
+I	""	null
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
+P	"(?-u:\\B)|x"	ok	empty
+I	""	[""]
+I	"abc"	[""]
+I	"ABC abc 123"	[""]
+I	"foo bar\nbaz qux\n"	[""]
+I	"line1\r\nline2\r\n"	[""]
+I	"a1b22c333"	[""]
+I	"Kelvin K and k, sharp ß ẞ, sigma Σσς"	[""]
+I	"١٢٣ arabic-indic and ٤٥ and 0x1F"	[""]
+I	"nbsp here em　ideo"	[""]
+I	"café naïve Ωμέγα Привет 日本語 ひらがな"	[""]
+I	"snake_case kebab-case CamelCase"	[""]
+I	"emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"	[""]
+I	"tab\there\u000bvt\fff"	[""]
+I	"[brackets] {braces} (parens) $dollar ^caret .dot"	[""]
+I	"2026-12-04T05:58:46Z GET /index.html 200"	[""]
+I	"key=value; other=thing"	[""]
 P	"((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((a))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"	ok	nonempty
 I	""	null
 I	"abc"	["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]

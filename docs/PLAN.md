@@ -304,7 +304,11 @@ release `v0.17.0`, the conditions release `v0.18.0` and the classifiers release
 4. the line and column of errors that a layer builder returns (#314)
 5. `CHANGELOG.md` and the plugin version updated; release 0.19.0, confirmed by the maintainer first
 
-## After v0.19
+### v0.20 rule checks
+
+1. warnings of the configuration check about rules of `classify` and `classifiers` that never apply because of an earlier rule, in Rust and Kotlin, specification 0.20 (#324)
+
+## After v0.20
 
 | Item | Content |
 |---|---|

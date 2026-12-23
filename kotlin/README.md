@@ -64,7 +64,7 @@ each other in the same direction:
 
     moldette -> config -> parser, mapper, resp -> core
     spec -> core
-    parser, mapper -> regex -> core
+    config, parser, mapper -> regex -> core
 
 Version 0.8.0 implements the specification 0.19 in `../specification`. The
 Rust implementation is the reference implementation, and both run the cases in

@@ -29,7 +29,7 @@ impl Report {
     }
 }
 
-/// A problem between sections or in a `timestamp` format, with the key path
+/// A problem between sections or in the mapper section, with the key path
 /// and, for YAML, the position of the node it concerns.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diagnostic {
@@ -45,6 +45,10 @@ impl Diagnostic {
             path,
             position,
         }
+    }
+
+    pub(crate) fn with_position(self, position: Option<Position>) -> Self {
+        Self { position, ..self }
     }
 
     pub fn kind(&self) -> &DiagnosticKind {
@@ -65,7 +69,9 @@ impl Diagnostic {
             DiagnosticKind::AbsentField(_)
             | DiagnosticKind::UnreadField(_)
             | DiagnosticKind::DeprecatedField(_)
-            | DiagnosticKind::YearWithoutCentury(_) => Severity::Warning,
+            | DiagnosticKind::YearWithoutCentury(_)
+            | DiagnosticKind::RepeatedRule { .. }
+            | DiagnosticKind::RuleForEveryText(_) => Severity::Warning,
         }
     }
 
@@ -93,7 +99,7 @@ pub enum Severity {
     Warning,
 }
 
-/// What is wrong between sections or in a `timestamp` format.
+/// What is wrong between sections or in the mapper section.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DiagnosticKind {
@@ -140,6 +146,14 @@ pub enum DiagnosticKind {
     /// takes the branch gets no year from the digits (#289). A warning,
     /// reported with the key path of the format and without a position.
     YearWithoutCentury(String),
+    /// A rule of a `classify` op or a classifier has the same `pattern` as the
+    /// rule at the key path `earlier`, which has no `when` or the same one, so
+    /// it never applies (#324). A warning.
+    RepeatedRule { earlier: String },
+    /// The pattern of a rule of a `classify` op or a classifier matches every
+    /// text and the rule has no `when`, so no later rule with a pattern
+    /// applies (#324). A warning.
+    RuleForEveryText(String),
 }
 
 impl fmt::Display for DiagnosticKind {
@@ -181,6 +195,13 @@ impl fmt::Display for DiagnosticKind {
             Self::YearWithoutCentury(format) => write!(
                 f,
                 "format `{format}` can read the last two digits of a year without its century, which are not used as a year"
+            ),
+            Self::RepeatedRule { earlier } => {
+                write!(f, "`{earlier}` always applies before this rule")
+            }
+            Self::RuleForEveryText(pattern) => write!(
+                f,
+                "later rules with a pattern never apply, as every text matches `{pattern}`"
             ),
         }
     }

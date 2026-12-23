@@ -2,6 +2,7 @@ package io.github.charminggroot.moldette.config
 
 import io.github.charminggroot.moldette.core.templateFields
 import io.github.charminggroot.moldette.mapper.hasYearWithoutCentury
+import io.github.charminggroot.moldette.regex.RustRegex
 
 private class Mapped(
     val section: MapperSection,
@@ -29,7 +30,10 @@ internal fun checkSections(config: Config): Report {
         listSources(mapped, lists, diagnostics)
     }
     val mapper = config.mapper
-    if (mapper != null) timestampFormats(mapper, diagnostics)
+    if (mapper != null) {
+        timestampFormats(mapper, diagnostics)
+        hiddenRules(mapper, config.source.root, diagnostics)
+    }
     val resp = config.resp
     if (mapper != null && resp != null && mapper.schema != resp.schema) {
         diagnostics.add(
@@ -192,40 +196,87 @@ private fun listSources(
     }
 }
 
-private fun timestampFormats(
-    section: MapperSection,
-    diagnostics: MutableList<Diagnostic>,
-) {
+/** Each `via` of the mapper section, with its key path. */
+private fun vias(section: MapperSection): List<Pair<String, List<OpEntry>>> {
+    val vias = ArrayList<Pair<String, List<OpEntry>>>()
+
     fun ofConditions(
         condition: ConditionEntry?,
         rulePath: String,
-    ) {
-        for ((path, test) in whenTests(condition, rulePath)) opFormats(test.via, keyPath(path, "via"), diagnostics)
-    }
+    ) = whenTests(condition, rulePath).mapTo(vias) { (path, test) -> keyPath(path, "via") to test.via }
     section.classifiers.forEachIndexed { i, classifier ->
         val path = indexPath("mapper.classifiers", i)
-        opFormats(classifier.via, keyPath(path, "via"), diagnostics)
+        vias.add(keyPath(path, "via") to classifier.via)
         classifier.rules.forEachIndexed { j, rule -> ofConditions(rule.condition, indexPath(keyPath(path, "rules"), j)) }
     }
     section.rules.forEachIndexed { i, rule ->
         val rulePath = indexPath("mapper.rules", i)
         ofConditions(rule.condition, rulePath)
-        opFormats(rule.via, keyPath(rulePath, "via"), diagnostics)
+        vias.add(keyPath(rulePath, "via") to rule.via)
+    }
+    return vias
+}
+
+private fun timestampFormats(
+    section: MapperSection,
+    diagnostics: MutableList<Diagnostic>,
+) {
+    for ((viaPath, via) in vias(section)) {
+        via.forEachIndexed { j, op ->
+            if (op !is OpEntry.Timestamp) return@forEachIndexed
+            val formatsPath = keyPath(indexPath(viaPath, j), "timestamp.formats")
+            op.formats.forEachIndexed { k, format ->
+                if (hasYearWithoutCentury(format)) {
+                    diagnostics.add(Diagnostic(DiagnosticKind.YearWithoutCentury(format), indexPath(formatsPath, k), null))
+                }
+            }
+        }
     }
 }
 
-private fun opFormats(
-    via: List<OpEntry>,
-    viaPath: String,
+/** The classification rules that another rule keeps from applying (#324). */
+private fun hiddenRules(
+    section: MapperSection,
+    root: Node,
     diagnostics: MutableList<Diagnostic>,
 ) {
-    via.forEachIndexed { j, op ->
-        if (op !is OpEntry.Timestamp) return@forEachIndexed
-        val formatsPath = keyPath(indexPath(viaPath, j), "timestamp.formats")
-        op.formats.forEachIndexed { k, format ->
-            if (hasYearWithoutCentury(format)) {
-                diagnostics.add(Diagnostic(DiagnosticKind.YearWithoutCentury(format), indexPath(formatsPath, k), null))
-            }
+    section.classifiers.forEachIndexed { i, classifier ->
+        val path = keyPath(indexPath("mapper.classifiers", i), "rules")
+        rulesAfterOthers(classifier.rules.map { it.pattern to it.condition }, path, root, diagnostics)
+    }
+    for ((viaPath, via) in vias(section)) {
+        via.forEachIndexed { j, op ->
+            if (op !is OpEntry.Classify) return@forEachIndexed
+            val path = keyPath(indexPath(viaPath, j), "classify.rules")
+            rulesAfterOthers(op.rules.map { (pattern, _) -> pattern to null }, path, root, diagnostics)
+        }
+    }
+}
+
+private fun rulesAfterOthers(
+    rules: List<Pair<String?, ConditionEntry?>>,
+    rulesPath: String,
+    root: Node,
+    diagnostics: MutableList<Diagnostic>,
+) {
+    fun report(
+        kind: DiagnosticKind,
+        path: String,
+    ) = diagnostics.add(Diagnostic(kind, path, positionAt(root, path)))
+    val lastWithPattern = rules.indexOfLast { (pattern, _) -> pattern != null }
+    val first = HashMap<Pair<String?, ConditionEntry?>, Int>()
+    rules.forEachIndexed { i, rule ->
+        val (pattern, condition) = rule
+        val path = indexPath(rulesPath, i)
+        val earlier = listOfNotNull(first[pattern to null], first[rule]).minOrNull()
+        if (earlier != null) {
+            report(DiagnosticKind.RepeatedRule(indexPath(rulesPath, earlier)), path)
+            return@forEachIndexed
+        }
+        first[rule] = i
+        if (pattern != null && condition == null && i < lastWithPattern && RustRegex.matchesEveryText(pattern)) {
+            report(DiagnosticKind.RuleForEveryText(pattern), keyPath(path, "pattern"))
+            return
         }
     }
 }
