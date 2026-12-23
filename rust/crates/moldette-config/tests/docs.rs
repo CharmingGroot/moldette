@@ -2,7 +2,7 @@
 //! must build, and the responses after an input block must match. Shell,
 //! Rust, Kotlin and plain text blocks are left alone.
 
-use moldette_config::{Config, Registry, Specs};
+use moldette_config::{Config, Examples, Registry, Specs};
 use moldette_core::Response;
 use moldette_spec::json::JsonResponse;
 
@@ -183,6 +183,9 @@ fn run_examples(path: &str, document: &str) -> usize {
                     .unwrap_or_else(|err| panic!("{at}: {err}"));
                 specs = Some(built);
                 input = None;
+            }
+            "yaml examples" => {
+                Examples::from_yaml(&block.text).unwrap_or_else(|err| panic!("{at}: {err}"));
             }
             "text input" => {
                 assert!(specs.is_some(), "{at}: an input needs a configuration");

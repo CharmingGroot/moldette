@@ -4,7 +4,7 @@ use moldette_mapper::Comparison;
 use crate::arguments::Arguments;
 use crate::cursor::{Cursor, MapReader};
 use crate::error::{LoadError, LoadErrorKind, ValueKind};
-use crate::node::{Node, NodeValue, Scalar, Source, key_path, reject_duplicate_keys};
+use crate::node::{Node, NodeValue, Scalar, Source, key_path, reject_duplicate_keys, without_bom};
 use crate::position::Position;
 use crate::{json, yaml};
 
@@ -401,10 +401,6 @@ pub(crate) fn built_in_keys(
         .iter()
         .find(|(built_in_name, _)| *built_in_name == name)
         .map(|(_, keys)| *keys)
-}
-
-fn without_bom(text: &str) -> &str {
-    text.strip_prefix('\u{feff}').unwrap_or(text)
 }
 
 impl Config {

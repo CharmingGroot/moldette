@@ -702,7 +702,8 @@ The first rule that applies is used, so an earlier rule can hide a later one.
 `moldette check` warns, with the line, about a rule with the pattern of an
 earlier rule that has no `when` or the same one, and about a pattern that
 matches every text, such as `.*` or `disk|`, when rules with a pattern follow
-it. This holds for the op `classify` as well.
+it. This holds for the op `classify` as well. To find a rule that applies to
+the wrong records, see [Example records](#example-records).
 
 ### Ops
 
@@ -1051,6 +1052,62 @@ After each section is built, the sections are checked against each other.
 `moldette check` prints the findings; an error fails the build and a warning
 does not. The findings are listed in
 [configuration.md](../specification/configuration.md#checks-between-sections).
+
+## Example records
+
+A check of the sections cannot tell that a rule applies to the wrong records.
+`moldette test` finds that with example records and the values expected for
+them, in a file apart from the configuration. This file is for the
+configuration of [Classifiers](#classifiers):
+
+```yaml examples
+- name: payment timeout
+  record: '{"host":"web-02","service":"payment","message":"request timed out"}'
+  fields: {error_code: E-201, level: 4}
+- record: '{"host":"web-04","service":"mail","status":200,"message":"sent"}'
+  fields: {error_code: NONE, level: null}
+- record: '{"host":"web-05"'
+  status: malformed
+```
+
+```bash
+moldette test event.yaml event-examples.yaml
+```
+
+| Key | Value |
+|---|---|
+| `record` | the text of one record; required |
+| `fields` | output fields and the value expected of each; other fields are not compared |
+| `status` | the status expected of the response, `ok` when left out; only `ok` goes with `fields` |
+| `name` | a name for the messages |
+
+- `null` means that the field has no value. A list field takes a list.
+- A value is compared after it is read as the type of the field: `1.50` and
+  `1.5` are the same `float`, and a `string` takes the text as written, so
+  `0300` needs no quotes.
+- The line break at the end of a YAML block (`|`) is not part of the record.
+- A name that is not in the output schema is an error, as a misspelled field
+  would otherwise pass with `null`.
+
+A file whose name ends in `.json` is read as JSON. If the pattern of the first
+rule is changed to `disk.*full|out`, the first example gets the values of that
+rule:
+
+```text
+failed: event-examples.yaml: `payment timeout` at line 1
+  error_code: expected "E-201", got "E-101"
+  level: expected 4, got 3
+  applied: mapper.classifiers[0].rules[0], pattern `disk.*full|out`
+rule without an example: mapper.classifiers[0].rules[1], pattern `timed? ?out`
+rule without an example: mapper.classifiers[0].rules[2]
+3 examples: 2 passed, 1 failed; 2 of 3 classifier rules without an example
+```
+
+The exit status is 3 when an example fails. The rules without an example are
+only listed; with `--require-all-rules` they give status 3 as well. The list
+holds the rules of `classifiers` and not those of the op `classify`, whose
+values are compared all the same. `--reference-time` sets the reference time of
+every example.
 
 ## Formats and ops registered by programs
 

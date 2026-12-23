@@ -118,6 +118,11 @@ error: order.yaml: schemas[0].fields[2]: required field `total` has no source in
 warning: order.yaml: parser.fields.totl: no rule reads field `totl` at line 12, column 44
 ```
 
+`moldette test`는 예시 레코드의 결과가 적어 둔 값과 같은지 확인합니다. 규칙을
+바꿔서 다른 레코드의 값이 달라지면 알 수 있습니다. 자세한 내용은
+[예시 레코드](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md#example-records)에
+있습니다.
+
 주기적으로 실행할 때는 다음 옵션이 유용합니다.
 
 | 옵션 | 동작 |

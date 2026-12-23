@@ -55,6 +55,15 @@ impl<'n> Cursor<'n> {
         }
     }
 
+    /// The text of a scalar other than null, as written.
+    pub(crate) fn text(&self) -> Result<String, LoadError> {
+        match &self.node.value {
+            NodeValue::Scalar(Scalar::Bool(value)) => Ok(value.to_string()),
+            NodeValue::Scalar(Scalar::Number(text)) => Ok(text.clone()),
+            _ => self.string(),
+        }
+    }
+
     pub(crate) fn bool(&self) -> Result<bool, LoadError> {
         match &self.node.value {
             NodeValue::Scalar(Scalar::Bool(value)) => Ok(*value),

@@ -2,6 +2,7 @@
 //! records.
 
 mod check;
+mod examples;
 mod fields;
 mod lineage;
 mod load;
@@ -27,6 +28,7 @@ const USAGE: &str = "\
 Usage: moldette check <config>
        moldette run [options] <config> [input]
        moldette explain [options] <config> [input]
+       moldette test [options] <config> <examples>
 
 Commands:
   check  Report what the configuration gets wrong, then print its digest and
@@ -36,6 +38,9 @@ Commands:
          unless it is `ok`; status counts follow on standard error
   explain  Same as run, with how each output field was filled added to every
            response
+  test   Process each record of the examples file, print the values that
+         differ from the ones expected and the classifier rules that applied
+         to no example, and exit with status 3 when a value differs
 
 Options (an option and its value may also be joined with `=`, as in
 `--threads=4`):
@@ -69,12 +74,16 @@ Options (an option and its value may also be joined with `=`, as in
   --report-fields         After the status counts, list the fields of the
                           output schema with the number of `ok` records that
                           have a value for them
+  --require-all-rules     For `test`, exit with status 3 when a classifier
+                          rule applied to no example
+`test` takes --reference-time and --require-all-rules only.
 
 Exit status: 0 when every record was processed, 1 on an error in the
-configuration, the input or the output, 2 on an invalid command line.
+configuration, the examples, the input or the output, 2 on an invalid command
+line.
 
-A configuration file whose name ends in `.json` is read as JSON, any other as
-YAML. Only built-in formats and ops are available. An input file whose name
+A configuration or examples file whose name ends in `.json` is read as JSON,
+any other as YAML. Only built-in formats and ops are available. An input file whose name
 ends in `.gz` is decompressed. A CSV header row needs `header: true` in the
 parser section.";
 
@@ -85,6 +94,7 @@ fn main() -> ExitCode {
     let require_ok = take_flag(&mut args, "--require-ok");
     let report_unknown = take_flag(&mut args, "--report-unknown");
     let report_fields = take_flag(&mut args, "--report-fields");
+    let require_all_rules = take_flag(&mut args, "--require-all-rules");
     let mut option = |name| take_option(&mut args, name);
     let (
         Ok(threads),
@@ -104,12 +114,11 @@ fn main() -> ExitCode {
     else {
         return usage_error();
     };
-    let options = threads.is_some()
+    let run_options = threads.is_some()
         || records.is_some()
         || record_start.is_some()
         || encoding.is_some()
         || invalid_bytes.is_some()
-        || reference_time.is_some()
         || require_ok
         || report_unknown
         || report_fields;
@@ -127,8 +136,26 @@ fn main() -> ExitCode {
         return ExitCode::from(USAGE_ERROR);
     }
     match args.as_slice() {
-        [command, config] if command == "check" && !options => check::run(Path::new(config)),
-        [command, config, input @ ..] if input.len() <= 1 => {
+        [command, config]
+            if command == "check"
+                && !run_options
+                && !require_all_rules
+                && reference_time.is_none() =>
+        {
+            check::run(Path::new(config))
+        }
+        [command, config, examples] if command == "test" && !run_options => {
+            match context(reference_time) {
+                Ok(context) => examples::run(
+                    Path::new(config),
+                    Path::new(examples),
+                    &context,
+                    require_all_rules,
+                ),
+                Err(code) => code,
+            }
+        }
+        [command, config, input @ ..] if input.len() <= 1 && !require_all_rules => {
             let (Some(mode), Ok(threads)) = (mode(command), parse_threads(threads)) else {
                 return usage_error();
             };

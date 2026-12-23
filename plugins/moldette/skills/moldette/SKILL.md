@@ -61,7 +61,11 @@ emptying fields that looked fine on paper.
    field means a text was read but did not survive the ops or the type
    conversion. A field of `missing_required` is also in `emptied` when its
    text was rejected; otherwise nothing was read for it. `record` is the
-   number of the record in the input.
+   number of the record in the input. With `classifiers`, or when the
+   configuration will be edited again, keep the samples with the values they
+   must give as example records and run `moldette test config.yaml
+   examples.yaml` (after moldette 0.19) on each change; the format is in
+   `references/configuration.md`.
 
 7. **Choose how it runs**: in a Rust program through the `moldette` crate,
    over files and pipes with the `moldette` command, or next to an application

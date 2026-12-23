@@ -1,0 +1,11 @@
+- name: request timeout
+  record: '{"message":"time ran out","ratio":93.50,"at":"2026-11-18T09:30:00Z","tags":["a","1"]}'
+  fields: {code: E-1, level: 2, ratio: 93.5, at: 2026-11-18T09:30:00Z, tags: [a, 1]}
+- record: |
+    {"message":"sent"}
+  fields: {code: NONE, level: null, tags: null}
+- name: nightly job
+  record: '{"service":"batch","message":"done"}'
+  fields: {code: 0300}
+- record: not JSON
+  status: malformed
