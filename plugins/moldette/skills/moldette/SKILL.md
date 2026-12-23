@@ -14,8 +14,8 @@ the caller, or by a Rust program that registers its own formats and ops.
 
 The `moldette` command checks a configuration and runs it over records;
 `moldette-sidecar` serves the same over HTTP next to an application. Check
-the installed version with `moldette --version`: this skill describes 0.8, and
-notes where 0.7 differs.
+the installed version with `moldette --version`: this skill describes 0.20, and
+notes which version a newer key or option needs.
 
 ## Working on a configuration
 
@@ -64,7 +64,7 @@ emptying fields that looked fine on paper.
    number of the record in the input. With `classifiers`, or when the
    configuration will be edited again, keep the samples with the values they
    must give as example records and run `moldette test config.yaml
-   examples.yaml` (after moldette 0.19) on each change; the format is in
+   examples.yaml` (from moldette 0.20) on each change; the format is in
    `references/configuration.md`.
 
 7. **Choose how it runs**: in a Rust program through the `moldette` crate,
