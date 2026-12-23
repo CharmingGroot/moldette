@@ -111,8 +111,8 @@ release `v0.9.0`, the specification and regular expression limits release
 record buffers release `v0.12.0`, the rejection reasons release `v0.13.0`,
 the error messages release `v0.14.0`, the CSV header release `v0.15.0`, the
 backtracking patterns release `v0.16.0`, the year parts and line limit
-release `v0.17.0`, the conditions release `v0.18.0` and the classifiers release
-`v0.19.0`.
+release `v0.17.0`, the conditions release `v0.18.0`, the classifiers release
+`v0.19.0` and the rule checks release `v0.20.0`.
 
 ### M0 core
 
@@ -307,6 +307,8 @@ release `v0.17.0`, the conditions release `v0.18.0` and the classifiers release
 ### v0.20 rule checks
 
 1. warnings of the configuration check about rules of `classify` and `classifiers` that never apply because of an earlier rule, in Rust and Kotlin, specification 0.20 (#324)
+2. CLI `test`: example records with the values expected of them, compared with the responses, and the classifier rules without an example (#326)
+3. `CHANGELOG.md` and the plugin version updated; release 0.20.0, confirmed by the maintainer first
 
 ## After v0.20
 
