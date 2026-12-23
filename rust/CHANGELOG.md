@@ -13,8 +13,8 @@ says so; 0.9.0 and 0.9.1 implement specification 0.9 (#197), 0.10.0
 implements specification 0.10, 0.11.0 and 0.12.0 implement
 specification 0.11, 0.13.0 and 0.14.0 implement specification 0.12,
 0.15.0 implements specification 0.13, 0.16.0 and 0.16.1 implement
-specification 0.14, 0.17.0 implements specification 0.15, and 0.18.0
-implements specification 0.16.
+specification 0.14, 0.17.0 implements specification 0.15, 0.18.0 implements
+specification 0.16, and 0.19.0 implements specification 0.19.
 
 - A minor release (0.5 to 0.6) may change the public Rust API, the
   configuration format, the output of the `moldette` command and the HTTP
@@ -27,6 +27,8 @@ implements specification 0.16.
 
 ## Unreleased
 
+## 0.19.0 (2026-12-23)
+
 This release implements specification 0.19.
 
 ### Added
@@ -36,7 +38,6 @@ This release implements specification 0.19.
   applied to the text before the test (#318). `moldette-mapper` adds
   `Condition::compare`, `all`, `any` and `with_ops`, `Comparison`, `Ops` and
   `Rule::with_ops`.
-
 - The mapper section takes `classifiers`. Each reads one text, finds the first
   of its rules whose `pattern` matches and whose `when` holds, and gives the
   values of that rule as several fields, which the rules of the mapper read
@@ -45,9 +46,9 @@ This release implements specification 0.19.
   `ExplainClassifier`, and `moldette-config` adds `ClassifierEntry`,
   `ClassifierRuleEntry`, `LineageClassifier` and two findings of the checks
   between sections.
-- `moldette explain` and `moldette lineage` write `classifiers` when the mapper
-  has any, and the lineage names the `classifier` of a field that one gives
-  (#320).
+- `moldette explain` and the lineage of `moldette check` write `classifiers`
+  when the mapper has any, and the lineage names the `classifier` of a field
+  that one gives (#320).
 
 ### Changed
 
@@ -59,14 +60,12 @@ This release implements specification 0.19.
   steps of its ops, and `ExplainField::conditions` lists each test made. The
   JSON form adds `rule`, and `steps` when there are any. `moldette check`
   adds `ops` to the condition of a lineage field (#318).
-
 - `moldette-mapper`: `classify` takes thousands of rules. It drops its lazy DFA
   when the patterns have too many states for it, and then tries only the rules
   whose fixed texts are in the record. `regex_size_mib` limits each pattern,
   and together only the patterns without a fixed text, so more configurations
   build. The results are the same (#316).
 - `moldette-core` adds `required_texts` and `fold_letters` (#316).
-
 - `moldette-config`: an error a layer builder returns while a YAML
   configuration is built has the line and column of the node at its key path,
   such as a `target` that is not in the schema or a path that is not valid. It

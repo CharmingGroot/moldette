@@ -111,7 +111,8 @@ release `v0.9.0`, the specification and regular expression limits release
 record buffers release `v0.12.0`, the rejection reasons release `v0.13.0`,
 the error messages release `v0.14.0`, the CSV header release `v0.15.0`, the
 backtracking patterns release `v0.16.0`, the year parts and line limit
-release `v0.17.0` and the conditions release `v0.18.0`.
+release `v0.17.0`, the conditions release `v0.18.0` and the classifiers release
+`v0.19.0`.
 
 ### M0 core
 
@@ -295,7 +296,15 @@ release `v0.17.0` and the conditions release `v0.18.0`.
 1. `when` on a rule, a condition on one parser field with `equals`, `in`, `matches` or `exists`, and several rules for one field, in Rust and Kotlin, specification 0.16 (#309)
 2. `CHANGELOG.md` and the plugin version updated; release 0.18.0, confirmed by the maintainer first
 
-## After v0.18
+### v0.19 classifiers
+
+1. the op `classify` with thousands of rules, in Rust, and `regex_size_mib` for each of its patterns, specification 0.17 (#316)
+2. `all` and `any` in the `when` of a rule, the tests `gt`, `gte`, `lt` and `lte`, and `via` in a condition, in Rust and Kotlin, specification 0.18 (#318)
+3. `classifiers` in the mapper section, lists of rules that each give several fields at once, in Rust and Kotlin, specification 0.19 (#320)
+4. the line and column of errors that a layer builder returns (#314)
+5. `CHANGELOG.md` and the plugin version updated; release 0.19.0, confirmed by the maintainer first
+
+## After v0.19
 
 | Item | Content |
 |---|---|
