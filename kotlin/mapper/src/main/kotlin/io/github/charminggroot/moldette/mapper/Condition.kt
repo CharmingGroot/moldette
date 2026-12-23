@@ -1,7 +1,6 @@
 package io.github.charminggroot.moldette.mapper
 
 import io.github.charminggroot.moldette.core.Context
-import io.github.charminggroot.moldette.core.FieldRecord
 import io.github.charminggroot.moldette.core.Type
 import io.github.charminggroot.moldette.core.Value
 import io.github.charminggroot.moldette.regex.BacktrackLimits
@@ -254,23 +253,23 @@ internal sealed interface CompiledCondition {
             is Any -> conditions.flatMap { it.ops() }
         }
 
-    /** Tests the condition of the rule at `rule` among those of its field. */
+    /** Tests the condition of the rule at `rule` among those of its field or classifier. */
     fun holds(
         rule: Int,
-        record: FieldRecord,
+        fields: Fields,
         context: Context,
         recorder: Recorder,
         scratch: MapScratch?,
     ): Boolean =
         when (this) {
-            is All -> conditions.all { it.holds(rule, record, context, recorder, scratch) }
-            is Any -> conditions.any { it.holds(rule, record, context, recorder, scratch) }
+            is All -> conditions.all { it.holds(rule, fields, context, recorder, scratch) }
+            is Any -> conditions.any { it.holds(rule, fields, context, recorder, scratch) }
             is Tested -> {
-                val text = record.get(field)
+                val text = fields.text(field)
                 recorder.condition(rule, field, text)
                 val holds =
                     if (test is CompiledTest.Exists) {
-                        (text != null || record.getList(field) != null) == test.expected
+                        (text != null || fields.list(field) != null) == test.expected
                     } else {
                         text?.let { applyOps(via, it, context, recorder, scratch) }?.let(test::holds) ?: false
                     }

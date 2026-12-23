@@ -17,8 +17,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use moldette_config::{
-    Arguments, Config, LineageCondition, LineagePath, LineageSource, LoadError, LoadErrorKind,
-    Registry, Severity, Specs, TestEntry,
+    Arguments, Config, LineageCondition, LineagePath, LineageRead, LineageSource, LoadError,
+    LoadErrorKind, Registry, Severity, Specs, TestEntry,
 };
 use moldette_core::{Malformed, SpecError};
 use moldette_mapper::Op;
@@ -153,6 +153,23 @@ fn bases(root: &Path) -> Vec<(&'static str, String, bool)> {
             false,
         ));
     }
+    bases.push(("yaml", CLASSIFIERS.to_owned(), true));
+    for (from, to) in [
+        ("message: /message", "message: /message, code: /code"),
+        ("message: /message", "message: /message/-"),
+        ("[message, note]", "[message, text]"),
+        ("{region}/{zone}", "{region"),
+        ("{region}/{zone}", "{region}/{tags}"),
+        ("field: zone", "field: code"),
+        ("exists: true", "equals: a"),
+        ("fields: [owner]", "fields: [owner, team]"),
+        ("fields: [owner]", "fields: [owner, code]"),
+        ("- {pattern: '^east/', values", "- {values"),
+        ("'^east/'", "'east('"),
+        ("- trim\n", "- split: {separator: ' '}\n"),
+    ] {
+        bases.push(("yaml", CLASSIFIERS.replacen(from, to, 1), false));
+    }
     bases
 }
 
@@ -273,35 +290,65 @@ fn built(specs: &Specs) -> String {
             lineage.schema(),
             lineage.version()
         ));
-        for field in lineage.fields() {
-            let source = match field.source() {
-                LineageSource::From => "from".to_owned(),
-                LineageSource::Coalesce => "coalesce".to_owned(),
-                LineageSource::Constant(value) => format!("constant:{value}"),
-                LineageSource::Template(template) => format!("template:{template}"),
-                LineageSource::SameName => "same_name".to_owned(),
-                _ => "absent".to_owned(),
-            };
+        for classifier in lineage.classifiers() {
             out.push_str(&format!(
-                "\nfield {} {source} ops=[{}] default={}",
+                "\nclassifier {} {} ops=[{}]",
+                classifier.fields().join(","),
+                source(classifier.source()),
+                classifier.ops().join(",")
+            ));
+            classifier
+                .reads()
+                .iter()
+                .for_each(|entry| read(&mut out, "read", entry));
+            classifier
+                .tested()
+                .iter()
+                .for_each(|entry| read(&mut out, "tested", entry));
+        }
+        for field in lineage.fields() {
+            out.push_str(&format!(
+                "\nfield {} {} ops=[{}] default={}",
                 field.name(),
+                source(field.source()),
                 field.ops().join(","),
                 field.default().unwrap_or("-")
             ));
-            for read in field.reads() {
-                out.push_str(&format!(
-                    "\n  read {} fallback={} origin={}",
-                    read.field(),
-                    read.is_fallback(),
-                    origin(read.origin())
-                ));
-            }
+            field
+                .reads()
+                .iter()
+                .for_each(|entry| read(&mut out, "read", entry));
             if let Some(when) = field.when() {
                 out.push_str(&format!("\n  when {}", condition(when)));
             }
         }
     }
     out
+}
+
+fn source(source: &LineageSource) -> String {
+    match source {
+        LineageSource::From => "from".to_owned(),
+        LineageSource::Coalesce => "coalesce".to_owned(),
+        LineageSource::Constant(value) => format!("constant:{value}"),
+        LineageSource::Template(template) => format!("template:{template}"),
+        LineageSource::SameName => "same_name".to_owned(),
+        _ => "absent".to_owned(),
+    }
+}
+
+fn read(out: &mut String, label: &str, read: &LineageRead) {
+    out.push_str(&format!(
+        "\n  {label} {} fallback={} origin={}{}",
+        read.field(),
+        read.is_fallback(),
+        origin(read.origin()),
+        classified(read.classifier())
+    ));
+}
+
+fn classified(classifier: Option<usize>) -> String {
+    classifier.map_or_else(String::new, |i| format!(" classifier={i}"))
 }
 
 fn condition(entry: &LineageCondition) -> String {
@@ -325,9 +372,10 @@ fn condition(entry: &LineageCondition) -> String {
     };
     let ops = tested.ops().join(",");
     format!(
-        "{} ops=[{ops}] {test} origin={}",
+        "{} ops=[{ops}] {test} origin={}{}",
         tested.field(),
-        origin(tested.origin())
+        origin(tested.origin()),
+        classified(tested.classifier())
     )
 }
 
@@ -560,6 +608,56 @@ mapper:
           - {field: note, via: [lowercase], equals: idle}
 resp:
   schema: {name: usage, version: 1}
+"#;
+
+const CLASSIFIERS: &str = r#"schemas:
+  - name: event
+    version: 1
+    fields:
+      - {name: id, type: string}
+      - {name: code, type: string}
+      - {name: level, type: int}
+      - {name: title, type: string}
+parser:
+  format: json
+  fields: {id: /id, message: /message, note: /note, region: /region, zone: /zone, tags: /tags/-}
+mapper:
+  schema: {name: event, version: 1}
+  classifiers:
+    - coalesce: [message, note]
+      via:
+        - trim
+      fields:
+        - code
+        - severity
+      rules:
+        - pattern: "disk full"
+          values: {code: E-101, severity: high}
+        - pattern: "time ?out"
+          when:
+            field: zone
+            in: [a, b]
+          values:
+            code: E-201
+        - when: {field: tags, exists: true}
+          values: {}
+      default:
+        code: NONE
+    - template: "{region}/{zone}"
+      fields: [owner]
+      rules:
+        - {pattern: '^east/', values: {owner: ops}}
+  rules:
+    - target: level
+      from: severity
+      via:
+        - lookup: {table: {high: "3"}}
+    - target: title
+      template: "{code} {owner}"
+      when: {field: code, matches: "^E"}
+    - {target: title, from: message}
+resp:
+  schema: {name: event, version: 1}
 "#;
 
 const TWO_DIGIT_YEARS: &str = r#"schemas:

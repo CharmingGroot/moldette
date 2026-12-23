@@ -3,6 +3,8 @@ package io.github.charminggroot.moldette.config
 import io.github.charminggroot.moldette.core.Field
 import io.github.charminggroot.moldette.core.OutputSchema
 import io.github.charminggroot.moldette.core.SpecException
+import io.github.charminggroot.moldette.mapper.Classifier
+import io.github.charminggroot.moldette.mapper.ClassifierRule
 import io.github.charminggroot.moldette.mapper.Condition
 import io.github.charminggroot.moldette.mapper.MapperSpec
 import io.github.charminggroot.moldette.mapper.Ops
@@ -207,6 +209,7 @@ private fun mapperSpec(
 ): MapperSpec {
     val schema = resolve(section.schema, "mapper.schema", schemas)
     val builder = MapperSpec.builder(schema)
+    for (entry in section.classifiers) builder.classifier(classifier(entry, registry))
     for (entry in section.rules) builder.rule(rule(entry, registry))
     if (section.isExplicitRules) builder.explicitRules()
     limits?.backtrackSteps?.let(builder::backtrackSteps)
@@ -214,8 +217,35 @@ private fun mapperSpec(
     return try {
         builder.build()
     } catch (err: SpecException) {
-        throw specError(err, ruleErrorPath(section.rules, schema, err))
+        throw specError(err, classifierErrorPath(section.classifiers, err) ?: ruleErrorPath(section.rules, schema, err))
     }
+}
+
+private fun classifier(
+    entry: ClassifierEntry,
+    registry: Registry,
+): Classifier {
+    var classifier =
+        when (val source = entry.source) {
+            is SourceEntry.From -> Classifier(source.name, entry.fields)
+            is SourceEntry.Coalesce -> Classifier.coalesce(source.names, entry.fields)
+            is SourceEntry.Template -> Classifier.template(source.template, entry.fields)
+            is SourceEntry.Constant -> error("a classifier is read without a constant")
+        }
+    classifier = classifier.withOps(ops(entry.via, registry))
+    for (item in entry.rules) {
+        val condition = item.condition?.let { condition(it, registry) }
+        var rule =
+            when {
+                item.pattern == null -> ClassifierRule.withoutPattern(checkNotNull(condition))
+                condition == null -> ClassifierRule(item.pattern)
+                else -> ClassifierRule(item.pattern).`when`(condition)
+            }
+        for ((field, value) in item.values) rule = rule.value(field, value)
+        classifier = classifier.rule(rule)
+    }
+    for ((field, value) in entry.default) classifier = classifier.default(field, value)
+    return classifier
 }
 
 private fun rule(
@@ -321,6 +351,52 @@ private fun conditionPath(
                     ?: "in".takeIf { test is TestEntry.In && test.texts.isEmpty() && name == "when.in" }
                     ?: "matches".takeIf { test is TestEntry.Matches && test.pattern == value && name == "when.matches" }
             argument?.let { keyPath(path, it) }
+        }
+    }
+}
+
+/** The path of the first part of a classifier that `err` can stand for. */
+private fun classifierErrorPath(
+    classifiers: List<ClassifierEntry>,
+    err: SpecException,
+): String? {
+    val (name, value) =
+        when (err) {
+            is SpecException.InvalidArgument -> err.name to err.value
+            is SpecException.InvalidPattern -> err.name to err.pattern
+            else -> {
+                val names =
+                    classifiers.withIndex().flatMap { (i, entry) ->
+                        val fieldsPath = keyPath(indexPath("mapper.classifiers", i), "fields")
+                        entry.fields.mapIndexed { j, name -> name to indexPath(fieldsPath, j) }
+                    }
+                return nameErrorPath(err, names)
+            }
+        }
+    return classifiers.withIndex().firstNotNullOfOrNull { (i, entry) ->
+        classifierArgumentPath(entry, name, value)?.let { keyPath(indexPath("mapper.classifiers", i), it) }
+    }
+}
+
+private fun classifierArgumentPath(
+    entry: ClassifierEntry,
+    name: String,
+    value: String,
+): String? {
+    val source = entry.source
+    when {
+        name == "coalesce.from" && source is SourceEntry.Coalesce && source.names.isEmpty() -> return "coalesce"
+        name == "template" && source is SourceEntry.Template && source.template == value -> return "template"
+        name == "classifier.fields" && entry.fields.isEmpty() -> return "fields"
+        name == "classifier.rules" && entry.rules.isEmpty() -> return "rules"
+    }
+    opPath(entry.via, name, value)?.let { return it }
+    return entry.rules.withIndex().firstNotNullOfOrNull { (i, rule) ->
+        val path = indexPath("rules", i)
+        if (name == "classifier.pattern" && rule.pattern == value) {
+            keyPath(path, "pattern")
+        } else {
+            rule.condition?.let { conditionPath(it, name, value, keyPath(path, "when")) }
         }
     }
 }

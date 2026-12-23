@@ -3,12 +3,10 @@ package io.github.charminggroot.moldette.mapper
 import com.google.re2j.Matcher
 import io.github.charminggroot.moldette.core.Context
 import io.github.charminggroot.moldette.core.Field
-import io.github.charminggroot.moldette.core.FieldRecord
 import io.github.charminggroot.moldette.core.Mapped
 import io.github.charminggroot.moldette.core.TemplatePiece
 import io.github.charminggroot.moldette.core.Type
 import io.github.charminggroot.moldette.core.Value
-import io.github.charminggroot.moldette.core.parseTemplate
 import io.github.charminggroot.moldette.regex.BacktrackLimits
 
 /**
@@ -27,16 +25,6 @@ public data class Rule private constructor(
     internal val default: String?,
     internal val condition: Condition?,
 ) : OpMethods<Rule>() {
-    internal sealed interface Source {
-        data class Field(val name: String) : Source
-
-        data class Coalesce(val names: List<String>) : Source
-
-        data class Const(val value: String) : Source
-
-        data class Template(val template: String) : Source
-    }
-
     /** Reads the output field `target` from the source field `from`. */
     public constructor(target: String, from: String) : this(target, Source.Field(from), null, emptyList(), null, null)
 
@@ -70,13 +58,7 @@ public data class Rule private constructor(
         nextSlot: () -> Int,
     ): CompiledRule {
         val compiledCondition = condition?.compile(limits, nextSlot)
-        if (source is Source.Coalesce && source.names.isEmpty()) throw invalidArgument("coalesce.from", "")
-        val template =
-            if (source is Source.Template) {
-                parseTemplate(source.template) ?: throw invalidArgument("template", source.template)
-            } else {
-                emptyList()
-            }
+        val template = source.compile()
         if (default != null && (field.isList || coerce(default, field.type) == null)) {
             throw invalidArgument("default", default)
         }
@@ -126,38 +108,32 @@ internal class CompiledRule(
 
     override fun hashCode(): Int = declared.hashCode()
 
-    private sealed interface Read {
-        class Text(val text: String) : Read
-
-        class Items(val items: List<String>) : Read
-    }
-
     /** In the order [Rule.compile] numbers the ops: those of the condition first. */
     fun matchers(): List<Matcher> =
         (condition?.ops().orEmpty() + via).filterIsInstance<CompiledOp.Extract>().map { it.matcher() }
 
     fun applies(
         position: Int,
-        record: FieldRecord,
+        fields: Fields,
         context: Context,
         recorder: Recorder,
         scratch: MapScratch?,
-    ): Boolean = condition == null || condition.holds(position, record, context, recorder, scratch)
+    ): Boolean = condition == null || condition.holds(position, fields, context, recorder, scratch)
 
     fun run(
         field: Field,
-        record: FieldRecord,
+        fields: Fields,
         context: Context,
         mapped: Mapped,
         recorder: Recorder,
         scratch: MapScratch?,
     ) {
         val list = field.isList
-        val primary = read(record, list, recorder)
+        val primary = declared.source.read(template, fields, list, recorder)
         var found = primary != null
         var value = primary?.let { convert(it, field, context, recorder, scratch) }
         if (value == null) {
-            val fallback = declared.fallback?.let { readField(it, record, list, recorder) }
+            val fallback = declared.fallback?.let { readField(it, fields, list, recorder) }
             found = found || fallback != null
             value = fallback?.let { convert(it, field, context, recorder, scratch) }
         }
@@ -175,60 +151,6 @@ internal class CompiledRule(
             }
             found -> mapped.markEmptied(field.name)
         }
-    }
-
-    private fun read(
-        record: FieldRecord,
-        list: Boolean,
-        recorder: Recorder,
-    ): Read? =
-        when (val source = declared.source) {
-            is Rule.Source.Field -> readField(source.name, record, list, recorder)
-            is Rule.Source.Coalesce -> source.names.firstNotNullOfOrNull { readField(it, record, list, recorder) }
-            is Rule.Source.Const -> {
-                recorder.constant(source.value)
-                Read.Text(source.value)
-            }
-            is Rule.Source.Template -> readTemplate(source.template, record, recorder)
-        }
-
-    private fun readTemplate(
-        source: String,
-        record: FieldRecord,
-        recorder: Recorder,
-    ): Read? {
-        val text = StringBuilder()
-        for (piece in template) {
-            when (piece) {
-                is TemplatePiece.Text -> text.append(piece.text)
-                is TemplatePiece.Field -> {
-                    val value = record.get(piece.name)
-                    recorder.read(piece.name, value)
-                    text.append(value ?: return null)
-                }
-            }
-        }
-        val written = text.toString()
-        recorder.template(source, written)
-        return Read.Text(written)
-    }
-
-    private fun readField(
-        name: String,
-        record: FieldRecord,
-        list: Boolean,
-        recorder: Recorder,
-    ): Read? {
-        if (list) {
-            val items = record.getList(name)
-            if (items != null) {
-                recorder.items(name)
-                return Read.Items(items)
-            }
-        }
-        val text = record.get(name)
-        recorder.read(name, text)
-        return text?.let { Read.Text(it) }
     }
 
     private fun convert(

@@ -1,9 +1,13 @@
-use moldette_core::{Context, Explain, FieldRecord, Mapped, OutputSchema, RegexLimits, SpecError};
+use moldette_core::{
+    Context, Explain, FieldRecord, Mapped, OutputSchema, RegexLimits, SpecError,
+    validate_field_names,
+};
 
-use crate::Rule;
+use crate::classifier::{Classifier, CompiledClassifier};
 use crate::op::{CompiledOp, MapScratch};
 use crate::recorder::{Discard, ExplainRecorder, Recorder};
-use crate::rule::CompiledRule;
+use crate::rule::{CompiledRule, Rule};
+use crate::source::Fields;
 use crate::telemetry;
 
 /// Rules for every field of an output schema, validated and immutable.
@@ -13,6 +17,7 @@ use crate::telemetry;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapperSpec {
     schema: OutputSchema,
+    classifiers: Vec<CompiledClassifier>,
     rules: Vec<Vec<CompiledRule>>,
     regex_limits: RegexLimits,
 }
@@ -21,6 +26,7 @@ impl MapperSpec {
     pub fn builder(schema: OutputSchema) -> MapperSpecBuilder {
         MapperSpecBuilder {
             schema,
+            classifiers: Vec::new(),
             rules: Vec::new(),
             explicit_rules: false,
             regex_limits: RegexLimits::default(),
@@ -47,11 +53,12 @@ impl MapperSpec {
     #[doc(hidden)]
     pub fn scratch(&self) -> MapScratch {
         let mut locations = Vec::new();
-        for rule in self.rules.iter().flatten() {
-            locations.extend(rule.ops().filter_map(|op| match op {
-                CompiledOp::Extract { regex, .. } => Some(regex.capture_locations()),
-                _ => None,
-            }));
+        let classifiers = self.classifiers.iter().flat_map(CompiledClassifier::ops);
+        let rules = self.rules.iter().flatten().flat_map(CompiledRule::ops);
+        for op in classifiers.chain(rules) {
+            if let CompiledOp::Extract { regex, .. } = op {
+                locations.push(regex.capture_locations());
+            }
         }
         MapScratch { locations }
     }
@@ -94,14 +101,23 @@ impl MapperSpec {
         scratch: &mut MapScratch,
     ) -> Mapped<'a> {
         telemetry::map_span(&self.schema).in_scope(|| {
+            let classified = (!self.classifiers.is_empty()).then(|| {
+                let count = self.classifiers.iter().map(CompiledClassifier::field_count);
+                let mut classified = FieldRecord::with_capacity(count.sum());
+                for classifier in &self.classifiers {
+                    classifier.run(record, context, &mut classified, recorder, scratch);
+                }
+                classified
+            });
+            let fields = Fields::new(record, classified.as_ref());
             let mut mapped = Mapped::with_capacity(self.schema.fields().len());
             for (field, rules) in self.schema.fields().iter().zip(&self.rules) {
                 recorder.field(field.name());
                 let mut rules = rules.iter().enumerate();
                 if let Some((_, rule)) = rules.find(|(position, rule)| {
-                    rule.applies(*position, record, context, recorder, scratch)
+                    rule.applies(*position, fields, context, recorder, scratch)
                 }) {
-                    rule.run(field, record, context, &mut mapped, recorder, scratch);
+                    rule.run(field, fields, context, &mut mapped, recorder, scratch);
                 }
             }
             mapped
@@ -111,12 +127,21 @@ impl MapperSpec {
 
 pub struct MapperSpecBuilder {
     schema: OutputSchema,
+    classifiers: Vec<Classifier>,
     rules: Vec<Rule>,
     explicit_rules: bool,
     regex_limits: RegexLimits,
 }
 
 impl MapperSpecBuilder {
+    /// Adds a classifier, whose fields the rules read like those of the
+    /// record. A field of the record with the same name is not read when the
+    /// classifier gives a value (#320).
+    pub fn classifier(mut self, classifier: Classifier) -> Self {
+        self.classifiers.push(classifier);
+        self
+    }
+
     pub fn rule(mut self, rule: Rule) -> Self {
         self.rules.push(rule);
         self
@@ -130,9 +155,10 @@ impl MapperSpecBuilder {
         self
     }
 
-    /// Fails an `extract` or `classify` pattern whose compiled form is larger
-    /// than `bytes`, and the patterns of a `classify` op that require no text
-    /// when they are larger together; 10 MiB by default (#193, #316).
+    /// Fails an `extract` or `classify` pattern or one of a classifier whose
+    /// compiled form is larger than `bytes`, and the patterns of a `classify`
+    /// op or a classifier that require no text when they are larger together;
+    /// 10 MiB by default (#193, #316).
     pub fn regex_size_limit(mut self, bytes: usize) -> Self {
         self.regex_limits.size = bytes;
         self
@@ -145,27 +171,29 @@ impl MapperSpecBuilder {
         self
     }
 
-    /// Caps the lazy DFA cache of the patterns of a `classify` op, which each
-    /// thread keeps, at `bytes`; 32 MiB by default (#193).
+    /// Caps the lazy DFA cache of the patterns of a `classify` op or a
+    /// classifier, which each thread keeps, at `bytes`; 32 MiB by default
+    /// (#193).
     pub fn classify_cache_limit(mut self, bytes: usize) -> Self {
         self.regex_limits.classify_cache = bytes;
         self
     }
 
     /// Accepts `extract`, `replace` and `classify` patterns, and those of
-    /// conditions, with look-around, backreferences, atomic groups or
-    /// possessive repetitions, which may take `steps` steps each time the op
-    /// runs or the condition is tested. An op that needs more gives no value,
-    /// and a condition that needs more does not hold. 0, the default, rejects
-    /// such patterns (#196).
+    /// conditions and classifiers, with look-around, backreferences, atomic
+    /// groups or possessive repetitions, which may take `steps` steps each
+    /// time the op or the classifier runs or the condition is tested. An op or
+    /// a classifier that needs more gives no value, and a condition that needs
+    /// more does not hold. 0, the default, rejects such patterns (#196).
     pub fn backtrack_steps(mut self, steps: u64) -> Self {
         self.regex_limits.backtrack_steps = steps;
         self
     }
 
     /// Fails when a rule targets a field missing from the schema or follows
-    /// a rule of the same field that has no condition, or when an argument
-    /// of an op or a condition is not valid.
+    /// a rule of the same field that has no condition, when two classifiers
+    /// give the same field, or when an argument of an op, a condition or a
+    /// classifier is not valid.
     pub fn build(self) -> Result<MapperSpec, SpecError> {
         let span = telemetry::build_span(&self.schema, self.rules.len(), self.explicit_rules);
         span.in_scope(|| self.compile().inspect_err(telemetry::spec_error))
@@ -183,6 +211,11 @@ impl MapperSpecBuilder {
                 return Err(SpecError::DuplicateRule(rule.target.clone()));
             }
         }
+        let names = self.classifiers.iter().flat_map(|c| &c.fields);
+        validate_field_names(names.map(String::as_str))?;
+        let mut classifiers = (self.classifiers.into_iter())
+            .map(|classifier| classifier.compile(&self.regex_limits))
+            .collect::<Result<Vec<_>, _>>()?;
         let mut declared = self.rules;
         let mut rules = Vec::with_capacity(self.schema.fields().len());
         for field in self.schema.fields() {
@@ -200,17 +233,18 @@ impl MapperSpecBuilder {
                     .collect::<Result<Vec<_>, _>>()?,
             );
         }
+        let classifier_ops = classifiers.iter_mut().flat_map(CompiledClassifier::ops_mut);
+        let rule_ops = (rules.iter_mut().flatten()).flat_map(CompiledRule::ops_mut);
         let mut next = 0;
-        for rule in rules.iter_mut().flatten() {
-            for op in rule.ops_mut() {
-                if let CompiledOp::Extract { slot, .. } = op {
-                    *slot = next;
-                    next += 1;
-                }
+        for op in classifier_ops.chain(rule_ops) {
+            if let CompiledOp::Extract { slot, .. } = op {
+                *slot = next;
+                next += 1;
             }
         }
         Ok(MapperSpec {
             schema: self.schema,
+            classifiers,
             rules,
             regex_limits: self.regex_limits,
         })
@@ -2038,6 +2072,14 @@ mod tests {
     struct Events(Vec<String>);
 
     impl<'a> Recorder<'a> for Events {
+        fn classifier(&mut self) {
+            self.0.push("classifier".to_owned());
+        }
+
+        fn classified(&mut self, rule: Option<usize>, values: &'a [(String, String)]) {
+            self.0.push(format!("classified {rule:?} {values:?}"));
+        }
+
         fn field(&mut self, name: &'a str) {
             self.0.push(format!("field {name}"));
         }

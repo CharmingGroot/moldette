@@ -23,8 +23,8 @@
 //! them; the representation is chosen for JSON.
 
 use moldette_core::{
-    Explain, ExplainCondition, ExplainRead, ExplainSource, ExplainStep, Mapped, Response,
-    Timestamp, Value,
+    Explain, ExplainClassifier, ExplainCondition, ExplainRead, ExplainSource, ExplainStep, Mapped,
+    Response, Timestamp, Value,
 };
 use serde_core::ser::{SerializeMap, SerializeStruct};
 use serde_core::{Serialize, Serializer};
@@ -147,7 +147,8 @@ fn rfc3339(timestamp: &Timestamp) -> Option<String> {
 }
 
 /// How each field of a record was filled, in its JSON representation: an
-/// object of `fields`, `schema` and `version`.
+/// object of `classifiers` (when there are any), `fields`, `schema` and
+/// `version`.
 #[derive(Debug, Clone, Copy)]
 pub struct JsonExplain<'r, 'a>(&'r Explain<'a>);
 
@@ -159,11 +160,43 @@ impl<'r, 'a> JsonExplain<'r, 'a> {
 
 impl Serialize for JsonExplain<'_, '_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut map = serializer.serialize_struct("Explain", 3)?;
+        let mut map = serializer.serialize_struct("Explain", 4)?;
+        if self.0.classifiers().is_empty() {
+            map.skip_field("classifiers")?;
+        } else {
+            let classifiers = Seq(self.0.classifiers(), ExplainClassifierJson);
+            map.serialize_field("classifiers", &classifiers)?;
+        }
         map.serialize_field("fields", &Seq(self.0.fields(), ExplainFieldJson))?;
         map.serialize_field("schema", self.0.schema())?;
         map.serialize_field("version", &self.0.version())?;
         map.end()
+    }
+}
+
+struct ExplainClassifierJson<'r, 'a>(&'r ExplainClassifier<'a>);
+
+impl Serialize for ExplainClassifierJson<'_, '_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_struct("ExplainClassifier", 4)?;
+        if self.0.conditions().is_empty() {
+            map.skip_field("conditions")?;
+        } else {
+            let conditions = Seq(self.0.conditions(), ExplainConditionJson);
+            map.serialize_field("conditions", &conditions)?;
+        }
+        map.serialize_field("reads", &Seq(self.0.reads(), ExplainReadJson))?;
+        map.serialize_field("rule", &self.0.rule())?;
+        map.serialize_field("values", &ExplainValuesJson(self.0))?;
+        map.end()
+    }
+}
+
+struct ExplainValuesJson<'r, 'a>(&'r ExplainClassifier<'a>);
+
+impl Serialize for ExplainValuesJson<'_, '_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_map(self.0.values())
     }
 }
 

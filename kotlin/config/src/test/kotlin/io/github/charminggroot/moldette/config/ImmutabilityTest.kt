@@ -23,10 +23,18 @@ parser:
   none_values: ["-"]
 mapper:
   schema: {name: order, version: 1}
+  classifiers:
+    - coalesce: [n, alt]
+      via: [trim]
+      fields: [kind, rank]
+      rules:
+        - {pattern: "^9", when: {field: id, exists: true}, values: {kind: x, rank: "1"}}
+      default: {kind: y}
   rules:
     - {target: id, coalesce: [id, alt]}
     - target: size
       from: n
+      when: {any: [{field: kind, equals: y}, {field: rank, exists: true}]}
       fallback: alt
       via:
         - classify: {rules: [{pattern: "^\\d{3,}$", value: large}], default: small}

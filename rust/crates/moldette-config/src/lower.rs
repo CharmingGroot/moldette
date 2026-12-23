@@ -1,5 +1,7 @@
 use moldette_core::{Field, OutputSchema, SpecError};
-use moldette_mapper::{Condition, MapperSpec, Ops, Rule, TimestampDefaults, Unmatched};
+use moldette_mapper::{
+    Classifier, ClassifierRule, Condition, MapperSpec, Ops, Rule, TimestampDefaults, Unmatched,
+};
 use moldette_parser::{Format, ParserSpec};
 use moldette_resp::RespSpec;
 
@@ -9,8 +11,9 @@ use crate::error::{LoadError, LoadErrorKind};
 use crate::fields::{body_path, parser_field_names};
 use crate::lineage::Lineage;
 use crate::model::{
-    ConditionEntry, Config, FieldEntry, FieldTestEntry, FormatEntry, LimitsSection, MapperSection,
-    OpEntry, ParserSection, RespSection, RuleEntry, SchemaEntry, SchemaRef, SourceEntry, TestEntry,
+    ClassifierEntry, ClassifierRuleEntry, ConditionEntry, Config, FieldEntry, FieldTestEntry,
+    FormatEntry, LimitsSection, MapperSection, OpEntry, ParserSection, RespSection, RuleEntry,
+    SchemaEntry, SchemaRef, SourceEntry, TestEntry,
 };
 use crate::node::{index_path, key_path};
 use crate::registry::Registry;
@@ -358,6 +361,10 @@ fn mapper_spec(
 ) -> Result<MapperSpec, LoadError> {
     let schema = resolve(&section.schema, "mapper.schema", schemas)?;
     let mut builder = MapperSpec::builder(schema.clone());
+    for (i, entry) in section.classifiers.iter().enumerate() {
+        let path = index_path("mapper.classifiers", i);
+        builder = builder.classifier(classifier(entry, &path, registry)?);
+    }
     for entry in &section.rules {
         builder = builder.rule(rule(entry, registry)?);
     }
@@ -379,13 +386,67 @@ fn mapper_spec(
         }
     }
     builder.build().map_err(|err| {
-        let located = rule_error_path(&section.rules, schema, &err);
+        let located = classifier_error_path(&section.classifiers, &err)
+            .unwrap_or_else(|| rule_error_path(&section.rules, schema, &err));
         spec_error(err, located)
     })
 }
 
 fn bytes(mib: u32) -> usize {
     usize::try_from(mib).map_or(usize::MAX, |mib| mib.saturating_mul(1 << 20))
+}
+
+fn classifier(
+    entry: &ClassifierEntry,
+    path: &str,
+    registry: &Registry,
+) -> Result<Classifier, LoadError> {
+    let ClassifierEntry {
+        source,
+        via,
+        fields,
+        rules,
+        default,
+        ..
+    } = entry;
+    let mut classifier = match source {
+        SourceEntry::From(from) => Classifier::new(from, fields),
+        SourceEntry::Coalesce(from) => Classifier::coalesce(from, fields),
+        SourceEntry::Template(template) => Classifier::template(template, fields),
+        SourceEntry::Constant(_) => {
+            let kind = LoadErrorKind::UnknownKey("constant".to_owned());
+            return Err(LoadError::new(kind, path.to_owned(), None));
+        }
+    };
+    classifier = classifier.with_ops(ops(via, registry)?);
+    for (i, entry) in rules.iter().enumerate() {
+        let ClassifierRuleEntry {
+            pattern,
+            when,
+            values,
+        } = entry;
+        let when = when.as_ref().map(|when| condition(when, registry));
+        let rule = match (pattern, when.transpose()?) {
+            (Some(pattern), None) => ClassifierRule::new(pattern),
+            (Some(pattern), Some(when)) => ClassifierRule::new(pattern).when(when),
+            (None, Some(when)) => ClassifierRule::without_pattern(when),
+            (None, None) => {
+                let keys = ["pattern", "when"].map(str::to_owned).to_vec();
+                let path = index_path(&key_path(path, "rules"), i);
+                return Err(LoadError::new(
+                    LoadErrorKind::MissingOneOf(keys),
+                    path,
+                    None,
+                ));
+            }
+        };
+        let rule = (values.iter()).fold(rule, |rule, (field, value)| rule.value(field, value));
+        classifier = classifier.rule(rule);
+    }
+    let with_default = |classifier: Classifier, (field, value): &(String, String)| {
+        classifier.default(field, value)
+    };
+    Ok(default.iter().fold(classifier, with_default))
 }
 
 fn rule(entry: &RuleEntry, registry: &Registry) -> Result<Rule, LoadError> {
@@ -524,6 +585,60 @@ fn test_path(test: &TestEntry, name: &str, value: &str) -> Option<&'static str> 
         }
         _ => None,
     }
+}
+
+/// The path of the first part of a classifier that `err` can stand for.
+fn classifier_error_path(classifiers: &[ClassifierEntry], err: &SpecError) -> Option<String> {
+    let classifiers = || {
+        (classifiers.iter().enumerate())
+            .map(|(i, entry)| (index_path("mapper.classifiers", i), entry))
+    };
+    let (name, value) = match err {
+        SpecError::InvalidArgument { name, value }
+        | SpecError::InvalidPattern {
+            name,
+            pattern: value,
+            ..
+        } => (name, value),
+        _ => {
+            let names = classifiers().flat_map(|(path, entry)| {
+                let path = key_path(&path, "fields");
+                (entry.fields.iter().enumerate())
+                    .map(move |(i, name)| (name.as_str(), index_path(&path, i)))
+            });
+            return name_error_path(err, names);
+        }
+    };
+    classifiers().find_map(|(path, entry)| {
+        classifier_argument_path(entry, name, value).map(|argument| key_path(&path, &argument))
+    })
+}
+
+fn classifier_argument_path(entry: &ClassifierEntry, name: &str, value: &str) -> Option<String> {
+    let part = match (name, &entry.source) {
+        ("coalesce.from", SourceEntry::Coalesce(from)) if from.is_empty() => Some("coalesce"),
+        ("template", SourceEntry::Template(template)) if template == value => Some("template"),
+        ("classifier.fields", _) if entry.fields.is_empty() => Some("fields"),
+        ("classifier.rules", _) if entry.rules.is_empty() => Some("rules"),
+        _ => None,
+    };
+    if let Some(part) = part {
+        return Some(part.to_owned());
+    }
+    if let Some(path) = op_path(&entry.via, name, value) {
+        return Some(path);
+    }
+    entry.rules.iter().enumerate().find_map(|(i, rule)| {
+        let path = index_path("rules", i);
+        let pattern = key_path(&path, "pattern");
+        let is_pattern = rule.pattern.as_deref() == Some(value)
+            && (name == "classifier.pattern" || name == key_path("classifier", &pattern));
+        if is_pattern {
+            return Some(pattern);
+        }
+        let when = rule.when.as_ref()?;
+        condition_path(when, name, value, &key_path(&path, "when"))
+    })
 }
 
 fn rule_error_path(rules: &[RuleEntry], schema: &OutputSchema, err: &SpecError) -> String {

@@ -10,6 +10,8 @@ import io.github.charminggroot.moldette.core.templateFields
 public data class Lineage internal constructor(
     public val schema: String,
     public val version: Long,
+    /** The classifiers of the mapper section in declared order (#320). */
+    public val classifiers: List<LineageClassifier>,
     /**
      * Fields in output schema order. A field with several rules has one entry
      * for each, in the order they are tried (#309).
@@ -19,6 +21,21 @@ public data class Lineage internal constructor(
     /** The first entry of the field `name`. */
     public fun field(name: String): LineageField? = fields.find { it.name == name }
 }
+
+/**
+ * The fields a classifier gives, the parser fields it reads for its text in
+ * the order they are tried, the names of the ops applied to it and the parser
+ * fields the conditions of its rules test (#320).
+ */
+@ConsistentCopyVisibility
+public data class LineageClassifier internal constructor(
+    public val fields: List<String>,
+    public val source: LineageSource,
+    public val reads: List<LineageRead>,
+    public val ops: List<String>,
+    /** Each field once, in the order the rules test them. */
+    public val tested: List<LineageRead>,
+)
 
 /**
  * The source of one output field, the parser fields it reads in the order
@@ -50,6 +67,8 @@ public sealed interface LineageCondition {
         /** The names of the ops applied to the text of the field. */
         public val ops: List<String>,
         public val test: TestEntry,
+        /** The classifier that gives the field, as [LineageRead.classifier] gives it. */
+        public val classifier: Int?,
         /** The paths that lead from the raw record to the field, as [LineageRead.origin] gives them. */
         public val origin: List<LineagePath>,
     ) : LineageCondition
@@ -90,15 +109,21 @@ public sealed interface LineageSource {
     public data object Absent : LineageSource
 }
 
-/** One parser field read for an output field. */
+/** One field read for an output field or a classifier. */
 @ConsistentCopyVisibility
 public data class LineageRead internal constructor(
     public val field: String,
     public val isFallback: Boolean,
     /**
+     * The position in [Lineage.classifiers] of the classifier that gives the
+     * field, or `null` for a field of the parser (#320).
+     */
+    public val classifier: Int?,
+    /**
      * The paths that lead from the raw record to the field: the path of
-     * each enclosing body, then the field path. Empty when the parser
-     * section is absent or declares no such field.
+     * each enclosing body, then the field path. Empty when a classifier gives
+     * the field, and when the parser section is absent or declares no such
+     * field.
      */
     public val origin: List<LineagePath>,
 )
@@ -115,10 +140,17 @@ public data class LineagePath internal constructor(
     public val path: String,
 )
 
+private class Origin(
+    val classifier: Int?,
+    val paths: List<LineagePath>,
+)
+
 internal fun lineageOf(config: Config): Lineage? {
     val section = config.mapper ?: return null
     val schema = config.schemas.find { it.name == section.schema.name && it.version == section.schema.version } ?: return null
-    val origins = config.parser?.let { parserOrigins(it, emptyList()) } ?: emptyList()
+    val parsed = config.parser?.let { parserOrigins(it, emptyList()) } ?: emptyList()
+    val origins =
+        section.classifiers.withIndex().flatMap { (i, entry) -> entry.fields.map { it to Origin(i, emptyList()) } } + parsed
     val fields =
         schema.fields.flatMap { field ->
             val ofField = section.rules.filter { it.target == field.name }
@@ -131,43 +163,69 @@ internal fun lineageOf(config: Config): Lineage? {
                 }
             }
         }
-    return Lineage(schema.name, schema.version, fields.readOnly())
+    return Lineage(schema.name, schema.version, section.classifiers.map { classifierLineage(it, parsed) }.readOnly(), fields.readOnly())
 }
 
 private fun parserOrigins(
     section: ParserSection,
     enclosing: List<LineagePath>,
-): List<Pair<String, List<LineagePath>>> {
+): List<Pair<String, Origin>> {
     val format = formatName(section.format)
     val origin = { path: String -> enclosing + LineagePath(format, path) }
-    val origins = section.fields.mapTo(ArrayList()) { (name, path) -> name to origin(path) }
+    val origins = section.fields.mapTo(ArrayList()) { (name, path) -> name to Origin(null, origin(path)) }
     for (body in section.bodies) origins.addAll(parserOrigins(body.parser, origin(body.path)))
     return origins
 }
 
-private fun ruleLineage(
-    rule: RuleEntry,
-    origins: List<Pair<String, List<LineagePath>>>,
-): LineageField {
-    val (source, primary) =
-        when (val entry = rule.source) {
+/** The source and the fields it reads. */
+private fun sourceLineage(
+    entry: SourceEntry,
+    origins: List<Pair<String, Origin>>,
+): Pair<LineageSource, List<LineageRead>> {
+    val (source, names) =
+        when (entry) {
             is SourceEntry.From -> LineageSource.From to listOf(entry.name)
             is SourceEntry.Coalesce -> LineageSource.Coalesce to entry.names
             is SourceEntry.Constant -> LineageSource.Constant(entry.value) to emptyList()
             is SourceEntry.Template -> LineageSource.Template(entry.template) to (templateFields(entry.template) ?: emptyList()).distinct()
         }
-    val reads = primary.map { read(it, false, origins) } + listOfNotNull(rule.fallback).map { read(it, true, origins) }
+    return source to names.map { read(it, false, origins) }
+}
+
+private fun classifierLineage(
+    entry: ClassifierEntry,
+    parsed: List<Pair<String, Origin>>,
+): LineageClassifier {
+    val (source, reads) = sourceLineage(entry.source, parsed)
+    val tested =
+        entry.rules
+            .mapNotNull { it.condition }
+            .flatMap { conditionTests(it, "") }
+            .map { (_, test) -> test.field }
+            .distinct()
+            .map { read(it, false, parsed) }
+    return LineageClassifier(entry.fields, source, reads.readOnly(), entry.via.map(::opName).readOnly(), tested.readOnly())
+}
+
+private fun ruleLineage(
+    rule: RuleEntry,
+    origins: List<Pair<String, Origin>>,
+): LineageField {
+    val (source, primary) = sourceLineage(rule.source, origins)
+    val reads = primary + listOfNotNull(rule.fallback).map { read(it, true, origins) }
     val condition = rule.condition?.let { condition(it, origins) }
     return LineageField(rule.target, source, reads.readOnly(), rule.via.map(::opName).readOnly(), rule.default, condition)
 }
 
 private fun condition(
     entry: ConditionEntry,
-    origins: List<Pair<String, List<LineagePath>>>,
+    origins: List<Pair<String, Origin>>,
 ): LineageCondition =
     when (entry) {
-        is ConditionEntry.Test ->
-            LineageCondition.Test(entry.field, entry.via.map(::opName).readOnly(), entry.test, origin(entry.field, origins))
+        is ConditionEntry.Test -> {
+            val origin = origin(entry.field, origins)
+            LineageCondition.Test(entry.field, entry.via.map(::opName).readOnly(), entry.test, origin?.classifier, origin?.paths.orEmpty().readOnly())
+        }
         is ConditionEntry.All -> LineageCondition.All(entry.conditions.map { condition(it, origins) }.readOnly())
         is ConditionEntry.Any -> LineageCondition.Any(entry.conditions.map { condition(it, origins) }.readOnly())
     }
@@ -175,13 +233,16 @@ private fun condition(
 private fun read(
     field: String,
     fallback: Boolean,
-    origins: List<Pair<String, List<LineagePath>>>,
-): LineageRead = LineageRead(field, fallback, origin(field, origins))
+    origins: List<Pair<String, Origin>>,
+): LineageRead {
+    val origin = origin(field, origins)
+    return LineageRead(field, fallback, origin?.classifier, origin?.paths.orEmpty().readOnly())
+}
 
 private fun origin(
     field: String,
-    origins: List<Pair<String, List<LineagePath>>>,
-): List<LineagePath> = origins.find { it.first == field }?.second?.readOnly() ?: emptyList()
+    origins: List<Pair<String, Origin>>,
+): Origin? = origins.find { it.first == field }?.second
 
 private fun formatName(format: FormatEntry): String =
     when (format) {

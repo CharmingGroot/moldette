@@ -341,11 +341,11 @@ class ConditionsTest {
         assertEquals(
             LineageCondition.All(
                 listOf(
-                    LineageCondition.Test("region", emptyList(), TestEntry.In(listOf("east", "west")), origin("/region")),
+                    LineageCondition.Test("region", emptyList(), TestEntry.In(listOf("east", "west")), null, origin("/region")),
                     LineageCondition.Any(
                         listOf(
-                            LineageCondition.Test("note", listOf("extract"), TestEntry.Compare(Comparison.GREATER, "90"), origin("/note")),
-                            LineageCondition.Test("tags", emptyList(), TestEntry.Exists(true), origin("/tags/-")),
+                            LineageCondition.Test("note", listOf("extract"), TestEntry.Compare(Comparison.GREATER, "90"), null, origin("/note")),
+                            LineageCondition.Test("tags", emptyList(), TestEntry.Exists(true), null, origin("/tags/-")),
                         ),
                     ),
                 ),

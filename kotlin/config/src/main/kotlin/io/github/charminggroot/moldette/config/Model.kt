@@ -181,6 +181,8 @@ public data class BodyEntry internal constructor(
 @ConsistentCopyVisibility
 public data class MapperSection internal constructor(
     public val schema: SchemaRef,
+    /** Read before the rules, which take their fields like those of the parser (#320). */
+    public val classifiers: List<ClassifierEntry>,
     public val rules: List<RuleEntry>,
     public val isExplicitRules: Boolean,
 )
@@ -197,6 +199,35 @@ public class SchemaRef internal constructor(
 
     override fun toString(): String = "SchemaRef(name=$name, version=$version)"
 }
+
+/** Rules that give several fields at once from one text (#320). */
+public class ClassifierEntry internal constructor(
+    /** `from`, `coalesce` or `template`. */
+    public val source: SourceEntry,
+    public val via: List<OpEntry>,
+    public val fields: List<String>,
+    public val rules: List<ClassifierRuleEntry>,
+    /** The value of each field when no rule applies. */
+    public val default: List<Pair<String, String>>,
+    internal val sourcePositions: List<Position?>,
+    internal val fieldPositions: List<Position?>,
+) {
+    private fun key(): List<Any?> = listOf(source, via, fields, rules, default)
+
+    override fun equals(other: Any?): Boolean = other is ClassifierEntry && key() == other.key()
+
+    override fun hashCode(): Int = key().hashCode()
+
+    override fun toString(): String = "ClassifierEntry(source=$source, via=$via, fields=$fields, rules=$rules, default=$default)"
+}
+
+/** One rule of a classifier, with a `pattern`, a `when` or both, and the value of each field it gives (#320). */
+@ConsistentCopyVisibility
+public data class ClassifierRuleEntry internal constructor(
+    public val pattern: String?,
+    public val condition: ConditionEntry?,
+    public val values: List<Pair<String, String>>,
+)
 
 public class RuleEntry internal constructor(
     public val target: String,
@@ -547,9 +578,10 @@ private fun body(cursor: Cursor): BodyEntry {
 
 private fun mapper(cursor: Cursor): MapperSection {
     val map = cursor.map()
-    map.allow(listOf("schema", "rules", "explicit_rules"))
+    map.allow(listOf("schema", "classifiers", "rules", "explicit_rules"))
     return MapperSection(
         schema = schemaRef(map.require("schema")),
+        classifiers = map.get("classifiers")?.list(::classifier).orEmpty().readOnly(),
         rules = map.get("rules")?.list(::rule).orEmpty().readOnly(),
         isExplicitRules = map.flag("explicit_rules"),
     )
@@ -575,31 +607,56 @@ private fun schemaRef(cursor: Cursor): SchemaRef {
     )
 }
 
+private fun source(
+    map: MapReader,
+    keys: List<String>,
+): Pair<SourceEntry, List<Position?>> {
+    val (key, cursor) = map.oneOf(keys)
+    return when (key) {
+        "from" -> SourceEntry.From(cursor.string()) to listOf(cursor.node.position)
+        "coalesce" -> {
+            val names = cursor.list(::locatedString)
+            SourceEntry.Coalesce(names.map { it.first }.readOnly()) to names.map { it.second }
+        }
+        "template" -> SourceEntry.Template(cursor.string()) to listOf(cursor.node.position)
+        else -> SourceEntry.Constant(cursor.string()) to emptyList()
+    }
+}
+
+private fun classifier(cursor: Cursor): ClassifierEntry {
+    val map = cursor.map()
+    map.allow(listOf("from", "coalesce", "template", "via", "fields", "rules", "default"))
+    val (source, sourcePositions) = source(map, listOf("from", "coalesce", "template"))
+    val fields = map.require("fields").list(::locatedString)
+    val names = fields.map { it.first }
+
+    fun values(cursor: Cursor): List<Pair<String, String>> {
+        cursor.map().allow(names)
+        return stringMap(cursor).readOnly()
+    }
+    return ClassifierEntry(
+        source = source,
+        sourcePositions = sourcePositions,
+        via = map.get("via")?.list(::op).orEmpty().readOnly(),
+        fields = names.readOnly(),
+        fieldPositions = fields.map { it.second },
+        rules =
+            map.require("rules").list { item ->
+                val rule = item.map()
+                rule.allow(listOf("pattern", "when", "values"))
+                val pattern = rule.get("pattern")
+                val condition = rule.get("when")
+                if (pattern == null && condition == null) rule.oneOf(listOf("pattern", "when"))
+                ClassifierRuleEntry(pattern?.string(), condition?.let(::condition), values(rule.require("values")))
+            }.readOnly(),
+        default = map.get("default")?.let(::values).orEmpty().readOnly(),
+    )
+}
+
 private fun rule(cursor: Cursor): RuleEntry {
     val map = cursor.map()
     map.allow(listOf("target", "from", "coalesce", "constant", "template", "fallback", "via", "default", "when"))
-    val (key, sourceCursor) = map.oneOf(listOf("from", "coalesce", "constant", "template"))
-    val source: SourceEntry
-    val sourcePositions: List<Position?>
-    when (key) {
-        "from" -> {
-            source = SourceEntry.From(sourceCursor.string())
-            sourcePositions = listOf(sourceCursor.node.position)
-        }
-        "coalesce" -> {
-            val names = sourceCursor.list(::locatedString)
-            source = SourceEntry.Coalesce(names.map { it.first }.readOnly())
-            sourcePositions = names.map { it.second }
-        }
-        "template" -> {
-            source = SourceEntry.Template(sourceCursor.string())
-            sourcePositions = listOf(sourceCursor.node.position)
-        }
-        else -> {
-            source = SourceEntry.Constant(sourceCursor.string())
-            sourcePositions = emptyList()
-        }
-    }
+    val (source, sourcePositions) = source(map, listOf("from", "coalesce", "constant", "template"))
     val fallbackCursor = map.get("fallback")
     val fallback = fallbackCursor?.string()
     val target = map.require("target")

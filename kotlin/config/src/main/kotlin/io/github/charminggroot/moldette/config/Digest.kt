@@ -149,7 +149,37 @@ private class Encoder {
     private fun mapper(section: MapperSection) {
         schemaRef(section.schema)
         list(section.rules, ::rule)
-        flag(section.isExplicitRules)
+        tag((if (section.isExplicitRules) 1 else 0) + (if (section.classifiers.isEmpty()) 0 else 2))
+        if (section.classifiers.isNotEmpty()) list(section.classifiers, ::classifier)
+    }
+
+    private fun classifier(entry: ClassifierEntry) {
+        when (val source = entry.source) {
+            is SourceEntry.From -> {
+                tag(0)
+                text(source.name)
+            }
+            is SourceEntry.Coalesce -> {
+                tag(1)
+                list(source.names, ::text)
+            }
+            is SourceEntry.Constant -> {
+                tag(2)
+                text(source.value)
+            }
+            is SourceEntry.Template -> {
+                tag(3)
+                text(source.template)
+            }
+        }
+        list(entry.via, ::op)
+        list(entry.fields, ::text)
+        list(entry.rules) { rule ->
+            option(rule.pattern, ::text)
+            option(rule.condition, ::condition)
+            pairs(rule.values)
+        }
+        pairs(entry.default)
     }
 
     private fun schemaRef(reference: SchemaRef) {

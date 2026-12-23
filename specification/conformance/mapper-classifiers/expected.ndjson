@@ -1,0 +1,21 @@
+{"status":"ok","fields":{"id":1,"code":"E-101","category":"storage/disk","severity":3,"title":"E-101: storage/disk","team":"none","tags":["disk","space"]},"emptied":[]}
+{"status":"ok","fields":{"id":2,"code":"E-101","category":"storage/disk","severity":3,"title":"E-101: storage/disk","team":"payment","tags":["disk","space"]},"emptied":[]}
+{"status":"ok","fields":{"id":3,"code":"E-102","title":"-","team":"none"},"emptied":[]}
+{"status":"ok","fields":{"id":4,"code":"E-201","category":"payment/timeout","severity":4,"title":"E-201: payment/timeout","team":"billing"},"emptied":[]}
+{"status":"ok","fields":{"id":5,"code":"E-202","severity":3,"title":"-","team":"region-east"},"emptied":[]}
+{"status":"ok","fields":{"id":6,"code":"E-202","severity":3,"title":"-","team":"mail"},"emptied":[]}
+{"status":"ok","fields":{"id":7,"code":"E-202","severity":3,"title":"-","team":"none"},"emptied":[]}
+{"status":"ok","fields":{"id":8,"code":"E-101","category":"storage/disk","severity":3,"title":"E-101: storage/disk","team":"none","tags":["disk","space"]},"emptied":[]}
+{"status":"ok","fields":{"id":9,"code":"NONE","category":"other","title":"started","team":"none"},"emptied":[]}
+{"status":"ok","fields":{"id":10,"code":"I-301","category":"","title":"ready","team":"none"},"emptied":[]}
+{"status":"ok","fields":{"id":11,"code":"NONE","category":"other","title":"not ready","team":"none"},"emptied":[]}
+{"status":"ok","fields":{"id":12,"code":"E-900","category":"server","title":"E-900: server","team":"none"},"emptied":[]}
+{"status":"ok","fields":{"id":13,"code":"E-900","category":"server","title":"E-900: server","team":"none"},"emptied":[]}
+{"status":"ok","fields":{"id":14,"code":"E-900","category":"server","title":"E-900: server","team":"none"},"emptied":[]}
+{"status":"ok","fields":{"id":15,"code":"E-900","category":"server","title":"E-900: server","team":"mail"},"emptied":[]}
+{"status":"ok","fields":{"id":16,"code":"NONE","category":"other","team":"none"},"emptied":[]}
+{"status":"ok","fields":{"id":17,"title":"ignore this","team":"none"},"emptied":[]}
+{"status":"ok","fields":{"id":18,"code":"NONE","category":"other","title":"","team":"none"},"emptied":[]}
+{"status":"ok","fields":{"id":19,"code":"E-101","category":"storage/disk","severity":3,"title":"E-101: storage/disk","team":"pay\"ment","tags":["disk","space"]},"emptied":[]}
+{"status":"ok","fields":{"id":20,"code":"E-202","severity":3,"title":"-","team":"region-east"},"emptied":[]}
+{"status":"ok","fields":{"id":21,"code":"E-102","title":"-","team":"none"},"emptied":[]}

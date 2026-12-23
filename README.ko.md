@@ -216,6 +216,7 @@ val response = pipeline.process(record)
 | 변환 | 공백 제거, 분리, 추출, 치환, 대소문자 변환, 표 조회, 패턴 분류, 시각 파싱, 여러 필드 합치기 |
 | 빈 값 처리 | 여러 필드를 순서대로 찾고, 없으면 대체값, 기본값, 상수 사용 |
 | 조건 | 다른 필드의 텍스트가 같거나 패턴에 맞을 때, 필드가 있거나 없을 때, 숫자가 기준보다 크거나 작을 때만 규칙 적용 |
+| 분류 | 여러 패턴과 조건 중 처음 맞는 규칙을 찾아 코드, 분류, 등급 같은 필드 여러 개를 한 번에 채움 |
 | 타입 | string, int, float, bool, timestamp, IP 주소와 각 타입의 목록 |
 | 정규식 | Rust `regex` crate의 문법을 선형 시간에 처리합니다. [단계 수 제한](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md#backtrack_steps)을 지정하면 전후방 탐색과 역참조도 쓸 수 있습니다. |
 | 인코딩 | UTF-8, EUC-KR, Shift_JIS 등 WHATWG Encoding Standard의 모든 인코딩 |

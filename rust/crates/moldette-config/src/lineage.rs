@@ -2,8 +2,10 @@ use std::slice;
 
 use moldette_core::template_fields;
 
+use crate::fields::condition_tests;
 use crate::model::{
-    ConditionEntry, Config, FormatEntry, OpEntry, ParserSection, RuleEntry, SourceEntry, TestEntry,
+    ClassifierEntry, ConditionEntry, Config, FormatEntry, OpEntry, ParserSection, RuleEntry,
+    SourceEntry, TestEntry,
 };
 
 /// Where each field of the mapper's output schema comes from, computed from
@@ -12,6 +14,7 @@ use crate::model::{
 pub struct Lineage {
     schema: String,
     version: u32,
+    classifiers: Vec<LineageClassifier>,
     fields: Vec<LineageField>,
 }
 
@@ -24,6 +27,11 @@ impl Lineage {
         self.version
     }
 
+    /// The classifiers of the mapper section in declared order (#320).
+    pub fn classifiers(&self) -> &[LineageClassifier] {
+        &self.classifiers
+    }
+
     /// Fields in output schema order. A field with several rules has one
     /// entry for each, in the order they are tried (#309).
     pub fn fields(&self) -> &[LineageField] {
@@ -33,6 +41,41 @@ impl Lineage {
     /// The first entry of the field `name`.
     pub fn field(&self, name: &str) -> Option<&LineageField> {
         self.fields.iter().find(|field| field.name == name)
+    }
+}
+
+/// The fields a classifier gives, the parser fields it reads for its text in
+/// the order they are tried, the names of the ops applied to it and the parser
+/// fields the conditions of its rules test (#320).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineageClassifier {
+    fields: Vec<String>,
+    source: LineageSource,
+    reads: Vec<LineageRead>,
+    ops: Vec<String>,
+    tested: Vec<LineageRead>,
+}
+
+impl LineageClassifier {
+    pub fn fields(&self) -> &[String] {
+        &self.fields
+    }
+
+    pub fn source(&self) -> &LineageSource {
+        &self.source
+    }
+
+    pub fn reads(&self) -> &[LineageRead] {
+        &self.reads
+    }
+
+    pub fn ops(&self) -> &[String] {
+        &self.ops
+    }
+
+    /// Each field once, in the order the rules test them.
+    pub fn tested(&self) -> &[LineageRead] {
+        &self.tested
     }
 }
 
@@ -98,6 +141,7 @@ pub struct LineageTest {
     field: String,
     ops: Vec<String>,
     test: TestEntry,
+    classifier: Option<usize>,
     origin: Vec<LineagePath>,
 }
 
@@ -112,6 +156,12 @@ impl LineageTest {
 
     pub fn test(&self) -> &TestEntry {
         &self.test
+    }
+
+    /// The classifier that gives the field, as [`LineageRead::classifier`]
+    /// gives it.
+    pub fn classifier(&self) -> Option<usize> {
+        self.classifier
     }
 
     /// The paths that lead from the raw record to the field, as
@@ -138,11 +188,12 @@ pub enum LineageSource {
     Absent,
 }
 
-/// One parser field read for an output field.
+/// One field read for an output field or a classifier.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LineageRead {
     field: String,
     fallback: bool,
+    classifier: Option<usize>,
     origin: Vec<LineagePath>,
 }
 
@@ -155,9 +206,16 @@ impl LineageRead {
         self.fallback
     }
 
+    /// The position in [`Lineage::classifiers`] of the classifier that gives
+    /// the field, or `None` for a field of the parser (#320).
+    pub fn classifier(&self) -> Option<usize> {
+        self.classifier
+    }
+
     /// The paths that lead from the raw record to the field: the path of
-    /// each enclosing body, then the field path. Empty when the parser
-    /// section is absent or declares no such field.
+    /// each enclosing body, then the field path. Empty when a classifier gives
+    /// the field, and when the parser section is absent or declares no such
+    /// field.
     pub fn origin(&self) -> &[LineagePath] {
         &self.origin
     }
@@ -184,7 +242,13 @@ impl LineagePath {
     }
 }
 
-type Origins<'c> = Vec<(&'c str, Vec<LineagePath>)>;
+type Origins<'c> = Vec<(&'c str, Origin)>;
+
+#[derive(Clone, Default)]
+struct Origin {
+    classifier: Option<usize>,
+    paths: Vec<LineagePath>,
+}
 
 impl Config {
     /// The lineage of the mapper's output schema, computed from the model
@@ -197,11 +261,22 @@ impl Config {
         let schema = self.schemas.iter().find(|entry| {
             entry.name == section.schema.name && entry.version == section.schema.version
         })?;
-        let origins = self
+        let parsed = self
             .parser
             .as_ref()
             .map(|parser| parser_origins(parser, &[]))
             .unwrap_or_default();
+        let classified = section.classifiers.iter().enumerate();
+        let mut origins: Origins<'_> = classified
+            .flat_map(|(i, entry)| {
+                let origin = Origin {
+                    classifier: Some(i),
+                    paths: Vec::new(),
+                };
+                (entry.fields.iter()).map(move |name| (name.as_str(), origin.clone()))
+            })
+            .collect();
+        origins.extend(parsed.iter().cloned());
         let without_rule = |name: &str| {
             let (source, reads) = if section.explicit_rules {
                 (LineageSource::Absent, Vec::new())
@@ -236,6 +311,9 @@ impl Config {
         Some(Lineage {
             schema: schema.name.clone(),
             version: schema.version,
+            classifiers: (section.classifiers.iter())
+                .map(|entry| classifier_lineage(entry, &parsed))
+                .collect(),
             fields,
         })
     }
@@ -244,17 +322,23 @@ impl Config {
 fn parser_origins<'c>(section: &'c ParserSection, enclosing: &[LineagePath]) -> Origins<'c> {
     let format = format_name(&section.format);
     let origin = |path: &str| {
-        let mut origin = enclosing.to_vec();
-        origin.push(LineagePath {
+        let mut paths = enclosing.to_vec();
+        paths.push(LineagePath {
             format: format.to_owned(),
             path: path.to_owned(),
         });
-        origin
+        paths
     };
     let mut origins: Origins<'c> = section
         .fields
         .iter()
-        .map(|(name, path)| (name.as_str(), origin(path)))
+        .map(|(name, path)| {
+            let origin = Origin {
+                classifier: None,
+                paths: origin(path),
+            };
+            (name.as_str(), origin)
+        })
         .collect();
     for body in &section.bodies {
         origins.extend(parser_origins(&body.parser, &origin(&body.path)));
@@ -262,8 +346,12 @@ fn parser_origins<'c>(section: &'c ParserSection, enclosing: &[LineagePath]) -> 
     origins
 }
 
-fn rule_lineage(rule: &RuleEntry, origins: &Origins<'_>) -> LineageField {
-    let fields: Vec<String> = match &rule.source {
+/// The source and the fields it reads.
+fn source_lineage(
+    source: &SourceEntry,
+    origins: &Origins<'_>,
+) -> (LineageSource, Vec<LineageRead>) {
+    let fields: Vec<String> = match source {
         SourceEntry::Template(template) => {
             let mut fields: Vec<String> = Vec::new();
             for name in template_fields(template).unwrap_or_default() {
@@ -275,7 +363,7 @@ fn rule_lineage(rule: &RuleEntry, origins: &Origins<'_>) -> LineageField {
         }
         _ => Vec::new(),
     };
-    let (source, primary) = match &rule.source {
+    let (source, primary) = match source {
         SourceEntry::From(name) => (LineageSource::From, slice::from_ref(name)),
         SourceEntry::Coalesce(names) => (LineageSource::Coalesce, names.as_slice()),
         SourceEntry::Constant(value) => (LineageSource::Constant(value.clone()), &[][..]),
@@ -283,11 +371,32 @@ fn rule_lineage(rule: &RuleEntry, origins: &Origins<'_>) -> LineageField {
             (LineageSource::Template(template.clone()), fields.as_slice())
         }
     };
-    let reads = primary
-        .iter()
-        .map(|name| read(name, false, origins))
-        .chain(rule.fallback.iter().map(|name| read(name, true, origins)))
-        .collect();
+    let reads = primary.iter().map(|name| read(name, false, origins));
+    (source, reads.collect())
+}
+
+fn classifier_lineage(entry: &ClassifierEntry, parsed: &Origins<'_>) -> LineageClassifier {
+    let (source, reads) = source_lineage(&entry.source, parsed);
+    let mut tested: Vec<LineageRead> = Vec::new();
+    for when in entry.rules.iter().filter_map(|rule| rule.when.as_ref()) {
+        for (_, test) in condition_tests(when, "") {
+            if !tested.iter().any(|read| read.field == test.field) {
+                tested.push(read(&test.field, false, parsed));
+            }
+        }
+    }
+    LineageClassifier {
+        fields: entry.fields.clone(),
+        source,
+        reads,
+        ops: entry.via.iter().map(|op| op_name(op).to_owned()).collect(),
+        tested,
+    }
+}
+
+fn rule_lineage(rule: &RuleEntry, origins: &Origins<'_>) -> LineageField {
+    let (source, mut reads) = source_lineage(&rule.source, origins);
+    reads.extend(rule.fallback.iter().map(|name| read(name, true, origins)));
     LineageField {
         name: rule.target.clone(),
         source,
@@ -306,26 +415,32 @@ fn condition(when: &ConditionEntry, origins: &Origins<'_>) -> LineageCondition {
             .collect()
     };
     match when {
-        ConditionEntry::Test(tested) => LineageCondition::Test(LineageTest {
-            field: tested.field.clone(),
-            ops: tested.via.iter().map(|op| op_name(op).to_owned()).collect(),
-            test: tested.test.clone(),
-            origin: origin(&tested.field, origins),
-        }),
+        ConditionEntry::Test(tested) => {
+            let origin = origin(&tested.field, origins);
+            LineageCondition::Test(LineageTest {
+                field: tested.field.clone(),
+                ops: tested.via.iter().map(|op| op_name(op).to_owned()).collect(),
+                test: tested.test.clone(),
+                classifier: origin.classifier,
+                origin: origin.paths,
+            })
+        }
         ConditionEntry::All(conditions) => LineageCondition::All(list(conditions)),
         ConditionEntry::Any(conditions) => LineageCondition::Any(list(conditions)),
     }
 }
 
 fn read(field: &str, fallback: bool, origins: &Origins<'_>) -> LineageRead {
+    let origin = origin(field, origins);
     LineageRead {
         field: field.to_owned(),
         fallback,
-        origin: origin(field, origins),
+        classifier: origin.classifier,
+        origin: origin.paths,
     }
 }
 
-fn origin(field: &str, origins: &Origins<'_>) -> Vec<LineagePath> {
+fn origin(field: &str, origins: &Origins<'_>) -> Origin {
     origins
         .iter()
         .find(|(name, _)| *name == field)

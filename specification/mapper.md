@@ -1,13 +1,14 @@
 # Mapper
 
 Status: Draft\
-Version: 0.18\
+Version: 0.19\
 Date: 2026-12-23
 
 ## Scope
 
 This document defines the `mapper` section: how each field of one schema is
-filled from the parser fields, by rules and ops, including list fields.
+filled from the parser fields, by rules, ops and classifiers, including list
+fields.
 
 ## Out of scope
 
@@ -24,6 +25,8 @@ formats, defined in `syntax/timestamps.md`.
   field type.
 - **condition**: the `when` of a rule, a test on a parser field or several
   conditions, that decides whether the rule applies to a record.
+- **classifier**: an item of `classifiers`, which reads one text and gives the
+  values of several fields.
 - **reference time**: a time given with the records by the caller, such as
   when they were received.
 
@@ -32,6 +35,7 @@ formats, defined in `syntax/timestamps.md`.
 | Key | Value | Required |
 |---|---|---|
 | `schema` | `{name, version}` of an entry of `schemas` | yes |
+| `classifiers` | lists of rules that each give several fields at once (Classifiers) | no |
 | `rules` | rules for some or all schema fields | no |
 | `explicit_rules` | `true` to leave a schema field without a rule empty instead of reading the parser field of the same name | no, `false` |
 
@@ -139,6 +143,66 @@ rules:
             - {field: note, via: [{extract: {pattern: 'load ([0-9.]+)%'}}], gte: 90}
 ```
 
+## Classifiers
+
+A classifier reads one text, finds the first of its rules that applies, and
+gives the values of that rule as fields (#320). The rules of the mapper read
+these fields by name as they read parser fields: in `from`, `coalesce`,
+`template`, `fallback` and `when`, and for a schema field of the same name
+without a rule. Where the rest of this document says "in the record" of a
+field a rule reads, a field a classifier gives counts as well.
+
+| Key | Value | Required |
+|---|---|---|
+| `from` | the parser field to read | one of `from`, `coalesce` and `template` |
+| `coalesce` | parser fields; the first one present in the record is read | one of `from`, `coalesce` and `template` |
+| `template` | a text in which `{name}` is the text of the parser field `name` (Rules) | one of `from`, `coalesce` and `template` |
+| `via` | ops applied in order to the text before the patterns are matched | no |
+| `fields` | the names of the fields it gives, one or more | yes |
+| `rules` | one or more rules, tried in the order they are written | yes |
+| `default` | a map from a name in `fields` to a text, the values when no rule applies | no |
+
+Each item of `rules` is a map:
+
+| Key | Value | Required |
+|---|---|---|
+| `pattern` | a regular expression that matches anywhere in the text | one of `pattern` and `when`, or both |
+| `when` | a condition (Conditions) | one of `pattern` and `when`, or both |
+| `values` | a map from a name in `fields` to a text | yes |
+
+A rule applies when its pattern matches and its condition holds, or the one of
+the two that it has. The first rule that applies gives its `values`, and the
+rules after it are not tried. When no rule applies, `default` gives the values.
+A field that `values`, or `default` when no rule applies, leaves out is not in
+the record.
+
+The classifier has no text when its source is not in the record or an op gives
+no value. A `pattern` does not match then, so only rules without a `pattern`
+can apply, and `default` still gives the values when none does. A `split` in
+`via` has an `index`.
+
+A classifier reads the fields of the parser, also in its conditions, and not
+those of another classifier. The names in `fields` MUST NOT be empty, repeat or
+appear in another classifier. A configuration whose parser outputs a field of
+the same name is rejected (`configuration.md`).
+
+The patterns of one classifier share the steps of `backtrack_steps`
+(`syntax/regex.md`). When they run out, the classifier gives no field, also
+not those of `default`.
+
+```yaml
+classifiers:
+  - from: message
+    fields: [code, level]
+    rules:
+      - {pattern: 'disk.*full', values: {code: E-101, level: "3"}}
+      - pattern: 'timed? ?out'
+        when: {field: service, equals: payment}
+        values: {code: E-201, level: "4"}
+      - {when: {field: status, gte: 500}, values: {code: E-900}}
+    default: {code: NONE}
+```
+
 ## Ops
 
 An item of `via` is the name of an op without arguments, such as `trim`, or a
@@ -242,5 +306,5 @@ rule has no `split` without `index`.
 
 | Error | When |
 |---|---|
-| configuration rejected | a rule for a field not in the schema, a rule after a rule without `when` for the same field, a condition without exactly one of `field`, `all` and `any`, a `field` with none or more than one test, a test or `via` next to `all` or `any`, `via` with `exists`, an empty `in`, `all` or `any`, a `split` without `index` in a condition, an invalid `matches` pattern, none or more than one of `from`, `coalesce`, `constant` and `template`, a `template` with a `{` not closed, an empty name or a lone `}`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, `offset` with `time_zone`, a `time_zone` not in the time zone database, a `replace` pattern that can match the empty text, a `with` that refers to a group the pattern does not have or has another `$`, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
+| configuration rejected | a rule for a field not in the schema, a rule after a rule without `when` for the same field, a classifier without exactly one of `from`, `coalesce` and `template`, with an empty `fields` or `rules`, with a name in `fields` that is empty or that it or another classifier has already, with a name in `values` or `default` that is not in `fields`, with a rule without `pattern` and `when`, with an invalid `pattern` or with a `split` without `index`, a condition without exactly one of `field`, `all` and `any`, a `field` with none or more than one test, a test or `via` next to `all` or `any`, `via` with `exists`, an empty `in`, `all` or `any`, a `split` without `index` in a condition, an invalid `matches` pattern, none or more than one of `from`, `coalesce`, `constant` and `template`, a `template` with a `{` not closed, an empty name or a lone `}`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, `offset` with `time_zone`, a `time_zone` not in the time zone database, a `replace` pattern that can match the empty text, a `with` that refers to a group the pattern does not have or has another `$`, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
 | emptied | a source text was read and the field or an item ends without a value |

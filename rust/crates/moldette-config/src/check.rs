@@ -6,7 +6,8 @@ use moldette_mapper::has_year_without_century;
 use crate::diagnostic::{Diagnostic, DiagnosticKind, Report};
 use crate::fields::{condition_tests, list_field_names, parser_field_names};
 use crate::model::{
-    Config, FieldTestEntry, MapperSection, OpEntry, RuleEntry, SchemaEntry, SourceEntry, TestEntry,
+    ClassifierEntry, ConditionEntry, Config, FieldTestEntry, MapperSection, OpEntry, RuleEntry,
+    SchemaEntry, SourceEntry, TestEntry,
 };
 use crate::node::{index_path, key_path};
 use crate::position::Position;
@@ -21,10 +22,15 @@ impl Config {
     /// schema is left to [`Config::build`].
     pub fn check(&self) -> Report {
         let mut diagnostics = Vec::new();
-        let outputs = self
+        let parsed = self
             .parser
             .as_ref()
             .map(|section| parser_field_names(section, "parser"));
+        // What the rules can read, when it is known.
+        let outputs = parsed.clone().map(|mut outputs| {
+            outputs.extend(self.mapper.iter().flat_map(classified_fields));
+            outputs
+        });
         let mapper = self.mapper.as_ref().and_then(|section| {
             self.schemas
                 .iter()
@@ -40,17 +46,16 @@ impl Config {
         if let (Some(outputs), Some((section, _, entry))) = (&outputs, mapper) {
             unread_fields(section, entry, outputs, &mut diagnostics);
         }
+        if let (Some(parsed), Some((section, _, _))) = (&parsed, mapper) {
+            classifier_fields_and_sources(section, parsed, &mut diagnostics);
+        }
         if let Some((section, _, entry)) = mapper {
             rule_targets_and_sources(section, entry, outputs.as_deref(), &mut diagnostics);
         }
         if let (Some(parser), Some((section, i, entry))) = (&self.parser, mapper) {
-            list_sources(
-                section,
-                i,
-                entry,
-                &list_field_names(parser),
-                &mut diagnostics,
-            );
+            let lists = list_field_names(parser);
+            classifier_list_sources(section, &lists, &mut diagnostics);
+            list_sources(section, i, entry, &lists, &mut diagnostics);
         }
         if let Some(section) = &self.mapper {
             timestamp_formats(section, &mut diagnostics);
@@ -120,6 +125,7 @@ fn unread_fields(
         .iter()
         .enumerate()
         .flat_map(|(i, rule)| rule_sources(rule, i))
+        .chain(classifier_sources(section))
         .map(|(name, _, _)| name)
         .collect();
     if !section.explicit_rules {
@@ -138,6 +144,43 @@ fn unread_fields(
                 path.clone(),
                 *position,
             ));
+        }
+    }
+}
+
+fn classifier_fields_and_sources(
+    section: &MapperSection,
+    parsed: &[Declared<'_>],
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for (name, path, position) in classified_fields(section) {
+        if outputs_contain(parsed, name) {
+            let kind = DiagnosticKind::ClassifiedParserField(name.to_owned());
+            diagnostics.push(Diagnostic::new(kind, path, position));
+        }
+    }
+    for (name, path, position) in classifier_sources(section) {
+        if !outputs_contain(parsed, name) {
+            let kind = DiagnosticKind::UnknownSourceField(name.to_owned());
+            diagnostics.push(Diagnostic::new(kind, path, position));
+        }
+    }
+}
+
+fn classifier_list_sources(
+    section: &MapperSection,
+    lists: &[&str],
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let tests_presence = |path: &str| {
+        (section.classifiers.iter().enumerate())
+            .flat_map(|(i, classifier)| classifier_conditions(classifier, i))
+            .any(|(field, tested)| field == path && matches!(tested.test, TestEntry::Exists(_)))
+    };
+    for (name, path, position) in classifier_sources(section) {
+        if lists.contains(&name) && !tests_presence(&path) {
+            let kind = DiagnosticKind::ListSourceInClassifier(name.to_owned());
+            diagnostics.push(Diagnostic::new(kind, path, position));
         }
     }
 }
@@ -239,10 +282,19 @@ fn list_sources(
 }
 
 fn timestamp_formats(section: &MapperSection, diagnostics: &mut Vec<Diagnostic>) {
+    for (i, classifier) in section.classifiers.iter().enumerate() {
+        let path = index_path("mapper.classifiers", i);
+        op_formats(&classifier.via, &key_path(&path, "via"), diagnostics);
+        for (j, rule) in classifier.rules.iter().enumerate() {
+            let rule_path = index_path(&key_path(&path, "rules"), j);
+            for (path, tested) in when_tests(rule.when.as_ref(), &rule_path) {
+                op_formats(&tested.via, &key_path(&path, "via"), diagnostics);
+            }
+        }
+    }
     for (i, rule) in section.rules.iter().enumerate() {
         let rule_path = index_path("mapper.rules", i);
-        let conditions = (rule.when.iter())
-            .flat_map(|when| condition_tests(when, &key_path(&rule_path, "when")))
+        let conditions = (when_tests(rule.when.as_ref(), &rule_path).into_iter())
             .map(|(path, tested)| (path, &tested.via));
         for (path, via) in conditions.chain([(rule_path.clone(), &rule.via)]) {
             op_formats(via, &key_path(&path, "via"), diagnostics);
@@ -277,27 +329,7 @@ fn field_is_list(entry: &SchemaEntry, name: &str) -> bool {
 
 fn rule_sources(rule: &RuleEntry, index: usize) -> Vec<Declared<'_>> {
     let rule_path = index_path("mapper.rules", index);
-    let position = |j: usize| rule.source_positions.get(j).copied().flatten();
-    let mut sources: Vec<Declared<'_>> = match &rule.source {
-        SourceEntry::Template(template) => {
-            let path = key_path(&rule_path, "template");
-            template_fields(template)
-                .unwrap_or_default()
-                .into_iter()
-                .map(|name| (name, path.clone(), position(0)))
-                .collect()
-        }
-        SourceEntry::From(name) => vec![(name.as_str(), key_path(&rule_path, "from"), position(0))],
-        SourceEntry::Coalesce(names) => {
-            let coalesce_path = key_path(&rule_path, "coalesce");
-            names
-                .iter()
-                .enumerate()
-                .map(|(j, name)| (name.as_str(), index_path(&coalesce_path, j), position(j)))
-                .collect()
-        }
-        SourceEntry::Constant(_) => Vec::new(),
-    };
+    let mut sources = source_fields(&rule.source, &rule.source_positions, &rule_path);
     if let Some(fallback) = &rule.fallback {
         sources.push((
             fallback.as_str(),
@@ -311,13 +343,88 @@ fn rule_sources(rule: &RuleEntry, index: usize) -> Vec<Declared<'_>> {
     sources
 }
 
+fn source_fields<'c>(
+    source: &'c SourceEntry,
+    positions: &[Option<Position>],
+    path: &str,
+) -> Vec<Declared<'c>> {
+    let position = |j: usize| positions.get(j).copied().flatten();
+    match source {
+        SourceEntry::Template(template) => {
+            let path = key_path(path, "template");
+            template_fields(template)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|name| (name, path.clone(), position(0)))
+                .collect()
+        }
+        SourceEntry::From(name) => vec![(name.as_str(), key_path(path, "from"), position(0))],
+        SourceEntry::Coalesce(names) => {
+            let coalesce_path = key_path(path, "coalesce");
+            names
+                .iter()
+                .enumerate()
+                .map(|(j, name)| (name.as_str(), index_path(&coalesce_path, j), position(j)))
+                .collect()
+        }
+        SourceEntry::Constant(_) => Vec::new(),
+    }
+}
+
+/// The tests in the `when` of the rule at `path`, each with the path of its
+/// condition.
+fn when_tests<'c>(
+    when: Option<&'c ConditionEntry>,
+    path: &str,
+) -> Vec<(String, &'c FieldTestEntry)> {
+    when.map_or_else(Vec::new, |when| {
+        condition_tests(when, &key_path(path, "when"))
+    })
+}
+
 /// The tests in the `when` of a rule, each with the path of its field.
 fn rule_conditions(rule: &RuleEntry, index: usize) -> Vec<(String, &FieldTestEntry)> {
-    let path = key_path(&index_path("mapper.rules", index), "when");
-    rule.when.as_ref().map_or_else(Vec::new, |when| {
-        condition_tests(when, &path)
-            .into_iter()
-            .map(|(path, tested)| (key_path(&path, "field"), tested))
-            .collect()
-    })
+    (when_tests(rule.when.as_ref(), &index_path("mapper.rules", index)).into_iter())
+        .map(|(path, tested)| (key_path(&path, "field"), tested))
+        .collect()
+}
+
+/// The fields the classifiers give.
+fn classified_fields(section: &MapperSection) -> Vec<Declared<'_>> {
+    (section.classifiers.iter().enumerate())
+        .flat_map(|(i, classifier)| {
+            let path = key_path(&index_path("mapper.classifiers", i), "fields");
+            (classifier.fields.iter().enumerate()).map(move |(j, name)| {
+                let position = classifier.field_positions.get(j).copied().flatten();
+                (name.as_str(), index_path(&path, j), position)
+            })
+        })
+        .collect()
+}
+
+/// The parser fields the classifiers read.
+fn classifier_sources(section: &MapperSection) -> Vec<Declared<'_>> {
+    (section.classifiers.iter().enumerate())
+        .flat_map(|(i, entry)| {
+            let path = index_path("mapper.classifiers", i);
+            let mut sources = source_fields(&entry.source, &entry.source_positions, &path);
+            sources.extend(
+                (classifier_conditions(entry, i).into_iter())
+                    .map(|(path, tested)| (tested.field.as_str(), path, tested.field_position)),
+            );
+            sources
+        })
+        .collect()
+}
+
+/// The tests in the rules of a classifier, each with the path of its field.
+fn classifier_conditions(
+    classifier: &ClassifierEntry,
+    index: usize,
+) -> Vec<(String, &FieldTestEntry)> {
+    let path = key_path(&index_path("mapper.classifiers", index), "rules");
+    (classifier.rules.iter().enumerate())
+        .flat_map(|(i, rule)| when_tests(rule.when.as_ref(), &index_path(&path, i)))
+        .map(|(path, tested)| (key_path(&path, "field"), tested))
+        .collect()
 }

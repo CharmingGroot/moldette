@@ -4,7 +4,8 @@
 //! Each output field takes its value from a source field, passes it through
 //! the ops of its rule and converts it to the field's schema type. A value
 //! that an op or the conversion cannot handle is absent and reported as
-//! emptied (#5).
+//! emptied (#5). A [`Classifier`] gives several source fields at once from one
+//! list of patterns (#320).
 //!
 //! With the `tracing` feature, building a spec runs in an `INFO` span
 //! `moldette.mapper.build` that reports a failure as a `DEBUG` event
@@ -15,6 +16,7 @@
 
 mod case;
 mod case_tables;
+mod classifier;
 mod classify;
 mod coerce;
 #[macro_use]
@@ -24,9 +26,11 @@ mod op;
 mod ops;
 mod recorder;
 mod rule;
+mod source;
 mod spec;
 mod telemetry;
 
+pub use classifier::{Classifier, ClassifierRule};
 pub use condition::{Comparison, Condition};
 pub use op::{MapScratch, Op, TimestampDefaults, Unmatched, has_year_without_century};
 pub use ops::Ops;
@@ -49,6 +53,8 @@ mod tests {
         assert_send_sync::<MapperSpecBuilder>();
         assert_send_sync::<Rule>();
         assert_send_sync::<Condition>();
+        assert_send_sync::<Classifier>();
+        assert_send_sync::<ClassifierRule>();
         assert_send_sync::<Comparison>();
         assert_send_sync::<Ops>();
         assert_send_sync::<TimestampDefaults>();

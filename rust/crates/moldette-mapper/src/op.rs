@@ -13,7 +13,7 @@ use moldette_core::{
 use regex::{CaptureLocations, Regex, RegexBuilder};
 
 use crate::case;
-use crate::classify::{Classifier, invalid_pattern};
+use crate::classify::{Patterns, invalid_pattern};
 use time::error::TryFromParsed;
 use time::format_description::well_known::Rfc3339;
 use time::format_description::{self, Component, OwnedFormatItem};
@@ -346,7 +346,7 @@ pub(crate) enum CompiledOp {
     },
     Timestamp(TimeReader),
     Classify {
-        patterns: Box<Classifier>,
+        patterns: Box<Patterns>,
         values: Vec<String>,
         default: Option<String>,
     },
@@ -368,7 +368,7 @@ pub(crate) enum BacktrackOp {
     },
     Classify {
         /// The patterns without backtracking.
-        patterns: Box<Classifier>,
+        patterns: Box<Patterns>,
         backtracking: Vec<(usize, BacktrackRegex)>,
         values: Vec<String>,
         default: Option<String>,
@@ -458,7 +458,7 @@ impl DeclaredOp {
                         Some(regex) => backtracking.push((i, regex)),
                     }
                 }
-                let patterns = Box::new(Classifier::new(&linear, limits)?);
+                let patterns = Box::new(Patterns::new(&linear, "classify", limits)?);
                 let values = rules.iter().map(|(_, value)| value.clone()).collect();
                 let default = default.clone();
                 if backtracking.is_empty() {
@@ -500,7 +500,7 @@ impl Pattern {
 }
 
 /// The compiled pattern when it needs backtracking, or `None`.
-fn backtracking_pattern(
+pub(crate) fn backtracking_pattern(
     pattern: &str,
     name: &str,
     limits: &RegexLimits,

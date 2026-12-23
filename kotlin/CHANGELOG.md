@@ -12,7 +12,7 @@ implements specification 0.16.
 
 ## Unreleased
 
-This release implements specification 0.18.
+This release implements specification 0.19.
 
 ### Added
 
@@ -22,6 +22,15 @@ This release implements specification 0.18.
   `Condition.compare`, `all`, `any` and `withOps`, `Comparison`, `Ops` and
   `Rule.withOps`. The methods of `Rule` that add an op are inherited from
   `OpMethods`, so code compiled against 0.7.0 has to be compiled again.
+
+- The mapper section takes `classifiers`. Each reads one text, finds the first
+  of its rules whose `pattern` matches and whose `when` holds, and gives the
+  values of that rule as several fields, which the rules of the mapper read
+  like parser fields (#320). `mapper` adds `Classifier`, `ClassifierRule` and
+  `MapperSpec.Builder.classifier`, `core` adds `ExplainClassifier`, and
+  `config` adds `ClassifierEntry`, `ClassifierRuleEntry`, `LineageClassifier`
+  and two findings of the checks between sections, so a `when` that lists the
+  `DiagnosticKind`s without `else` needs new branches.
 
 ### Fixed
 

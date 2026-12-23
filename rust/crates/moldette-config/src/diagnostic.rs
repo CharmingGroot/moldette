@@ -59,7 +59,9 @@ impl Diagnostic {
             | DiagnosticKind::ListSourceOfScalarField { .. }
             | DiagnosticKind::SplitOfListSource { .. }
             | DiagnosticKind::ListSourceInTemplate { .. }
-            | DiagnosticKind::ListSourceInCondition { .. } => Severity::Error,
+            | DiagnosticKind::ListSourceInCondition { .. }
+            | DiagnosticKind::ListSourceInClassifier(_)
+            | DiagnosticKind::ClassifiedParserField(_) => Severity::Error,
             DiagnosticKind::AbsentField(_)
             | DiagnosticKind::UnreadField(_)
             | DiagnosticKind::DeprecatedField(_)
@@ -96,7 +98,8 @@ pub enum Severity {
 #[non_exhaustive]
 pub enum DiagnosticKind {
     /// A `from`, `coalesce`, `template`, `fallback` or `when` names a field
-    /// the parser never outputs. An error.
+    /// that neither the parser outputs nor, for a rule of the mapper, a
+    /// classifier gives. An error.
     UnknownSourceField(String),
     /// A required schema field has no rule and no parser field of the same
     /// name to read, so every record misses it. An error.
@@ -105,7 +108,7 @@ pub enum DiagnosticKind {
     /// name to read. A warning. Deprecated fields are reported as neither
     /// absent nor required.
     AbsentField(String),
-    /// No rule reads the parser field. A warning.
+    /// No rule reads the field of the parser or a classifier. A warning.
     UnreadField(String),
     /// A deprecated schema field is the target of a rule, or is mapped from
     /// the parser field of the same name. A warning.
@@ -125,6 +128,13 @@ pub enum DiagnosticKind {
     /// The `when` of a rule tests the text of a parser field whose JSON path
     /// reads every element of an array, which has no text (#309). An error.
     ListSourceInCondition { field: String, source: String },
+    /// A classifier reads the text of a parser field whose JSON path reads
+    /// every element of an array, or a condition in it tests the text (#320).
+    /// An error.
+    ListSourceInClassifier(String),
+    /// A classifier gives a field that the parser outputs as well (#320). An
+    /// error.
+    ClassifiedParserField(String),
     /// A branch of the `timestamp` format reads the last two digits of a year
     /// without the century or the full year of the same calendar. A text that
     /// takes the branch gets no year from the digits (#289). A warning,
@@ -161,6 +171,13 @@ impl fmt::Display for DiagnosticKind {
                 f,
                 "the condition of field `{field}` tests the text of parser field `{source}`, which gives a list"
             ),
+            Self::ListSourceInClassifier(source) => write!(
+                f,
+                "a classifier reads the text of parser field `{source}`, which gives a list"
+            ),
+            Self::ClassifiedParserField(name) => {
+                write!(f, "the parser outputs a field `{name}` as well")
+            }
             Self::YearWithoutCentury(format) => write!(
                 f,
                 "format `{format}` can read the last two digits of a year without its century, which are not used as a year"

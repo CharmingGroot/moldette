@@ -65,8 +65,25 @@ class RustCasesTest {
                         is TestEntry.Exists -> "exists:${test.isExpected}"
                         is TestEntry.Compare -> "${test.comparison.key}:${test.number}"
                     }
-                "${entry.field} ops=[${entry.ops.joinToString(",")}] $test origin=${origin(entry.origin)}"
+                "${entry.field} ops=[${entry.ops.joinToString(",")}] $test origin=${origin(entry.origin)}${classified(entry.classifier)}"
             }
+        }
+
+    private fun classified(classifier: Int?): String = classifier?.let { " classifier=$it" }.orEmpty()
+
+    private fun read(
+        label: String,
+        read: LineageRead,
+    ): String = "\n  $label ${read.field} fallback=${read.isFallback} origin=${origin(read.origin)}${classified(read.classifier)}"
+
+    private fun source(source: LineageSource): String =
+        when (source) {
+            LineageSource.From -> "from"
+            LineageSource.Coalesce -> "coalesce"
+            is LineageSource.Constant -> "constant:${source.value}"
+            is LineageSource.Template -> "template:${source.template}"
+            LineageSource.SameName -> "same_name"
+            LineageSource.Absent -> "absent"
         }
 
     private fun origin(paths: List<LineagePath>): String = paths.joinToString(">") { "${it.format}:${it.path}" }
@@ -81,20 +98,14 @@ class RustCasesTest {
             }
             val lineage = specs.lineage ?: return@buildString
             append("\nlineage ${lineage.schema} ${lineage.version}")
+            for (classifier in lineage.classifiers) {
+                append("\nclassifier ${classifier.fields.joinToString(",")} ${source(classifier.source)} ops=[${classifier.ops.joinToString(",")}]")
+                classifier.reads.forEach { append(read("read", it)) }
+                classifier.tested.forEach { append(read("tested", it)) }
+            }
             for (field in lineage.fields) {
-                val source =
-                    when (val source = field.source) {
-                        LineageSource.From -> "from"
-                        LineageSource.Coalesce -> "coalesce"
-                        is LineageSource.Constant -> "constant:${source.value}"
-                        is LineageSource.Template -> "template:${source.template}"
-                        LineageSource.SameName -> "same_name"
-                        LineageSource.Absent -> "absent"
-                    }
-                append("\nfield ${field.name} $source ops=[${field.ops.joinToString(",")}] default=${field.default ?: "-"}")
-                for (read in field.reads) {
-                    append("\n  read ${read.field} fallback=${read.isFallback} origin=${origin(read.origin)}")
-                }
+                append("\nfield ${field.name} ${source(field.source)} ops=[${field.ops.joinToString(",")}] default=${field.default ?: "-"}")
+                field.reads.forEach { append(read("read", it)) }
                 field.condition?.let { append("\n  when ${condition(it)}") }
             }
         }

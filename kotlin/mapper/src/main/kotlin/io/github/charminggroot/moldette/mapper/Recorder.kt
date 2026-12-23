@@ -1,6 +1,7 @@
 package io.github.charminggroot.moldette.mapper
 
 import io.github.charminggroot.moldette.core.Explain
+import io.github.charminggroot.moldette.core.ExplainClassifier
 import io.github.charminggroot.moldette.core.ExplainCondition
 import io.github.charminggroot.moldette.core.ExplainField
 import io.github.charminggroot.moldette.core.ExplainRead
@@ -11,11 +12,20 @@ import io.github.charminggroot.moldette.core.Value
 
 // One execution path for map and explain; see #39.
 internal interface Recorder {
+    /** Starts a classifier; the tests, reads and steps that follow belong to it until [classified] (#320). */
+    fun classifier()
+
+    /** Ends a classifier with the position of the rule that applies and the values given. */
+    fun classified(
+        rule: Int?,
+        values: List<Pair<String, String>>,
+    )
+
     fun field(name: String)
 
     /**
      * Starts a test on `field` in the condition of the rule at `rule` among
-     * those of the output field; the steps that follow belong to it until
+     * those of the output field or the classifier; the steps that follow belong to it until
      * [tested] (#309, #318).
      */
     fun condition(
@@ -57,6 +67,13 @@ internal interface Recorder {
 }
 
 internal object Discard : Recorder {
+    override fun classifier() {}
+
+    override fun classified(
+        rule: Int?,
+        values: List<Pair<String, String>>,
+    ) {}
+
     override fun field(name: String) {}
 
     override fun condition(
@@ -98,6 +115,7 @@ internal class ExplainRecorder(
     schema: OutputSchema,
 ) : Recorder {
     private val explain = Explain(schema.name, schema.version)
+    private var classifier: ExplainClassifier? = null
     private var field: ExplainField? = null
     private var condition: ExplainCondition? = null
     private var read: ExplainRead? = null
@@ -115,7 +133,7 @@ internal class ExplainRecorder(
 
     private fun closeRead() {
         val current = read ?: return
-        field?.push(current)
+        classifier?.push(current) ?: field?.push(current)
         read = null
     }
 
@@ -123,6 +141,22 @@ internal class ExplainRecorder(
         closeRead()
         field?.let(explain::push)
         field = null
+    }
+
+    override fun classifier() {
+        classifier = ExplainClassifier()
+    }
+
+    override fun classified(
+        rule: Int?,
+        values: List<Pair<String, String>>,
+    ) {
+        closeRead()
+        val current = classifier ?: return
+        current.setRule(rule)
+        for ((field, text) in values) current.pushValue(field, text)
+        explain.pushClassifier(current)
+        classifier = null
     }
 
     override fun field(name: String) {
@@ -141,7 +175,7 @@ internal class ExplainRecorder(
     override fun tested(holds: Boolean) {
         val current = condition ?: return
         current.setHolds(holds)
-        field?.pushCondition(current)
+        classifier?.pushCondition(current) ?: field?.pushCondition(current)
         condition = null
     }
 

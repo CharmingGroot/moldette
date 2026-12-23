@@ -160,6 +160,9 @@ pub struct BodyEntry {
 #[non_exhaustive]
 pub struct MapperSection {
     pub schema: SchemaRef,
+    /// Read before the rules, which take their fields like those of the parser
+    /// (#320).
+    pub classifiers: Vec<ClassifierEntry>,
     pub rules: Vec<RuleEntry>,
     pub explicit_rules: bool,
 }
@@ -177,6 +180,49 @@ impl PartialEq for SchemaRef {
     fn eq(&self, other: &Self) -> bool {
         (&self.name, self.version) == (&other.name, other.version)
     }
+}
+
+/// Rules that give several fields at once from one text (#320).
+#[derive(Debug, Clone, Eq)]
+#[non_exhaustive]
+pub struct ClassifierEntry {
+    /// `from`, `coalesce` or `template`.
+    pub source: SourceEntry,
+    pub via: Vec<OpEntry>,
+    pub fields: Vec<String>,
+    pub rules: Vec<ClassifierRuleEntry>,
+    /// The value of each field when no rule applies.
+    pub default: Vec<(String, String)>,
+    pub(crate) source_positions: Vec<Option<Position>>,
+    pub(crate) field_positions: Vec<Option<Position>>,
+}
+
+impl PartialEq for ClassifierEntry {
+    fn eq(&self, other: &Self) -> bool {
+        (
+            &self.source,
+            &self.via,
+            &self.fields,
+            &self.rules,
+            &self.default,
+        ) == (
+            &other.source,
+            &other.via,
+            &other.fields,
+            &other.rules,
+            &other.default,
+        )
+    }
+}
+
+/// One rule of a classifier, with a `pattern`, a `when` or both, and the
+/// value of each field it gives (#320).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ClassifierRuleEntry {
+    pub pattern: Option<String>,
+    pub when: Option<ConditionEntry>,
+    pub values: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone, Eq)]
@@ -536,9 +582,14 @@ fn body(cursor: Cursor<'_>) -> Result<BodyEntry, LoadError> {
 
 fn mapper(cursor: Cursor<'_>) -> Result<MapperSection, LoadError> {
     let map = cursor.map()?;
-    map.allow(&["schema", "rules", "explicit_rules"])?;
+    map.allow(&["schema", "classifiers", "rules", "explicit_rules"])?;
     Ok(MapperSection {
         schema: schema_ref(map.require("schema")?)?,
+        classifiers: map
+            .get("classifiers")
+            .map(|cursor| cursor.list(classifier))
+            .transpose()?
+            .unwrap_or_default(),
         rules: map
             .get("rules")
             .map(|cursor| cursor.list(rule))
@@ -585,27 +636,76 @@ fn schema_ref(cursor: Cursor<'_>) -> Result<SchemaRef, LoadError> {
     })
 }
 
+fn source(map: &MapReader<'_>, keys: &[&'static str]) -> Result<LocatedSource, LoadError> {
+    Ok(match map.one_of(keys)? {
+        ("from", cursor) => (
+            SourceEntry::From(cursor.string()?),
+            vec![cursor.node.position],
+        ),
+        ("coalesce", cursor) => {
+            let (names, positions) = cursor.list(located_string)?.into_iter().unzip();
+            (SourceEntry::Coalesce(names), positions)
+        }
+        ("template", cursor) => (
+            SourceEntry::Template(cursor.string()?),
+            vec![cursor.node.position],
+        ),
+        (_, cursor) => (SourceEntry::Constant(cursor.string()?), Vec::new()),
+    })
+}
+
+fn classifier(cursor: Cursor<'_>) -> Result<ClassifierEntry, LoadError> {
+    let map = cursor.map()?;
+    map.allow(&[
+        "from", "coalesce", "template", "via", "fields", "rules", "default",
+    ])?;
+    let (source, source_positions) = source(&map, &["from", "coalesce", "template"])?;
+    let fields = map.require("fields")?.list(located_string)?;
+    let (fields, field_positions): (Vec<_>, Vec<_>) = fields.into_iter().unzip();
+    let names: Vec<&str> = fields.iter().map(String::as_str).collect();
+    let values = |cursor: Cursor<'_>| {
+        let values = cursor.map()?;
+        values.allow(&names)?;
+        string_entries(&values)
+    };
+    Ok(ClassifierEntry {
+        source,
+        source_positions,
+        via: map
+            .get("via")
+            .map(|cursor| cursor.list(op))
+            .transpose()?
+            .unwrap_or_default(),
+        rules: map.require("rules")?.list(|item| {
+            let rule = item.map()?;
+            rule.allow(&["pattern", "when", "values"])?;
+            let pattern = rule.get("pattern");
+            let when = rule.get("when");
+            if pattern.is_none() && when.is_none() {
+                rule.one_of(&["pattern", "when"])?;
+            }
+            Ok(ClassifierRuleEntry {
+                pattern: pattern.map(|cursor| cursor.string()).transpose()?,
+                when: when.map(condition).transpose()?,
+                values: values(rule.require("values")?)?,
+            })
+        })?,
+        default: map
+            .get("default")
+            .map(values)
+            .transpose()?
+            .unwrap_or_default(),
+        fields,
+        field_positions,
+    })
+}
+
 fn rule(cursor: Cursor<'_>) -> Result<RuleEntry, LoadError> {
     let map = cursor.map()?;
     map.allow(&[
         "target", "from", "coalesce", "constant", "template", "fallback", "via", "default", "when",
     ])?;
-    let (source, source_positions) =
-        match map.one_of(&["from", "coalesce", "constant", "template"])? {
-            ("from", cursor) => (
-                SourceEntry::From(cursor.string()?),
-                vec![cursor.node.position],
-            ),
-            ("coalesce", cursor) => {
-                let (names, positions) = cursor.list(located_string)?.into_iter().unzip();
-                (SourceEntry::Coalesce(names), positions)
-            }
-            ("template", cursor) => (
-                SourceEntry::Template(cursor.string()?),
-                vec![cursor.node.position],
-            ),
-            (_, cursor) => (SourceEntry::Constant(cursor.string()?), Vec::new()),
-        };
+    let (source, source_positions) = source(&map, &["from", "coalesce", "constant", "template"])?;
     let (fallback, fallback_position) = match map.get("fallback") {
         Some(cursor) => (Some(cursor.string()?), cursor.node.position),
         None => (None, None),
@@ -769,14 +869,17 @@ fn op_with_arguments(name: &str, cursor: Cursor<'_>) -> Result<OpEntry, LoadErro
 }
 
 fn string_map(cursor: Cursor<'_>) -> Result<Vec<(String, String)>, LoadError> {
-    cursor
-        .map()?
-        .entries()
+    string_entries(&cursor.map()?)
+}
+
+fn string_entries(map: &MapReader<'_>) -> Result<Vec<(String, String)>, LoadError> {
+    map.entries()
         .map(|(key, value)| Ok((key.to_owned(), value.string()?)))
         .collect()
 }
 
 type Located<T> = (T, Option<Position>);
+type LocatedSource = (SourceEntry, Vec<Option<Position>>);
 
 fn located_string_map(cursor: Cursor<'_>) -> Result<Vec<Located<(String, String)>>, LoadError> {
     cursor

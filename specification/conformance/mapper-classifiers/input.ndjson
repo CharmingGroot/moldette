@@ -1,0 +1,21 @@
+{"id":1,"message":"disk 7 full"}
+{"id":2,"message":" [WARN] DISK full ","service":"payment"}
+{"id":3,"message":"disk 7 full soon"}
+{"id":4,"message":"time out","service":"payment","zone":"east"}
+{"id":5,"message":"timed out","service":"mail","zone":"east"}
+{"id":6,"message":"timed out","service":"mail","zone":"east","status":200}
+{"id":7,"message":"timed out"}
+{"id":8,"text":"disk full"}
+{"id":9,"message":"started","text":"disk full"}
+{"id":10,"message":"ready"}
+{"id":11,"message":"not ready"}
+{"id":12,"message":"not ready","status":503}
+{"id":13,"message":"disk slow","status":"500"}
+{"id":14,"message":"disk slow","labels":[]}
+{"id":15,"status":500.5,"service":"mail"}
+{"id":16,"status":404}
+{"id":17,"message":"ignore this"}
+{"id":18,"message":""}
+{"id":19,"message":"disk \"a\" full","service":"pay\"ment","zone":"west"}
+{"id":20,"message":null,"text":"[INFO]   time","service":"","zone":"east"}
+{"id":21,"message":["disk full"]}
