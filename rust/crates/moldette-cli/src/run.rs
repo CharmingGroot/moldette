@@ -432,7 +432,7 @@ fn write_in_order(
     Ok((counts, unknown, fields, None))
 }
 
-fn write_failure(err: &io::Error, require_ok: bool) -> ExitCode {
+pub(crate) fn write_failure(err: &io::Error, require_ok: bool) -> ExitCode {
     if err.kind() == ErrorKind::BrokenPipe && !require_ok {
         return ExitCode::SUCCESS;
     }

@@ -1,0 +1,35 @@
+schemas:
+  - name: event
+    version: 1
+    fields:
+      - {name: code, type: string, required: true}
+      - {name: level, type: int}
+      - {name: ratio, type: float}
+      - {name: at, type: timestamp}
+      - {name: tags, type: string, list: true}
+
+parser:
+  format: json
+  fields:
+    service: /service
+    message: /message
+    ratio: /ratio
+    at: /at
+    tags: /tags/-
+
+mapper:
+  schema: {name: event, version: 1}
+  classifiers:
+    - from: message
+      fields: [code, level]
+      rules:
+        - pattern: 'time.*out'
+          values: {code: E-1, level: 2}
+        - pattern: 'timed\s+out'
+          values: {code: E-2, level: 4}
+        - when: {field: service, equals: batch}
+          values: {code: "0300"}
+      default: {code: NONE}
+
+resp:
+  schema: {name: event, version: 1}

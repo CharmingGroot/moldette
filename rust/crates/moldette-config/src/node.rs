@@ -115,6 +115,10 @@ pub(crate) fn index_path(path: &str, index: usize) -> String {
     format!("{path}[{index}]")
 }
 
+pub(crate) fn without_bom(text: &str) -> &str {
+    text.strip_prefix('\u{feff}').unwrap_or(text)
+}
+
 pub(crate) fn reject_duplicate_keys(node: &Node, path: &str) -> Result<(), LoadError> {
     match &node.value {
         NodeValue::Map(entries) => {

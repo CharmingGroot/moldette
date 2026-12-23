@@ -39,6 +39,13 @@ This release implements specification 0.20.
   `moldette-config` adds `DiagnosticKind::RepeatedRule` and
   `DiagnosticKind::RuleForEveryText`, and `moldette-core` adds
   `matches_every_text`.
+- `moldette test <config> <examples>` processes the example records of a file
+  and compares each response with the status and the field values expected of
+  it. It prints what differs and the classifier rules that applied to no
+  example, and exits with status 3 when an example fails, or with
+  `--require-all-rules` when a rule has no example (#326). `moldette-config`
+  adds `Examples`, `ExampleEntry`, `ExpectedStatus`, `ExpectedValue` and
+  `LoadErrorKind::UnknownStatus`, which read the file.
 
 ## 0.19.0 (2026-12-23)
 

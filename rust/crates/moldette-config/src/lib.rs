@@ -15,6 +15,9 @@
 //! warnings are kept in [`Specs::report`]. [`Specs::digest`] identifies the
 //! configuration the specs were built from, and [`Specs::lineage`] traces each
 //! output field back to the raw record.
+//!
+//! [`Examples`] reads records and the values expected for them, which a test
+//! compares with the responses.
 
 mod arguments;
 mod check;
@@ -22,6 +25,7 @@ mod cursor;
 mod diagnostic;
 mod digest;
 mod error;
+mod examples;
 mod fields;
 mod json;
 mod lineage;
@@ -35,6 +39,7 @@ mod yaml;
 pub use arguments::{Argument, Arguments};
 pub use diagnostic::{Diagnostic, DiagnosticKind, Report, Severity};
 pub use error::{LoadError, LoadErrorKind, ValueKind};
+pub use examples::{ExampleEntry, Examples, ExpectedStatus, ExpectedValue};
 pub use lineage::{
     Lineage, LineageClassifier, LineageCondition, LineageField, LineagePath, LineageRead,
     LineageSource, LineageTest,
@@ -57,6 +62,7 @@ mod tests {
     #[test]
     fn public_types_are_send_and_sync() {
         assert_send_sync::<Config>();
+        assert_send_sync::<Examples>();
         assert_send_sync::<LoadError>();
         assert_send_sync::<Arguments>();
         assert_send_sync::<Argument<'static>>();

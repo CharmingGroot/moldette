@@ -2,7 +2,7 @@ use yaml_rust2::Event;
 use yaml_rust2::parser::Parser;
 use yaml_rust2::scanner::{Marker, TScalarStyle};
 
-use crate::error::{LoadError, LoadErrorKind, ValueKind};
+use crate::error::{LoadError, LoadErrorKind};
 use crate::node::{Key, MAX_DEPTH, Node, NodeValue, Scalar, index_path, key_path};
 use crate::position::Position;
 
@@ -18,13 +18,10 @@ pub(crate) fn read(text: &str) -> Result<Node, LoadError> {
             )
         })?;
         if event == Event::StreamEnd {
-            return builder.root.ok_or_else(|| {
-                LoadError::new(
-                    LoadErrorKind::TypeMismatch(ValueKind::Map),
-                    String::new(),
-                    Some(position(&marker)),
-                )
-            });
+            return Ok(builder.root.unwrap_or(Node {
+                value: NodeValue::Scalar(Scalar::Null),
+                position: Some(position(&marker)),
+            }));
         }
         builder.push(event, position(&marker))?;
     }

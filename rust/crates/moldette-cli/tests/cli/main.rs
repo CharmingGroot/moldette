@@ -38,6 +38,7 @@ pub fn stderr(output: &Output) -> String {
 
 mod check;
 mod examples;
+mod examples_file;
 mod explain;
 mod records;
 mod run;

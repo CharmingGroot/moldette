@@ -119,6 +119,10 @@ error: order.yaml: schemas[0].fields[2]: required field `total` has no source in
 warning: order.yaml: parser.fields.totl: no rule reads field `totl` at line 12, column 44
 ```
 
+`moldette test` checks the results of example records you wrote down, so you
+notice when a changed rule gives a record another value. See
+[Example records](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md#example-records).
+
 A few options help when you run it on a schedule:
 
 | Option | What it does |

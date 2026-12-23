@@ -15,7 +15,8 @@ import kotlin.test.fail
 /**
  * Runs the examples of the user documentation. Every configuration block
  * must build, and the responses after an input block must match. Shell,
- * Rust, Kotlin and plain text blocks are left alone.
+ * Rust, Kotlin and plain text blocks are left alone, and so are example
+ * records, which only the `moldette` command reads (#326).
  */
 class DocsTest {
     private class Block(
@@ -160,6 +161,6 @@ class DocsTest {
             )
 
         /** Blocks that show commands, code or messages rather than examples to run. */
-        val UNCHECKED = setOf("bash", "kotlin", "rust", "text")
+        val UNCHECKED = setOf("bash", "kotlin", "rust", "text", "yaml examples")
     }
 }

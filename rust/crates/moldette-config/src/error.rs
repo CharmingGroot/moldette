@@ -111,6 +111,9 @@ pub enum LoadErrorKind {
         name: String,
         version: u32,
     },
+    /// The `status` of an [`ExampleEntry`](crate::ExampleEntry) is not the
+    /// name of a response status.
+    UnknownStatus(String),
     /// The op is neither built in nor in the [`Registry`](crate::Registry).
     UnknownOp(String),
     /// The parser format is neither built in nor in the
@@ -161,6 +164,10 @@ impl fmt::Display for LoadErrorKind {
                     "schema `{name}` version {version} is defined more than once"
                 )
             }
+            Self::UnknownStatus(name) => write!(
+                f,
+                "unknown status `{name}`; the statuses are ok, malformed, missing_required and emptied"
+            ),
             Self::UnknownOp(name) => write!(f, "unknown op `{name}`"),
             Self::UnknownFormat(name) => write!(f, "unknown format `{name}`"),
             Self::NameMismatch {
