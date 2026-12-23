@@ -1,6 +1,7 @@
 package io.github.charminggroot.moldette.config
 
 import io.github.charminggroot.moldette.core.Type
+import io.github.charminggroot.moldette.mapper.Comparison
 import java.util.Collections
 
 private const val U32_MAX = 4_294_967_295L
@@ -220,20 +221,36 @@ public class RuleEntry internal constructor(
         "RuleEntry(target=$target, source=$source, fallback=$fallback, via=$via, default=$default, condition=$condition)"
 }
 
-/** The `when` of a rule: a parser field and exactly one test on it (#309). */
-public class ConditionEntry internal constructor(
-    public val field: String,
-    public val test: TestEntry,
-    internal val fieldPosition: Position?,
-) {
-    override fun equals(other: Any?): Boolean = other is ConditionEntry && field == other.field && test == other.test
+/** The `when` of a rule: a test on a parser field, or `all` or `any` with the conditions they hold (#309, #318). */
+public sealed interface ConditionEntry {
+    /** A parser field, the ops applied to its text and exactly one test on it. */
+    public class Test internal constructor(
+        public val field: String,
+        public val via: List<OpEntry>,
+        public val test: TestEntry,
+        internal val fieldPosition: Position?,
+    ) : ConditionEntry {
+        private fun key(): List<kotlin.Any?> = listOf(field, via, test)
 
-    override fun hashCode(): Int = 31 * field.hashCode() + test.hashCode()
+        override fun equals(other: kotlin.Any?): Boolean = other is Test && key() == other.key()
 
-    override fun toString(): String = "ConditionEntry(field=$field, test=$test)"
+        override fun hashCode(): Int = key().hashCode()
+
+        override fun toString(): String = "Test(field=$field, via=$via, test=$test)"
+    }
+
+    @ConsistentCopyVisibility
+    public data class All internal constructor(
+        public val conditions: List<ConditionEntry>,
+    ) : ConditionEntry
+
+    @ConsistentCopyVisibility
+    public data class Any internal constructor(
+        public val conditions: List<ConditionEntry>,
+    ) : ConditionEntry
 }
 
-/** The test of a condition, written as the key `equals`, `in`, `matches` or `exists`. */
+/** The test of a condition, written as the key `equals`, `in`, `matches`, `exists`, `gt`, `gte`, `lt` or `lte`. */
 public sealed interface TestEntry {
     @ConsistentCopyVisibility
     public data class Equals internal constructor(
@@ -253,6 +270,13 @@ public sealed interface TestEntry {
     @ConsistentCopyVisibility
     public data class Exists internal constructor(
         public val isExpected: Boolean,
+    ) : TestEntry
+
+    /** A comparison with a number, kept as written (#318). */
+    @ConsistentCopyVisibility
+    public data class Compare internal constructor(
+        public val comparison: Comparison,
+        public val number: String,
     ) : TestEntry
 }
 
@@ -592,19 +616,30 @@ private fun rule(cursor: Cursor): RuleEntry {
     )
 }
 
+private val TEST_KEYS = listOf("equals", "in", "matches", "exists") + Comparison.entries.sortedBy { it.key }.map { it.key }
+
 private fun condition(cursor: Cursor): ConditionEntry {
     val map = cursor.map()
-    map.allow(listOf("field", "equals", "in", "matches", "exists"))
-    val field = map.require("field")
-    val (key, testCursor) = map.oneOf(listOf("equals", "in", "matches", "exists"))
+    map.allow(listOf("field", "via", "all", "any") + TEST_KEYS)
+    val (key, first) = map.oneOf(listOf("field", "all", "any"))
+    if (key != "field") {
+        map.atMostOneOf(listOf(key, "via") + TEST_KEYS)
+        val conditions = first.list(::condition).readOnly()
+        return if (key == "all") ConditionEntry.All(conditions) else ConditionEntry.Any(conditions)
+    }
+    val (testKey, testCursor) = map.oneOf(TEST_KEYS)
     val test =
-        when (key) {
+        when (testKey) {
             "equals" -> TestEntry.Equals(testCursor.string())
             "in" -> TestEntry.In(testCursor.list { it.string() }.readOnly())
             "matches" -> TestEntry.Matches(testCursor.string())
-            else -> TestEntry.Exists(testCursor.bool())
+            "exists" -> {
+                map.atMostOneOf(listOf("via", "exists"))
+                TestEntry.Exists(testCursor.bool())
+            }
+            else -> TestEntry.Compare(Comparison.entries.first { it.key == testKey }, testCursor.number())
         }
-    return ConditionEntry(field.string(), test, field.node.position)
+    return ConditionEntry.Test(first.string(), map.get("via")?.list(::op).orEmpty().readOnly(), test, first.node.position)
 }
 
 private fun op(cursor: Cursor): OpEntry =

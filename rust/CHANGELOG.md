@@ -27,9 +27,26 @@ implements specification 0.16.
 
 ## Unreleased
 
-This release implements specification 0.17.
+This release implements specification 0.18.
+
+### Added
+
+- The `when` of a rule takes `all` and `any` with a list of conditions, which
+  nest, the tests `gt`, `gte`, `lt` and `lte` with a number, and `via` with ops
+  applied to the text before the test (#318). `moldette-mapper` adds
+  `Condition::compare`, `all`, `any` and `with_ops`, `Comparison`, `Ops` and
+  `Rule::with_ops`.
 
 ### Changed
+
+- `moldette-config`: `ConditionEntry` and `LineageCondition` are enums of
+  `Test`, `All` and `Any`, with `FieldTestEntry` and `LineageTest` for a test.
+  A `when` without `field` is reported as missing one of `field`, `all` and
+  `any`. Configurations of 0.18.0 keep their results and digest (#318).
+- `moldette-core`: `ExplainCondition` has the position of its rule and the
+  steps of its ops, and `ExplainField::conditions` lists each test made. The
+  JSON form adds `rule`, and `steps` when there are any. `moldette check`
+  adds `ops` to the condition of a lineage field (#318).
 
 - `moldette-mapper`: `classify` takes thousands of rules. It drops its lazy DFA
   when the patterns have too many states for it, and then tries only the rules

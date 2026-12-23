@@ -216,7 +216,7 @@ records and find out why a field is empty:
 | Input | JSON, CSV and other delimited text, `key=value` pairs, and anything a regular expression can read. One format can be nested in a field of another. |
 | Operations | trim, split, extract, replace, change case, look up in a table, classify by pattern, parse timestamps, combine fields |
 | Missing values | try several fields in order, then a fallback, a default or a constant |
-| Conditions | apply a rule only when another field equals a text, is one of a list, matches a pattern or exists |
+| Conditions | apply a rule only when other fields equal a text, match a pattern, exist or hold a number above or below a limit |
 | Types | string, int, float, bool, timestamp, IP address, and lists of them |
 | Regular expressions | the syntax of the Rust `regex` crate, in linear time. Look-around and backreferences work too once you set a [step limit](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md#backtrack_steps). |
 | Encodings | UTF-8, EUC-KR, Shift_JIS and the rest of the WHATWG Encoding Standard |
@@ -242,10 +242,9 @@ repeated, and the orders and order lines are generated. Every record comes out
 
 ## When to use something else
 
-- Your rules need arithmetic or conditions on several fields inside the YAML
-  file. A rule can depend on one other field with `when`, but there is no
-  expression language, so logic beyond that goes into an op you register from
-  Rust or Kotlin.
+- Your rules need arithmetic inside the YAML file. A rule can depend on other
+  fields with `when`, but there is no expression language, so calculations go
+  into an op you register from Rust or Kotlin.
 - You need to join, aggregate, deduplicate or split records. moldette looks at
   one record at a time.
 - You want one tool that also fetches and stores the data. moldette reads files,

@@ -1,5 +1,6 @@
 package io.github.charminggroot.moldette.config
 
+import io.github.charminggroot.moldette.mapper.isNumber
 import java.math.BigInteger
 
 private val U64_MAX = BigInteger.ONE.shiftLeft(64).subtract(BigInteger.ONE)
@@ -54,6 +55,18 @@ internal class Cursor(
         val number = BigInteger(text)
         if (number > U64_MAX || number > BigInteger.valueOf(max)) throw error(LoadErrorKind.IntegerOutOfRange(text))
         return number.toLong()
+    }
+
+    /** The text of a finite number, as written. */
+    fun number(): String {
+        val text =
+            when (val value = node.value) {
+                is NodeValue.Plain -> value.text
+                is NodeValue.Number -> value.text
+                else -> null
+            }
+        if (text == null || !isNumber(text)) throw mismatch(ValueKind.NUMBER)
+        return text
     }
 
     fun character(): Int {

@@ -15,8 +15,12 @@ pub(crate) trait Recorder<'a> {
 
     fn field(&mut self, name: &'a str);
 
-    /// Records the test of a rule's condition on `field` (#309).
-    fn condition(&mut self, field: &'a str, text: Option<&Cow<'a, str>>, holds: bool);
+    /// Starts a test on `field` in the condition of the rule at `rule` among
+    /// those of the output field; the steps that follow belong to it until
+    /// [`tested`](Self::tested) (#309, #318).
+    fn condition(&mut self, rule: usize, field: &'a str, text: Option<&Cow<'a, str>>);
+
+    fn tested(&mut self, holds: bool);
 
     fn read(&mut self, field: &'a str, text: Option<&Cow<'a, str>>);
 
@@ -53,7 +57,9 @@ impl<'a> Recorder<'a> for Discard {
 
     fn field(&mut self, _name: &'a str) {}
 
-    fn condition(&mut self, _field: &'a str, _text: Option<&Cow<'a, str>>, _holds: bool) {}
+    fn condition(&mut self, _rule: usize, _field: &'a str, _text: Option<&Cow<'a, str>>) {}
+
+    fn tested(&mut self, _holds: bool) {}
 
     fn read(&mut self, _field: &'a str, _text: Option<&Cow<'a, str>>) {}
 
@@ -75,6 +81,7 @@ impl<'a> Recorder<'a> for Discard {
 pub(crate) struct ExplainRecorder<'a> {
     explain: Explain<'a>,
     field: Option<ExplainField<'a>>,
+    condition: Option<ExplainCondition<'a>>,
     read: Option<ExplainRead<'a>>,
     source: Option<ExplainSource<'a>>,
 }
@@ -84,6 +91,7 @@ impl<'a> ExplainRecorder<'a> {
         Self {
             explain: Explain::new(schema.name(), schema.version()),
             field: None,
+            condition: None,
             read: None,
             source: None,
         }
@@ -119,9 +127,14 @@ impl<'a> Recorder<'a> for ExplainRecorder<'a> {
         self.field = Some(ExplainField::new(name));
     }
 
-    fn condition(&mut self, field: &'a str, text: Option<&Cow<'a, str>>, holds: bool) {
-        if let Some(explained) = &mut self.field {
-            explained.push_condition(ExplainCondition::new(field, text.cloned(), holds));
+    fn condition(&mut self, rule: usize, field: &'a str, text: Option<&Cow<'a, str>>) {
+        self.condition = Some(ExplainCondition::new(rule, field, text.cloned()));
+    }
+
+    fn tested(&mut self, holds: bool) {
+        if let (Some(field), Some(mut condition)) = (&mut self.field, self.condition.take()) {
+            condition.set_holds(holds);
+            field.push_condition(condition);
         }
     }
 
@@ -157,8 +170,11 @@ impl<'a> Recorder<'a> for ExplainRecorder<'a> {
     }
 
     fn step(&mut self, op: &'a CompiledOp, output: Option<&Cow<'a, str>>) {
-        if let Some(read) = &mut self.read {
-            read.push(ExplainStep::new(op.name(), output.cloned()));
+        let step = ExplainStep::new(op.name(), output.cloned());
+        if let Some(condition) = &mut self.condition {
+            condition.push(step);
+        } else if let Some(read) = &mut self.read {
+            read.push(step);
         }
     }
 

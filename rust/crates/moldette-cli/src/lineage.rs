@@ -22,18 +22,29 @@ fn field(field: &LineageField) -> Value {
     })
 }
 
-fn condition(condition: &LineageCondition) -> Value {
-    let (key, test) = match condition.test() {
+fn condition(entry: &LineageCondition) -> Value {
+    let list = |conditions: &[LineageCondition]| -> Vec<Value> {
+        conditions.iter().map(condition).collect()
+    };
+    let tested = match entry {
+        LineageCondition::Test(tested) => tested,
+        LineageCondition::All(conditions) => return json!({ "all": list(conditions) }),
+        LineageCondition::Any(conditions) => return json!({ "any": list(conditions) }),
+        _ => return Value::Null,
+    };
+    let (key, test) = match tested.test() {
         TestEntry::Equals(text) => ("equals", json!(text)),
         TestEntry::In(texts) => ("in", json!(texts)),
         TestEntry::Matches(pattern) => ("matches", json!(pattern)),
         TestEntry::Exists(expected) => ("exists", json!(expected)),
+        TestEntry::Compare { comparison, number } => (comparison.key(), json!(number)),
         _ => ("test", Value::Null),
     };
     json!({
-        "field": condition.field(),
+        "field": tested.field(),
+        "ops": tested.ops(),
         key: test,
-        "origin": condition.origin().iter().map(path).collect::<Vec<_>>(),
+        "origin": tested.origin().iter().map(path).collect::<Vec<_>>(),
     })
 }
 

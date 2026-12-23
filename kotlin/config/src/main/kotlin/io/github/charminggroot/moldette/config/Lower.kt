@@ -5,6 +5,7 @@ import io.github.charminggroot.moldette.core.OutputSchema
 import io.github.charminggroot.moldette.core.SpecException
 import io.github.charminggroot.moldette.mapper.Condition
 import io.github.charminggroot.moldette.mapper.MapperSpec
+import io.github.charminggroot.moldette.mapper.Ops
 import io.github.charminggroot.moldette.mapper.Rule
 import io.github.charminggroot.moldette.mapper.TimestampDefaults
 import io.github.charminggroot.moldette.mapper.Unmatched
@@ -230,14 +231,22 @@ private fun rule(
         }
     entry.fallback?.let { rule = rule.fallback(it) }
     entry.default?.let { rule = rule.default(it) }
-    entry.condition?.let { rule = rule.`when`(condition(it)) }
-    for (op in entry.via) {
-        rule =
+    entry.condition?.let { rule = rule.`when`(condition(it, registry)) }
+    return rule.withOps(ops(entry.via, registry))
+}
+
+private fun ops(
+    entries: List<OpEntry>,
+    registry: Registry,
+): Ops {
+    var ops = Ops()
+    for (op in entries) {
+        ops =
             when (op) {
-                OpEntry.Trim -> rule.trim()
-                is OpEntry.Split -> if (op.index != null) rule.split(op.separator, op.index) else rule.splitAll(op.separator)
-                is OpEntry.Extract -> rule.extract(op.pattern)
-                is OpEntry.Replace -> rule.replace(op.pattern, op.with)
+                OpEntry.Trim -> ops.trim()
+                is OpEntry.Split -> if (op.index != null) ops.split(op.separator, op.index) else ops.splitAll(op.separator)
+                is OpEntry.Extract -> ops.extract(op.pattern)
+                is OpEntry.Replace -> ops.replace(op.pattern, op.with)
                 is OpEntry.Lookup -> {
                     val unmatched =
                         when {
@@ -245,32 +254,76 @@ private fun rule(
                             op.isKeepUnmatched -> Unmatched.Keep
                             else -> Unmatched.Absent
                         }
-                    rule.lookupWith(op.table, unmatched)
+                    ops.lookupWith(op.table, unmatched)
                 }
                 is OpEntry.Timestamp -> {
                     var defaults = TimestampDefaults()
                     op.year?.let { defaults = defaults.year(it) }
                     op.offset?.let { defaults = defaults.offset(it) }
                     op.timeZone?.let { defaults = defaults.timeZone(it) }
-                    rule.timestampWith(op.formats, defaults)
+                    ops.timestampWith(op.formats, defaults)
                 }
-                is OpEntry.Classify -> if (op.default == null) rule.classify(op.rules) else rule.classifyWith(op.rules, op.default)
-                OpEntry.EmptyAsNone -> rule.emptyAsNone()
-                OpEntry.Lowercase -> rule.lowercase()
-                OpEntry.Uppercase -> rule.uppercase()
-                is OpEntry.Custom -> rule.via(registry.buildOp(op.name, op.arguments))
+                is OpEntry.Classify -> if (op.default == null) ops.classify(op.rules) else ops.classifyWith(op.rules, op.default)
+                OpEntry.EmptyAsNone -> ops.emptyAsNone()
+                OpEntry.Lowercase -> ops.lowercase()
+                OpEntry.Uppercase -> ops.uppercase()
+                is OpEntry.Custom -> ops.via(registry.buildOp(op.name, op.arguments))
             }
     }
-    return rule
+    return ops
 }
 
-private fun condition(entry: ConditionEntry): Condition =
-    when (val test = entry.test) {
-        is TestEntry.Equals -> Condition.equals(entry.field, test.text)
-        is TestEntry.In -> Condition.oneOf(entry.field, test.texts)
-        is TestEntry.Matches -> Condition.matches(entry.field, test.pattern)
-        is TestEntry.Exists -> if (test.isExpected) Condition.exists(entry.field) else Condition.absent(entry.field)
+private fun condition(
+    entry: ConditionEntry,
+    registry: Registry,
+): Condition {
+    val field =
+        when (entry) {
+            is ConditionEntry.Test -> entry.field
+            is ConditionEntry.All -> return Condition.all(entry.conditions.map { condition(it, registry) })
+            is ConditionEntry.Any -> return Condition.any(entry.conditions.map { condition(it, registry) })
+        }
+    val condition =
+        when (val test = entry.test) {
+            is TestEntry.Equals -> Condition.equals(field, test.text)
+            is TestEntry.In -> Condition.oneOf(field, test.texts)
+            is TestEntry.Matches -> Condition.matches(field, test.pattern)
+            is TestEntry.Exists -> return if (test.isExpected) Condition.exists(field) else Condition.absent(field)
+            is TestEntry.Compare -> Condition.compare(field, test.comparison, test.number)
+        }
+    return condition.withOps(ops(entry.via, registry))
+}
+
+/** The path in `when` of the first part that the argument `name` of an error can stand for. */
+private fun conditionPath(
+    entry: ConditionEntry,
+    name: String,
+    value: String,
+    path: String,
+): String? {
+    fun list(
+        key: String,
+        conditions: List<ConditionEntry>,
+    ): String? {
+        val listPath = keyPath(path, key)
+        if (conditions.isEmpty() && name == "when.$key") return listPath
+        return conditions.withIndex().firstNotNullOfOrNull { (i, condition) ->
+            conditionPath(condition, name, value, indexPath(listPath, i))
+        }
     }
+    return when (entry) {
+        is ConditionEntry.All -> list("all", entry.conditions)
+        is ConditionEntry.Any -> list("any", entry.conditions)
+        is ConditionEntry.Test -> {
+            val test = entry.test
+            val argument =
+                opPath(entry.via, name, value)
+                    ?: "in".takeIf { test is TestEntry.In && test.texts.isEmpty() && name == "when.in" }
+                    ?: "matches".takeIf { test is TestEntry.Matches && test.pattern == value && name == "when.matches" }
+            argument?.let { keyPath(path, it) }
+        }
+    }
+}
 
 private fun ruleErrorPath(
     rules: List<RuleEntry>,
@@ -320,19 +373,21 @@ private fun argumentPath(
         val source = rule.source
         return if (source is SourceEntry.Template && source.template == value) "template" else null
     }
-    if (name == "when.in") {
-        val test = rule.condition?.test
-        return if (test is TestEntry.In && test.texts.isEmpty()) "when.in" else null
-    }
-    if (name == "when.matches") {
-        val test = rule.condition?.test
-        return if (test is TestEntry.Matches && test.pattern == value) "when.matches" else null
-    }
+    rule.condition?.let { conditionPath(it, name, value, "when") }?.let { return it }
     if (name == "coalesce.from") {
         val source = rule.source
         return if (source is SourceEntry.Coalesce && source.names.isEmpty()) "coalesce" else null
     }
-    rule.via.forEachIndexed { j, op ->
+    return opPath(rule.via, name, value)
+}
+
+/** The path of the argument from the `via` that holds it. */
+private fun opPath(
+    via: List<OpEntry>,
+    name: String,
+    value: String,
+): String? {
+    via.forEachIndexed { j, op ->
         val opPath = indexPath("via", j)
         val argument = keyPath(opPath, name)
         val found =

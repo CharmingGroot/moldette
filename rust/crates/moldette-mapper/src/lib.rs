@@ -17,15 +17,19 @@ mod case;
 mod case_tables;
 mod classify;
 mod coerce;
+#[macro_use]
+mod op_methods;
 mod condition;
 mod op;
+mod ops;
 mod recorder;
 mod rule;
 mod spec;
 mod telemetry;
 
-pub use condition::Condition;
+pub use condition::{Comparison, Condition};
 pub use op::{MapScratch, Op, TimestampDefaults, Unmatched, has_year_without_century};
+pub use ops::Ops;
 pub use rule::Rule;
 pub use spec::{MapperSpec, MapperSpecBuilder};
 
@@ -45,6 +49,8 @@ mod tests {
         assert_send_sync::<MapperSpecBuilder>();
         assert_send_sync::<Rule>();
         assert_send_sync::<Condition>();
+        assert_send_sync::<Comparison>();
+        assert_send_sync::<Ops>();
         assert_send_sync::<TimestampDefaults>();
         assert_send_sync::<Unmatched>();
         assert_send_sync::<Box<dyn Op>>();

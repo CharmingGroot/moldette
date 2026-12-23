@@ -13,12 +13,18 @@ import io.github.charminggroot.moldette.core.Value
 internal interface Recorder {
     fun field(name: String)
 
-    /** Records the test of a rule's condition on `field` (#309). */
+    /**
+     * Starts a test on `field` in the condition of the rule at `rule` among
+     * those of the output field; the steps that follow belong to it until
+     * [tested] (#309, #318).
+     */
     fun condition(
+        rule: Int,
         field: String,
         text: String?,
-        holds: Boolean,
     )
+
+    fun tested(holds: Boolean)
 
     fun read(
         field: String,
@@ -54,10 +60,12 @@ internal object Discard : Recorder {
     override fun field(name: String) {}
 
     override fun condition(
+        rule: Int,
         field: String,
         text: String?,
-        holds: Boolean,
     ) {}
+
+    override fun tested(holds: Boolean) {}
 
     override fun read(
         field: String,
@@ -91,6 +99,7 @@ internal class ExplainRecorder(
 ) : Recorder {
     private val explain = Explain(schema.name, schema.version)
     private var field: ExplainField? = null
+    private var condition: ExplainCondition? = null
     private var read: ExplainRead? = null
     private var source: ExplainSource? = null
 
@@ -122,11 +131,18 @@ internal class ExplainRecorder(
     }
 
     override fun condition(
+        rule: Int,
         field: String,
         text: String?,
-        holds: Boolean,
     ) {
-        this.field?.pushCondition(ExplainCondition(field, text, holds))
+        condition = ExplainCondition(rule, field, text)
+    }
+
+    override fun tested(holds: Boolean) {
+        val current = condition ?: return
+        current.setHolds(holds)
+        field?.pushCondition(current)
+        condition = null
     }
 
     override fun read(
@@ -168,7 +184,8 @@ internal class ExplainRecorder(
         op: CompiledOp,
         output: String?,
     ) {
-        read?.push(ExplainStep(op.name, output))
+        val step = ExplainStep(op.name, output)
+        condition?.push(step) ?: read?.push(step)
     }
 
     override fun coerced(value: Value?) {

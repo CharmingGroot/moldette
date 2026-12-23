@@ -215,7 +215,7 @@ val response = pipeline.process(record)
 | 입력 | JSON, CSV를 비롯한 구분자 텍스트, `key=value`, 정규식으로 읽을 수 있는 텍스트. 필드 안에 다른 형식이 들어 있어도 됩니다. |
 | 변환 | 공백 제거, 분리, 추출, 치환, 대소문자 변환, 표 조회, 패턴 분류, 시각 파싱, 여러 필드 합치기 |
 | 빈 값 처리 | 여러 필드를 순서대로 찾고, 없으면 대체값, 기본값, 상수 사용 |
-| 조건 | 다른 필드가 특정 텍스트와 같을 때, 목록에 있을 때, 패턴에 맞을 때, 있거나 없을 때만 규칙 적용 |
+| 조건 | 다른 필드의 텍스트가 같거나 패턴에 맞을 때, 필드가 있거나 없을 때, 숫자가 기준보다 크거나 작을 때만 규칙 적용 |
 | 타입 | string, int, float, bool, timestamp, IP 주소와 각 타입의 목록 |
 | 정규식 | Rust `regex` crate의 문법을 선형 시간에 처리합니다. [단계 수 제한](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md#backtrack_steps)을 지정하면 전후방 탐색과 역참조도 쓸 수 있습니다. |
 | 인코딩 | UTF-8, EUC-KR, Shift_JIS 등 WHATWG Encoding Standard의 모든 인코딩 |
@@ -241,9 +241,8 @@ val response = pipeline.process(record)
 
 ## 다른 도구가 나은 경우
 
-- YAML 안에서 계산이나 여러 필드에 걸친 조건을 써야 할 때. 규칙은 `when`으로 다른
-  필드 하나를 조건으로 삼을 수 있지만 표현식 언어는 없으므로, 그 이상의 로직은
-  Rust나 Kotlin에서 등록한 변환으로 작성합니다.
+- YAML 안에서 계산을 해야 할 때. 규칙은 `when`으로 다른 필드들을 조건으로 삼을 수
+  있지만 표현식 언어는 없으므로, 계산은 Rust나 Kotlin에서 등록한 변환으로 작성합니다.
 - 레코드를 조인, 집계, 중복 제거하거나 나눠야 할 때. moldette는 레코드를 한 건씩만
   봅니다.
 - 데이터를 가져와 저장하는 일까지 맡기고 싶을 때. moldette는 파일, 표준 입력, HTTP

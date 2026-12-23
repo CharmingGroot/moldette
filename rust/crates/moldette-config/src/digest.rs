@@ -1,10 +1,12 @@
 use moldette_core::Type;
+use moldette_mapper::Comparison;
 use sha2::{Digest, Sha256};
 
 use crate::arguments::Arguments;
 use crate::model::{
-    BodyEntry, ConditionEntry, Config, FieldEntry, FormatEntry, LimitsSection, MapperSection,
-    OpEntry, ParserSection, RespSection, RuleEntry, SchemaEntry, SchemaRef, SourceEntry, TestEntry,
+    BodyEntry, ConditionEntry, Config, FieldEntry, FieldTestEntry, FormatEntry, LimitsSection,
+    MapperSection, OpEntry, ParserSection, RespSection, RuleEntry, SchemaEntry, SchemaRef,
+    SourceEntry, TestEntry,
 };
 use crate::node::{Node, NodeValue, Scalar};
 
@@ -243,7 +245,11 @@ impl Encoder {
         } = entry;
         self.text(target);
         let with_default = if default.is_some() { 3 } else { 0 };
-        let with_when = if when.is_some() { 8 } else { 0 };
+        let with_when = match when {
+            None => 0,
+            Some(ConditionEntry::Test(test)) if test.via.is_empty() => 8,
+            Some(_) => 16,
+        };
         match source {
             SourceEntry::From(name) => {
                 self.tag(with_when + with_default);
@@ -267,13 +273,38 @@ impl Encoder {
         if let Some(value) = default {
             self.text(value);
         }
-        if let Some(condition) = when {
-            self.condition(condition);
+        match when {
+            Some(ConditionEntry::Test(test)) if test.via.is_empty() => self.field_test(test),
+            Some(condition) => self.condition(condition),
+            None => {}
         }
     }
 
     fn condition(&mut self, entry: &ConditionEntry) {
-        let ConditionEntry {
+        match entry {
+            ConditionEntry::Test(test) if test.via.is_empty() => {
+                self.tag(0);
+                self.field_test(test);
+            }
+            ConditionEntry::Test(test) => {
+                self.tag(3);
+                self.list(&test.via, Self::op);
+                self.field_test(test);
+            }
+            ConditionEntry::All(conditions) => {
+                self.tag(1);
+                self.list(conditions, Self::condition);
+            }
+            ConditionEntry::Any(conditions) => {
+                self.tag(2);
+                self.list(conditions, Self::condition);
+            }
+        }
+    }
+
+    fn field_test(&mut self, entry: &FieldTestEntry) {
+        let FieldTestEntry {
+            via: _,
             field,
             test,
             field_position: _,
@@ -295,6 +326,15 @@ impl Encoder {
             TestEntry::Exists(expected) => {
                 self.tag(3);
                 self.flag(*expected);
+            }
+            TestEntry::Compare { comparison, number } => {
+                self.tag(match comparison {
+                    Comparison::Greater => 4,
+                    Comparison::GreaterOrEqual => 5,
+                    Comparison::Less => 6,
+                    Comparison::LessOrEqual => 7,
+                });
+                self.text(number);
             }
         }
     }

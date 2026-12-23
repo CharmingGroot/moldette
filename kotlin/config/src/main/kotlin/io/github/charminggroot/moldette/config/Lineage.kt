@@ -42,14 +42,28 @@ public data class LineageField internal constructor(
     public val condition: LineageCondition?,
 )
 
-/** The condition of a rule: the parser field it tests and the test. */
-@ConsistentCopyVisibility
-public data class LineageCondition internal constructor(
-    public val field: String,
-    public val test: TestEntry,
-    /** The paths that lead from the raw record to the field, as [LineageRead.origin] gives them. */
-    public val origin: List<LineagePath>,
-)
+/** The condition of a rule: a test on a parser field, or `all` or `any` with the conditions they hold (#309, #318). */
+public sealed interface LineageCondition {
+    @ConsistentCopyVisibility
+    public data class Test internal constructor(
+        public val field: String,
+        /** The names of the ops applied to the text of the field. */
+        public val ops: List<String>,
+        public val test: TestEntry,
+        /** The paths that lead from the raw record to the field, as [LineageRead.origin] gives them. */
+        public val origin: List<LineagePath>,
+    ) : LineageCondition
+
+    @ConsistentCopyVisibility
+    public data class All internal constructor(
+        public val conditions: List<LineageCondition>,
+    ) : LineageCondition
+
+    @ConsistentCopyVisibility
+    public data class Any internal constructor(
+        public val conditions: List<LineageCondition>,
+    ) : LineageCondition
+}
 
 /** How an output field takes its value. */
 public sealed interface LineageSource {
@@ -143,9 +157,20 @@ private fun ruleLineage(
             is SourceEntry.Template -> LineageSource.Template(entry.template) to (templateFields(entry.template) ?: emptyList()).distinct()
         }
     val reads = primary.map { read(it, false, origins) } + listOfNotNull(rule.fallback).map { read(it, true, origins) }
-    val condition = rule.condition?.let { LineageCondition(it.field, it.test, origin(it.field, origins)) }
+    val condition = rule.condition?.let { condition(it, origins) }
     return LineageField(rule.target, source, reads.readOnly(), rule.via.map(::opName).readOnly(), rule.default, condition)
 }
+
+private fun condition(
+    entry: ConditionEntry,
+    origins: List<Pair<String, List<LineagePath>>>,
+): LineageCondition =
+    when (entry) {
+        is ConditionEntry.Test ->
+            LineageCondition.Test(entry.field, entry.via.map(::opName).readOnly(), entry.test, origin(entry.field, origins))
+        is ConditionEntry.All -> LineageCondition.All(entry.conditions.map { condition(it, origins) }.readOnly())
+        is ConditionEntry.Any -> LineageCondition.Any(entry.conditions.map { condition(it, origins) }.readOnly())
+    }
 
 private fun read(
     field: String,

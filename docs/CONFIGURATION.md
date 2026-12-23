@@ -563,8 +563,60 @@ resp:
 constant for any other record. `retry_after` is read only when `status` starts
 with `5`, so the first record has none.
 
-A condition tests one parser field. A rule that depends on several fields or
-on a calculation needs an op registered by the program.
+Numbers are compared with `gt`, `gte`, `lt` and `lte`, and `all` and `any`
+combine conditions, also within each other. A log line often holds the number
+in a text or with a unit, and such a text is not a number. `via` applies ops to
+the text before the test, as it does in a rule:
+
+```yaml
+schemas:
+  - name: usage
+    version: 1
+    fields:
+      - {name: host, type: string, required: true}
+      - {name: level, type: string}
+
+parser:
+  format: json
+  fields: {host: /host, region: /region, disk: /disk, message: /message}
+
+mapper:
+  schema: {name: usage, version: 1}
+  rules:
+    - target: level
+      constant: high
+      when:
+        all:
+          - {field: region, in: [east, west]}
+          - any:
+              - {field: disk, gte: 90}
+              - field: message
+                via:
+                  - extract: {pattern: 'cpu ([0-9.]+)%'}
+                gt: 80
+    - {target: level, constant: normal}
+
+resp:
+  schema: {name: usage, version: 1}
+```
+
+```text input
+{"host":"web-01","region":"east","disk":95}
+{"host":"web-02","region":"west","disk":40,"message":"cpu 93.5% for 5 minutes"}
+{"host":"web-03","region":"north","disk":99}
+{"host":"web-04","region":"east","message":"cpu idle"}
+```
+
+```json output
+{"status":"ok","fields":{"host":"web-01","level":"high"},"emptied":[]}
+{"status":"ok","fields":{"host":"web-02","level":"high"},"emptied":[]}
+{"status":"ok","fields":{"host":"web-03","level":"normal"},"emptied":[]}
+{"status":"ok","fields":{"host":"web-04","level":"normal"},"emptied":[]}
+```
+
+A range takes two conditions of an `all`, one with `gte` and one with `lt`. To
+leave some records out, put a rule for them first. `moldette explain` shows
+the tests made for each field, with the text after each op.
 
 ### Ops
 

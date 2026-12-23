@@ -215,8 +215,15 @@ private class YamlBuilder(
         when {
             event is MappingStartEvent && scan.char() != '{' -> scan.toValueIndicator()
             event is ScalarEvent && (event.isLiteral || event.isFolded) -> scan.toBlockContent()
+            event is ScalarEvent && event.isPlain && event.value.isEmpty() && isItemOfBlock(scan) -> scan.toNextItem()
         }
         return adjusted(scan.position())
+    }
+
+    /** Whether `scan` is at the `-` of the next item of the innermost sequence, which is a block. */
+    private fun isItemOfBlock(scan: Scan): Boolean {
+        val top = stack.lastOrNull()
+        return top is Frame.Sequence && !top.isFlow && top.position.column == scan.position().column && scan.char() == '-'
     }
 
     private inner class Scan(
@@ -298,6 +305,12 @@ private class YamlBuilder(
                 }
                 advance()
             }
+        }
+
+        fun toNextItem() {
+            advance()
+            while (char() == ' ' || char() == '\t') advance()
+            if (char() == '#') while (i < text.length && text[i] != '\n' && text[i] != '\r') advance()
         }
 
         fun toBlockContent() {

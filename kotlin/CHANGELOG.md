@@ -12,7 +12,30 @@ implements specification 0.16.
 
 ## Unreleased
 
+This release implements specification 0.18.
+
+### Added
+
+- The `when` of a rule takes `all` and `any` with a list of conditions, which
+  nest, the tests `gt`, `gte`, `lt` and `lte` with a number, and `via` with ops
+  applied to the text before the test (#318). `mapper` adds
+  `Condition.compare`, `all`, `any` and `withOps`, `Comparison`, `Ops` and
+  `Rule.withOps`. The methods of `Rule` that add an op are inherited from
+  `OpMethods`, so code compiled against 0.7.0 has to be compiled again.
+
+### Fixed
+
+- `config`: the position of an empty item that another item of the same
+  sequence follows is that of the Rust implementation (#318).
+
 ### Changed
+
+- `config`: `ConditionEntry` and `LineageCondition` are sealed interfaces with
+  `Test`, `All` and `Any`, and `TestEntry.Compare` and `ValueKind.NUMBER` are
+  new, so a `when` that lists them without `else` needs new branches.
+  Configurations of 0.7.0 keep their results and digest (#318).
+- `core`: `ExplainCondition` has the position of its rule and the steps of its
+  ops, and `ExplainField.conditions` lists each test made (#318).
 
 - `config`: a `LoadException` for an error a layer builder returns while a YAML
   configuration is built has the line and column of the node at its key path,

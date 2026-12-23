@@ -17,8 +17,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use moldette_config::{
-    Arguments, Config, LineagePath, LineageSource, LoadError, LoadErrorKind, Registry, Severity,
-    Specs, TestEntry,
+    Arguments, Config, LineageCondition, LineagePath, LineageSource, LoadError, LoadErrorKind,
+    Registry, Severity, Specs, TestEntry,
 };
 use moldette_core::{Malformed, SpecError};
 use moldette_mapper::Op;
@@ -145,6 +145,14 @@ fn bases(root: &Path) -> Vec<(&'static str, String, bool)> {
         read("examples/configs/payment-events/config.yaml"),
         false,
     ));
+    bases.push(("yaml", NESTED_CONDITIONS.to_owned(), true));
+    for items in EMPTY_ITEMS {
+        bases.push((
+            "yaml",
+            format!("mapper:\n  schema: {{name: a, version: 1}}\n  rules:\n{items}"),
+            false,
+        ));
+    }
     bases
 }
 
@@ -289,22 +297,38 @@ fn built(specs: &Specs) -> String {
                 ));
             }
             if let Some(when) = field.when() {
-                let test = match when.test() {
-                    TestEntry::Equals(text) => format!("equals:{text}"),
-                    TestEntry::In(texts) => format!("in:[{}]", texts.join(",")),
-                    TestEntry::Matches(pattern) => format!("matches:{pattern}"),
-                    TestEntry::Exists(expected) => format!("exists:{expected}"),
-                    _ => "unknown".to_owned(),
-                };
-                out.push_str(&format!(
-                    "\n  when {} {test} origin={}",
-                    when.field(),
-                    origin(when.origin())
-                ));
+                out.push_str(&format!("\n  when {}", condition(when)));
             }
         }
     }
     out
+}
+
+fn condition(entry: &LineageCondition) -> String {
+    let list = |conditions: &[LineageCondition]| {
+        let conditions: Vec<String> = conditions.iter().map(condition).collect();
+        conditions.join("; ")
+    };
+    let tested = match entry {
+        LineageCondition::Test(tested) => tested,
+        LineageCondition::All(conditions) => return format!("all({})", list(conditions)),
+        LineageCondition::Any(conditions) => return format!("any({})", list(conditions)),
+        _ => return "unknown".to_owned(),
+    };
+    let test = match tested.test() {
+        TestEntry::Equals(text) => format!("equals:{text}"),
+        TestEntry::In(texts) => format!("in:[{}]", texts.join(",")),
+        TestEntry::Matches(pattern) => format!("matches:{pattern}"),
+        TestEntry::Exists(expected) => format!("exists:{expected}"),
+        TestEntry::Compare { comparison, number } => format!("{}:{number}", comparison.key()),
+        _ => "unknown".to_owned(),
+    };
+    let ops = tested.ops().join(",");
+    format!(
+        "{} ops=[{ops}] {test} origin={}",
+        tested.field(),
+        origin(tested.origin())
+    )
 }
 
 fn origin(paths: &[LineagePath]) -> String {
@@ -483,6 +507,59 @@ mapper:
         exists: true
 resp:
   schema: {name: payment, version: 1}
+"#;
+
+/// Empty items of a block sequence, whose position is after the next `-`.
+const EMPTY_ITEMS: [&str; 9] = [
+    "    -\n    - x\n",
+    "    - \n    -   {target: x}\n",
+    "    - # a\n    - # b\n      x\n",
+    "    -\n    -\n",
+    "    -\n    -\t x\n",
+    "    -\n    - - x\n",
+    "    -\n\n    # a\n    - x\n",
+    "    - target: x\n      via:\n        -\n    - x\n",
+    "    - target: x\n      from: x\n      via:\n      -\n      - trim\n",
+];
+
+const NESTED_CONDITIONS: &str = r#"schemas:
+  - name: usage
+    version: 1
+    fields:
+      - {name: host, type: string}
+      - {name: level, type: string}
+parser:
+  format: json
+  fields: {host: /host, region: /region, load: /load, note: /note}
+mapper:
+  schema: {name: usage, version: 1}
+  rules:
+    - target: level
+      constant: high
+      when:
+        all:
+          - field: region
+            in: [east, west]
+          - any:
+              - field: load
+                gte: 90
+              - field: note
+                via:
+                  - trim
+                  - extract: {pattern: 'cpu ([0-9.]+)%'}
+                gt: 89.5
+              - {field: note, exists: false}
+    - target: level
+      constant: low
+      when: {field: load, lt: 1e1}
+    - target: level
+      constant: normal
+      when:
+        any:
+          - {field: load, lte: +50}
+          - {field: note, via: [lowercase], equals: idle}
+resp:
+  schema: {name: usage, version: 1}
 "#;
 
 const TWO_DIGIT_YEARS: &str = r#"schemas:

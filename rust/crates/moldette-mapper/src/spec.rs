@@ -1,7 +1,7 @@
 use moldette_core::{Context, Explain, FieldRecord, Mapped, OutputSchema, RegexLimits, SpecError};
 
 use crate::Rule;
-use crate::op::MapScratch;
+use crate::op::{CompiledOp, MapScratch};
 use crate::recorder::{Discard, ExplainRecorder, Recorder};
 use crate::rule::CompiledRule;
 use crate::telemetry;
@@ -48,7 +48,10 @@ impl MapperSpec {
     pub fn scratch(&self) -> MapScratch {
         let mut locations = Vec::new();
         for rule in self.rules.iter().flatten() {
-            rule.extract_locations(&mut locations);
+            locations.extend(rule.ops().filter_map(|op| match op {
+                CompiledOp::Extract { regex, .. } => Some(regex.capture_locations()),
+                _ => None,
+            }));
         }
         MapScratch { locations }
     }
@@ -94,7 +97,10 @@ impl MapperSpec {
             let mut mapped = Mapped::with_capacity(self.schema.fields().len());
             for (field, rules) in self.schema.fields().iter().zip(&self.rules) {
                 recorder.field(field.name());
-                if let Some(rule) = rules.iter().find(|rule| rule.applies(record, recorder)) {
+                let mut rules = rules.iter().enumerate();
+                if let Some((_, rule)) = rules.find(|(position, rule)| {
+                    rule.applies(*position, record, context, recorder, scratch)
+                }) {
                     rule.run(field, record, context, &mut mapped, recorder, scratch);
                 }
             }
@@ -196,7 +202,12 @@ impl MapperSpecBuilder {
         }
         let mut next = 0;
         for rule in rules.iter_mut().flatten() {
-            rule.number_extracts(&mut next);
+            for op in rule.ops_mut() {
+                if let CompiledOp::Extract { slot, .. } = op {
+                    *slot = next;
+                    next += 1;
+                }
+            }
         }
         Ok(MapperSpec {
             schema: self.schema,
@@ -218,8 +229,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::op::CompiledOp;
-    use crate::{Condition, Op, TimestampDefaults, Unmatched};
+    use crate::{Comparison, Condition, Op, Ops, TimestampDefaults, Unmatched};
 
     const LOG_TIME: &str =
         "[day]/[month repr:short]/[year]:[hour]:[minute]:[second] [offset_hour][offset_minute]";
@@ -1784,6 +1794,208 @@ mod tests {
         assert_eq!(spec(1_000).map(&slow).get("order_id"), None);
     }
 
+    fn applies(condition: Condition, fields: &[(&str, &str)]) -> bool {
+        let spec = MapperSpec::builder(order_schema())
+            .rule(Rule::constant("paid", "true").when(condition))
+            .build()
+            .expect("valid condition");
+        spec.map(&record(fields)).get("paid").is_some()
+    }
+
+    #[test]
+    fn numbers_compare_as_the_condition_says() {
+        use Comparison::{Greater, GreaterOrEqual, Less, LessOrEqual};
+        for (text, number, holds) in [
+            // greater, greater or equal, less, less or equal
+            ("91", "90", [true, true, false, false]),
+            ("90", "90", [false, true, false, true]),
+            ("90.0", "90", [false, true, false, true]),
+            ("9e1", "90", [false, true, false, true]),
+            ("89.9", "90", [false, false, true, true]),
+            ("-5", "-4.5", [false, false, true, true]),
+            ("+007", "7", [false, true, false, true]),
+            ("-0.0", "0", [false, true, false, true]),
+            (
+                "9007199254740993",
+                "9007199254740992",
+                [true, true, false, false],
+            ),
+            (
+                "9223372036854775808",
+                "9223372036854775807",
+                [false, true, false, true],
+            ),
+            ("93%", "90", [false; 4]),
+            (" 91", "90", [false; 4]),
+            ("1,024", "90", [false; 4]),
+            ("", "90", [false; 4]),
+            ("inf", "90", [false; 4]),
+            ("nan", "90", [false; 4]),
+            ("1e999", "90", [false; 4]),
+        ] {
+            let comparisons = [Greater, GreaterOrEqual, Less, LessOrEqual];
+            for (comparison, holds) in comparisons.into_iter().zip(holds) {
+                assert_eq!(
+                    applies(
+                        Condition::compare("load", comparison, number),
+                        &[("load", text)]
+                    ),
+                    holds,
+                    "{text} {} {number}",
+                    comparison.key()
+                );
+            }
+        }
+        assert!(!applies(Condition::compare("load", Less, "1"), &[]));
+    }
+
+    #[test]
+    fn all_and_any_combine_conditions() {
+        let condition = Condition::all([
+            Condition::equals("kind", "charge"),
+            Condition::any([
+                Condition::compare("total", Comparison::Greater, "1000"),
+                Condition::one_of("region", ["KR", "JP"]),
+                Condition::absent("total"),
+            ]),
+        ]);
+        for (fields, holds) in [
+            (&[("kind", "charge"), ("total", "1000.5")][..], true),
+            (
+                &[("kind", "charge"), ("total", "9"), ("region", "JP")],
+                true,
+            ),
+            (
+                &[("kind", "charge"), ("total", "9"), ("region", "US")],
+                false,
+            ),
+            (&[("kind", "charge")], true),
+            (&[("kind", "refund"), ("total", "5000")], false),
+            (&[], false),
+        ] {
+            assert_eq!(applies(condition.clone(), fields), holds, "{fields:?}");
+        }
+    }
+
+    #[test]
+    fn conditions_test_the_text_after_their_ops() {
+        let usage = Condition::compare("note", Comparison::Greater, "90")
+            .with_ops(Ops::new().extract("cpu ([0-9.]+)%"));
+        for (note, holds) in [
+            ("cpu 93.5% on web-01", true),
+            ("cpu 12% on web-01", false),
+            ("cpu 1.2.3%", false),
+            ("memory 99%", false),
+        ] {
+            assert_eq!(applies(usage.clone(), &[("note", note)]), holds, "{note}");
+        }
+        let paid = Condition::equals("state", "paid").with_ops(Ops::new().trim().lowercase());
+        assert!(applies(paid, &[("state", " PAID ")]));
+        let custom = Condition::equals("ref", "A-1").with_ops(Ops::new().via(StripPrefix('#')));
+        assert!(applies(custom, &[("ref", "#A-1")]));
+    }
+
+    #[test]
+    fn extracts_of_conditions_and_rules_keep_their_own_buffers() {
+        let code = |text: &str, pattern: &str| {
+            Condition::equals("raw", text).with_ops(Ops::new().extract(pattern))
+        };
+        let spec = MapperSpec::builder(order_schema())
+            .rule(
+                Rule::new("order_id", "raw")
+                    .extract("(b)=")
+                    .when(Condition::all([code("1", "a=(.)"), code("1", "x|b=(.)|y")])),
+            )
+            .rule(
+                Rule::new("order_id", "raw")
+                    .extract("(?:a)=(.)")
+                    .when(code("2", "(?:x|y|b)=(.)")),
+            )
+            .build()
+            .expect("valid rules");
+        let mut scratch = spec.scratch();
+        assert_eq!(scratch.locations.len(), 5);
+        let record = record(&[("raw", "a=1 b=2")]);
+        let mapped = spec.map_with_scratch(&record, &Context::default(), &mut scratch);
+        assert_eq!(mapped.get("order_id"), Some(&Value::Str("1".into())));
+        assert_eq!(mapped, spec.map(&record));
+    }
+
+    #[test]
+    fn conditions_that_cannot_be_tested_fail_the_build() {
+        let exists = || Condition::exists("kind");
+        for (condition, name, value) in [
+            (Condition::all([]), "when.all", ""),
+            (Condition::any([]), "when.any", ""),
+            (
+                Condition::all([exists(), Condition::any([])]),
+                "when.any",
+                "",
+            ),
+            (
+                Condition::compare("load", Comparison::LessOrEqual, "90%"),
+                "when.lte",
+                "90%",
+            ),
+            (exists().with_ops(Ops::new().trim()), "when.via", ""),
+            (
+                Condition::all([exists()]).with_ops(Ops::new().trim()),
+                "when.via",
+                "",
+            ),
+            (
+                Condition::equals("kind", "a").with_ops(Ops::new().split_all(',')),
+                "split.index",
+                "",
+            ),
+        ] {
+            assert_eq!(
+                MapperSpec::builder(order_schema())
+                    .rule(Rule::constant("paid", "true").when(condition))
+                    .build(),
+                Err(SpecError::InvalidArgument {
+                    name: name.into(),
+                    value: value.into(),
+                })
+            );
+        }
+    }
+
+    #[test]
+    fn explain_records_the_tests_made_and_their_steps() {
+        let spec = MapperSpec::builder(order_schema())
+            .rule(Rule::constant("paid", "true").when(Condition::all([
+                Condition::equals("state", "paid").with_ops(Ops::new().trim()),
+                Condition::exists("total"),
+            ])))
+            .rule(Rule::constant("paid", "false").when(Condition::any([
+                Condition::equals("state", " open "),
+                Condition::exists("state"),
+            ])))
+            .build()
+            .expect("valid rules");
+        let record = record(&[("state", " open ")]);
+        let (_, explain) = spec.explain(&record);
+        let field = explain.field("paid").expect("explained field");
+        let tests: Vec<_> = field
+            .conditions()
+            .iter()
+            .map(|c| {
+                let steps: Vec<_> = c.steps().iter().map(|s| (s.op(), s.output())).collect();
+                (c.rule(), c.field(), steps, c.holds())
+            })
+            .collect();
+        assert_eq!(
+            tests,
+            [
+                (0, "state", vec![("trim", Some("open"))], false),
+                (1, "state", vec![], true),
+            ]
+        );
+        assert!(field.reads()[0].steps().is_empty());
+        assert_eq!(explain.clone().into_owned(), explain);
+    }
+
     #[test]
     fn explain_records_the_condition_of_each_rule_tried() {
         let spec = payment_spec();
@@ -1830,8 +2042,12 @@ mod tests {
             self.0.push(format!("field {name}"));
         }
 
-        fn condition(&mut self, field: &'a str, text: Option<&Cow<'a, str>>, holds: bool) {
-            self.0.push(format!("condition {field} {text:?} {holds}"));
+        fn condition(&mut self, rule: usize, field: &'a str, text: Option<&Cow<'a, str>>) {
+            self.0.push(format!("condition {rule} {field} {text:?}"));
+        }
+
+        fn tested(&mut self, holds: bool) {
+            self.0.push(format!("tested {holds}"));
         }
 
         fn read(&mut self, field: &'a str, text: Option<&Cow<'a, str>>) {

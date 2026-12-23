@@ -4,6 +4,7 @@ import io.github.charminggroot.moldette.core.FieldRecord
 import io.github.charminggroot.moldette.core.PatternErrorKind
 import io.github.charminggroot.moldette.core.SpecException
 import io.github.charminggroot.moldette.core.Value
+import io.github.charminggroot.moldette.mapper.Comparison
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -57,7 +58,7 @@ class ConditionsTest {
                 "retry_after" to ("status" to TestEntry.Matches("^5")),
                 "tags" to ("tags" to TestEntry.Exists(true)),
             ),
-            rules.map { rule -> rule.target to rule.condition?.let { it.field to it.test } },
+            rules.map { rule -> rule.target to (rule.condition as ConditionEntry.Test?)?.let { it.field to it.test } },
         )
         assertEquals(SourceEntry.Constant("0"), rules[2].source)
 
@@ -83,10 +84,26 @@ class ConditionsTest {
             return err.kind to err.path
         }
         val path = "mapper.rules[0].when"
-        assertEquals(LoadErrorKind.MissingKey("field") to path, error("{equals: refund}"))
-        assertEquals(LoadErrorKind.MissingOneOf(listOf("equals", "in", "matches", "exists")) to path, error("{field: kind}"))
+        assertEquals(LoadErrorKind.MissingOneOf(listOf("field", "all", "any")) to path, error("{equals: refund}"))
+        assertEquals(LoadErrorKind.MissingOneOf(listOf("equals", "in", "matches", "exists", "gt", "gte", "lt", "lte")) to path, error("{field: kind}"))
         assertEquals(LoadErrorKind.ConflictingKeys("equals", "exists") to path, error("{field: kind, equals: refund, exists: true}"))
         assertEquals(LoadErrorKind.UnknownKey("equal") to path, error("{field: kind, equal: refund}"))
+        for ((condition, first, second) in listOf(
+            Triple("{field: amount, gte: 1, lt: 9}", "gte", "lt"),
+            Triple("{field: kind, all: [{field: a, exists: true}]}", "field", "all"),
+            Triple("{all: [{field: a, exists: true}], gt: 1}", "all", "gt"),
+            Triple("{any: [{field: a, exists: true}], via: [trim]}", "any", "via"),
+            Triple("{field: kind, via: [trim], exists: true}", "via", "exists"),
+        )) {
+            assertEquals(LoadErrorKind.ConflictingKeys(first, second) to path, error(condition), condition)
+        }
+        for (number in listOf("many", "'90'", "90%", "nan", ".inf", "1e999", "", "[1]")) {
+            assertEquals(
+                LoadErrorKind.TypeMismatch(ValueKind.NUMBER) to "$path.any[0].gt",
+                error("{any: [{field: amount, gt: $number}]}"),
+                number,
+            )
+        }
     }
 
     @Test
@@ -196,7 +213,7 @@ class ConditionsTest {
                 Triple(
                     field.name,
                     field.reads.map { it.field },
-                    field.condition?.let { condition -> Triple(condition.field, condition.test, condition.origin.map { it.path }) },
+                    (field.condition as LineageCondition.Test?)?.let { condition -> Triple(condition.field, condition.test, condition.origin.map { it.path }) },
                 )
             }
         assertEquals(
@@ -233,5 +250,107 @@ class ConditionsTest {
         for (i in digests.indices) {
             for (j in i + 1 until digests.size) assertNotEquals(digests[i], digests[j])
         }
+    }
+
+    private val usageYaml =
+        """
+        schemas:
+          - name: usage
+            version: 1
+            fields:
+              - {name: host, type: string}
+              - {name: level, type: string}
+        parser:
+          format: json
+          fields: {host: /host, region: /region, note: /note, tags: /tags/-}
+        mapper:
+          schema: {name: usage, version: 1}
+          rules:
+            - target: level
+              constant: high
+              when:
+                all:
+                  - {field: region, in: [east, west]}
+                  - any:
+                      - {field: note, via: [{extract: {pattern: 'cpu ([0-9.]+)%'}}], gt: 90}
+                      - {field: tags, exists: true}
+            - {target: level, constant: normal}
+        resp:
+          schema: {name: usage, version: 1}
+        """.trimIndent() + "\n"
+
+    private fun usage(
+        from: String,
+        to: String,
+    ): String {
+        assertTrue(from in usageYaml, from)
+        return usageYaml.replaceFirst(from, to)
+    }
+
+    @Test
+    fun nestedConditionsAndOpsDecideTheRule() {
+        val specs = buildYaml(usageYaml, Registry())
+        assertTrue(specs.report.diagnostics.isEmpty())
+        for ((region, note, level) in listOf(
+            Triple("east", "cpu 93.5% on web-01", "high"),
+            Triple("east", "cpu 90% on web-01", "normal"),
+            Triple("east", "idle", "normal"),
+            Triple("north", "cpu 99%", "normal"),
+        )) {
+            val record =
+                FieldRecord().apply {
+                    insert("region", region)
+                    insert("note", note)
+                }
+            assertEquals(Value.Str(level), specs.mapper!!.map(record).get("level"), "$region $note")
+        }
+    }
+
+    @Test
+    fun locatesErrorsInsideNestedConditions() {
+        for ((from, to, path) in listOf(
+            Triple("[east, west]", "[]", "all[0].in"),
+            Triple("([0-9.]+)%", "[0-9]+%", "all[1].any[0].via[0].extract.pattern"),
+            Triple("- {field: tags, exists: true}", "- {field: region, matches: '('}", "all[1].any[1].matches"),
+            Triple("- {field: tags, exists: true}", "- all: []", "all[1].any[1].all"),
+            Triple("{extract: {pattern: 'cpu ([0-9.]+)%'}}", "{split: {separator: ' '}}", "all[1].any[0].via[0].split"),
+        )) {
+            assertEquals("mapper.rules[0].when.$path", placed(buildError(usage(from, to), Registry())).second, to)
+        }
+        for ((text, kind, path) in listOf(
+            Triple(usage("{field: region, in", "{field: area, in"), DiagnosticKind.UnknownSourceField("area"), "all[0].field"),
+            Triple(
+                usage("{field: tags, exists: true}", "{field: tags, equals: x}"),
+                DiagnosticKind.ListSourceInCondition("level", "tags"),
+                "all[1].any[1].field",
+            ),
+        )) {
+            val found = Config.fromYaml(text).check().diagnostics.first { it.severity == Severity.ERROR }
+            assertEquals(kind to "mapper.rules[0].when.$path", found.kind to found.path)
+        }
+        val year = usage("{extract: {pattern: 'cpu ([0-9.]+)%'}}", "{timestamp: {formats: ['[day].[month].[year repr:last_two]']}}")
+        assertEquals(
+            listOf("mapper.rules[0].when.all[1].any[0].via[0].timestamp.formats[0]"),
+            Config.fromYaml(year).check().diagnostics.map { it.path },
+        )
+    }
+
+    @Test
+    fun tracesNestedConditionsWithTheirOps() {
+        val origin = { path: String -> listOf(LineagePath("json", path)) }
+        assertEquals(
+            LineageCondition.All(
+                listOf(
+                    LineageCondition.Test("region", emptyList(), TestEntry.In(listOf("east", "west")), origin("/region")),
+                    LineageCondition.Any(
+                        listOf(
+                            LineageCondition.Test("note", listOf("extract"), TestEntry.Compare(Comparison.GREATER, "90"), origin("/note")),
+                            LineageCondition.Test("tags", emptyList(), TestEntry.Exists(true), origin("/tags/-")),
+                        ),
+                    ),
+                ),
+            ),
+            buildYaml(usageYaml, Registry()).lineage!!.field("level")!!.condition,
+        )
     }
 }

@@ -46,9 +46,10 @@ public data class ExplainField private constructor(
     }
 
     /**
-     * The condition of each rule tried for the field. The reads are those of
-     * the rule whose condition holds, or of a rule without a condition that
-     * follows them (#309).
+     * The tests of the conditions of each rule tried for the field, in the
+     * order they were made. The reads are those of the rule whose condition
+     * holds, or of a rule without a condition that follows them (#309). A
+     * test that `all` or `any` did not need is not listed (#318).
      */
     public val conditions: List<ExplainCondition>
         get() = Collections.unmodifiableList(conditionList)
@@ -58,15 +59,37 @@ public data class ExplainField private constructor(
 }
 
 /**
- * The condition of one rule: the source field it tests, the text found there
- * and whether the condition holds (#309).
+ * A test in the condition of one rule: the source field it tests, the text
+ * found there, the output of each op applied to it and whether the test holds
+ * (#309).
  */
-public data class ExplainCondition(
+@ConsistentCopyVisibility
+public data class ExplainCondition private constructor(
+    /** The position of the rule among the rules of its field, counted from zero (#318). */
+    public val rule: Int,
     public val field: String,
     /** The text of the field, or `null` when the record has no text for it. */
     public val text: String?,
-    public val holds: Boolean,
-)
+    private val stepList: MutableList<ExplainStep>,
+    private var isMet: Boolean,
+) {
+    /** A test that does not hold and has no steps yet. */
+    public constructor(rule: Int, field: String, text: String?) : this(rule, field, text, ArrayList(), false)
+
+    public fun push(step: ExplainStep) {
+        stepList.add(step)
+    }
+
+    public fun setHolds(holds: Boolean) {
+        isMet = holds
+    }
+
+    public val steps: List<ExplainStep>
+        get() = Collections.unmodifiableList(stepList)
+
+    public val holds: Boolean
+        get() = isMet
+}
 
 /**
  * One source read: the text found, the output of each op applied to it and

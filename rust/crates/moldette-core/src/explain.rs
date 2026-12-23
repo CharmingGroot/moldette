@@ -84,9 +84,10 @@ impl<'a> ExplainField<'a> {
         &self.name
     }
 
-    /// The condition of each rule tried for the field. The reads are those of
-    /// the rule whose condition holds, or of a rule without a condition that
-    /// follows them (#309).
+    /// The tests of the conditions of each rule tried for the field, in the
+    /// order they were made. The reads are those of the rule whose condition
+    /// holds, or of a rule without a condition that follows them (#309). A test
+    /// that `all` or `any` did not need is not listed (#318).
     pub fn conditions(&self) -> &[ExplainCondition<'a>] {
         &self.conditions
     }
@@ -112,22 +113,42 @@ impl<'a> ExplainField<'a> {
     }
 }
 
-/// The condition of one rule: the source field it tests, the text found
-/// there and whether the condition holds (#309).
+/// A test in the condition of one rule: the source field it tests, the text
+/// found there, the output of each op applied to it and whether the test
+/// holds (#309).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExplainCondition<'a> {
+    rule: usize,
     field: Cow<'a, str>,
     text: Option<Cow<'a, str>>,
+    steps: Vec<ExplainStep<'a>>,
     holds: bool,
 }
 
 impl<'a> ExplainCondition<'a> {
-    pub fn new(field: impl Into<Cow<'a, str>>, text: Option<Cow<'a, str>>, holds: bool) -> Self {
+    /// A test that does not hold and has no steps yet.
+    pub fn new(rule: usize, field: impl Into<Cow<'a, str>>, text: Option<Cow<'a, str>>) -> Self {
         Self {
+            rule,
             field: field.into(),
             text,
-            holds,
+            steps: Vec::new(),
+            holds: false,
         }
+    }
+
+    pub fn push(&mut self, step: ExplainStep<'a>) {
+        self.steps.push(step);
+    }
+
+    pub fn set_holds(&mut self, holds: bool) {
+        self.holds = holds;
+    }
+
+    /// The position of the rule among the rules of its field, counted from
+    /// zero (#318).
+    pub fn rule(&self) -> usize {
+        self.rule
     }
 
     pub fn field(&self) -> &str {
@@ -139,14 +160,24 @@ impl<'a> ExplainCondition<'a> {
         self.text.as_deref()
     }
 
+    pub fn steps(&self) -> &[ExplainStep<'a>] {
+        &self.steps
+    }
+
     pub fn holds(&self) -> bool {
         self.holds
     }
 
     pub fn into_owned(self) -> ExplainCondition<'static> {
         ExplainCondition {
+            rule: self.rule,
             field: Cow::Owned(self.field.into_owned()),
             text: self.text.map(|text| Cow::Owned(text.into_owned())),
+            steps: self
+                .steps
+                .into_iter()
+                .map(ExplainStep::into_owned)
+                .collect(),
             holds: self.holds,
         }
     }
