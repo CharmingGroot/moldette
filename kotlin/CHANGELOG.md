@@ -8,9 +8,12 @@ that implements another specification version than the release before it
 says so; 0.1.0 implements specification 0.9 (#197), 0.2.0 implements
 specification 0.11, 0.3.0 implements specification 0.13, 0.4.0 implements
 specification 0.14, 0.6.0 implements specification 0.15, 0.7.0
-implements specification 0.16, and 0.8.0 implements specification 0.19.
+implements specification 0.16, 0.8.0 implements specification 0.19, and 0.9.0
+implements specification 0.20.
 
 ## Unreleased
+
+## 0.9.0 (2026-12-23)
 
 This release implements specification 0.20.
 

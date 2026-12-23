@@ -65,12 +65,17 @@ def gradle(project, repository, home, version):
     if dists.is_dir() and not (home / "wrapper").exists():
         home.mkdir(parents=True, exist_ok=True)
         (home / "wrapper").symlink_to(dists)
-    result = subprocess.run(
-        [str(KOTLIN / "gradlew"), "-p", str(project), "-g", str(home), "--no-configuration-cache", "-q", "resolve"],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
+    command = [str(KOTLIN / "gradlew"), "-p", str(project), "-g", str(home)]
+    try:
+        result = subprocess.run(
+            [*command, "--no-configuration-cache", "-q", "resolve"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    finally:
+        # The daemon writes to `home`, which is deleted at the end.
+        subprocess.run([*command, "--stop"], capture_output=True)
     return sorted(line for line in result.stdout.splitlines() if line)
 
 
