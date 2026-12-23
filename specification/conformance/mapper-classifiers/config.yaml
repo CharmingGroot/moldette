@@ -1,0 +1,70 @@
+schemas:
+  - name: event
+    version: 1
+    fields:
+      - {name: id, type: int, required: true}
+      - {name: code, type: string}
+      - {name: category, type: string}
+      - {name: severity, type: int}
+      - {name: title, type: string}
+      - {name: team, type: string}
+      - {name: tags, type: string, list: true}
+
+parser:
+  format: json
+  fields:
+    id: /id
+    message: /message
+    text: /text
+    service: /service
+    zone: /zone
+    status: /status
+    labels: /labels/-
+
+mapper:
+  schema: {name: event, version: 1}
+  classifiers:
+    - coalesce: [message, text]
+      via:
+        - trim
+        - replace: {pattern: '^\[\w+\]\s*', with: ''}
+      fields: [code, category, level, names]
+      rules:
+        - pattern: '(?i)^disk.*full$'
+          values: {code: E-101, category: storage/disk, level: high, names: "disk,space"}
+        - pattern: 'timed? ?out'
+          when: {field: service, equals: payment}
+          values: {code: E-201, category: payment/timeout, level: critical}
+        - pattern: 'time'
+          values: {code: E-202, level: "3"}
+        - pattern: '(?<!not )ready'
+          values: {code: I-301, category: ""}
+        - when:
+            any:
+              - {field: status, gte: 500}
+              - {field: labels, exists: true}
+          values: {code: E-900, category: server}
+        - pattern: '(?i)DISK'
+          values: {code: E-102}
+        - pattern: 'ignore'
+          values: {}
+      default: {code: NONE, category: other}
+    - template: "{service}/{zone}"
+      fields: [owner]
+      rules:
+        - {pattern: '^payment/', values: {owner: billing}}
+        - {pattern: '/east$', when: {field: status, exists: false}, values: {owner: region-east}}
+  rules:
+    - target: severity
+      from: level
+      via:
+        - lookup: {table: {critical: "4", high: "3"}, keep_unmatched: true}
+    - {target: title, template: "{code}: {category}", when: {field: code, matches: "^E"}, default: "-"}
+    - {target: title, from: message}
+    - {target: team, from: owner, fallback: service, default: none}
+    - {target: tags, from: names, via: [{split: {separator: ","}}]}
+
+resp:
+  schema: {name: event, version: 1}
+
+limits: {backtrack_steps: 1000}

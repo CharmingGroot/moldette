@@ -36,13 +36,14 @@ pub use arguments::{Argument, Arguments};
 pub use diagnostic::{Diagnostic, DiagnosticKind, Report, Severity};
 pub use error::{LoadError, LoadErrorKind, ValueKind};
 pub use lineage::{
-    Lineage, LineageCondition, LineageField, LineagePath, LineageRead, LineageSource, LineageTest,
+    Lineage, LineageClassifier, LineageCondition, LineageField, LineagePath, LineageRead,
+    LineageSource, LineageTest,
 };
 pub use lower::Specs;
 pub use model::{
-    BodyEntry, ConditionEntry, Config, FieldEntry, FieldTestEntry, FormatEntry, LimitsSection,
-    MapperSection, OpEntry, ParserSection, RespSection, RuleEntry, SchemaEntry, SchemaRef,
-    SourceEntry, TestEntry,
+    BodyEntry, ClassifierEntry, ClassifierRuleEntry, ConditionEntry, Config, FieldEntry,
+    FieldTestEntry, FormatEntry, LimitsSection, MapperSection, OpEntry, ParserSection, RespSection,
+    RuleEntry, SchemaEntry, SchemaRef, SourceEntry, TestEntry,
 };
 pub use position::Position;
 pub use registry::{Registry, RegistryError};
@@ -68,6 +69,7 @@ mod tests {
         assert_send_sync::<Severity>();
         assert_send_sync::<Lineage>();
         assert_send_sync::<LineageField>();
+        assert_send_sync::<LineageClassifier>();
         assert_send_sync::<LineageSource>();
         assert_send_sync::<LineageRead>();
         assert_send_sync::<LineagePath>();

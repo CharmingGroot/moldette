@@ -27,7 +27,7 @@ implements specification 0.16.
 
 ## Unreleased
 
-This release implements specification 0.18.
+This release implements specification 0.19.
 
 ### Added
 
@@ -36,6 +36,18 @@ This release implements specification 0.18.
   applied to the text before the test (#318). `moldette-mapper` adds
   `Condition::compare`, `all`, `any` and `with_ops`, `Comparison`, `Ops` and
   `Rule::with_ops`.
+
+- The mapper section takes `classifiers`. Each reads one text, finds the first
+  of its rules whose `pattern` matches and whose `when` holds, and gives the
+  values of that rule as several fields, which the rules of the mapper read
+  like parser fields (#320). `moldette-mapper` adds `Classifier`,
+  `ClassifierRule` and `MapperSpecBuilder::classifier`, `moldette-core` adds
+  `ExplainClassifier`, and `moldette-config` adds `ClassifierEntry`,
+  `ClassifierRuleEntry`, `LineageClassifier` and two findings of the checks
+  between sections.
+- `moldette explain` and `moldette lineage` write `classifiers` when the mapper
+  has any, and the lineage names the `classifier` of a field that one gives
+  (#320).
 
 ### Changed
 

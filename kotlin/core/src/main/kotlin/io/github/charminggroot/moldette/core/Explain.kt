@@ -10,22 +10,89 @@ import java.util.Collections
 public data class Explain private constructor(
     public val schema: String,
     public val version: Long,
+    private val classifierList: MutableList<ExplainClassifier>,
     private val fieldList: MutableList<ExplainField>,
 ) {
     /** @throws IllegalArgumentException when `version` is not an unsigned 32-bit number. */
-    public constructor(schema: String, version: Long) : this(schema, version, ArrayList()) {
+    public constructor(schema: String, version: Long) : this(schema, version, ArrayList(), ArrayList()) {
         requireVersion(version)
+    }
+
+    public fun pushClassifier(classifier: ExplainClassifier) {
+        classifierList.add(classifier)
     }
 
     public fun push(field: ExplainField) {
         fieldList.add(field)
     }
 
+    /** The classifiers of the mapper in the order they ran (#320). */
+    public val classifiers: List<ExplainClassifier>
+        get() = Collections.unmodifiableList(classifierList)
+
     /** Fields in output schema order. */
     public val fields: List<ExplainField>
         get() = Collections.unmodifiableList(fieldList)
 
     public fun field(name: String): ExplainField? = fieldList.find { it.name == name }
+}
+
+/**
+ * How a classifier chose its values: the reads of its text, the tests of the
+ * conditions of its rules, the rule that applies and the values given (#320).
+ */
+@ConsistentCopyVisibility
+public data class ExplainClassifier private constructor(
+    private val conditionList: MutableList<ExplainCondition>,
+    private val readList: MutableList<ExplainRead>,
+    private var applied: Int?,
+    private val valueList: MutableList<Pair<String, String>>,
+) {
+    public constructor() : this(ArrayList(), ArrayList(), null, ArrayList())
+
+    public fun push(read: ExplainRead) {
+        readList.add(read)
+    }
+
+    public fun pushCondition(condition: ExplainCondition) {
+        conditionList.add(condition)
+    }
+
+    public fun setRule(rule: Int?) {
+        applied = rule
+    }
+
+    public fun pushValue(
+        field: String,
+        text: String,
+    ) {
+        valueList.add(field to text)
+    }
+
+    /**
+     * The tests of the conditions of the rules, in the order they were made. A
+     * rule whose pattern does not match is not tested.
+     */
+    public val conditions: List<ExplainCondition>
+        get() = Collections.unmodifiableList(conditionList)
+
+    /** The reads of the text, whose steps are the ops applied to it. They have no value. */
+    public val reads: List<ExplainRead>
+        get() = Collections.unmodifiableList(readList)
+
+    /**
+     * The position of the rule that applies among the rules of the
+     * classifier, counted from zero, or `null` when none does.
+     */
+    public val rule: Int?
+        get() = applied
+
+    /**
+     * The fields given, each with its text: the values of the rule, or the
+     * default values when none applies.
+     */
+    public val values: List<Pair<String, String>>
+        get() = Collections.unmodifiableList(valueList)
 }
 
 /** The conditions tested and the reads made for one output field, in the order they were tried. */
@@ -65,7 +132,7 @@ public data class ExplainField private constructor(
  */
 @ConsistentCopyVisibility
 public data class ExplainCondition private constructor(
-    /** The position of the rule among the rules of its field, counted from zero (#318). */
+    /** The position of the rule among the rules of its field or classifier, counted from zero (#318). */
     public val rule: Int,
     public val field: String,
     /** The text of the field, or `null` when the record has no text for it. */

@@ -1,7 +1,7 @@
 # Configuration
 
 Status: Draft\
-Version: 0.18\
+Version: 0.19\
 Date: 2026-12-23
 
 ## Scope
@@ -72,16 +72,19 @@ error fails the build and a warning does not.
 
 | Finding | Severity |
 |---|---|
-| a `from`, `coalesce`, `template`, `fallback` or a `field` in a `when` names a field the parser does not output | error |
-| a required field has no rule and no parser field of the same name | error |
+| a `from`, `coalesce`, `template`, `fallback` or a `field` in a `when` names a field that neither the parser outputs nor a classifier gives | error |
+| a classifier reads or tests a field the parser does not output | error |
+| a classifier gives a field that the parser outputs as well | error |
+| a required field has no rule and no field of a parser or a classifier with the same name | error |
 | `resp.schema` differs from `mapper.schema` | error |
-| an optional field has no rule and no parser field of the same name | warning |
-| no rule reads a parser field | warning |
+| an optional field has no rule and no field of a parser or a classifier with the same name | warning |
+| no rule or classifier reads a parser field, or no rule reads a field of a classifier | warning |
 | a deprecated field is mapped | warning |
 | a field that is not a list reads a parser field whose path has `-` | error |
 | a rule splits with a `split` without `index` a parser field whose path has `-` | error |
 | a `template` names a parser field whose path has `-` | error |
 | a `when` tests a parser field whose path has `-` with another test than `exists` | error |
+| a classifier reads the text of a parser field whose path has `-`, or tests it with another test than `exists` | error |
 | a branch of a `timestamp` format reads the last two digits of a year without the century or the full year of the same calendar | warning |
 
 The last finding concerns the mapper section alone: `mapper.md` defines which

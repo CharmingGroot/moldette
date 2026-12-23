@@ -26,7 +26,8 @@ pub use backtrack::{BacktrackRegex, Spans, StepLimitError};
 pub use context::Context;
 pub use error::SpecError;
 pub use explain::{
-    Explain, ExplainCondition, ExplainField, ExplainRead, ExplainSource, ExplainStep,
+    Explain, ExplainClassifier, ExplainCondition, ExplainField, ExplainRead, ExplainSource,
+    ExplainStep,
 };
 pub use mapped::Mapped;
 pub use names::validate_field_names;
@@ -61,6 +62,7 @@ mod tests {
         assert_send_sync::<BacktrackRegex>();
         assert_send_sync::<Explain<'_>>();
         assert_send_sync::<ExplainField<'_>>();
+        assert_send_sync::<ExplainClassifier<'_>>();
         assert_send_sync::<ExplainCondition<'_>>();
         assert_send_sync::<ExplainRead<'_>>();
         assert_send_sync::<ExplainSource<'_>>();

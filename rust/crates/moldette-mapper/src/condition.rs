@@ -1,11 +1,12 @@
 use std::cmp::Ordering;
 
-use moldette_core::{BacktrackRegex, Context, FieldRecord, RegexLimits, Spans, SpecError};
+use moldette_core::{BacktrackRegex, Context, RegexLimits, Spans, SpecError};
 use regex::Regex;
 
 use crate::op::{CompiledOp, DeclaredOp, MapScratch, Pattern, compile, invalid_argument};
 use crate::ops::{Ops, apply_ops};
 use crate::recorder::Recorder;
+use crate::source::Fields;
 
 /// A test on one source field, or several conditions, that decides whether a
 /// rule applies, added to the rule with [`Rule::when`](crate::Rule::when)
@@ -282,23 +283,23 @@ impl CompiledCondition {
     pub(crate) fn holds<'a, R: Recorder<'a>>(
         &'a self,
         rule: usize,
-        record: &FieldRecord<'a>,
+        fields: Fields<'_, 'a>,
         context: &Context,
         recorder: &mut R,
         scratch: &mut MapScratch,
     ) -> bool {
         let mut each =
-            |condition: &'a Self| condition.holds(rule, record, context, recorder, scratch);
+            |condition: &'a Self| condition.holds(rule, fields, context, recorder, scratch);
         let (field, via, test) = match self {
             Self::All(conditions) => return conditions.iter().all(each),
             Self::Any(conditions) => return conditions.iter().any(&mut each),
             Self::Test { field, via, test } => (field, via, test),
         };
-        let text = record.get_cow(field);
+        let text = fields.text(field);
         recorder.condition(rule, field, text);
         let holds = match (test, text) {
             (CompiledTest::Exists(expected), text) => {
-                (text.is_some() || record.get_list(field).is_some()) == *expected
+                (text.is_some() || fields.list(field).is_some()) == *expected
             }
             (_, None) => false,
             (_, Some(text)) if via.is_empty() => test.holds(text),

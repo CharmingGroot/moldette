@@ -26,7 +26,7 @@ const MIN_BYTES_PER_STATE: usize = 10;
 /// builds for it.
 const LONG_TEXT_BYTES: usize = 2048;
 
-/// The patterns of a `classify` op that need no backtracking.
+/// The patterns of a `classify` op or a classifier that need no backtracking.
 ///
 /// A text is read by one lazy DFA of all patterns, which each thread drops
 /// when it keeps building states instead of reusing them. Without it, a text
@@ -34,7 +34,7 @@ const LONG_TEXT_BYTES: usize = 2048;
 /// are found are tried, in order. The rules without such a text stay in one
 /// [`RegexSet`] (#316).
 #[derive(Debug)]
-pub(crate) struct Classifier {
+pub(crate) struct Patterns {
     /// The index in the op of each pattern of `dfa`.
     indexes: Vec<usize>,
     /// `None` when the patterns together exceed the size limit.
@@ -80,13 +80,14 @@ enum LazyDfa {
 }
 
 impl LazyDfa {
-    /// The first pattern of `dfa` that matches in `text`, or `Err` when the
-    /// DFA cannot tell.
-    fn first_match(
+    /// The first pattern of `dfa` that matches in `text` and that `accept`
+    /// takes, or `Err` when the DFA cannot tell.
+    fn find(
         &mut self,
         dfa: &DFA,
         free_cache: usize,
         text: &str,
+        mut accept: impl FnMut(usize) -> bool,
     ) -> Result<Option<usize>, ()> {
         if let Self::Unused = self {
             *self = Self::Used {
@@ -106,19 +107,23 @@ impl LazyDfa {
         matches.clear();
         let input = Input::new(text);
         let searched = dfa.try_which_overlapping_matches(cache, &input, matches);
-        let first = matches.iter().next().map(|id| id.as_usize());
         *bytes_read = bytes_read.saturating_add(text.len());
         let built = (cache.clear_count())
             .saturating_mul(dfa.get_config().get_cache_capacity())
             .saturating_add(cache.memory_usage());
-        if built > free_cache.max(bytes_read.saturating_mul(MAX_BUILT_PER_BYTE)) {
+        let is_dropped = built > free_cache.max(bytes_read.saturating_mul(MAX_BUILT_PER_BYTE));
+        let found = searched.map_err(drop).map(|()| {
+            let mut matches = matches.iter().map(|id| id.as_usize());
+            matches.find(|&pattern| accept(pattern))
+        });
+        if is_dropped {
             *self = Self::Dropped;
         }
-        searched.map(|()| first).map_err(drop)
+        found
     }
 }
 
-impl Clone for Classifier {
+impl Clone for Patterns {
     fn clone(&self) -> Self {
         Self {
             indexes: self.indexes.clone(),
@@ -134,9 +139,14 @@ impl Clone for Classifier {
     }
 }
 
-impl Classifier {
-    /// Compiles the patterns, each with the index of its rule.
-    pub(crate) fn new(patterns: &[(usize, &str)], limits: &RegexLimits) -> Result<Self, SpecError> {
+impl Patterns {
+    /// Compiles the patterns, each with the index of its rule. An error names
+    /// an argument of `owner`, which is `classify` or `classifier`.
+    pub(crate) fn new(
+        patterns: &[(usize, &str)],
+        owner: &str,
+        limits: &RegexLimits,
+    ) -> Result<Self, SpecError> {
         let lists: Vec<Vec<Vec<String>>> = patterns
             .iter()
             .map(|(_, pattern)| {
@@ -176,13 +186,13 @@ impl Classifier {
                     .iter()
                     .map(|texts| texts.iter().filter_map(position).collect())
                     .collect(),
-                matcher: Matcher::new(pattern, limits)?,
+                matcher: Matcher::new(pattern, owner, limits)?,
             });
         }
         let texts = AhoCorasick::builder()
             .ascii_case_insensitive(true)
             .build(positions.keys())
-            .map_err(|_| too_large("classify.rules", ""))?;
+            .map_err(|_| too_large(&format!("{owner}.rules"), ""))?;
         Ok(Self {
             indexes: patterns.iter().map(|(index, _)| *index).collect(),
             dfa: lazy_dfa(patterns, limits),
@@ -190,7 +200,7 @@ impl Classifier {
             texts,
             text_rules,
             rules,
-            others: compile_set(&others, limits)?,
+            others: compile_set(&others, owner, limits)?,
             other_rules: others.iter().map(|(index, _)| *index).collect(),
             scratch: Pool::new(Scratch::default),
         })
@@ -198,22 +208,38 @@ impl Classifier {
 
     /// The index of the first rule whose pattern matches anywhere in `text`.
     pub(crate) fn first_match(&self, text: &str) -> Option<usize> {
-        let mut scratch = self.scratch.get();
-        if let Some(dfa) = &self.dfa
-            && let Ok(first) = scratch.dfa.first_match(dfa, self.free_cache, text)
-        {
-            return first.and_then(|pattern| self.indexes.get(pattern)).copied();
-        }
-        self.search_texts(text, &mut scratch)
+        self.find(text, |_| true)
     }
 
-    fn search_texts(&self, text: &str, scratch: &mut Scratch) -> Option<usize> {
-        let other = if self.other_rules.is_empty() {
-            None
-        } else {
-            let first = self.others.matches(text).iter().next();
-            first.and_then(|i| self.other_rules.get(i)).copied()
-        };
+    /// The index of the first rule whose pattern matches anywhere in `text`
+    /// and that `accept` takes. It is asked in the order of the rules, once
+    /// for each that matches, until it takes one.
+    pub(crate) fn find(&self, text: &str, mut accept: impl FnMut(usize) -> bool) -> Option<usize> {
+        let mut scratch = self.scratch.get();
+        if let Some(dfa) = &self.dfa {
+            let mut index = None;
+            let found = scratch.dfa.find(dfa, self.free_cache, text, |pattern| {
+                index = self.indexes.get(pattern).copied();
+                index.is_some_and(&mut accept)
+            });
+            if let Ok(found) = found {
+                return found.and(index);
+            }
+        }
+        self.search_texts(text, &mut scratch, accept)
+    }
+
+    fn search_texts(
+        &self,
+        text: &str,
+        scratch: &mut Scratch,
+        mut accept: impl FnMut(usize) -> bool,
+    ) -> Option<usize> {
+        let matches = (!self.other_rules.is_empty()).then(|| self.others.matches(text));
+        let mut others = (matches.iter().flatten())
+            .filter_map(|i| self.other_rules.get(i))
+            .copied()
+            .peekable();
         let Scratch {
             found_texts,
             found_rules,
@@ -235,18 +261,26 @@ impl Classifier {
                 }
             }
         }
-        self.rules
+        for (rule, _) in self
+            .rules
             .iter()
-            .zip(found_rules.iter())
-            .filter_map(|(rule, found)| found.then_some(rule))
-            .take_while(|rule| other.is_none_or(|other| rule.index < other))
-            .filter(|rule| {
-                let contains = |texts: &Vec<usize>| texts.iter().any(|&text| found_texts[text]);
-                rule.texts.iter().all(contains)
-            })
-            .find(|rule| rule.matcher.is_match(text, matcher))
-            .map(|rule| rule.index)
-            .or(other)
+            .zip(&*found_rules)
+            .filter(|(_, found)| **found)
+        {
+            while let Some(other) = others.next_if(|&other| other < rule.index) {
+                if accept(other) {
+                    return Some(other);
+                }
+            }
+            let contains = |texts: &Vec<usize>| texts.iter().any(|&text| found_texts[text]);
+            if rule.texts.iter().all(contains)
+                && rule.matcher.is_match(text, matcher)
+                && accept(rule.index)
+            {
+                return Some(rule.index);
+            }
+        }
+        others.find(|&other| accept(other))
     }
 }
 
@@ -292,10 +326,10 @@ struct MatcherCaches {
 }
 
 impl Matcher {
-    fn new(pattern: &str, limits: &RegexLimits) -> Result<Self, SpecError> {
-        const NAME: &str = "classify.pattern";
+    fn new(pattern: &str, owner: &str, limits: &RegexLimits) -> Result<Self, SpecError> {
+        let name = format!("{owner}.pattern");
         let hir = syntax::parse(pattern).map_err(|_| SpecError::InvalidPattern {
-            name: NAME.into(),
+            name: name.clone(),
             pattern: pattern.into(),
             kind: PatternErrorKind::Syntax,
         })?;
@@ -305,10 +339,10 @@ impl Matcher {
         let nfa = Compiler::new()
             .configure(config)
             .build_from_hir(&hir)
-            .map_err(|_| too_large(NAME, pattern))?;
+            .map_err(|_| too_large(&name, pattern))?;
         Ok(Self {
             short: BoundedBacktracker::new_from_nfa(nfa.clone())
-                .map_err(|_| too_large(NAME, pattern))?,
+                .map_err(|_| too_large(&name, pattern))?,
             long: DFA::builder()
                 .configure(
                     DFA::config()
@@ -317,8 +351,8 @@ impl Matcher {
                         .skip_cache_capacity_check(true),
                 )
                 .build_from_nfa(nfa.clone())
-                .map_err(|_| too_large(NAME, pattern))?,
-            any: PikeVM::new_from_nfa(nfa).map_err(|_| too_large(NAME, pattern))?,
+                .map_err(|_| too_large(&name, pattern))?,
+            any: PikeVM::new_from_nfa(nfa).map_err(|_| too_large(&name, pattern))?,
         })
     }
 
@@ -361,7 +395,11 @@ fn too_large(name: &str, pattern: &str) -> SpecError {
 }
 
 /// Compiles the patterns without a required text, each with its rule.
-fn compile_set(rules: &[(usize, &str)], limits: &RegexLimits) -> Result<RegexSet, SpecError> {
+fn compile_set(
+    rules: &[(usize, &str)],
+    owner: &str,
+    limits: &RegexLimits,
+) -> Result<RegexSet, SpecError> {
     let build = |count: usize| {
         RegexSetBuilder::new(rules.iter().take(count).map(|(_, pattern)| pattern))
             .size_limit(limits.size)
@@ -372,7 +410,7 @@ fn compile_set(rules: &[(usize, &str)], limits: &RegexLimits) -> Result<RegexSet
         let shorter: Vec<usize> = (1..rules.len()).collect();
         let at = shorter.partition_point(|&count| build(count).is_ok());
         let (rule, pattern) = rules.get(at).copied().unwrap_or_default();
-        invalid_pattern(&format!("classify.rules[{rule}].pattern"), pattern, &err)
+        invalid_pattern(&format!("{owner}.rules[{rule}].pattern"), pattern, &err)
     })
 }
 
@@ -380,9 +418,9 @@ fn compile_set(rules: &[(usize, &str)], limits: &RegexLimits) -> Result<RegexSet
 mod tests {
     use super::*;
 
-    fn classifier(patterns: &[String]) -> Classifier {
+    fn compile(patterns: &[String]) -> Patterns {
         let patterns: Vec<_> = patterns.iter().map(String::as_str).enumerate().collect();
-        Classifier::new(&patterns, &RegexLimits::default()).expect("valid patterns")
+        Patterns::new(&patterns, "classify", &RegexLimits::default()).expect("valid patterns")
     }
 
     /// A fixed sequence of numbers below `limit`.
@@ -445,17 +483,17 @@ mod tests {
                 .map(|_| (0..1 + next(4)).map(|_| PARTS[next(20)]).collect())
                 .collect();
             let set = RegexSet::new(&patterns).expect("valid patterns");
-            let classifier = classifier(&patterns);
+            let compiled = compile(&patterns);
             for _ in 0..40 {
                 let text: String = (0..next(7)).map(|_| WORDS[next(16)]).collect();
                 let expected = set.matches(&text).iter().next();
                 assert_eq!(
-                    classifier.first_match(&text),
+                    compiled.first_match(&text),
                     expected,
                     "{patterns:?} on {text:?}"
                 );
                 assert_eq!(
-                    classifier.search_texts(&text, &mut scratch),
+                    compiled.search_texts(&text, &mut scratch, |_| true),
                     expected,
                     "searched: {patterns:?} on {text:?}"
                 );
@@ -471,7 +509,7 @@ mod tests {
 
     #[test]
     fn every_engine_gives_the_same_answer_for_long_texts() {
-        let classifier = classifier(&[
+        let compiled = compile(&[
             r"disk\s+a7\s+failed".to_owned(),
             r"disk.*\d{4}.*failed".to_owned(),
             r"disk.*\bübrig".to_owned(),
@@ -487,7 +525,7 @@ mod tests {
                     ("xübrig", None),
                 ] {
                     let text = format!("{filler}{end}");
-                    let found = classifier.search_texts(&text, &mut scratch);
+                    let found = compiled.search_texts(&text, &mut scratch, |_| true);
                     assert_eq!(found, expected, "{repeat} {end}");
                 }
             }
@@ -504,16 +542,16 @@ mod tests {
             let patterns: Vec<_> = patterns.iter().map(String::as_str).enumerate().collect();
             let mut limits = RegexLimits::default();
             limits.classify_cache = cache << 20;
-            let classifier = Classifier::new(&patterns, &limits).expect("valid patterns");
+            let compiled = Patterns::new(&patterns, "classify", &limits).expect("valid patterns");
             for i in 0..3_000 {
                 let rule = i * 7 % 400;
                 let others: String = (0..8)
                     .map(|k| format!("a{}z ", 399 - (i * 31 + k * 57) % (400 - rule)))
                     .collect();
                 let text = format!("{others}disk a{rule}z failed after disk {others}");
-                assert_eq!(classifier.first_match(&text), Some(rule), "{text}");
+                assert_eq!(compiled.first_match(&text), Some(rule), "{text}");
             }
-            let scratch = classifier.scratch.get();
+            let scratch = compiled.scratch.get();
             assert_eq!(matches!(scratch.dfa, LazyDfa::Dropped), dropped, "{part:?}");
         }
     }
@@ -523,21 +561,18 @@ mod tests {
         let patterns: Vec<String> = (0..500)
             .map(|i| format!(r"(?i)\w+\s+a{i}z\s+failed\s+code=\d+"))
             .collect();
-        let classifier = classifier(&patterns);
-        assert!(classifier.dfa.is_none());
-        assert_eq!(
-            classifier.first_match("DISK  a499z failed code=7"),
-            Some(499)
-        );
-        assert_eq!(classifier.first_match("disk a499z failed code="), None);
+        let compiled = compile(&patterns);
+        assert!(compiled.dfa.is_none());
+        assert_eq!(compiled.first_match("DISK  a499z failed code=7"), Some(499));
+        assert_eq!(compiled.first_match("disk a499z failed code="), None);
     }
 
     #[test]
     fn keeps_only_the_rules_without_a_text_in_the_set() {
         let patterns = [r"\d+", "disk", "x", "(disk|[0-9])", "paid"].map(str::to_owned);
-        let classifier = classifier(&patterns);
-        assert_eq!(classifier.other_rules, [0, 2, 3]);
-        let rules: Vec<_> = classifier.rules.iter().map(|rule| rule.index).collect();
+        let compiled = compile(&patterns);
+        assert_eq!(compiled.other_rules, [0, 2, 3]);
+        let rules: Vec<_> = compiled.rules.iter().map(|rule| rule.index).collect();
         assert_eq!(rules, [1, 4]);
     }
 }

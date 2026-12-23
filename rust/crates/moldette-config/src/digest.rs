@@ -4,9 +4,9 @@ use sha2::{Digest, Sha256};
 
 use crate::arguments::Arguments;
 use crate::model::{
-    BodyEntry, ConditionEntry, Config, FieldEntry, FieldTestEntry, FormatEntry, LimitsSection,
-    MapperSection, OpEntry, ParserSection, RespSection, RuleEntry, SchemaEntry, SchemaRef,
-    SourceEntry, TestEntry,
+    BodyEntry, ClassifierEntry, ClassifierRuleEntry, ConditionEntry, Config, FieldEntry,
+    FieldTestEntry, FormatEntry, LimitsSection, MapperSection, OpEntry, ParserSection, RespSection,
+    RuleEntry, SchemaEntry, SchemaRef, SourceEntry, TestEntry,
 };
 use crate::node::{Node, NodeValue, Scalar};
 
@@ -213,12 +213,59 @@ impl Encoder {
     fn mapper(&mut self, section: &MapperSection) {
         let MapperSection {
             schema,
+            classifiers,
             rules,
             explicit_rules,
         } = section;
         self.schema_ref(schema);
         self.list(rules, Self::rule);
-        self.flag(*explicit_rules);
+        self.tag(u8::from(*explicit_rules) + 2 * u8::from(!classifiers.is_empty()));
+        if !classifiers.is_empty() {
+            self.list(classifiers, Self::classifier);
+        }
+    }
+
+    fn classifier(&mut self, entry: &ClassifierEntry) {
+        let ClassifierEntry {
+            source,
+            via,
+            fields,
+            rules,
+            default,
+            source_positions: _,
+            field_positions: _,
+        } = entry;
+        match source {
+            SourceEntry::From(name) => {
+                self.tag(0);
+                self.text(name);
+            }
+            SourceEntry::Coalesce(names) => {
+                self.tag(1);
+                self.list(names, |encoder, name| encoder.text(name));
+            }
+            SourceEntry::Constant(value) => {
+                self.tag(2);
+                self.text(value);
+            }
+            SourceEntry::Template(template) => {
+                self.tag(3);
+                self.text(template);
+            }
+        }
+        self.list(via, Self::op);
+        self.list(fields, |encoder, name| encoder.text(name));
+        self.list(rules, |encoder, rule| {
+            let ClassifierRuleEntry {
+                pattern,
+                when,
+                values,
+            } = rule;
+            encoder.option(pattern.as_ref(), |encoder, pattern| encoder.text(pattern));
+            encoder.option(when.as_ref(), Self::condition);
+            encoder.pairs(values);
+        });
+        self.pairs(default);
     }
 
     fn schema_ref(&mut self, reference: &SchemaRef) {

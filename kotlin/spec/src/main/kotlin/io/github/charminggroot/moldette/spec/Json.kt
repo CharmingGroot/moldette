@@ -1,6 +1,8 @@
 package io.github.charminggroot.moldette.spec
 
 import io.github.charminggroot.moldette.core.Explain
+import io.github.charminggroot.moldette.core.ExplainClassifier
+import io.github.charminggroot.moldette.core.ExplainCondition
 import io.github.charminggroot.moldette.core.ExplainRead
 import io.github.charminggroot.moldette.core.ExplainSource
 import io.github.charminggroot.moldette.core.ExplainStep
@@ -102,7 +104,8 @@ public class JsonValue(
 
 /**
  * How each field of a record was filled, in its JSON representation: an
- * object of `fields`, `schema` and `version`.
+ * object of `classifiers` (when there are any), `fields`, `schema` and
+ * `version`.
  */
 public class JsonExplain(
     private val explain: Explain,
@@ -157,37 +160,80 @@ private fun writeExplain(
     out: Appendable,
     explain: Explain,
 ) {
-    out.append("{\"fields\":[")
+    out.append('{')
+    if (explain.classifiers.isNotEmpty()) {
+        out.append("\"classifiers\":[")
+        explain.classifiers.forEachIndexed { index, classifier ->
+            if (index > 0) out.append(',')
+            writeClassifier(out, classifier)
+        }
+        out.append("],")
+    }
+    out.append("\"fields\":[")
     explain.fields.forEachIndexed { index, field ->
         if (index > 0) out.append(',')
         out.append('{')
-        if (field.conditions.isNotEmpty()) {
-            out.append("\"conditions\":[")
-            field.conditions.forEachIndexed { conditionIndex, condition ->
-                if (conditionIndex > 0) out.append(',')
-                out.append("{\"field\":")
-                writeString(out, condition.field)
-                out.append(",\"holds\":").append(condition.holds.toString())
-                out.append(",\"rule\":").append(condition.rule.toString())
-                if (condition.steps.isNotEmpty()) writeSteps(out, condition.steps)
-                out.append(",\"text\":")
-                condition.text?.let { writeString(out, it) } ?: out.append("null")
-                out.append('}')
-            }
-            out.append("],")
-        }
+        writeConditions(out, field.conditions)
         out.append("\"name\":")
         writeString(out, field.name)
-        out.append(",\"reads\":[")
-        field.reads.forEachIndexed { readIndex, read ->
-            if (readIndex > 0) out.append(',')
-            writeRead(out, read)
-        }
-        out.append("]}")
+        out.append(',')
+        writeReads(out, field.reads)
+        out.append('}')
     }
     out.append("],\"schema\":")
     writeString(out, explain.schema)
     out.append(",\"version\":").append(explain.version.toString()).append('}')
+}
+
+private fun writeClassifier(
+    out: Appendable,
+    classifier: ExplainClassifier,
+) {
+    out.append('{')
+    writeConditions(out, classifier.conditions)
+    writeReads(out, classifier.reads)
+    out.append(",\"rule\":").append(classifier.rule.toString())
+    out.append(",\"values\":{")
+    classifier.values.forEachIndexed { index, (field, text) ->
+        if (index > 0) out.append(',')
+        writeString(out, field)
+        out.append(':')
+        writeString(out, text)
+    }
+    out.append("}}")
+}
+
+/** Writes the member `conditions` before another member, unless there are none. */
+private fun writeConditions(
+    out: Appendable,
+    conditions: List<ExplainCondition>,
+) {
+    if (conditions.isEmpty()) return
+    out.append("\"conditions\":[")
+    conditions.forEachIndexed { index, condition ->
+        if (index > 0) out.append(',')
+        out.append("{\"field\":")
+        writeString(out, condition.field)
+        out.append(",\"holds\":").append(condition.holds.toString())
+        out.append(",\"rule\":").append(condition.rule.toString())
+        if (condition.steps.isNotEmpty()) writeSteps(out, condition.steps)
+        out.append(",\"text\":")
+        writeOptionalString(out, condition.text)
+        out.append('}')
+    }
+    out.append("],")
+}
+
+private fun writeReads(
+    out: Appendable,
+    reads: List<ExplainRead>,
+) {
+    out.append("\"reads\":[")
+    reads.forEachIndexed { index, read ->
+        if (index > 0) out.append(',')
+        writeRead(out, read)
+    }
+    out.append(']')
 }
 
 private fun writeRead(

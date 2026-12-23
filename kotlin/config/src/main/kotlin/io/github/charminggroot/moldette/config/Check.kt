@@ -11,7 +11,9 @@ private class Mapped(
 
 internal fun checkSections(config: Config): Report {
     val diagnostics = ArrayList<Diagnostic>()
-    val outputs = config.parser?.let { parserFieldNames(it, "parser") }
+    val parsed = config.parser?.let { parserFieldNames(it, "parser") }
+    // What the rules can read, when it is known.
+    val outputs = parsed?.let { it + config.mapper?.let(::classifiedFields).orEmpty() }
     val mapped =
         config.mapper?.let { section ->
             val i = config.schemas.indexOfFirst { it.name == section.schema.name && it.version == section.schema.version }
@@ -19,8 +21,13 @@ internal fun checkSections(config: Config): Report {
         }
     if (mapped != null) fieldsWithoutRules(mapped, outputs, diagnostics)
     if (outputs != null && mapped != null) unreadFields(mapped, outputs, diagnostics)
+    if (parsed != null && mapped != null) classifierFieldsAndSources(mapped.section, parsed, diagnostics)
     if (mapped != null) ruleTargetsAndSources(mapped, outputs, diagnostics)
-    if (config.parser != null && mapped != null) listSources(mapped, listFieldNames(config.parser), diagnostics)
+    if (config.parser != null && mapped != null) {
+        val lists = listFieldNames(config.parser)
+        classifierListSources(mapped.section, lists, diagnostics)
+        listSources(mapped, lists, diagnostics)
+    }
     val mapper = config.mapper
     if (mapper != null) timestampFormats(mapper, diagnostics)
     val resp = config.resp
@@ -78,11 +85,43 @@ private fun unreadFields(
     val section = mapped.section
     val read = HashSet<String>()
     section.rules.forEachIndexed { i, rule -> ruleSources(rule, i).mapTo(read) { it.name } }
+    classifierSources(section).mapTo(read) { it.name }
     if (!section.isExplicitRules) {
         mapped.entry.fields.filter { !hasRule(section, it.name) }.mapTo(read) { it.name }
     }
     for ((name, path, position) in outputs) {
         if (name !in read) diagnostics.add(Diagnostic(DiagnosticKind.UnreadField(name), path, position))
+    }
+}
+
+private fun classifierFieldsAndSources(
+    section: MapperSection,
+    parsed: List<Declared>,
+    diagnostics: MutableList<Diagnostic>,
+) {
+    for ((name, path, position) in classifiedFields(section)) {
+        if (outputsContain(parsed, name)) diagnostics.add(Diagnostic(DiagnosticKind.ClassifiedParserField(name), path, position))
+    }
+    for ((name, path, position) in classifierSources(section)) {
+        if (!outputsContain(parsed, name)) diagnostics.add(Diagnostic(DiagnosticKind.UnknownSourceField(name), path, position))
+    }
+}
+
+private fun classifierListSources(
+    section: MapperSection,
+    lists: List<String>,
+    diagnostics: MutableList<Diagnostic>,
+) {
+    val presenceTests =
+        section.classifiers
+            .withIndex()
+            .flatMap { (i, classifier) -> classifierConditions(classifier, i) }
+            .filter { (_, tested) -> tested.test is TestEntry.Exists }
+            .mapTo(HashSet()) { it.first }
+    for ((name, path, position) in classifierSources(section)) {
+        if (name in lists && path !in presenceTests) {
+            diagnostics.add(Diagnostic(DiagnosticKind.ListSourceInClassifier(name), path, position))
+        }
     }
 }
 
@@ -157,11 +196,20 @@ private fun timestampFormats(
     section: MapperSection,
     diagnostics: MutableList<Diagnostic>,
 ) {
+    fun ofConditions(
+        condition: ConditionEntry?,
+        rulePath: String,
+    ) {
+        for ((path, test) in whenTests(condition, rulePath)) opFormats(test.via, keyPath(path, "via"), diagnostics)
+    }
+    section.classifiers.forEachIndexed { i, classifier ->
+        val path = indexPath("mapper.classifiers", i)
+        opFormats(classifier.via, keyPath(path, "via"), diagnostics)
+        classifier.rules.forEachIndexed { j, rule -> ofConditions(rule.condition, indexPath(keyPath(path, "rules"), j)) }
+    }
     section.rules.forEachIndexed { i, rule ->
         val rulePath = indexPath("mapper.rules", i)
-        for ((path, test) in rule.condition?.let { conditionTests(it, keyPath(rulePath, "when")) }.orEmpty()) {
-            opFormats(test.via, keyPath(path, "via"), diagnostics)
-        }
+        ofConditions(rule.condition, rulePath)
         opFormats(rule.via, keyPath(rulePath, "via"), diagnostics)
     }
 }
@@ -187,33 +235,63 @@ private fun ruleSources(
     index: Int,
 ): List<Declared> {
     val rulePath = indexPath("mapper.rules", index)
-    val sources =
-        when (val source = rule.source) {
-            is SourceEntry.From -> mutableListOf(Declared(source.name, keyPath(rulePath, "from"), rule.sourcePositions.getOrNull(0)))
-            is SourceEntry.Coalesce -> {
-                val coalescePath = keyPath(rulePath, "coalesce")
-                source.names.mapIndexedTo(ArrayList()) { j, name ->
-                    Declared(name, indexPath(coalescePath, j), rule.sourcePositions.getOrNull(j))
-                }
-            }
-            is SourceEntry.Constant -> mutableListOf()
-            is SourceEntry.Template -> {
-                val path = keyPath(rulePath, "template")
-                (templateFields(source.template) ?: emptyList()).mapTo(ArrayList()) {
-                    Declared(it, path, rule.sourcePositions.getOrNull(0))
-                }
-            }
-        }
+    val sources = sourceFields(rule.source, rule.sourcePositions, rulePath).toMutableList()
     rule.fallback?.let { sources.add(Declared(it, keyPath(rulePath, "fallback"), rule.fallbackPosition)) }
     ruleConditions(rule, index).mapTo(sources) { (path, test) -> Declared(test.field, path, test.fieldPosition) }
     return sources
 }
 
+private fun sourceFields(
+    source: SourceEntry,
+    positions: List<Position?>,
+    path: String,
+): List<Declared> =
+    when (source) {
+        is SourceEntry.From -> listOf(Declared(source.name, keyPath(path, "from"), positions.getOrNull(0)))
+        is SourceEntry.Coalesce -> {
+            val coalescePath = keyPath(path, "coalesce")
+            source.names.mapIndexed { j, name -> Declared(name, indexPath(coalescePath, j), positions.getOrNull(j)) }
+        }
+        is SourceEntry.Constant -> emptyList()
+        is SourceEntry.Template ->
+            templateFields(source.template).orEmpty().map { Declared(it, keyPath(path, "template"), positions.getOrNull(0)) }
+    }
+
+/** The tests in the `when` of the rule at `path`, each with the path of its condition. */
+private fun whenTests(
+    condition: ConditionEntry?,
+    path: String,
+): List<Pair<String, ConditionEntry.Test>> = condition?.let { conditionTests(it, keyPath(path, "when")) }.orEmpty()
+
 /** The tests in the `when` of a rule, each with the path of its field. */
 private fun ruleConditions(
     rule: RuleEntry,
     index: Int,
+): List<Pair<String, ConditionEntry.Test>> =
+    whenTests(rule.condition, indexPath("mapper.rules", index)).map { (at, test) -> keyPath(at, "field") to test }
+
+/** The fields the classifiers give. */
+private fun classifiedFields(section: MapperSection): List<Declared> =
+    section.classifiers.withIndex().flatMap { (i, classifier) ->
+        val path = keyPath(indexPath("mapper.classifiers", i), "fields")
+        classifier.fields.mapIndexed { j, name -> Declared(name, indexPath(path, j), classifier.fieldPositions.getOrNull(j)) }
+    }
+
+/** The parser fields the classifiers read. */
+private fun classifierSources(section: MapperSection): List<Declared> =
+    section.classifiers.withIndex().flatMap { (i, classifier) ->
+        sourceFields(classifier.source, classifier.sourcePositions, indexPath("mapper.classifiers", i)) +
+            classifierConditions(classifier, i).map { (path, test) -> Declared(test.field, path, test.fieldPosition) }
+    }
+
+/** The tests in the rules of a classifier, each with the path of its field. */
+private fun classifierConditions(
+    classifier: ClassifierEntry,
+    index: Int,
 ): List<Pair<String, ConditionEntry.Test>> {
-    val path = keyPath(indexPath("mapper.rules", index), "when")
-    return rule.condition?.let { conditionTests(it, path) }.orEmpty().map { (at, test) -> keyPath(at, "field") to test }
+    val path = keyPath(indexPath("mapper.classifiers", index), "rules")
+    return classifier.rules
+        .withIndex()
+        .flatMap { (i, rule) -> whenTests(rule.condition, indexPath(path, i)) }
+        .map { (at, test) -> keyPath(at, "field") to test }
 }

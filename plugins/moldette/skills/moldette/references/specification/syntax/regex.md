@@ -1,7 +1,7 @@
 # Regular expressions
 
 Status: Draft\
-Version: 0.17\
+Version: 0.19\
 Date: 2026-12-23
 
 ## Scope
@@ -88,13 +88,14 @@ Matching takes steps: each instruction of the compiled pattern and each
 character looked at is one. An implementation MUST count the steps that
 `../reference-cases/backtrack.tsv` gives, so that the same texts reach the
 limit everywhere. One record of a `regex` parser, one run of an
-op on one text, and one test of a condition, MUST take at most
-`backtrack_steps` steps, over all matches of a `replace` and all rules of a
-`classify`. When they run out:
+op on one text, one run of a classifier, and one test of a condition, MUST
+take at most `backtrack_steps` steps, over all matches of a `replace` and all
+patterns of a `classify` or a classifier. When they run out:
 
 - a record read with the `regex` format is `malformed`
 - an op gives no value, so a `classify` does not go on to its next rule or to
   its `default`
+- a classifier gives no field (`../mapper.md`)
 - a condition does not hold
 
 ## Limits
@@ -106,14 +107,14 @@ patterns (#193). The size and cache keys are in MiB, and each key is optional.
 |---|---|---|
 | `regex_size_mib` | 10 | the compiled size of each pattern |
 | `regex_cache_mib` | 2 | the cache of the matching automaton of each pattern of the `regex` format, the `extract` op and the `matches` of a condition, kept by each thread |
-| `classify_cache_mib` | 32 | the cache of the matching automaton of the patterns of each `classify` op, kept by each thread |
+| `classify_cache_mib` | 32 | the cache of the matching automaton of the patterns of each `classify` op and each classifier, kept by each thread |
 | `backtrack_steps` | 0 | the steps of the patterns that need backtracking (Backtracking patterns) |
 
 A pattern larger than `regex_size_mib` is a configuration error of the kind
 `limit`. An implementation MAY apply it as well to patterns of a `classify` op
-that it compiles together (#316). The cache limits change how fast a pattern matches, never what it matches. An
-implementation whose engine has no such cache MUST accept the cache keys and
-MAY ignore them.
+or a classifier that it compiles together (#316). The cache limits change how
+fast a pattern matches, never what it matches. An implementation whose engine
+has no such cache MUST accept the cache keys and MAY ignore them.
 
 An implementation MAY reject a pattern that the reference implementation
 accepts, such as one too large to compile within its limits, with a

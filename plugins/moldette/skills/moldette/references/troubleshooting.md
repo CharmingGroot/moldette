@@ -93,14 +93,17 @@ error: order.yaml: parser: unknown key `separator` at line 10, column 3
 | ``unknown field type `number` `` | not one of `string`, `int`, `float`, `bool`, `timestamp`, `ip` | use one of them |
 | ``schema `t` version 2 is not defined`` | `mapper.schema` or `resp.schema` names a schema that `schemas` does not declare | match the name and version |
 | ``field `x` is not in the output schema`` | a rule targets a field the schema does not have | add the field or fix the target |
-| ``the parser outputs no field `amt` `` | `from`, `coalesce`, `template`, `fallback` or `when` names a field the parser does not output | add it to `parser.fields` or fix the name |
+| ``the parser outputs no field `amt` `` | `from`, `coalesce`, `template`, `fallback` or `when` names a field that neither the parser nor a classifier gives | add it to `parser.fields` or to the `fields` of a classifier, or fix the name; a classifier itself reads parser fields only |
 | ``the template of field `x` names parser field `y`, which gives a list`` | a `template` names a parser field whose JSON path has `-` | read one element, such as `/items/0/sku`, or map the list to a list field with `from` |
 | ``required field `x` has no source in any record`` | a required field has no rule and no parser field of the same name | add a rule or a parser field |
 | ``field `x` has a rule after a rule without `when` `` | a rule that can never apply, as the one before it takes every record | put the rule without `when` last |
 | ``the condition of field `x` tests the text of parser field `y`, which gives a list`` | a `when` compares a parser field whose JSON path has `-` | test it with `exists`, or read one element |
+| ``a classifier reads the text of parser field `x`, which gives a list`` | the source or a `when` of a classifier reads a parser field whose JSON path has `-` | read one element, such as `/items/0/sku`, or test the field with `exists` |
+| ``the parser outputs a field `x` as well`` | a name in the `fields` of a classifier is also a parser field | rename one of them |
+| ``missing one of `pattern`, `when` `` | a rule of a classifier without a test | give one or both; put the values for all other records in `default` |
 | ``expected a number`` | `gt`, `gte`, `lt` or `lte` with a quoted number, a unit or another text | write the number alone, such as `gt: 90` |
 | ``unknown op `x` `` / ``unknown format `x` `` | not a built-in op or format | the command and the sidecar provide only the built-in ones |
-| ``no rule reads field `x` `` (warning) | a parser field nothing uses | remove it, or map it |
+| ``no rule reads field `x` `` (warning) | a field of the parser or a classifier that nothing uses | remove it, or map it |
 | ``field `x` has no source in any record`` (warning) | an optional field that can never be filled | add a source, or remove the field |
 | ``deprecated field `x` is mapped`` (warning) | a field marked `deprecated` still gets a value | stop mapping it when readers no longer need it |
 | ``format `x` can read the last two digits of a year without its century, which are not used as a year`` (warning) | a branch of a `timestamp` format has `[year repr:last_two]` without `[year repr:century]`; a text that takes it gets `year` or the reference time, or no value | read a four-digit year, or write the century with a `replace` before the op |
@@ -121,7 +124,7 @@ repetition needs a group``:
 | backreferences are not supported | capture both parts and compare them outside moldette, or allow them with `limits.backtrack_steps` |
 | atomic groups are not supported | write the pattern without the group, and check it on sample records: `(?>a+)a` never matches in a backtracking engine, while `a+a` matches `aa`; or allow them with `limits.backtrack_steps` |
 | a repetition of a repetition needs a group | `a++` from other engines means `a+` here; write `a+`, or `(a+)+` to repeat a repetition; with `limits.backtrack_steps`, `a++` is possessive as in other engines |
-| exceeds a limit | use ASCII classes such as `(?-u:\w)`, or raise `limits.regex_size_mib`; the patterns of a `classify` op share the limit, and the error names the first rule that takes them over it |
+| exceeds a limit | use ASCII classes such as `(?-u:\w)`, or raise `limits.regex_size_mib`; the patterns of a `classify` op or a classifier share the limit, and the error names the first rule that takes them over it |
 
 ## A source that changed
 

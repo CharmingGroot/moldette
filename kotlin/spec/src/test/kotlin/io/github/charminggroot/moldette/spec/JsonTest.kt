@@ -1,6 +1,7 @@
 package io.github.charminggroot.moldette.spec
 
 import io.github.charminggroot.moldette.core.Explain
+import io.github.charminggroot.moldette.core.ExplainClassifier
 import io.github.charminggroot.moldette.core.ExplainCondition
 import io.github.charminggroot.moldette.core.ExplainField
 import io.github.charminggroot.moldette.core.ExplainRead
@@ -92,6 +93,30 @@ class JsonTest {
         assertEquals(
             """{"status":"ok","fields":{},"emptied":[],"explain":{"fields":[],"schema":"order","version":2}}""",
             JsonResponse.withExplain(response, Explain("order", 2)).toJson(),
+        )
+    }
+
+    @Test
+    fun explainListsClassifiersBeforeTheFields() {
+        val classifier =
+            ExplainClassifier().apply {
+                push(ExplainRead(ExplainSource.Field("note"), " late ").apply { push(ExplainStep("trim", "late")) })
+                pushCondition(ExplainCondition(2, "kind", "a").apply { setHolds(true) })
+                setRule(2)
+                pushValue("code", "E\"1")
+                pushValue("level", "3")
+            }
+        val explain =
+            Explain("order", 1).apply {
+                pushClassifier(classifier)
+                pushClassifier(ExplainClassifier())
+            }
+        assertEquals(
+            """{"classifiers":[{"conditions":[{"field":"kind","holds":true,"rule":2,"text":"a"}],""" +
+                """"reads":[{"source":{"field":"note"},"steps":[{"op":"trim","output":"late"}],"text":" late ","value":null}],""" +
+                """"rule":2,"values":{"code":"E\"1","level":"3"}},{"reads":[],"rule":null,"values":{}}],""" +
+                """"fields":[],"schema":"order","version":1}""",
+            JsonExplain(explain).toJson(),
         )
     }
 

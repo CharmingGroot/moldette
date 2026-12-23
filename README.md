@@ -217,6 +217,7 @@ records and find out why a field is empty:
 | Operations | trim, split, extract, replace, change case, look up in a table, classify by pattern, parse timestamps, combine fields |
 | Missing values | try several fields in order, then a fallback, a default or a constant |
 | Conditions | apply a rule only when other fields equal a text, match a pattern, exist or hold a number above or below a limit |
+| Classification | find the first of many patterns and conditions that applies, and fill several fields from it, such as a code, a category and a level |
 | Types | string, int, float, bool, timestamp, IP address, and lists of them |
 | Regular expressions | the syntax of the Rust `regex` crate, in linear time. Look-around and backreferences work too once you set a [step limit](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md#backtrack_steps). |
 | Encodings | UTF-8, EUC-KR, Shift_JIS and the rest of the WHATWG Encoding Standard |

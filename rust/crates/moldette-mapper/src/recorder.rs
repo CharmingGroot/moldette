@@ -1,8 +1,8 @@
 use std::borrow::Cow;
 
 use moldette_core::{
-    Explain, ExplainCondition, ExplainField, ExplainRead, ExplainSource, ExplainStep, OutputSchema,
-    Value,
+    Explain, ExplainClassifier, ExplainCondition, ExplainField, ExplainRead, ExplainSource,
+    ExplainStep, OutputSchema, Value,
 };
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
@@ -13,10 +13,18 @@ use crate::op::CompiledOp;
 pub(crate) trait Recorder<'a> {
     const RECORDS: bool = true;
 
+    /// Starts a classifier; the tests, reads and steps that follow belong to
+    /// it until [`classified`](Self::classified) (#320).
+    fn classifier(&mut self);
+
+    /// Ends a classifier with the position of the rule that applies and the
+    /// values given.
+    fn classified(&mut self, rule: Option<usize>, values: &'a [(String, String)]);
+
     fn field(&mut self, name: &'a str);
 
     /// Starts a test on `field` in the condition of the rule at `rule` among
-    /// those of the output field; the steps that follow belong to it until
+    /// those of the output field or the classifier; the steps that follow belong to it until
     /// [`tested`](Self::tested) (#309, #318).
     fn condition(&mut self, rule: usize, field: &'a str, text: Option<&Cow<'a, str>>);
 
@@ -55,6 +63,10 @@ pub(crate) struct Discard;
 impl<'a> Recorder<'a> for Discard {
     const RECORDS: bool = false;
 
+    fn classifier(&mut self) {}
+
+    fn classified(&mut self, _rule: Option<usize>, _values: &'a [(String, String)]) {}
+
     fn field(&mut self, _name: &'a str) {}
 
     fn condition(&mut self, _rule: usize, _field: &'a str, _text: Option<&Cow<'a, str>>) {}
@@ -80,6 +92,7 @@ impl<'a> Recorder<'a> for Discard {
 
 pub(crate) struct ExplainRecorder<'a> {
     explain: Explain<'a>,
+    classifier: Option<ExplainClassifier<'a>>,
     field: Option<ExplainField<'a>>,
     condition: Option<ExplainCondition<'a>>,
     read: Option<ExplainRead<'a>>,
@@ -90,6 +103,7 @@ impl<'a> ExplainRecorder<'a> {
     pub(crate) fn new(schema: &'a OutputSchema) -> Self {
         Self {
             explain: Explain::new(schema.name(), schema.version()),
+            classifier: None,
             field: None,
             condition: None,
             read: None,
@@ -108,7 +122,12 @@ impl<'a> ExplainRecorder<'a> {
     }
 
     fn close_read(&mut self) {
-        if let (Some(field), Some(read)) = (&mut self.field, self.read.take()) {
+        let Some(read) = self.read.take() else {
+            return;
+        };
+        if let Some(classifier) = &mut self.classifier {
+            classifier.push(read);
+        } else if let Some(field) = &mut self.field {
             field.push(read);
         }
     }
@@ -122,6 +141,21 @@ impl<'a> ExplainRecorder<'a> {
 }
 
 impl<'a> Recorder<'a> for ExplainRecorder<'a> {
+    fn classifier(&mut self) {
+        self.classifier = Some(ExplainClassifier::new());
+    }
+
+    fn classified(&mut self, rule: Option<usize>, values: &'a [(String, String)]) {
+        self.close_read();
+        if let Some(mut classifier) = self.classifier.take() {
+            classifier.set_rule(rule);
+            for (field, value) in values {
+                classifier.push_value(field.as_str(), value.as_str());
+            }
+            self.explain.push_classifier(classifier);
+        }
+    }
+
     fn field(&mut self, name: &'a str) {
         self.close_field();
         self.field = Some(ExplainField::new(name));
@@ -132,8 +166,13 @@ impl<'a> Recorder<'a> for ExplainRecorder<'a> {
     }
 
     fn tested(&mut self, holds: bool) {
-        if let (Some(field), Some(mut condition)) = (&mut self.field, self.condition.take()) {
-            condition.set_holds(holds);
+        let Some(mut condition) = self.condition.take() else {
+            return;
+        };
+        condition.set_holds(holds);
+        if let Some(classifier) = &mut self.classifier {
+            classifier.push_condition(condition);
+        } else if let Some(field) = &mut self.field {
             field.push_condition(condition);
         }
     }

@@ -129,6 +129,13 @@ version is unknown.
   before the test, such as an `extract` that takes `93.5` from `cpu 93.5%`. A
   field may have several such rules, tried in order, and a rule without `when`
   goes last. There is no `not`: put a rule for the records to leave out first.
+- **A text that decides several fields takes `classifiers`** in the mapper, from
+  moldette 0.19, instead of one `classify` op per field. Each has a source
+  (`from`, `coalesce` or `template`), `fields` with the names it gives, `rules`
+  with `pattern`, `when` or both and a map `values`, and an optional map
+  `default`. The first rule that applies gives its values, which the rules of
+  the mapper read like parser fields. The names must differ from the parser
+  fields, and a classifier cannot read another one.
 - **`default` applies only when no source text is read.** An empty string is a
   text, so it is converted (and usually emptied) rather than replaced by the
   default; use `empty_as_none` or `none_values` for such values.

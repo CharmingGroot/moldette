@@ -1,15 +1,13 @@
 use std::borrow::Cow;
 
-use moldette_core::{
-    Context, Field, FieldRecord, Mapped, RegexLimits, SpecError, TemplatePiece, Type, Value,
-    parse_template,
-};
+use moldette_core::{Context, Field, Mapped, RegexLimits, SpecError, TemplatePiece, Type, Value};
 
 use crate::coerce::{coerce, to_timestamp};
 use crate::condition::{CompiledCondition, Condition};
 use crate::op::{self, CompiledOp, DeclaredOp, MapScratch, invalid_argument};
 use crate::ops::{Ops, apply_ops};
 use crate::recorder::{Discard, Recorder};
+use crate::source::{Fields, Got, Read, Source, read_field};
 use crate::telemetry;
 
 /// Where one output field takes its value from, and the ops applied to it.
@@ -25,14 +23,6 @@ pub struct Rule {
     via: Vec<DeclaredOp>,
     default: Option<String>,
     when: Option<Condition>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Source {
-    Field(String),
-    Coalesce(Vec<String>),
-    Const(String),
-    Template(String),
 }
 
 impl Rule {
@@ -130,15 +120,7 @@ impl Rule {
             .as_ref()
             .map(|condition| condition.compile(limits))
             .transpose()?;
-        if matches!(&self.source, Source::Coalesce(from) if from.is_empty()) {
-            return Err(invalid_argument("coalesce.from", ""));
-        }
-        let template = match &self.source {
-            Source::Template(template) => {
-                parse_template(template).ok_or_else(|| invalid_argument("template", template))?
-            }
-            _ => Vec::new(),
-        };
+        let template = self.source.compile()?;
         if let Some(value) = &self.default
             && (field.is_list() || coerce(Cow::Borrowed(value), field.ty()).is_none())
         {
@@ -186,27 +168,27 @@ impl CompiledRule {
     pub(crate) fn applies<'a, R: Recorder<'a>>(
         &'a self,
         position: usize,
-        record: &FieldRecord<'a>,
+        fields: Fields<'_, 'a>,
         context: &Context,
         recorder: &mut R,
         scratch: &mut MapScratch,
     ) -> bool {
         self.when
             .as_ref()
-            .is_none_or(|when| when.holds(position, record, context, recorder, scratch))
+            .is_none_or(|when| when.holds(position, fields, context, recorder, scratch))
     }
 
     pub(crate) fn run<'a, R: Recorder<'a>>(
         &'a self,
         field: &'a Field,
-        record: &FieldRecord<'a>,
+        fields: Fields<'_, 'a>,
         context: &Context,
         mapped: &mut Mapped<'a>,
         recorder: &mut R,
         scratch: &mut MapScratch,
     ) {
         let list = field.is_list();
-        let primary = self.read(record, list, recorder);
+        let primary = (self.declared.source).read(&self.template, fields, list, recorder);
         let mut found = primary.is_some();
         let mut value =
             primary.and_then(|got| self.convert_got(got, field, context, recorder, scratch));
@@ -215,7 +197,7 @@ impl CompiledRule {
                 .declared
                 .fallback
                 .as_deref()
-                .and_then(|name| read_field(name, record, list, recorder));
+                .and_then(|name| read_field(name, fields, list, recorder));
             found |= fallback.is_some();
             value =
                 fallback.and_then(|got| self.convert_got(got, field, context, recorder, scratch));
@@ -280,41 +262,6 @@ impl CompiledRule {
         Some((value.into_owned(), failed))
     }
 
-    fn read<'a, 'r, R: Recorder<'a>>(
-        &'a self,
-        record: &'r FieldRecord<'a>,
-        list: bool,
-        recorder: &mut R,
-    ) -> Option<Got<'a, 'r>> {
-        match &self.declared.source {
-            Source::Field(name) => read_field(name, record, list, recorder),
-            Source::Coalesce(names) => names
-                .iter()
-                .find_map(|name| read_field(name, record, list, recorder)),
-            Source::Const(value) => {
-                recorder.constant(value);
-                Some(Got::Read(Read::Text(Cow::Borrowed(value.as_str()))))
-            }
-            Source::Template(template) => {
-                let mut text = String::new();
-                for piece in &self.template {
-                    match piece {
-                        TemplatePiece::Text(piece) => text.push_str(piece),
-                        TemplatePiece::Field(name) => {
-                            let value = record.get_cow(name);
-                            recorder.read(name, value);
-                            text.push_str(value?);
-                        }
-                        _ => return None,
-                    }
-                }
-                let text = Cow::Owned(text);
-                recorder.template(template, &text);
-                Some(Got::Read(Read::Text(text)))
-            }
-        }
-    }
-
     fn convert<'a, R: Recorder<'a>>(
         &'a self,
         read: Read<'a>,
@@ -376,36 +323,4 @@ fn convert_text<'a, R: Recorder<'a>>(
     };
     recorder.coerced(value.as_ref());
     value
-}
-
-enum Read<'a> {
-    Text(Cow<'a, str>),
-    Items(Vec<Cow<'a, str>>),
-}
-
-// An owned record value is borrowed for the rule and only the result copied; see #235.
-enum Got<'a, 'r> {
-    Read(Read<'a>),
-    Detached(&'r str),
-}
-
-fn read_field<'a, 'r, R: Recorder<'a>>(
-    name: &'a str,
-    record: &'r FieldRecord<'a>,
-    list: bool,
-    recorder: &mut R,
-) -> Option<Got<'a, 'r>> {
-    if list && let Some(items) = record.get_list(name) {
-        recorder.items(name);
-        return Some(Got::Read(Read::Items(items.to_vec())));
-    }
-    let text = record.get_cow(name);
-    if !R::RECORDS
-        && let Some(Cow::Owned(text)) = text
-    {
-        return Some(Got::Detached(text));
-    }
-    let text = text.cloned();
-    recorder.read(name, text.as_ref());
-    text.map(|text| Got::Read(Read::Text(text)))
 }

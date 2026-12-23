@@ -618,6 +618,86 @@ A range takes two conditions of an `all`, one with `gte` and one with `lt`. To
 leave some records out, put a rule for them first. `moldette explain` shows
 the tests made for each field, with the text after each op.
 
+### Classifiers
+
+A message often decides several fields at once, such as a code, a category and
+a level. An item of `classifiers` reads one text, finds its first rule that
+applies and gives the values of that rule as fields. The rules under `rules`
+then read them like parser fields, and a schema field of the same name needs
+no rule.
+
+```yaml
+schemas:
+  - name: event
+    version: 1
+    fields:
+      - {name: host, type: string, required: true}
+      - {name: error_code, type: string, required: true}
+      - {name: category, type: string}
+      - {name: level, type: int}
+      - {name: summary, type: string}
+
+parser:
+  format: json
+  fields: {host: /host, service: /service, status: /status, message: /message}
+
+mapper:
+  schema: {name: event, version: 1}
+  classifiers:
+    - from: message
+      fields: [code, category, level]
+      rules:
+        - pattern: 'disk.*full'
+          values: {code: E-101, category: storage, level: 3}
+        - pattern: 'timed? ?out'
+          when: {field: service, equals: payment}
+          values: {code: E-201, category: payment, level: 4}
+        - when: {field: status, gte: 500}
+          values: {code: E-900, category: server}
+      default: {code: NONE}
+  rules:
+    - {target: error_code, from: code}
+    - target: summary
+      template: "{code} on {host}"
+      when: {field: level, gte: 4}
+
+resp:
+  schema: {name: event, version: 1}
+```
+
+```text input
+{"host":"web-01","service":"files","message":"disk 2 is full"}
+{"host":"web-02","service":"payment","status":504,"message":"request timed out"}
+{"host":"web-03","service":"mail","status":504,"message":"request timed out"}
+{"host":"web-04","service":"mail","status":200,"message":"sent"}
+```
+
+```json output
+{"status":"ok","fields":{"host":"web-01","error_code":"E-101","category":"storage","level":3},"emptied":[]}
+{"status":"ok","fields":{"host":"web-02","error_code":"E-201","category":"payment","level":4,"summary":"E-201 on web-02"},"emptied":[]}
+{"status":"ok","fields":{"host":"web-03","error_code":"E-900","category":"server"},"emptied":[]}
+{"status":"ok","fields":{"host":"web-04","error_code":"NONE"},"emptied":[]}
+```
+
+A rule has a `pattern`, a `when` or both, and applies when all it has hold. The
+third record matches the second pattern but comes from another service, so the
+next rule is tried. A field that a rule leaves out, such as `level` in the
+third rule, is absent, and the `fallback` or `default` of a rule that reads it
+applies.
+
+- `fields` names every field the rules may give, so a misspelled name in one of
+  many rules is an error. A name the parser outputs as well is also an error.
+- The text comes from `from`, `coalesce` or `template`, and `via` applies ops to
+  it, as in a rule. In a record without the text, only rules without a
+  `pattern` can apply, and `default` is given when none does.
+- A classifier reads parser fields only, not those of another classifier.
+- `moldette explain` shows which rule applied, counted from zero, and the
+  values it gave. To have the rule in the output, give each rule a code as one
+  of its values.
+
+The patterns are searched together, so the time grows much more slowly than the
+number of rules. Use the op `classify` when the text decides a single field.
+
 ### Ops
 
 `via` applies ops in order to the text before it converts: `trim`, `split`,
@@ -946,12 +1026,12 @@ the configuration:
 | `(?<=user=)\w+` | a value after a text that is not part of the match |
 | `(\w+) \1` | the same text twice |
 
-The number is the most steps that one record, one run of an op or one test of
-a condition may take.
+The number is the most steps that one record, one run of an op or a classifier,
+or one test of a condition may take.
 One million steps take a few milliseconds whatever the length of the record. A
-record that needs more is `malformed`, an op that needs more gives no value,
-and a condition that needs more does not hold, so that one record cannot hold
-up the others. Patterns without these
+record that needs more is `malformed`, an op or a classifier that needs more
+gives no value, and a condition that needs more does not hold, so that one
+record cannot hold up the others. Patterns without these
 constructs are matched as before, in linear time.
 
 A pattern with look-around usually needs 3 to 12 steps for each character of a

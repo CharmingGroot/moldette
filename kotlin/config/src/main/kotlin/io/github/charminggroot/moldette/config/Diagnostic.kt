@@ -41,6 +41,8 @@ public data class Diagnostic internal constructor(
                 is DiagnosticKind.SplitOfListSource,
                 is DiagnosticKind.ListSourceInTemplate,
                 is DiagnosticKind.ListSourceInCondition,
+                is DiagnosticKind.ListSourceInClassifier,
+                is DiagnosticKind.ClassifiedParserField,
                 -> Severity.ERROR
                 is DiagnosticKind.AbsentField,
                 is DiagnosticKind.UnreadField,
@@ -63,7 +65,11 @@ public enum class Severity {
 public sealed interface DiagnosticKind {
     public val message: String
 
-    /** A `from`, `coalesce`, `template`, `fallback` or `when` names a field the parser never outputs. An error. */
+    /**
+     * A `from`, `coalesce`, `template`, `fallback` or `when` names a field
+     * that neither the parser outputs nor, for a rule of the mapper, a
+     * classifier gives. An error.
+     */
     public data class UnknownSourceField(
         public val name: String,
     ) : DiagnosticKind {
@@ -91,7 +97,7 @@ public sealed interface DiagnosticKind {
         override val message: String get() = "field `$name` has no source in any record"
     }
 
-    /** No rule reads the parser field. A warning. */
+    /** No rule reads the field of the parser or a classifier. A warning. */
     public data class UnreadField(
         public val name: String,
     ) : DiagnosticKind {
@@ -162,6 +168,24 @@ public sealed interface DiagnosticKind {
     ) : DiagnosticKind {
         override val message: String
             get() = "the condition of field `${this.field}` tests the text of parser field `$source`, which gives a list"
+    }
+
+    /**
+     * A classifier reads the text of a parser field whose JSON path reads
+     * every element of an array, or a condition in it tests the text (#320).
+     * An error.
+     */
+    public data class ListSourceInClassifier(
+        public val source: String,
+    ) : DiagnosticKind {
+        override val message: String get() = "a classifier reads the text of parser field `$source`, which gives a list"
+    }
+
+    /** A classifier gives a field that the parser outputs as well (#320). An error. */
+    public data class ClassifiedParserField(
+        public val name: String,
+    ) : DiagnosticKind {
+        override val message: String get() = "the parser outputs a field `$name` as well"
     }
 
     /**

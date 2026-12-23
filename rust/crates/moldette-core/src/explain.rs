@@ -8,6 +8,7 @@ use crate::Value;
 pub struct Explain<'a> {
     schema: Cow<'a, str>,
     version: u32,
+    classifiers: Vec<ExplainClassifier<'a>>,
     fields: Vec<ExplainField<'a>>,
 }
 
@@ -16,8 +17,13 @@ impl<'a> Explain<'a> {
         Self {
             schema: schema.into(),
             version,
+            classifiers: Vec::new(),
             fields: Vec::new(),
         }
+    }
+
+    pub fn push_classifier(&mut self, classifier: ExplainClassifier<'a>) {
+        self.classifiers.push(classifier);
     }
 
     pub fn push(&mut self, field: ExplainField<'a>) {
@@ -30,6 +36,11 @@ impl<'a> Explain<'a> {
 
     pub fn version(&self) -> u32 {
         self.version
+    }
+
+    /// The classifiers of the mapper in the order they ran (#320).
+    pub fn classifiers(&self) -> &[ExplainClassifier<'a>] {
+        &self.classifiers
     }
 
     /// Fields in output schema order.
@@ -45,10 +56,85 @@ impl<'a> Explain<'a> {
         Explain {
             schema: Cow::Owned(self.schema.into_owned()),
             version: self.version,
+            classifiers: (self.classifiers.into_iter())
+                .map(ExplainClassifier::into_owned)
+                .collect(),
             fields: self
                 .fields
                 .into_iter()
                 .map(ExplainField::into_owned)
+                .collect(),
+        }
+    }
+}
+
+/// How a classifier chose its values: the reads of its text, the tests of the
+/// conditions of its rules, the rule that applies and the values given (#320).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ExplainClassifier<'a> {
+    conditions: Vec<ExplainCondition<'a>>,
+    reads: Vec<ExplainRead<'a>>,
+    rule: Option<usize>,
+    values: Vec<(Cow<'a, str>, Cow<'a, str>)>,
+}
+
+impl<'a> ExplainClassifier<'a> {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn push(&mut self, read: ExplainRead<'a>) {
+        self.reads.push(read);
+    }
+
+    pub fn push_condition(&mut self, condition: ExplainCondition<'a>) {
+        self.conditions.push(condition);
+    }
+
+    pub fn set_rule(&mut self, rule: Option<usize>) {
+        self.rule = rule;
+    }
+
+    pub fn push_value(&mut self, field: impl Into<Cow<'a, str>>, text: impl Into<Cow<'a, str>>) {
+        self.values.push((field.into(), text.into()));
+    }
+
+    /// The tests of the conditions of the rules, in the order they were made.
+    /// A rule whose pattern does not match is not tested.
+    pub fn conditions(&self) -> &[ExplainCondition<'a>] {
+        &self.conditions
+    }
+
+    /// The reads of the text, whose steps are the ops applied to it. They have
+    /// no value.
+    pub fn reads(&self) -> &[ExplainRead<'a>] {
+        &self.reads
+    }
+
+    /// The position of the rule that applies among the rules of the
+    /// classifier, counted from zero, or `None` when none does.
+    pub fn rule(&self) -> Option<usize> {
+        self.rule
+    }
+
+    /// The fields given, each with its text: the values of the rule, or the
+    /// default values when none applies.
+    pub fn values(&self) -> impl Iterator<Item = (&str, &str)> {
+        (self.values.iter()).map(|(field, text)| (field.as_ref(), text.as_ref()))
+    }
+
+    pub fn into_owned(self) -> ExplainClassifier<'static> {
+        let owned = |text: Cow<'a, str>| Cow::Owned(text.into_owned());
+        ExplainClassifier {
+            conditions: (self.conditions.into_iter())
+                .map(ExplainCondition::into_owned)
+                .collect(),
+            reads: (self.reads.into_iter())
+                .map(ExplainRead::into_owned)
+                .collect(),
+            rule: self.rule,
+            values: (self.values.into_iter())
+                .map(|(field, text)| (owned(field), owned(text)))
                 .collect(),
         }
     }
@@ -145,8 +231,8 @@ impl<'a> ExplainCondition<'a> {
         self.holds = holds;
     }
 
-    /// The position of the rule among the rules of its field, counted from
-    /// zero (#318).
+    /// The position of the rule among the rules of its field or classifier,
+    /// counted from zero (#318).
     pub fn rule(&self) -> usize {
         self.rule
     }

@@ -718,6 +718,17 @@ class MapperSpecTest {
     private class Events : Recorder {
         val events = ArrayList<String>()
 
+        override fun classifier() {
+            events.add("classifier")
+        }
+
+        override fun classified(
+            rule: Int?,
+            values: List<Pair<String, String>>,
+        ) {
+            events.add("classified $rule $values")
+        }
+
         override fun field(name: String) {
             events.add("field $name")
         }

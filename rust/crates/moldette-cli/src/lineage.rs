@@ -1,14 +1,37 @@
 use moldette::config::{
-    Lineage, LineageCondition, LineageField, LineagePath, LineageRead, LineageSource, TestEntry,
+    Lineage, LineageClassifier, LineageCondition, LineageField, LineagePath, LineageRead,
+    LineageSource, TestEntry,
 };
 use serde_json::{Value, json};
 
 pub(crate) fn to_json(lineage: &Lineage) -> Value {
-    json!({
+    let mut json = json!({
         "schema": lineage.schema(),
         "version": lineage.version(),
         "fields": lineage.fields().iter().map(field).collect::<Vec<_>>(),
+    });
+    if !lineage.classifiers().is_empty() {
+        json["classifiers"] = lineage.classifiers().iter().map(classifier).collect();
+    }
+    json
+}
+
+fn classifier(classifier: &LineageClassifier) -> Value {
+    json!({
+        "fields": classifier.fields(),
+        "source": source(classifier.source()),
+        "reads": classifier.reads().iter().map(read).collect::<Vec<_>>(),
+        "ops": classifier.ops(),
+        "tested": classifier.tested().iter().map(read).collect::<Vec<_>>(),
     })
+}
+
+/// Adds the classifier that gives a field to the JSON of a read or a test.
+fn with_classifier(mut json: Value, classifier: Option<usize>) -> Value {
+    if let Some(classifier) = classifier {
+        json["classifier"] = json!(classifier);
+    }
+    json
 }
 
 fn field(field: &LineageField) -> Value {
@@ -40,12 +63,13 @@ fn condition(entry: &LineageCondition) -> Value {
         TestEntry::Compare { comparison, number } => (comparison.key(), json!(number)),
         _ => ("test", Value::Null),
     };
-    json!({
+    let json = json!({
         "field": tested.field(),
         "ops": tested.ops(),
         key: test,
         "origin": tested.origin().iter().map(path).collect::<Vec<_>>(),
-    })
+    });
+    with_classifier(json, tested.classifier())
 }
 
 fn source(source: &LineageSource) -> Value {
@@ -61,11 +85,12 @@ fn source(source: &LineageSource) -> Value {
 }
 
 fn read(read: &LineageRead) -> Value {
-    json!({
+    let json = json!({
         "field": read.field(),
         "fallback": read.is_fallback(),
         "origin": read.origin().iter().map(path).collect::<Vec<_>>(),
-    })
+    });
+    with_classifier(json, read.classifier())
 }
 
 fn path(path: &LineagePath) -> Value {
