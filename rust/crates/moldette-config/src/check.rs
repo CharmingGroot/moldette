@@ -4,9 +4,9 @@ use moldette_core::template_fields;
 use moldette_mapper::has_year_without_century;
 
 use crate::diagnostic::{Diagnostic, DiagnosticKind, Report};
-use crate::fields::{list_field_names, parser_field_names};
+use crate::fields::{condition_tests, list_field_names, parser_field_names};
 use crate::model::{
-    Config, MapperSection, OpEntry, RuleEntry, SchemaEntry, SourceEntry, TestEntry,
+    Config, FieldTestEntry, MapperSection, OpEntry, RuleEntry, SchemaEntry, SourceEntry, TestEntry,
 };
 use crate::node::{index_path, key_path};
 use crate::position::Position;
@@ -209,17 +209,17 @@ fn list_sources(
             let rule_key =
                 |key: &str| rule.map(|(i, _)| key_path(&index_path("mapper.rules", i), key));
             let template = rule_key("template");
-            let condition = rule_key("when.field");
-            let tests_text = rule.is_some_and(|(_, rule)| {
-                matches!(&rule.when, Some(when) if !matches!(when.test, TestEntry::Exists(_)))
-            });
+            let conditions = rule.map_or_else(Vec::new, |(i, rule)| rule_conditions(rule, i));
             for (source, path, position) in sources {
                 if !lists.contains(&source) {
                     continue;
                 }
                 let (field, source) = (field.name.clone(), source.to_owned());
-                let kind = if condition.as_ref() == Some(&path) {
-                    if !tests_text {
+                let tested = conditions
+                    .iter()
+                    .find(|(field_path, _)| *field_path == path);
+                let kind = if let Some((_, tested)) = tested {
+                    if matches!(tested.test, TestEntry::Exists(_)) {
                         continue;
                     }
                     DiagnosticKind::ListSourceInCondition { field, source }
@@ -240,20 +240,29 @@ fn list_sources(
 
 fn timestamp_formats(section: &MapperSection, diagnostics: &mut Vec<Diagnostic>) {
     for (i, rule) in section.rules.iter().enumerate() {
-        let via_path = key_path(&index_path("mapper.rules", i), "via");
-        for (j, op) in rule.via.iter().enumerate() {
-            let OpEntry::Timestamp { formats, .. } = op else {
-                continue;
-            };
-            let formats_path = key_path(&index_path(&via_path, j), "timestamp.formats");
-            for (k, format) in formats.iter().enumerate() {
-                if has_year_without_century(format) {
-                    diagnostics.push(Diagnostic::new(
-                        DiagnosticKind::YearWithoutCentury(format.clone()),
-                        index_path(&formats_path, k),
-                        None,
-                    ));
-                }
+        let rule_path = index_path("mapper.rules", i);
+        let conditions = (rule.when.iter())
+            .flat_map(|when| condition_tests(when, &key_path(&rule_path, "when")))
+            .map(|(path, tested)| (path, &tested.via));
+        for (path, via) in conditions.chain([(rule_path.clone(), &rule.via)]) {
+            op_formats(via, &key_path(&path, "via"), diagnostics);
+        }
+    }
+}
+
+fn op_formats(via: &[OpEntry], via_path: &str, diagnostics: &mut Vec<Diagnostic>) {
+    for (j, op) in via.iter().enumerate() {
+        let OpEntry::Timestamp { formats, .. } = op else {
+            continue;
+        };
+        let formats_path = key_path(&index_path(via_path, j), "timestamp.formats");
+        for (k, format) in formats.iter().enumerate() {
+            if has_year_without_century(format) {
+                diagnostics.push(Diagnostic::new(
+                    DiagnosticKind::YearWithoutCentury(format.clone()),
+                    index_path(&formats_path, k),
+                    None,
+                ));
             }
         }
     }
@@ -296,12 +305,19 @@ fn rule_sources(rule: &RuleEntry, index: usize) -> Vec<Declared<'_>> {
             rule.fallback_position,
         ));
     }
-    if let Some(when) = &rule.when {
-        sources.push((
-            when.field.as_str(),
-            key_path(&rule_path, "when.field"),
-            when.field_position,
-        ));
+    for (path, tested) in rule_conditions(rule, index) {
+        sources.push((tested.field.as_str(), path, tested.field_position));
     }
     sources
+}
+
+/// The tests in the `when` of a rule, each with the path of its field.
+fn rule_conditions(rule: &RuleEntry, index: usize) -> Vec<(String, &FieldTestEntry)> {
+    let path = key_path(&index_path("mapper.rules", index), "when");
+    rule.when.as_ref().map_or_else(Vec::new, |when| {
+        condition_tests(when, &path)
+            .into_iter()
+            .map(|(path, tested)| (key_path(&path, "field"), tested))
+            .collect()
+    })
 }

@@ -93,9 +93,12 @@ error: order.yaml: parser: unknown key `separator` at line 10, column 3
 | ``unknown field type `number` `` | not one of `string`, `int`, `float`, `bool`, `timestamp`, `ip` | use one of them |
 | ``schema `t` version 2 is not defined`` | `mapper.schema` or `resp.schema` names a schema that `schemas` does not declare | match the name and version |
 | ``field `x` is not in the output schema`` | a rule targets a field the schema does not have | add the field or fix the target |
-| ``the parser outputs no field `amt` `` | `from`, `coalesce`, `template` or `fallback` names a field the parser does not output | add it to `parser.fields` or fix the name |
+| ``the parser outputs no field `amt` `` | `from`, `coalesce`, `template`, `fallback` or `when` names a field the parser does not output | add it to `parser.fields` or fix the name |
 | ``the template of field `x` names parser field `y`, which gives a list`` | a `template` names a parser field whose JSON path has `-` | read one element, such as `/items/0/sku`, or map the list to a list field with `from` |
 | ``required field `x` has no source in any record`` | a required field has no rule and no parser field of the same name | add a rule or a parser field |
+| ``field `x` has a rule after a rule without `when` `` | a rule that can never apply, as the one before it takes every record | put the rule without `when` last |
+| ``the condition of field `x` tests the text of parser field `y`, which gives a list`` | a `when` compares a parser field whose JSON path has `-` | test it with `exists`, or read one element |
+| ``expected a number`` | `gt`, `gte`, `lt` or `lte` with a quoted number, a unit or another text | write the number alone, such as `gt: 90` |
 | ``unknown op `x` `` / ``unknown format `x` `` | not a built-in op or format | the command and the sidecar provide only the built-in ones |
 | ``no rule reads field `x` `` (warning) | a parser field nothing uses | remove it, or map it |
 | ``field `x` has no source in any record`` (warning) | an optional field that can never be filled | add a source, or remove the field |

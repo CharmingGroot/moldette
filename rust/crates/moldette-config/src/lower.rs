@@ -1,5 +1,5 @@
 use moldette_core::{Field, OutputSchema, SpecError};
-use moldette_mapper::{Condition, MapperSpec, Rule, TimestampDefaults, Unmatched};
+use moldette_mapper::{Condition, MapperSpec, Ops, Rule, TimestampDefaults, Unmatched};
 use moldette_parser::{Format, ParserSpec};
 use moldette_resp::RespSpec;
 
@@ -9,8 +9,8 @@ use crate::error::{LoadError, LoadErrorKind};
 use crate::fields::{body_path, parser_field_names};
 use crate::lineage::Lineage;
 use crate::model::{
-    ConditionEntry, Config, FieldEntry, FormatEntry, LimitsSection, MapperSection, OpEntry,
-    ParserSection, RespSection, RuleEntry, SchemaEntry, SchemaRef, SourceEntry, TestEntry,
+    ConditionEntry, Config, FieldEntry, FieldTestEntry, FormatEntry, LimitsSection, MapperSection,
+    OpEntry, ParserSection, RespSection, RuleEntry, SchemaEntry, SchemaRef, SourceEntry, TestEntry,
 };
 use crate::node::{index_path, key_path};
 use crate::registry::Registry;
@@ -404,22 +404,26 @@ fn rule(entry: &RuleEntry, registry: &Registry) -> Result<Rule, LoadError> {
         None => rule,
     };
     let rule = match &entry.when {
-        Some(when) => rule.when(condition(when)),
+        Some(when) => rule.when(condition(when, registry)?),
         None => rule,
     };
-    entry.via.iter().try_fold(rule, |rule, op| {
+    Ok(rule.with_ops(ops(&entry.via, registry)?))
+}
+
+fn ops(entries: &[OpEntry], registry: &Registry) -> Result<Ops, LoadError> {
+    entries.iter().try_fold(Ops::new(), |ops, op| {
         Ok(match op {
-            OpEntry::Trim => rule.trim(),
+            OpEntry::Trim => ops.trim(),
             OpEntry::Split {
                 separator,
                 index: Some(index),
-            } => rule.split(*separator, *index),
+            } => ops.split(*separator, *index),
             OpEntry::Split {
                 separator,
                 index: None,
-            } => rule.split_all(*separator),
-            OpEntry::Extract { pattern } => rule.extract(pattern),
-            OpEntry::Replace { pattern, with } => rule.replace(pattern, with),
+            } => ops.split_all(*separator),
+            OpEntry::Extract { pattern } => ops.extract(pattern),
+            OpEntry::Replace { pattern, with } => ops.replace(pattern, with),
             OpEntry::Lookup {
                 table,
                 default,
@@ -430,7 +434,7 @@ fn rule(entry: &RuleEntry, registry: &Registry) -> Result<Rule, LoadError> {
                     (None, true) => Unmatched::Keep,
                     (None, false) => Unmatched::Absent,
                 };
-                rule.lookup_with(table.iter().cloned(), unmatched)
+                ops.lookup_with(table.iter().cloned(), unmatched)
             }
             OpEntry::Timestamp {
                 formats,
@@ -448,31 +452,77 @@ fn rule(entry: &RuleEntry, registry: &Registry) -> Result<Rule, LoadError> {
                 if let Some(time_zone) = time_zone {
                     defaults = defaults.time_zone(time_zone);
                 }
-                rule.timestamp_with(formats, defaults)
+                ops.timestamp_with(formats, defaults)
             }
             OpEntry::Classify {
                 rules,
                 default: None,
-            } => rule.classify(rules.iter().cloned()),
+            } => ops.classify(rules.iter().cloned()),
             OpEntry::Classify {
                 rules,
                 default: Some(default),
-            } => rule.classify_with(rules.iter().cloned(), default),
-            OpEntry::EmptyAsNone => rule.empty_as_none(),
-            OpEntry::Lowercase => rule.lowercase(),
-            OpEntry::Uppercase => rule.uppercase(),
-            OpEntry::Custom { name, arguments } => rule.via(registry.build_op(name, arguments)?),
+            } => ops.classify_with(rules.iter().cloned(), default),
+            OpEntry::EmptyAsNone => ops.empty_as_none(),
+            OpEntry::Lowercase => ops.lowercase(),
+            OpEntry::Uppercase => ops.uppercase(),
+            OpEntry::Custom { name, arguments } => ops.via(registry.build_op(name, arguments)?),
         })
     })
 }
 
-fn condition(entry: &ConditionEntry) -> Condition {
-    match &entry.test {
-        TestEntry::Equals(text) => Condition::equals(&entry.field, text),
-        TestEntry::In(texts) => Condition::one_of(&entry.field, texts),
-        TestEntry::Matches(pattern) => Condition::matches(&entry.field, pattern),
-        TestEntry::Exists(true) => Condition::exists(&entry.field),
-        TestEntry::Exists(false) => Condition::absent(&entry.field),
+fn condition(entry: &ConditionEntry, registry: &Registry) -> Result<Condition, LoadError> {
+    let list = |conditions: &[ConditionEntry]| {
+        conditions
+            .iter()
+            .map(|entry| condition(entry, registry))
+            .collect::<Result<Vec<_>, _>>()
+    };
+    let FieldTestEntry {
+        field, via, test, ..
+    } = match entry {
+        ConditionEntry::Test(tested) => tested,
+        ConditionEntry::All(conditions) => return Ok(Condition::all(list(conditions)?)),
+        ConditionEntry::Any(conditions) => return Ok(Condition::any(list(conditions)?)),
+    };
+    let condition = match test {
+        TestEntry::Equals(text) => Condition::equals(field, text),
+        TestEntry::In(texts) => Condition::one_of(field, texts),
+        TestEntry::Matches(pattern) => Condition::matches(field, pattern),
+        TestEntry::Exists(true) => return Ok(Condition::exists(field)),
+        TestEntry::Exists(false) => return Ok(Condition::absent(field)),
+        TestEntry::Compare { comparison, number } => Condition::compare(field, *comparison, number),
+    };
+    Ok(condition.with_ops(ops(via, registry)?))
+}
+
+/// The path in `when` of the first part that the argument `name` of an error
+/// can stand for.
+fn condition_path(entry: &ConditionEntry, name: &str, value: &str, path: &str) -> Option<String> {
+    let list = |key: &str, conditions: &[ConditionEntry]| {
+        let list_path = key_path(path, key);
+        if conditions.is_empty() && name == format!("when.{key}") {
+            return Some(list_path);
+        }
+        conditions.iter().enumerate().find_map(|(i, condition)| {
+            condition_path(condition, name, value, &index_path(&list_path, i))
+        })
+    };
+    match entry {
+        ConditionEntry::All(conditions) => list("all", conditions),
+        ConditionEntry::Any(conditions) => list("any", conditions),
+        ConditionEntry::Test(tested) => op_path(&tested.via, name, value)
+            .map(|op| key_path(path, &op))
+            .or_else(|| test_path(&tested.test, name, value).map(|key| key_path(path, key))),
+    }
+}
+
+fn test_path(test: &TestEntry, name: &str, value: &str) -> Option<&'static str> {
+    match test {
+        TestEntry::In(texts) if name == "when.in" && texts.is_empty() => Some("in"),
+        TestEntry::Matches(pattern) if name == "when.matches" && pattern == value => {
+            Some("matches")
+        }
+        _ => None,
     }
 }
 
@@ -525,19 +575,20 @@ fn argument_path(rule: &RuleEntry, name: &str, value: &str) -> Option<String> {
         return matches!(&rule.source, SourceEntry::Template(template) if template == value)
             .then(|| "template".to_owned());
     }
-    if name == "when.in" {
-        return matches!(&rule.when, Some(when) if matches!(&when.test, TestEntry::In(texts) if texts.is_empty()))
-            .then(|| "when.in".to_owned());
-    }
-    if name == "when.matches" {
-        return matches!(&rule.when, Some(when) if matches!(&when.test, TestEntry::Matches(pattern) if pattern == value))
-            .then(|| "when.matches".to_owned());
+    let when = rule.when.as_ref();
+    if let Some(path) = when.and_then(|when| condition_path(when, name, value, "when")) {
+        return Some(path);
     }
     if name == "coalesce.from" {
         return matches!(&rule.source, SourceEntry::Coalesce(from) if from.is_empty())
             .then(|| "coalesce".to_owned());
     }
-    rule.via.iter().enumerate().find_map(|(j, op)| {
+    op_path(&rule.via, name, value)
+}
+
+/// The path of the argument from the `via` that holds it.
+fn op_path(via: &[OpEntry], name: &str, value: &str) -> Option<String> {
+    via.iter().enumerate().find_map(|(j, op)| {
         let op_path = index_path("via", j);
         let argument = key_path(&op_path, name);
         match op {

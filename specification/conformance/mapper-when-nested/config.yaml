@@ -1,0 +1,44 @@
+schemas:
+  - name: usage
+    version: 1
+    fields:
+      - {name: id, type: int, required: true}
+      - {name: level, type: string}
+      - {name: exact, type: bool}
+      - {name: range, type: bool}
+      - {name: late, type: bool}
+
+parser:
+  format: json
+  fields: {id: /id, region: /region, load: /load, note: /note, count: /count, day: /day, tags: /tags/-}
+
+mapper:
+  schema: {name: usage, version: 1}
+  rules:
+    - target: level
+      constant: critical
+      when:
+        all:
+          - {field: region, via: [trim, lowercase], in: [east, west]}
+          - any:
+              - {field: load, gt: 90}
+              - {field: note, via: [{extract: {pattern: 'cpu ([0-9.]+)%'}}], gte: 95.5}
+              - all:
+                  - {field: tags, exists: true}
+                  - {field: load, exists: false}
+    - target: level
+      constant: low
+      when: {field: load, lt: 1e1}
+    - target: level
+      constant: normal
+      when: {any: [{field: load, lte: +90}, {field: note, matches: idle}]}
+    - {target: exact, constant: "true", when: {field: count, gt: 9007199254740992}}
+    - target: range
+      constant: "true"
+      when: {all: [{field: load, gte: -1.5}, {field: load, lt: 50}]}
+    - target: late
+      constant: "true"
+      when: {field: day, via: [{split: {separator: "-", index: 2}}], gte: 20}
+
+resp:
+  schema: {name: usage, version: 1}

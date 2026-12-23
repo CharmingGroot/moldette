@@ -68,7 +68,7 @@ public data class MapperSpec private constructor(
         val mapped = Mapped()
         for ((field, ofField) in schema.fields.zip(rules)) {
             recorder.field(field.name)
-            ofField.firstOrNull { it.applies(record, recorder) }?.run(field, record, context, mapped, recorder, scratch)
+            ofField.withIndex().firstOrNull { (i, rule) -> rule.applies(i, record, context, recorder, scratch) }?.value?.run(field, record, context, mapped, recorder, scratch)
         }
         return mapped
     }

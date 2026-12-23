@@ -82,6 +82,18 @@ impl<'n> Cursor<'n> {
             .ok_or_else(|| self.error(LoadErrorKind::IntegerOutOfRange(text.clone())))
     }
 
+    /// The text of a finite number, as written.
+    pub(crate) fn number(&self) -> Result<String, LoadError> {
+        match &self.node.value {
+            NodeValue::Scalar(Scalar::Plain(text) | Scalar::Number(text))
+                if text.parse().is_ok_and(f64::is_finite) =>
+            {
+                Ok(text.clone())
+            }
+            _ => Err(self.mismatch(ValueKind::Number)),
+        }
+    }
+
     pub(crate) fn character(&self) -> Result<char, LoadError> {
         let text = self.string()?;
         let mut chars = text.chars();

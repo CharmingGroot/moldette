@@ -1,7 +1,7 @@
 # moldette specification
 
 Status: Draft\
-Version: 0.17\
+Version: 0.18\
 Date: 2026-12-23
 
 This directory defines what every implementation of moldette does: which
@@ -51,6 +51,7 @@ version.
 | 0.15 | a year that the `timestamp` op reads as a century and its last two digits is kept, where `year` and the reference time replaced it, and the warning of the configuration check about a `timestamp` format in which a branch reads the last two digits of a year alone (#289); a carriage return at the end of the text read so far is not counted toward the record limit, and one at the end of the input is not part of the last line (#292) |
 | 0.16 | the `when` of a rule, a condition on one parser field with `equals`, `in`, `matches` or `exists`, and more than one rule for a field, of which the first that applies fills it (#309) |
 | 0.17 | `regex_size_mib` limits each pattern of a `classify` op, where it limited all of them together (#316) |
+| 0.18 | `all` and `any` in the `when` of a rule, the tests `gt`, `gte`, `lt` and `lte`, and `via` in a condition (#318) |
 
 Each implementation records the specification version it implements in its
 README and CHANGELOG. A release of an implementation that fixes a difference

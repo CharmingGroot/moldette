@@ -182,6 +182,8 @@ pub enum ValueKind {
     String,
     Bool,
     Integer,
+    /// A finite number (#318).
+    Number,
     Character,
     /// An op name, or a map from one op name to its arguments.
     Op,
@@ -195,6 +197,7 @@ impl fmt::Display for ValueKind {
             Self::String => "a string",
             Self::Bool => "a bool",
             Self::Integer => "a non-negative integer",
+            Self::Number => "a number",
             Self::Character => "a single character",
             Self::Op => "an op name or a map with one op name",
         })

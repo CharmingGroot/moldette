@@ -1,0 +1,20 @@
+{"id":1,"region":" East ","load":90.5}
+{"id":2,"region":"east","load":90,"note":"cpu 95.5% on web-01"}
+{"id":3,"region":"west","load":"90","note":"cpu 95.4%"}
+{"id":4,"region":"west","tags":[]}
+{"id":5,"region":"north","load":99}
+{"id":6,"load":9.99}
+{"id":7,"load":"10"}
+{"id":8,"load":"93%","note":"idle"}
+{"id":9,"load":" 5"}
+{"id":10,"load":"","note":"cpu 99%"}
+{"id":11,"count":9007199254740993}
+{"id":12,"count":9007199254740992}
+{"id":13,"count":"9007199254740993.0"}
+{"id":14,"load":-1.5}
+{"id":15,"load":"-1.6"}
+{"id":16,"load":"5e1","day":"2026-12-20"}
+{"id":17,"load":"NaN","day":"2026-12-19"}
+{"id":18,"load":"1e999","day":"2026-12"}
+{"id":19,"region":"EAST","load":"+0091"}
+{"id":20,"region":"east","note":"cpu 1.2.3%"}

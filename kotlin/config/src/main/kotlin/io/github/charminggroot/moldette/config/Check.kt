@@ -130,14 +130,17 @@ private fun listSources(
                 }
             val splits = rule != null && rule.via.any { it is OpEntry.Split && it.index == null }
             val template = index?.let { keyPath(indexPath("mapper.rules", it), "template") }
-            val condition = index?.let { keyPath(indexPath("mapper.rules", it), "when.field") }
-            val testsText = rule?.condition != null && rule.condition.test !is TestEntry.Exists
+            val conditions = if (rule != null) ruleConditions(rule, index).toMap() else emptyMap()
             for ((source, path, position) in sources) {
                 if (source !in lists) continue
                 val kind =
                     when {
-                        path == condition ->
-                            if (testsText) DiagnosticKind.ListSourceInCondition(field.name, source) else continue
+                        path in conditions ->
+                            if (conditions.getValue(path).test is TestEntry.Exists) {
+                                continue
+                            } else {
+                                DiagnosticKind.ListSourceInCondition(field.name, source)
+                            }
                         path == template -> DiagnosticKind.ListSourceInTemplate(field.name, source)
                         !entry.fields.any { it.name == field.name && it.isList } ->
                             DiagnosticKind.ListSourceOfScalarField(field.name, source)
@@ -155,14 +158,25 @@ private fun timestampFormats(
     diagnostics: MutableList<Diagnostic>,
 ) {
     section.rules.forEachIndexed { i, rule ->
-        val viaPath = keyPath(indexPath("mapper.rules", i), "via")
-        rule.via.forEachIndexed { j, op ->
-            if (op !is OpEntry.Timestamp) return@forEachIndexed
-            val formatsPath = keyPath(indexPath(viaPath, j), "timestamp.formats")
-            op.formats.forEachIndexed { k, format ->
-                if (hasYearWithoutCentury(format)) {
-                    diagnostics.add(Diagnostic(DiagnosticKind.YearWithoutCentury(format), indexPath(formatsPath, k), null))
-                }
+        val rulePath = indexPath("mapper.rules", i)
+        for ((path, test) in rule.condition?.let { conditionTests(it, keyPath(rulePath, "when")) }.orEmpty()) {
+            opFormats(test.via, keyPath(path, "via"), diagnostics)
+        }
+        opFormats(rule.via, keyPath(rulePath, "via"), diagnostics)
+    }
+}
+
+private fun opFormats(
+    via: List<OpEntry>,
+    viaPath: String,
+    diagnostics: MutableList<Diagnostic>,
+) {
+    via.forEachIndexed { j, op ->
+        if (op !is OpEntry.Timestamp) return@forEachIndexed
+        val formatsPath = keyPath(indexPath(viaPath, j), "timestamp.formats")
+        op.formats.forEachIndexed { k, format ->
+            if (hasYearWithoutCentury(format)) {
+                diagnostics.add(Diagnostic(DiagnosticKind.YearWithoutCentury(format), indexPath(formatsPath, k), null))
             }
         }
     }
@@ -191,6 +205,15 @@ private fun ruleSources(
             }
         }
     rule.fallback?.let { sources.add(Declared(it, keyPath(rulePath, "fallback"), rule.fallbackPosition)) }
-    rule.condition?.let { sources.add(Declared(it.field, keyPath(rulePath, "when.field"), it.fieldPosition)) }
+    ruleConditions(rule, index).mapTo(sources) { (path, test) -> Declared(test.field, path, test.fieldPosition) }
     return sources
+}
+
+/** The tests in the `when` of a rule, each with the path of its field. */
+private fun ruleConditions(
+    rule: RuleEntry,
+    index: Int,
+): List<Pair<String, ConditionEntry.Test>> {
+    val path = keyPath(indexPath("mapper.rules", index), "when")
+    return rule.condition?.let { conditionTests(it, path) }.orEmpty().map { (at, test) -> keyPath(at, "field") to test }
 }

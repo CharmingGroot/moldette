@@ -1,6 +1,7 @@
 package io.github.charminggroot.moldette.config
 
 import io.github.charminggroot.moldette.core.Type
+import io.github.charminggroot.moldette.mapper.Comparison
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
@@ -159,7 +160,13 @@ private class Encoder {
     private fun rule(entry: RuleEntry) {
         text(entry.target)
         val withDefault = if (entry.default != null) 3 else 0
-        val withCondition = if (entry.condition != null) 8 else 0
+        val simple = (entry.condition as? ConditionEntry.Test)?.takeIf { it.via.isEmpty() }
+        val withCondition =
+            when {
+                entry.condition == null -> 0
+                simple != null -> 8
+                else -> 16
+            }
         when (val source = entry.source) {
             is SourceEntry.From -> {
                 tag(withCondition + withDefault)
@@ -181,10 +188,28 @@ private class Encoder {
         option(entry.fallback, ::text)
         list(entry.via, ::op)
         entry.default?.let(::text)
-        entry.condition?.let(::condition)
+        if (simple != null) fieldTest(simple) else entry.condition?.let(::condition)
     }
 
     private fun condition(entry: ConditionEntry) {
+        when (entry) {
+            is ConditionEntry.Test -> {
+                tag(if (entry.via.isEmpty()) 0 else 3)
+                if (entry.via.isNotEmpty()) list(entry.via, ::op)
+                fieldTest(entry)
+            }
+            is ConditionEntry.All -> {
+                tag(1)
+                list(entry.conditions, ::condition)
+            }
+            is ConditionEntry.Any -> {
+                tag(2)
+                list(entry.conditions, ::condition)
+            }
+        }
+    }
+
+    private fun fieldTest(entry: ConditionEntry.Test) {
         text(entry.field)
         when (val test = entry.test) {
             is TestEntry.Equals -> {
@@ -202,6 +227,17 @@ private class Encoder {
             is TestEntry.Exists -> {
                 tag(3)
                 flag(test.isExpected)
+            }
+            is TestEntry.Compare -> {
+                tag(
+                    when (test.comparison) {
+                        Comparison.GREATER -> 4
+                        Comparison.GREATER_OR_EQUAL -> 5
+                        Comparison.LESS -> 6
+                        Comparison.LESS_OR_EQUAL -> 7
+                    },
+                )
+                text(test.number)
             }
         }
     }

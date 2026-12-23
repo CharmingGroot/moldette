@@ -3,6 +3,7 @@ package io.github.charminggroot.moldette.spec
 import io.github.charminggroot.moldette.core.Explain
 import io.github.charminggroot.moldette.core.ExplainRead
 import io.github.charminggroot.moldette.core.ExplainSource
+import io.github.charminggroot.moldette.core.ExplainStep
 import io.github.charminggroot.moldette.core.Response
 import io.github.charminggroot.moldette.core.Value
 
@@ -166,7 +167,10 @@ private fun writeExplain(
                 if (conditionIndex > 0) out.append(',')
                 out.append("{\"field\":")
                 writeString(out, condition.field)
-                out.append(",\"holds\":").append(condition.holds.toString()).append(",\"text\":")
+                out.append(",\"holds\":").append(condition.holds.toString())
+                out.append(",\"rule\":").append(condition.rule.toString())
+                if (condition.steps.isNotEmpty()) writeSteps(out, condition.steps)
+                out.append(",\"text\":")
                 condition.text?.let { writeString(out, it) } ?: out.append("null")
                 out.append('}')
             }
@@ -206,8 +210,22 @@ private fun writeRead(
             out.append('}')
         }
     }
+    writeSteps(out, read.steps)
+    out.append(",\"text\":")
+    writeOptionalString(out, read.text)
+    out.append(",\"value\":")
+    val value = read.value
+    if (value == null) out.append("null") else writeValue(out, value)
+    out.append('}')
+}
+
+/** Writes the member `steps` after another member. */
+private fun writeSteps(
+    out: Appendable,
+    steps: List<ExplainStep>,
+) {
     out.append(",\"steps\":[")
-    read.steps.forEachIndexed { index, step ->
+    steps.forEachIndexed { index, step ->
         if (index > 0) out.append(',')
         out.append("{\"op\":")
         writeString(out, step.op)
@@ -215,12 +233,7 @@ private fun writeRead(
         writeOptionalString(out, step.output)
         out.append('}')
     }
-    out.append("],\"text\":")
-    writeOptionalString(out, read.text)
-    out.append(",\"value\":")
-    val value = read.value
-    if (value == null) out.append("null") else writeValue(out, value)
-    out.append('}')
+    out.append(']')
 }
 
 private fun writeStrings(

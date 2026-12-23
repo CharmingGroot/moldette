@@ -188,9 +188,15 @@ struct ExplainConditionJson<'r, 'a>(&'r ExplainCondition<'a>);
 
 impl Serialize for ExplainConditionJson<'_, '_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut map = serializer.serialize_struct("ExplainCondition", 3)?;
+        let mut map = serializer.serialize_struct("ExplainCondition", 5)?;
         map.serialize_field("field", self.0.field())?;
         map.serialize_field("holds", &self.0.holds())?;
+        map.serialize_field("rule", &self.0.rule())?;
+        if self.0.steps().is_empty() {
+            map.skip_field("steps")?;
+        } else {
+            map.serialize_field("steps", &Seq(self.0.steps(), ExplainStepJson))?;
+        }
         map.serialize_field("text", &self.0.text())?;
         map.end()
     }
@@ -361,8 +367,12 @@ mod tests {
             1,
         ));
         let mut refund = ExplainField::new("refund");
-        refund.push_condition(ExplainCondition::new("kind", Some("charge".into()), false));
-        refund.push_condition(ExplainCondition::new("voided", None, true));
+        let mut kind = ExplainCondition::new(0, "kind", Some("Charge".into()));
+        kind.push(ExplainStep::new("lowercase", Some("charge".into())));
+        refund.push_condition(kind);
+        let mut voided = ExplainCondition::new(1, "voided", None);
+        voided.set_holds(true);
+        refund.push_condition(voided);
         let mut explain = Explain::new("order", 2);
         explain.push(total);
         explain.push(region);
@@ -375,8 +385,8 @@ mod tests {
                 r#""steps":[{"op":"float","output":"12.5"}],"text":"12.50","value":12.5}]},"#,
                 r#"{"name":"region","reads":[{"source":"constant","steps":[],"text":null,"value":null}]},"#,
                 r#"{"name":"tags","reads":[{"element":1,"source":{"field":"tags"},"steps":[],"text":"gift","value":null}]},"#,
-                r#"{"conditions":[{"field":"kind","holds":false,"text":"charge"},"#,
-                r#"{"field":"voided","holds":true,"text":null}],"name":"refund","reads":[]}],"#,
+                r#"{"conditions":[{"field":"kind","holds":false,"rule":0,"steps":[{"op":"lowercase","output":"charge"}],"text":"Charge"},"#,
+                r#"{"field":"voided","holds":true,"rule":1,"text":null}],"name":"refund","reads":[]}],"#,
                 r#""schema":"order","version":2}"#
             )
         );

@@ -81,17 +81,33 @@ impl LineageField {
     }
 }
 
-/// The condition of a rule: the parser field it tests and the test.
+/// The condition of a rule: a test on a parser field, or `all` or `any` with
+/// the conditions they hold (#309, #318).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LineageCondition {
+#[non_exhaustive]
+pub enum LineageCondition {
+    Test(LineageTest),
+    All(Vec<LineageCondition>),
+    Any(Vec<LineageCondition>),
+}
+
+/// A parser field that a condition tests, the names of the ops applied to its
+/// text and the test.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineageTest {
     field: String,
+    ops: Vec<String>,
     test: TestEntry,
     origin: Vec<LineagePath>,
 }
 
-impl LineageCondition {
+impl LineageTest {
     pub fn field(&self) -> &str {
         &self.field
+    }
+
+    pub fn ops(&self) -> &[String] {
+        &self.ops
     }
 
     pub fn test(&self) -> &TestEntry {
@@ -283,10 +299,21 @@ fn rule_lineage(rule: &RuleEntry, origins: &Origins<'_>) -> LineageField {
 }
 
 fn condition(when: &ConditionEntry, origins: &Origins<'_>) -> LineageCondition {
-    LineageCondition {
-        field: when.field.clone(),
-        test: when.test.clone(),
-        origin: origin(&when.field, origins),
+    let list = |conditions: &[ConditionEntry]| {
+        conditions
+            .iter()
+            .map(|when| condition(when, origins))
+            .collect()
+    };
+    match when {
+        ConditionEntry::Test(tested) => LineageCondition::Test(LineageTest {
+            field: tested.field.clone(),
+            ops: tested.via.iter().map(|op| op_name(op).to_owned()).collect(),
+            test: tested.test.clone(),
+            origin: origin(&tested.field, origins),
+        }),
+        ConditionEntry::All(conditions) => LineageCondition::All(list(conditions)),
+        ConditionEntry::Any(conditions) => LineageCondition::Any(list(conditions)),
     }
 }
 

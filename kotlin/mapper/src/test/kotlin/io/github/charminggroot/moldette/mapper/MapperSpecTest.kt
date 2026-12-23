@@ -569,6 +569,134 @@ class MapperSpecTest {
         assertNull(spec.map(record("kind" to "a".repeat(40) + "b")).get("order_id"))
     }
 
+    private fun applies(
+        condition: Condition,
+        vararg fields: Pair<String, String>,
+    ): Boolean =
+        MapperSpec
+            .builder(orderSchema())
+            .rule(Rule.constant("paid", "true").`when`(condition))
+            .build()
+            .map(record(*fields))
+            .get("paid") != null
+
+    @Test
+    fun numbersCompareAsTheConditionSays() {
+        val none = listOf(false, false, false, false)
+        val more = listOf(true, true, false, false)
+        val same = listOf(false, true, false, true)
+        val less = listOf(false, false, true, true)
+        for ((text, number, holds) in listOf(
+            Triple("91", "90", more),
+            Triple("90", "90", same),
+            Triple("90.0", "90", same),
+            Triple("9e1", "90", same),
+            Triple("89.9", "90", less),
+            Triple("-5", "-4.5", less),
+            Triple("+007", "7", same),
+            Triple("-0.0", "0", same),
+            Triple("9007199254740993", "9007199254740992", more),
+            Triple("9223372036854775808", "9223372036854775807", same),
+            Triple("93%", "90", none),
+            Triple(" 91", "90", none),
+            Triple("1,024", "90", none),
+            Triple("", "90", none),
+            Triple("inf", "90", none),
+            Triple("nan", "90", none),
+            Triple("1e999", "90", none),
+        )) {
+            assertEquals(holds, Comparison.entries.map { applies(Condition.compare("load", it, number), "load" to text) }, "$text $number")
+        }
+        assertEquals(false, applies(Condition.compare("load", Comparison.LESS, "1")))
+    }
+
+    @Test
+    fun allAndAnyCombineConditions() {
+        val condition =
+            Condition.all(
+                listOf(
+                    Condition.equals("kind", "charge"),
+                    Condition.any(
+                        listOf(
+                            Condition.compare("total", Comparison.GREATER, "1000"),
+                            Condition.oneOf("region", listOf("KR", "JP")),
+                            Condition.absent("total"),
+                        ),
+                    ),
+                ),
+            )
+        assertEquals(true, applies(condition, "kind" to "charge", "total" to "1000.5"))
+        assertEquals(true, applies(condition, "kind" to "charge", "total" to "9", "region" to "JP"))
+        assertEquals(false, applies(condition, "kind" to "charge", "total" to "9", "region" to "US"))
+        assertEquals(true, applies(condition, "kind" to "charge"))
+        assertEquals(false, applies(condition, "kind" to "refund", "total" to "5000"))
+        assertEquals(false, applies(condition))
+    }
+
+    @Test
+    fun conditionsTestTheTextAfterTheirOps() {
+        val usage = Condition.compare("note", Comparison.GREATER, "90").withOps(Ops().extract("cpu ([0-9.]+)%"))
+        assertEquals(true, applies(usage, "note" to "cpu 93.5% on web-01"))
+        assertEquals(false, applies(usage, "note" to "cpu 12% on web-01"))
+        assertEquals(false, applies(usage, "note" to "cpu 1.2.3%"))
+        assertEquals(false, applies(usage, "note" to "memory 99%"))
+        assertEquals(true, applies(Condition.equals("state", "paid").withOps(Ops().trim().lowercase()), "state" to " PAID "))
+        assertEquals(true, applies(Condition.equals("ref", "A-1").withOps(Ops().via(StripPrefix('#'))), "ref" to "#A-1"))
+    }
+
+    @Test
+    fun extractsOfConditionsAndRulesKeepTheirOwnMatchers() {
+        fun code(
+            text: String,
+            pattern: String,
+        ) = Condition.equals("raw", text).withOps(Ops().extract(pattern))
+        val spec =
+            MapperSpec
+                .builder(orderSchema())
+                .rule(Rule("order_id", "raw").extract("(b)=").`when`(Condition.all(listOf(code("1", "a=(.)"), code("1", "x|b=(.)|y")))))
+                .rule(Rule("order_id", "raw").extract("(?:a)=(.)").`when`(code("2", "(?:x|y|b)=(.)")))
+                .build()
+        val record = record("raw" to "a=1 b=2")
+        val mapped = spec.mapWithScratch(record, Context(), spec.scratch())
+        assertEquals(str("1"), mapped.get("order_id"))
+        assertEquals(spec.map(record), mapped)
+    }
+
+    @Test
+    fun conditionsThatCannotBeTestedFailTheBuild() {
+        val exists = Condition.exists("kind")
+        for ((condition, argument) in listOf(
+            Condition.all(emptyList()) to ("when.all" to ""),
+            Condition.any(emptyList()) to ("when.any" to ""),
+            Condition.all(listOf(exists, Condition.any(emptyList()))) to ("when.any" to ""),
+            Condition.compare("load", Comparison.LESS_OR_EQUAL, "90%") to ("when.lte" to "90%"),
+            exists.withOps(Ops().trim()) to ("when.via" to ""),
+            Condition.all(listOf(exists)).withOps(Ops().trim()) to ("when.via" to ""),
+            Condition.equals("kind", "a").withOps(Ops().splitAll(',')) to ("split.index" to ""),
+        )) {
+            val err = assertFailsWith<SpecException.InvalidArgument> { applies(condition) }
+            assertEquals(argument, err.name to err.value)
+        }
+    }
+
+    @Test
+    fun explainRecordsTheTestsMadeAndTheirSteps() {
+        val paid = Condition.equals("state", "paid").withOps(Ops().trim())
+        val spec =
+            MapperSpec
+                .builder(orderSchema())
+                .rule(Rule.constant("paid", "true").`when`(Condition.all(listOf(paid, Condition.exists("total")))))
+                .rule(
+                    Rule.constant("paid", "false").`when`(
+                        Condition.any(listOf(Condition.equals("state", " open "), Condition.exists("state"))),
+                    ),
+                ).build()
+        val field = spec.explain(record("state" to " open ")).second.field("paid")!!
+        assertEquals(listOf(0 to false, 1 to true), field.conditions.map { it.rule to it.holds })
+        assertEquals(listOf(listOf(ExplainStep("trim", "open")), emptyList()), field.conditions.map { it.steps })
+        assertTrue(field.reads[0].steps.isEmpty())
+    }
+
     @Test
     fun explainRecordsTheConditionOfEachRuleTried() {
         val spec = paymentSpec()
@@ -595,11 +723,15 @@ class MapperSpecTest {
         }
 
         override fun condition(
+            rule: Int,
             field: String,
             text: String?,
-            holds: Boolean,
         ) {
-            events.add("condition $field $text $holds")
+            events.add("condition $rule $field $text")
+        }
+
+        override fun tested(holds: Boolean) {
+            events.add("tested $holds")
         }
 
         override fun read(

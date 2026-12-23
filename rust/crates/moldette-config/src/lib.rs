@@ -36,12 +36,13 @@ pub use arguments::{Argument, Arguments};
 pub use diagnostic::{Diagnostic, DiagnosticKind, Report, Severity};
 pub use error::{LoadError, LoadErrorKind, ValueKind};
 pub use lineage::{
-    Lineage, LineageCondition, LineageField, LineagePath, LineageRead, LineageSource,
+    Lineage, LineageCondition, LineageField, LineagePath, LineageRead, LineageSource, LineageTest,
 };
 pub use lower::Specs;
 pub use model::{
-    BodyEntry, ConditionEntry, Config, FieldEntry, FormatEntry, LimitsSection, MapperSection,
-    OpEntry, ParserSection, RespSection, RuleEntry, SchemaEntry, SchemaRef, SourceEntry, TestEntry,
+    BodyEntry, ConditionEntry, Config, FieldEntry, FieldTestEntry, FormatEntry, LimitsSection,
+    MapperSection, OpEntry, ParserSection, RespSection, RuleEntry, SchemaEntry, SchemaRef,
+    SourceEntry, TestEntry,
 };
 pub use position::Position;
 pub use registry::{Registry, RegistryError};

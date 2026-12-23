@@ -69,8 +69,8 @@ class JsonTest {
         val tags = ExplainField("tags").apply { push(ExplainRead.withElement(ExplainSource.Field("tags"), "gift", 1)) }
         val refund =
             ExplainField("refund").apply {
-                pushCondition(ExplainCondition("kind", "charge", false))
-                pushCondition(ExplainCondition("voided", null, true))
+                pushCondition(ExplainCondition(0, "kind", "Charge").apply { push(ExplainStep("lowercase", "charge")) })
+                pushCondition(ExplainCondition(1, "voided", null).apply { setHolds(true) })
             }
         val explain = Explain("order", 2).apply {
             push(total)
@@ -83,8 +83,8 @@ class JsonTest {
                 """"steps":[{"op":"float","output":"12.5"}],"text":"12.50","value":12.5}]},""" +
                 """{"name":"region","reads":[{"source":"constant","steps":[],"text":null,"value":null}]},""" +
                 """{"name":"tags","reads":[{"element":1,"source":{"field":"tags"},"steps":[],"text":"gift","value":null}]},""" +
-                """{"conditions":[{"field":"kind","holds":false,"text":"charge"},""" +
-                """{"field":"voided","holds":true,"text":null}],"name":"refund","reads":[]}],""" +
+                """{"conditions":[{"field":"kind","holds":false,"rule":0,"steps":[{"op":"lowercase","output":"charge"}],"text":"Charge"},""" +
+                """{"field":"voided","holds":true,"rule":1,"text":null}],"name":"refund","reads":[]}],""" +
                 """"schema":"order","version":2}""",
             JsonExplain(explain).toJson(),
         )

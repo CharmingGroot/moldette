@@ -2,7 +2,8 @@ mod common;
 
 use common::{build_error, build_yaml, invalid_argument, placed, spec};
 use moldette_config::{
-    Config, DiagnosticKind, LoadErrorKind, Registry, Severity, SourceEntry, TestEntry,
+    ConditionEntry, Config, DiagnosticKind, LineageCondition, LoadErrorKind, Registry, Severity,
+    SourceEntry, TestEntry, ValueKind,
 };
 use moldette_core::{FieldRecord, PatternErrorKind, SpecError, Value};
 
@@ -51,7 +52,10 @@ fn reads_the_condition_of_a_rule_from_yaml_and_json() {
             let when = rule.when.as_ref();
             (
                 rule.target.as_str(),
-                when.map(|when| (when.field.as_str(), &when.test)),
+                when.map(|when| match when {
+                    ConditionEntry::Test(tested) => (tested.field.as_str(), &tested.test),
+                    _ => panic!("{when:?}"),
+                }),
             )
         })
         .collect();
@@ -104,7 +108,10 @@ fn rejects_a_condition_without_a_field_or_with_other_than_one_test() {
     let when = "mapper.rules[0].when".to_owned();
     assert_eq!(
         error("{equals: refund}"),
-        (LoadErrorKind::MissingKey("field".into()), when.clone())
+        (
+            LoadErrorKind::MissingOneOf(vec!["field".into(), "all".into(), "any".into()]),
+            when.clone()
+        )
     );
     assert_eq!(
         error("{field: kind}"),
@@ -113,7 +120,11 @@ fn rejects_a_condition_without_a_field_or_with_other_than_one_test() {
                 "equals".into(),
                 "in".into(),
                 "matches".into(),
-                "exists".into()
+                "exists".into(),
+                "gt".into(),
+                "gte".into(),
+                "lt".into(),
+                "lte".into()
             ]),
             when.clone()
         )
@@ -127,8 +138,42 @@ fn rejects_a_condition_without_a_field_or_with_other_than_one_test() {
     );
     assert_eq!(
         error("{field: kind, equal: refund}"),
-        (LoadErrorKind::UnknownKey("equal".into()), when)
+        (LoadErrorKind::UnknownKey("equal".into()), when.clone())
     );
+    for (condition, first, second) in [
+        ("{field: amount, gte: 1, lt: 9}", "gte", "lt"),
+        (
+            "{field: kind, all: [{field: a, exists: true}]}",
+            "field",
+            "all",
+        ),
+        ("{all: [{field: a, exists: true}], gt: 1}", "all", "gt"),
+        (
+            "{any: [{field: a, exists: true}], via: [trim]}",
+            "any",
+            "via",
+        ),
+        ("{field: kind, via: [trim], exists: true}", "via", "exists"),
+    ] {
+        assert_eq!(
+            error(condition),
+            (
+                LoadErrorKind::ConflictingKeys(first.into(), second.into()),
+                when.clone()
+            ),
+            "{condition}"
+        );
+    }
+    for number in ["many", "'90'", "90%", "nan", ".inf", "1e999", "", "[1]"] {
+        assert_eq!(
+            error(&format!("{{any: [{{field: amount, gt: {number}}}]}}")),
+            (
+                LoadErrorKind::TypeMismatch(ValueKind::Number),
+                format!("{when}.any[0].gt")
+            ),
+            "{number}"
+        );
+    }
 }
 
 #[test]
@@ -295,6 +340,9 @@ fn traces_each_rule_of_a_field_with_its_condition() {
         .map(|field| {
             let reads: Vec<_> = field.reads().iter().map(|read| read.field()).collect();
             let when = field.when().map(|when| {
+                let LineageCondition::Test(when) = when else {
+                    panic!("{when:?}");
+                };
                 let origin: Vec<_> = when.origin().iter().map(|path| path.path()).collect();
                 (when.field(), when.test().clone(), origin)
             });
@@ -366,4 +414,188 @@ fn digests_rules_that_differ_in_their_condition_differently() {
             assert_ne!(first, second);
         }
     }
+}
+
+const USAGE: &str = r#"schemas:
+  - name: usage
+    version: 1
+    fields:
+      - {name: host, type: string}
+      - {name: level, type: string}
+parser:
+  format: json
+  fields: {host: /host, region: /region, note: /note, tags: /tags/-}
+mapper:
+  schema: {name: usage, version: 1}
+  rules:
+    - target: level
+      constant: high
+      when:
+        all:
+          - {field: region, in: [east, west]}
+          - any:
+              - {field: note, via: [{extract: {pattern: 'cpu ([0-9.]+)%'}}], gt: 90}
+              - {field: tags, exists: true}
+    - {target: level, constant: normal}
+resp:
+  schema: {name: usage, version: 1}
+"#;
+
+fn usage(from: &str, to: &str) -> String {
+    assert!(USAGE.contains(from), "{from}");
+    USAGE.replacen(from, to, 1)
+}
+
+#[test]
+fn nested_conditions_and_ops_decide_the_rule() {
+    let specs = build_yaml(USAGE, &Registry::new()).expect("specs are built");
+    assert!(specs.report().diagnostics().is_empty());
+    let mapper = specs.mapper().expect("mapper spec");
+    for (region, note, level) in [
+        ("east", "cpu 93.5% on web-01", "high"),
+        ("east", "cpu 90% on web-01", "normal"),
+        ("east", "idle", "normal"),
+        ("north", "cpu 99%", "normal"),
+    ] {
+        let mut record = FieldRecord::new();
+        record.insert("region", region);
+        record.insert("note", note);
+        let mapped = mapper.map(&record);
+        assert_eq!(
+            mapped.get("level"),
+            Some(&Value::Str(level.into())),
+            "{region} {note}"
+        );
+    }
+}
+
+#[test]
+fn locates_errors_inside_nested_conditions() {
+    for (from, to, path) in [
+        ("[east, west]", "[]", "all[0].in"),
+        (
+            "([0-9.]+)%",
+            "[0-9]+%",
+            "all[1].any[0].via[0].extract.pattern",
+        ),
+        (
+            "- {field: tags, exists: true}",
+            "- {field: region, matches: '('}",
+            "all[1].any[1].matches",
+        ),
+        (
+            "- {field: tags, exists: true}",
+            "- all: []",
+            "all[1].any[1].all",
+        ),
+        (
+            "{extract: {pattern: 'cpu ([0-9.]+)%'}}",
+            "{split: {separator: ' '}}",
+            "all[1].any[0].via[0].split",
+        ),
+    ] {
+        let err = build_error(&usage(from, to), &Registry::new());
+        assert_eq!(
+            placed(&err).1,
+            format!("mapper.rules[0].when.{path}"),
+            "{to}"
+        );
+    }
+    let unknown = usage("{field: region, in", "{field: area, in");
+    let list = usage("{field: tags, exists: true}", "{field: tags, equals: x}");
+    for (text, kind, path) in [
+        (
+            unknown,
+            DiagnosticKind::UnknownSourceField("area".into()),
+            "all[0].field",
+        ),
+        (
+            list,
+            DiagnosticKind::ListSourceInCondition {
+                field: "level".into(),
+                source: "tags".into(),
+            },
+            "all[1].any[1].field",
+        ),
+    ] {
+        let report = Config::from_yaml(&text).expect("valid YAML").check();
+        let found = report
+            .diagnostics()
+            .iter()
+            .find(|d| d.severity() == Severity::Error);
+        let found = found.expect("an error");
+        assert_eq!(
+            (found.kind(), found.path()),
+            (&kind, format!("mapper.rules[0].when.{path}").as_str())
+        );
+        assert!(found.position().is_some());
+    }
+    let year = usage(
+        "{extract: {pattern: 'cpu ([0-9.]+)%'}}",
+        "{timestamp: {formats: ['[day].[month].[year repr:last_two]']}}",
+    );
+    let report = Config::from_yaml(&year).expect("valid YAML").check();
+    let paths: Vec<_> = report.diagnostics().iter().map(|d| d.path()).collect();
+    assert_eq!(
+        paths,
+        ["mapper.rules[0].when.all[1].any[0].via[0].timestamp.formats[0]"]
+    );
+}
+
+#[test]
+fn traces_nested_conditions_with_their_ops() {
+    let specs = build_yaml(USAGE, &Registry::new()).expect("specs are built");
+    let field = specs.lineage().and_then(|lineage| lineage.field("level"));
+    let Some(LineageCondition::All(all)) = field.and_then(|field| field.when()) else {
+        panic!("{field:?}");
+    };
+    let [LineageCondition::Test(region), LineageCondition::Any(any)] = &all[..] else {
+        panic!("{all:?}");
+    };
+    assert_eq!((region.field(), region.ops().len()), ("region", 0));
+    let LineageCondition::Test(note) = &any[0] else {
+        panic!("{any:?}");
+    };
+    assert_eq!(
+        (note.field(), note.ops()),
+        ("note", &["extract".to_owned()][..])
+    );
+    assert_eq!(note.origin()[0].path(), "/note");
+}
+
+#[test]
+fn digests_tell_nested_conditions_apart() {
+    let conditions = [
+        "{field: note, equals: a}",
+        "{all: [{field: note, equals: a}]}",
+        "{any: [{field: note, equals: a}]}",
+        "{all: [{all: [{field: note, equals: a}]}]}",
+        "{field: note, via: [trim], equals: a}",
+        "{field: note, via: [lowercase], equals: a}",
+        "{field: note, gt: 1}",
+        "{field: note, gte: 1}",
+        "{field: note, lt: 1}",
+        "{field: note, lte: 1}",
+        "{field: note, lte: 1.0}",
+        "{all: [{field: note, equals: a}, {field: region, equals: b}]}",
+        "{all: [{field: note, equals: a}, {any: [{field: region, equals: b}]}]}",
+    ];
+    let digests: std::collections::BTreeSet<_> = conditions
+        .iter()
+        .map(|when| {
+            let text = USAGE
+                .split_once("    - target: level")
+                .expect("rule")
+                .0
+                .to_owned()
+                + &format!("    - {{target: level, constant: x, when: {when}}}\n");
+            let config = Config::from_yaml(&text).expect("valid YAML");
+            config
+                .build(&Registry::new())
+                .expect("specs are built")
+                .digest()
+                .to_owned()
+        })
+        .collect();
+    assert_eq!(digests.len(), conditions.len());
 }

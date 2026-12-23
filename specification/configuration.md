@@ -1,8 +1,8 @@
 # Configuration
 
 Status: Draft\
-Version: 0.16\
-Date: 2026-12-22
+Version: 0.18\
+Date: 2026-12-23
 
 ## Scope
 
@@ -72,7 +72,7 @@ error fails the build and a warning does not.
 
 | Finding | Severity |
 |---|---|
-| a `from`, `coalesce`, `template`, `fallback` or the `field` of a `when` names a field the parser does not output | error |
+| a `from`, `coalesce`, `template`, `fallback` or a `field` in a `when` names a field the parser does not output | error |
 | a required field has no rule and no parser field of the same name | error |
 | `resp.schema` differs from `mapper.schema` | error |
 | an optional field has no rule and no parser field of the same name | warning |
@@ -81,7 +81,7 @@ error fails the build and a warning does not.
 | a field that is not a list reads a parser field whose path has `-` | error |
 | a rule splits with a `split` without `index` a parser field whose path has `-` | error |
 | a `template` names a parser field whose path has `-` | error |
-| a `when` with `equals`, `in` or `matches` tests a parser field whose path has `-` | error |
+| a `when` tests a parser field whose path has `-` with another test than `exists` | error |
 | a branch of a `timestamp` format reads the last two digits of a year without the century or the full year of the same calendar | warning |
 
 The last finding concerns the mapper section alone: `mapper.md` defines which

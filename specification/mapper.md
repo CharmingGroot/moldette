@@ -1,8 +1,8 @@
 # Mapper
 
 Status: Draft\
-Version: 0.16\
-Date: 2026-12-22
+Version: 0.18\
+Date: 2026-12-23
 
 ## Scope
 
@@ -22,8 +22,8 @@ formats, defined in `syntax/timestamps.md`.
   `constant` or `template`.
 - **op**: a step that changes the text of a rule before it converts to the
   field type.
-- **condition**: the `when` of a rule, a test on one parser field that decides
-  whether the rule applies to a record.
+- **condition**: the `when` of a rule, a test on a parser field or several
+  conditions, that decides whether the rule applies to a record.
 - **reference time**: a time given with the records by the caller, such as
   when they were received.
 
@@ -72,8 +72,8 @@ in the record, so `fallback` and `default` apply. An empty text is a text, so
 
 ## Conditions
 
-`when` is a map with `field`, the parser field the condition tests, and
-exactly one test (#309).
+`when` is a condition: a map with `field`, the parser field it tests, and
+exactly one test (#309), or a map with `all` or `any` alone (#318).
 
 | Key | Value | The condition holds when |
 |---|---|---|
@@ -81,10 +81,32 @@ exactly one test (#309).
 | `in` | a list of one or more texts | the text of the field is one of them |
 | `matches` | a regular expression | it matches anywhere in the text of the field |
 | `exists` | `true` or `false` | with `true`, the field is in the record; with `false`, it is not |
+| `gt` | a number | the text of the field is a number greater than this one |
+| `gte` | a number | the text of the field is this number or a greater one |
+| `lt` | a number | the text of the field is a number less than this one |
+| `lte` | a number | the text of the field is this number or a lesser one |
 
-Texts are compared character for character, without trimming and without
-regard to the field type. An empty text is a text, so `exists: true` holds for
-it, and so does `equals: ""`. `equals`, `in` and `matches` do not hold when
+| Key | Value | The condition holds when |
+|---|---|---|
+| `all` | a list of one or more conditions | each of them holds |
+| `any` | a list of one or more conditions | one of them holds |
+
+The conditions of `all` and `any` are written as `when` is, so they nest. They
+are tested in order, and the tests end as soon as the result is known.
+
+A test other than `exists` MAY have the key `via`, a list of ops (Ops) applied
+in order to the text of the field before the test. When an op gives no value,
+the test does not hold. A `split` in it has an `index`.
+
+A number is a text that converts to the type `float` (`syntax/values.md`), and
+in a configuration a YAML plain scalar or a JSON number of that form. When both
+sides convert to `int`, they are compared as integers, and otherwise as the
+doubles they convert to. A text that is not a number, such as `93%`, passes
+none of the four tests.
+
+`equals` and `in` compare texts character for character, without trimming and
+without regard to the field type. An empty text is a text, so `exists: true` holds for
+it, and so does `equals: ""`. Every test but `exists` does not hold when
 the field is not in the record. A parser field whose path has `-`
 (`parser.md`) is in the record when its list is, also when the list is empty,
 and has no text. A `matches` pattern that needs backtracking and takes more
@@ -107,6 +129,14 @@ rules:
   - {target: amount, from: charge_amount, when: {field: type, in: [charge, capture]}}
   - {target: amount, constant: "0"}
   - {target: retry_after, from: retry_after, when: {field: status, matches: "^5"}}
+  - target: priority
+    constant: high
+    when:
+      all:
+        - {field: type, equals: charge}
+        - any:
+            - {field: charge_amount, gt: 1000}
+            - {field: note, via: [{extract: {pattern: 'load ([0-9.]+)%'}}], gte: 90}
 ```
 
 ## Ops
@@ -212,5 +242,5 @@ rule has no `split` without `index`.
 
 | Error | When |
 |---|---|
-| configuration rejected | a rule for a field not in the schema, a rule after a rule without `when` for the same field, a `when` without `field` or with none or more than one of `equals`, `in`, `matches` and `exists`, an empty `in`, an invalid `matches` pattern, none or more than one of `from`, `coalesce`, `constant` and `template`, a `template` with a `{` not closed, an empty name or a lone `}`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, `offset` with `time_zone`, a `time_zone` not in the time zone database, a `replace` pattern that can match the empty text, a `with` that refers to a group the pattern does not have or has another `$`, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
+| configuration rejected | a rule for a field not in the schema, a rule after a rule without `when` for the same field, a condition without exactly one of `field`, `all` and `any`, a `field` with none or more than one test, a test or `via` next to `all` or `any`, `via` with `exists`, an empty `in`, `all` or `any`, a `split` without `index` in a condition, an invalid `matches` pattern, none or more than one of `from`, `coalesce`, `constant` and `template`, a `template` with a `{` not closed, an empty name or a lone `}`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, `offset` with `time_zone`, a `time_zone` not in the time zone database, a `replace` pattern that can match the empty text, a `with` that refers to a group the pattern does not have or has another `$`, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
 | emptied | a source text was read and the field or an item ends without a value |

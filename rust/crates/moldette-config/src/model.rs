@@ -1,4 +1,5 @@
 use moldette_core::Type;
+use moldette_mapper::Comparison;
 
 use crate::arguments::Arguments;
 use crate::cursor::{Cursor, MapReader};
@@ -214,23 +215,34 @@ impl PartialEq for RuleEntry {
     }
 }
 
-/// The `when` of a rule: a parser field and exactly one test on it (#309).
+/// The `when` of a rule: a test on a parser field, or `all` or `any` with the
+/// conditions they hold (#309, #318).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ConditionEntry {
+    Test(FieldTestEntry),
+    All(Vec<ConditionEntry>),
+    Any(Vec<ConditionEntry>),
+}
+
+/// A parser field, the ops applied to its text and exactly one test on it.
 #[derive(Debug, Clone, Eq)]
 #[non_exhaustive]
-pub struct ConditionEntry {
+pub struct FieldTestEntry {
     pub field: String,
+    pub via: Vec<OpEntry>,
     pub test: TestEntry,
     pub(crate) field_position: Option<Position>,
 }
 
-impl PartialEq for ConditionEntry {
+impl PartialEq for FieldTestEntry {
     fn eq(&self, other: &Self) -> bool {
-        (&self.field, &self.test) == (&other.field, &other.test)
+        (&self.field, &self.via, &self.test) == (&other.field, &other.via, &other.test)
     }
 }
 
-/// The test of a condition, written as the key `equals`, `in`, `matches` or
-/// `exists`.
+/// The test of a condition, written as the key `equals`, `in`, `matches`,
+/// `exists`, `gt`, `gte`, `lt` or `lte`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TestEntry {
@@ -238,6 +250,11 @@ pub enum TestEntry {
     In(Vec<String>),
     Matches(String),
     Exists(bool),
+    /// A comparison with a number, kept as written (#318).
+    Compare {
+        comparison: Comparison,
+        number: String,
+    },
 }
 
 /// The source of a rule: exactly one of `from`, `coalesce`, `constant` and
@@ -614,21 +631,51 @@ fn rule(cursor: Cursor<'_>) -> Result<RuleEntry, LoadError> {
     })
 }
 
+const TEST_KEYS: [&str; 8] = [
+    "equals", "in", "matches", "exists", "gt", "gte", "lt", "lte",
+];
+
 fn condition(cursor: Cursor<'_>) -> Result<ConditionEntry, LoadError> {
     let map = cursor.map()?;
-    map.allow(&["field", "equals", "in", "matches", "exists"])?;
-    let field = map.require("field")?;
-    let test = match map.one_of(&["equals", "in", "matches", "exists"])? {
+    map.allow(&[&["field", "via", "all", "any"], &TEST_KEYS[..]].concat())?;
+    let (key, first) = map.one_of(&["field", "all", "any"])?;
+    if key != "field" {
+        map.at_most_one_of(&[&[key, "via"], &TEST_KEYS[..]].concat())?;
+        let conditions = first.list(condition)?;
+        return Ok(match key {
+            "all" => ConditionEntry::All(conditions),
+            _ => ConditionEntry::Any(conditions),
+        });
+    }
+    let compare = |comparison, cursor: Cursor<'_>| {
+        Ok(TestEntry::Compare {
+            comparison,
+            number: cursor.number()?,
+        })
+    };
+    let test = match map.one_of(&TEST_KEYS)? {
         ("equals", cursor) => TestEntry::Equals(cursor.string()?),
         ("in", cursor) => TestEntry::In(cursor.list(|item| item.string())?),
         ("matches", cursor) => TestEntry::Matches(cursor.string()?),
-        (_, cursor) => TestEntry::Exists(cursor.bool()?),
+        ("gt", cursor) => compare(Comparison::Greater, cursor)?,
+        ("gte", cursor) => compare(Comparison::GreaterOrEqual, cursor)?,
+        ("lt", cursor) => compare(Comparison::Less, cursor)?,
+        ("lte", cursor) => compare(Comparison::LessOrEqual, cursor)?,
+        (_, cursor) => {
+            map.at_most_one_of(&["via", "exists"])?;
+            TestEntry::Exists(cursor.bool()?)
+        }
     };
-    Ok(ConditionEntry {
-        field: field.string()?,
-        field_position: field.node.position,
+    Ok(ConditionEntry::Test(FieldTestEntry {
+        field: first.string()?,
+        via: map
+            .get("via")
+            .map(|cursor| cursor.list(op))
+            .transpose()?
+            .unwrap_or_default(),
+        field_position: first.node.position,
         test,
-    })
+    }))
 }
 
 fn op(cursor: Cursor<'_>) -> Result<OpEntry, LoadError> {

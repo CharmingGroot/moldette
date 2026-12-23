@@ -34,3 +34,19 @@ internal fun listFieldNames(section: ParserSection): List<String> {
     for (body in section.bodies) names.addAll(listFieldNames(body.parser))
     return names
 }
+
+/** The tests of a condition at `path`, each with its own path. */
+internal fun conditionTests(
+    entry: ConditionEntry,
+    path: String,
+): List<Pair<String, ConditionEntry.Test>> {
+    fun list(
+        key: String,
+        conditions: List<ConditionEntry>,
+    ) = conditions.withIndex().flatMap { (i, condition) -> conditionTests(condition, indexPath(keyPath(path, key), i)) }
+    return when (entry) {
+        is ConditionEntry.Test -> listOf(path to entry)
+        is ConditionEntry.All -> list("all", entry.conditions)
+        is ConditionEntry.Any -> list("any", entry.conditions)
+    }
+}

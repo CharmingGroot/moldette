@@ -189,6 +189,9 @@ public enum class ValueKind(
     STRING("a string"),
     BOOL("a bool"),
     INTEGER("a non-negative integer"),
+
+    /** A finite number (#318). */
+    NUMBER("a number"),
     CHARACTER("a single character"),
 
     /** An op name, or a map from one op name to its arguments. */
