@@ -698,6 +698,12 @@ applies.
 The patterns are searched together, so the time grows much more slowly than the
 number of rules. Use the op `classify` when the text decides a single field.
 
+The first rule that applies is used, so an earlier rule can hide a later one.
+`moldette check` warns, with the line, about a rule with the pattern of an
+earlier rule that has no `when` or the same one, and about a pattern that
+matches every text, such as `.*` or `disk|`, when rules with a pattern follow
+it. This holds for the op `classify` as well.
+
 ### Ops
 
 `via` applies ops in order to the text before it converts: `trim`, `split`,

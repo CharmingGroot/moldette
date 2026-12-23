@@ -27,6 +27,19 @@ specification 0.16, and 0.19.0 implements specification 0.19.
 
 ## Unreleased
 
+This release implements specification 0.20.
+
+### Added
+
+- The configuration check warns about rules of a `classify` op or a classifier
+  that never apply: one with the pattern of an earlier rule that has no `when`
+  or the same one, and the rules with a pattern after one that matches every
+  text, such as `disk|`. The warnings have the line and column of the rule in a
+  YAML configuration, and the configuration is built as before (#324).
+  `moldette-config` adds `DiagnosticKind::RepeatedRule` and
+  `DiagnosticKind::RuleForEveryText`, and `moldette-core` adds
+  `matches_every_text`.
+
 ## 0.19.0 (2026-12-23)
 
 This release implements specification 0.19.

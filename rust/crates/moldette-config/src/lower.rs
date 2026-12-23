@@ -15,7 +15,7 @@ use crate::model::{
     FormatEntry, LimitsSection, MapperSection, OpEntry, ParserSection, RespSection, RuleEntry,
     SchemaEntry, SchemaRef, SourceEntry, TestEntry,
 };
-use crate::node::{index_path, key_path};
+use crate::node::{index_path, key_path, position_at};
 use crate::registry::Registry;
 
 /// The specs built from a [`Config`]: every schema of `schemas`, and the spec
@@ -79,7 +79,9 @@ impl Config {
     /// [`LoadErrorKind::Diagnostic`].
     pub fn build(&self, registry: &Registry) -> Result<Specs, LoadError> {
         self.specs(registry).map_err(|error| {
-            let position = error.position().or_else(|| self.position_at(error.path()));
+            let position = error
+                .position()
+                .or_else(|| position_at(self.root()?, error.path()));
             error.with_position(position)
         })
     }

@@ -1,7 +1,7 @@
 # Regular expressions
 
 Status: Draft\
-Version: 0.19\
+Version: 0.20\
 Date: 2026-12-23
 
 ## Scope
@@ -157,12 +157,32 @@ to the text or to what its assertions require:
 
 So `\b\w+\b` cannot, and `[^\s\S]*` and `(?:a|b*)c?` can.
 
+## Patterns that match every text
+
+Whether the checks of `../configuration.md` take a pattern for one that
+matches every text is decided on its syntax as well (#324). It does when it is
+accepted without `backtrack_steps` and matches the empty text at the start of
+every text or at the end of every text:
+
+- An empty pattern, an item that only sets flags and a repetition whose
+  minimum count is zero match it at both places.
+- `^` and `\A` match it at the start, and `$` and `\z` at the end, with every
+  flag. No other assertion does.
+- A repetition with a higher minimum count and a group match it where their
+  expression does, a concatenation where each of its parts does, and an
+  alternation where one of its branches does.
+
+So `.*`, `^.*`, `.*$` and `disk|` match every text. `^.*$` does not, as `.`
+matches no line feed, and neither do `^$` and `\b`. Another pattern that
+matches every text, such as `(?s)^.*$`, is not taken for one.
+
 ## Reference cases
 
 `../reference-cases/regex.tsv` holds patterns, the kind of the error for a
-rejected one, whether an accepted one can match the empty text, texts, and the matches and capture groups the reference
-implementation finds; it decides the cases this
-document leaves open. `../reference-cases/backtrack.tsv` holds the same for
-backtracking patterns, with the steps of the search for the first match.
+rejected one, whether an accepted one can match the empty text or matches every
+text, texts, and the matches and capture groups the reference implementation
+finds; it decides the cases this document leaves open.
+`../reference-cases/backtrack.tsv` holds the same for backtracking patterns,
+with the steps of the search for the first match.
 
 [regex syntax]: https://docs.rs/regex/1.13.2/regex/#syntax

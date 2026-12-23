@@ -39,6 +39,20 @@ public class RustRegex private constructor(
     override fun toString(): String = pattern
 
     public companion object {
+        /**
+         * Whether the syntax of [pattern] shows that it matches in every text:
+         * it matches the empty text at the start of every text or at the end
+         * of every text, as `.*`, `^` and `disk|` do (#324). `false` for a
+         * pattern whose syntax [compile] rejects.
+         */
+        @JvmStatic
+        public fun matchesEveryText(pattern: String): Boolean =
+            try {
+                Parser(pattern).parse().matchesEveryText()
+            } catch (_: RegexSyntaxException) {
+                false
+            }
+
         /** @throws RegexSyntaxException when the Rust crate rejects `pattern` or RE2/J cannot express it. */
         @JvmStatic
         public fun compile(pattern: String): RustRegex {

@@ -1,7 +1,7 @@
 # moldette specification
 
 Status: Draft\
-Version: 0.19\
+Version: 0.20\
 Date: 2026-12-23
 
 This directory defines what every implementation of moldette does: which
@@ -53,6 +53,7 @@ version.
 | 0.17 | `regex_size_mib` limits each pattern of a `classify` op, where it limited all of them together (#316) |
 | 0.18 | `all` and `any` in the `when` of a rule, the tests `gt`, `gte`, `lt` and `lte`, and `via` in a condition (#318) |
 | 0.19 | the `classifiers` of the mapper, lists of rules that each give several fields at once (#320) |
+| 0.20 | the warnings of the configuration check about rules of a `classify` op or a classifier that never apply because of an earlier rule (#324) |
 
 Each implementation records the specification version it implements in its
 README and CHANGELOG. A release of an implementation that fixes a difference

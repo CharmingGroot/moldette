@@ -14,7 +14,8 @@ class RustCasesTest {
     private class Case(
         val pattern: String,
         val error: String?,
-        val canMatchEmpty: Boolean?,
+        val canMatchEmpty: Boolean,
+        val matchesEveryText: Boolean,
         val inputs: MutableList<Pair<String, List<String?>?>> = ArrayList(),
     )
 
@@ -39,7 +40,8 @@ class RustCasesTest {
                         Case(
                             JsonText(fields[1]).string(),
                             fields[2].removePrefix("error ").takeIf { it != "ok" },
-                            fields.getOrNull(3)?.let { it == "empty" },
+                            fields.getOrNull(3).let { it == "empty" || it == "every" },
+                            fields.getOrNull(3) == "every",
                         ),
                     )
                 "I" -> cases.last().inputs.add(JsonText(fields[1]).string() to JsonText(fields[2]).captures())
@@ -55,6 +57,12 @@ class RustCasesTest {
         assertTrue(cases.size > 150, "cases were read")
         val failures = ArrayList<String>()
         for (case in cases) {
+            if (RustRegex.matchesEveryText(case.pattern) != case.matchesEveryText) {
+                failures.add("${show(case.pattern)}: matches every text ${!case.matchesEveryText}, Rust ${case.matchesEveryText}")
+            }
+            if (case.matchesEveryText && case.inputs.any { (_, captures) -> captures == null }) {
+                failures.add("${show(case.pattern)}: has an input without a match")
+            }
             val compiled =
                 try {
                     RustRegex.compile(case.pattern)

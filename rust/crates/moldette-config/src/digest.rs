@@ -22,6 +22,13 @@ pub(crate) fn digest(config: &Config) -> String {
     format!("sha256:{hex}")
 }
 
+/// Equal for equal conditions only.
+pub(crate) fn condition_key(condition: &ConditionEntry) -> [u8; 32] {
+    let mut encoder = Encoder(Sha256::new());
+    encoder.condition(condition);
+    encoder.0.finalize().into()
+}
+
 struct Encoder(Sha256);
 
 impl Encoder {

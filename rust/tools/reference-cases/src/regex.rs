@@ -1,9 +1,10 @@
 //! For each pattern, whether moldette accepts it, with the kind of the
-//! error when it does not (#194) and whether it can match the empty text when
-//! it does (#209), and the capture groups of the first match in each input.
+//! error when it does not (#194), whether it can match the empty text (#209)
+//! or matches in every text (#324) when it does, and the capture groups of the
+//! first match in each input.
 //! Other implementations compare their matches with this output.
 
-use moldette_core::{PatternErrorKind, can_match_empty, check_pattern};
+use moldette_core::{PatternErrorKind, can_match_empty, check_pattern, matches_every_text};
 use regex::Regex;
 
 use crate::json;
@@ -257,6 +258,17 @@ const PATTERNS: &[&str] = &[
     "[^\\s\\S]",
     "(?i)(?-i)",
     "\\A\\z",
+    // matches in every text
+    "disk|",
+    "^.*",
+    ".*$",
+    "^.*$",
+    "\\Ax*",
+    "x?\\z",
+    "(?:^)+",
+    "^disk|$",
+    "x*(?-u:\\b)",
+    "(?-u:\\B)|x",
 ];
 
 /// Patterns at and past the nest limit of the parser, 250.
@@ -276,7 +288,9 @@ pub(crate) fn write() {
         match compile(pattern) {
             Err(kind) => println!("P\t{}\terror {}", json(pattern), kind_name(kind)),
             Ok(regex) => {
-                let empty = if can_match_empty(pattern) {
+                let empty = if matches_every_text(pattern) {
+                    "every"
+                } else if can_match_empty(pattern) {
                     "empty"
                 } else {
                     "nonempty"

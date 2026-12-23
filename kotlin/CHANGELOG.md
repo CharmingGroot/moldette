@@ -12,6 +12,18 @@ implements specification 0.16, and 0.8.0 implements specification 0.19.
 
 ## Unreleased
 
+This release implements specification 0.20.
+
+### Added
+
+- `config`: `Config.check` warns about rules of a `classify` op or a
+  classifier that never apply: one with the pattern of an earlier rule that
+  has no `when` or the same one, and the rules with a pattern after one that
+  matches every text, such as `disk|` (#324). `DiagnosticKind.RepeatedRule`
+  and `DiagnosticKind.RuleForEveryText` are new, so a `when` that lists the
+  `DiagnosticKind`s without `else` needs new branches. `regex` adds
+  `RustRegex.matchesEveryText`.
+
 ## 0.8.0 (2026-12-23)
 
 This release implements specification 0.19.

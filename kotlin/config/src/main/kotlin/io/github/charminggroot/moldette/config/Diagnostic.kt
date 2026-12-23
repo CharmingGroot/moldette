@@ -21,7 +21,7 @@ public class Report internal constructor(
 }
 
 /**
- * A problem between sections or in a `timestamp` format, with the key path
+ * A problem between sections or in the mapper section, with the key path
  * and, for YAML, the position of the node it concerns.
  */
 @ConsistentCopyVisibility
@@ -48,6 +48,8 @@ public data class Diagnostic internal constructor(
                 is DiagnosticKind.UnreadField,
                 is DiagnosticKind.DeprecatedField,
                 is DiagnosticKind.YearWithoutCentury,
+                is DiagnosticKind.RepeatedRule,
+                is DiagnosticKind.RuleForEveryText,
                 -> Severity.WARNING
             }
 
@@ -61,7 +63,7 @@ public enum class Severity {
     WARNING,
 }
 
-/** What is wrong between sections or in a `timestamp` format. */
+/** What is wrong between sections or in the mapper section. */
 public sealed interface DiagnosticKind {
     public val message: String
 
@@ -198,5 +200,27 @@ public sealed interface DiagnosticKind {
         public val format: String,
     ) : DiagnosticKind {
         override val message: String get() = "format `$format` can read the last two digits of a year without its century, which are not used as a year"
+    }
+
+    /**
+     * A rule of a `classify` op or a classifier has the same `pattern` as the
+     * rule at the key path `earlier`, which has no `when` or the same one, so
+     * it never applies (#324). A warning.
+     */
+    public data class RepeatedRule(
+        public val earlier: String,
+    ) : DiagnosticKind {
+        override val message: String get() = "`$earlier` always applies before this rule"
+    }
+
+    /**
+     * The pattern of a rule of a `classify` op or a classifier matches every
+     * text and the rule has no `when`, so no later rule with a pattern
+     * applies (#324). A warning.
+     */
+    public data class RuleForEveryText(
+        public val pattern: String,
+    ) : DiagnosticKind {
+        override val message: String get() = "later rules with a pattern never apply, as every text matches `$pattern`"
     }
 }

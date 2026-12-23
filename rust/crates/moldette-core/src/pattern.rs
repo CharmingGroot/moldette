@@ -1,7 +1,9 @@
 use std::fmt;
 
 use regex_syntax::ast::parse::Parser;
-use regex_syntax::ast::{Ast, ErrorKind, RepetitionKind, RepetitionRange};
+use regex_syntax::ast::{
+    AssertionKind, Ast, ErrorKind, Repetition, RepetitionKind, RepetitionRange,
+};
 
 /// Why a regular expression was rejected (#194).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,21 +119,50 @@ fn matches_empty(ast: &Ast) -> bool {
         | Ast::ClassUnicode(_)
         | Ast::ClassPerl(_)
         | Ast::ClassBracketed(_) => false,
-        Ast::Repetition(repetition) => {
-            let minimum = match &repetition.op.kind {
-                RepetitionKind::ZeroOrOne | RepetitionKind::ZeroOrMore => 0,
-                RepetitionKind::OneOrMore => 1,
-                RepetitionKind::Range(
-                    RepetitionRange::Exactly(min)
-                    | RepetitionRange::AtLeast(min)
-                    | RepetitionRange::Bounded(min, _),
-                ) => *min,
-            };
-            minimum == 0 || matches_empty(&repetition.ast)
-        }
+        Ast::Repetition(repetition) => minimum(repetition) == 0 || matches_empty(&repetition.ast),
         Ast::Group(group) => matches_empty(&group.ast),
         Ast::Alternation(alternation) => alternation.asts.iter().any(matches_empty),
         Ast::Concat(concat) => concat.asts.iter().all(matches_empty),
+    }
+}
+
+/// Whether the syntax of `pattern` shows that it matches in every text: it
+/// matches the empty text at the start of every text or at the end of every
+/// text, as `.*`, `^` and `disk|` do (#324). `false` for a pattern that
+/// [`check_pattern`] rejects.
+pub fn matches_every_text(pattern: &str) -> bool {
+    check_pattern(pattern).is_ok()
+        && Parser::new().parse(pattern).is_ok_and(|ast| {
+            always_matches_empty(&ast, &[AssertionKind::StartLine, AssertionKind::StartText])
+                || always_matches_empty(&ast, &[AssertionKind::EndLine, AssertionKind::EndText])
+        })
+}
+
+/// Whether `ast` matches the empty text wherever the assertions `held` hold.
+fn always_matches_empty(ast: &Ast, held: &[AssertionKind]) -> bool {
+    match ast {
+        Ast::Assertion(assertion) => held.contains(&assertion.kind),
+        Ast::Repetition(repetition) => {
+            minimum(repetition) == 0 || always_matches_empty(&repetition.ast, held)
+        }
+        Ast::Group(group) => always_matches_empty(&group.ast, held),
+        Ast::Alternation(alternation) => {
+            (alternation.asts.iter()).any(|ast| always_matches_empty(ast, held))
+        }
+        Ast::Concat(concat) => (concat.asts.iter()).all(|ast| always_matches_empty(ast, held)),
+        _ => matches_empty(ast),
+    }
+}
+
+fn minimum(repetition: &Repetition) -> u32 {
+    match &repetition.op.kind {
+        RepetitionKind::ZeroOrOne | RepetitionKind::ZeroOrMore => 0,
+        RepetitionKind::OneOrMore => 1,
+        RepetitionKind::Range(
+            RepetitionRange::Exactly(min)
+            | RepetitionRange::AtLeast(min)
+            | RepetitionRange::Bounded(min, _),
+        ) => *min,
     }
 }
 
@@ -212,6 +243,40 @@ mod tests {
         ];
         for (pattern, expected) in cases {
             assert_eq!(can_match_empty(pattern), expected, "{pattern}");
+        }
+    }
+
+    #[test]
+    fn finds_patterns_that_match_every_text() {
+        let cases = [
+            ("", true),
+            ("disk|", true),
+            ("(?:disk|queue|)", true),
+            (".*", true),
+            ("^", true),
+            ("^.*", true),
+            (".*$", true),
+            (r"\Ax*", true),
+            (r"x?\z", true),
+            ("(?m)^", true),
+            ("(?i)", true),
+            ("(?:^)+", true),
+            ("^disk|$", true),
+            ("^.*$", false),
+            ("^$", false),
+            (r"\b", false),
+            (r"\B", false),
+            (r"x*\b", false),
+            ("disk", false),
+            (".+", false),
+            (r"[\s\S]+", false),
+            ("(", false),
+            ("a**", false),
+            ("(?=a)|", false),
+        ];
+        for (pattern, expected) in cases {
+            assert_eq!(matches_every_text(pattern), expected, "{pattern}");
+            assert!(!expected || can_match_empty(pattern), "{pattern}");
         }
     }
 }
