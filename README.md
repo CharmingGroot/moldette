@@ -277,7 +277,7 @@ Release binaries and images are signed with build provenance, which you can
 check:
 
 ```bash
-gh attestation verify moldette-cli-0.20.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
+gh attestation verify moldette-cli-0.21.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
 ```
 
 ## Contributing

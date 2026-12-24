@@ -112,7 +112,8 @@ record buffers release `v0.12.0`, the rejection reasons release `v0.13.0`,
 the error messages release `v0.14.0`, the CSV header release `v0.15.0`, the
 backtracking patterns release `v0.16.0`, the year parts and line limit
 release `v0.17.0`, the conditions release `v0.18.0`, the classifiers release
-`v0.19.0` and the rule checks release `v0.20.0`.
+`v0.19.0`, the rule checks release `v0.20.0` and the library use release
+`v0.21.0`.
 
 ### M0 core
 
@@ -319,6 +320,7 @@ release `v0.17.0`, the conditions release `v0.18.0`, the classifiers release
 5. `regex_size_kib` of the `limits` section, for size limits below 1 MiB, in Rust and Kotlin, specification 0.21 (#332)
 6. the format `text`, which gives the whole record as one field, in Rust and Kotlin, specification 0.21 (#334)
 7. `emptied_by` in a response, what gave no value for each emptied field, in Rust and Kotlin, specification 0.21 (#157)
+8. `CHANGELOG.md` and the plugin version updated; release 0.21.0, confirmed by the maintainer first
 
 ## After v0.21
 
