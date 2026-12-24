@@ -1,9 +1,14 @@
 use std::borrow::Cow;
 
-use moldette_core::{Context, Field, Mapped, RegexLimits, SpecError, TemplatePiece, Type, Value};
+use moldette_core::{
+    Context, ExpressionError, ExpressionErrorKind, Field, Mapped, RegexLimits, SpecError,
+    TemplatePiece, Type, Value,
+};
+use moldette_expr::Missing;
 
 use crate::coerce::{coerce, to_timestamp};
 use crate::condition::{CompiledCondition, Condition};
+use crate::expression::CompiledExpression;
 use crate::op::{self, CompiledOp, DeclaredOp, MapScratch, invalid_argument};
 use crate::ops::{Ops, apply_ops};
 use crate::recorder::{Discard, Recorder};
@@ -19,6 +24,8 @@ use crate::telemetry;
 pub struct Rule {
     pub(crate) target: String,
     candidates: Vec<Candidate>,
+    /// Gives the value in place of the candidates (#341).
+    expression: Option<String>,
     fallback: Option<String>,
     via: Vec<DeclaredOp>,
     default: Option<String>,
@@ -68,10 +75,24 @@ impl Rule {
         Self {
             target: target.into(),
             candidates: candidates.into_iter().collect(),
+            expression: None,
             fallback: None,
             via: Vec::new(),
             default: None,
             when: None,
+        }
+    }
+
+    /// Takes the value of the expression `text`, such as
+    /// `float(price) * float(quantity)`. A text it gives is converted to the
+    /// field's schema type, and an `int` to a `float`. Without a field that it
+    /// needs, no source text is read, as for an absent `from`. The build fails
+    /// when `text` is not a valid expression for the field, for a list field,
+    /// and with ops or a fallback. Expressions are experimental (#341).
+    pub fn expression(target: impl Into<String>, text: impl Into<String>) -> Self {
+        Self {
+            expression: Some(text.into()),
+            ..Self::candidates(target, [])
         }
     }
 
@@ -131,6 +152,46 @@ impl Rule {
             .as_ref()
             .map(|condition| condition.compile(limits))
             .transpose()?;
+        if let Some(value) = &self.default
+            && (field.is_list() || coerce(Cow::Borrowed(value), field.ty()).is_none())
+        {
+            return Err(invalid_argument("default", value));
+        }
+        let body = match &self.expression {
+            Some(text) => Body::Expression(Box::new(self.compile_expression(text, field, limits)?)),
+            None => Body::Texts(self.compile_texts(field, limits)?),
+        };
+        Ok(CompiledRule {
+            when,
+            body,
+            declared: self,
+        })
+    }
+
+    fn compile_expression(
+        &self,
+        text: &str,
+        field: &Field,
+        limits: &RegexLimits,
+    ) -> Result<CompiledExpression, SpecError> {
+        if let Some(fallback) = &self.fallback {
+            return Err(invalid_argument("expr.fallback", fallback));
+        }
+        if !self.via.is_empty() {
+            return Err(invalid_argument("expr.via", ""));
+        }
+        if field.is_list() {
+            let message = "an expression gives no list";
+            return Err(SpecError::InvalidExpression {
+                field: Some(field.name().to_owned()),
+                text: text.to_owned(),
+                error: Box::new(ExpressionError::new(ExpressionErrorKind::Type, message, 0)),
+            });
+        }
+        CompiledExpression::for_field(text, field.name(), field.ty(), limits)
+    }
+
+    fn compile_texts(&self, field: &Field, limits: &RegexLimits) -> Result<Texts, SpecError> {
         let Some((first, rest)) = self.candidates.split_first() else {
             return Err(invalid_argument("candidates", ""));
         };
@@ -140,11 +201,6 @@ impl Rule {
         let templates = (others.iter())
             .map(|candidate| candidate.source.compile())
             .collect::<Result<Vec<_>, _>>()?;
-        if let Some(value) = &self.default
-            && (field.is_list() || coerce(Cow::Borrowed(value), field.ty()).is_none())
-        {
-            return Err(invalid_argument("default", value));
-        }
         let shared_list_op = list_op_of(&self.via, field)?;
         let own_steps = |candidate: &Candidate| {
             let list_op = list_op_of(&candidate.via, field)?;
@@ -173,13 +229,11 @@ impl Rule {
                 steps: steps.map(|steps| steps.then(shared.clone())),
             })
             .collect();
-        Ok(CompiledRule {
-            when,
+        Ok(Texts {
             source: first.source.clone(),
             template,
             steps: steps.then(shared),
             others,
-            declared: self,
         })
     }
 }
@@ -258,6 +312,18 @@ struct CompiledCandidate {
 pub(crate) struct CompiledRule {
     declared: Rule,
     when: Option<CompiledCondition>,
+    body: Body,
+}
+
+#[derive(Debug, Clone)]
+enum Body {
+    Texts(Texts),
+    Expression(Box<CompiledExpression>),
+}
+
+/// Sources whose text takes the value of the field after their ops.
+#[derive(Debug, Clone)]
+struct Texts {
     source: Source,
     template: Vec<TemplatePiece>,
     steps: Steps,
@@ -296,14 +362,16 @@ impl CompiledRule {
         recorder: &mut R,
         scratch: &mut MapScratch,
     ) {
-        let list = field.is_list();
-        let primary = (self.source).read(&self.template, fields, list, recorder);
-        let mut outcome =
-            primary.map(|got| (self.steps).convert_got(got, field, context, recorder, scratch));
-        if !matches!(outcome, Some(Ok(_))) && !self.others.is_empty() {
-            let other = self.read_others(field, fields, context, recorder, scratch);
-            outcome = other.or(outcome);
-        }
+        let mut outcome = match &self.body {
+            Body::Texts(texts) => texts.outcome(field, fields, context, recorder, scratch),
+            Body::Expression(expression) => {
+                match expression.value(fields, context, recorder, scratch) {
+                    Ok(value) => Some(Ok((value, Vec::new()))),
+                    Err(Missing::Absent) => None,
+                    Err(Missing::Failed(by)) => Some(Err(Cause::Expression(by))),
+                }
+            }
+        };
         if let (None, Some(default)) = (&outcome, &self.declared.default) {
             recorder.constant(default);
             let converted = coerce(Cow::Borrowed(default.as_str()), field.ty());
@@ -324,6 +392,51 @@ impl CompiledRule {
             }
             None => {}
         }
+    }
+
+    /// The ops of the condition, then those of the sources or the expression.
+    pub(crate) fn ops_mut(&mut self) -> impl Iterator<Item = &mut CompiledOp> {
+        let when = self.when.iter_mut().flat_map(CompiledCondition::ops_mut);
+        let (texts, expression) = match &mut self.body {
+            Body::Texts(texts) => (Some(texts), None),
+            Body::Expression(expression) => (None, Some(expression)),
+        };
+        when.chain(texts.into_iter().flat_map(Texts::ops_mut))
+            .chain(expression.into_iter().flat_map(|own| own.ops_mut()))
+    }
+
+    /// In the order of [`ops_mut`](Self::ops_mut).
+    pub(crate) fn ops(&self) -> impl Iterator<Item = &CompiledOp> {
+        let when = self.when.iter().flat_map(CompiledCondition::ops);
+        let (texts, expression) = match &self.body {
+            Body::Texts(texts) => (Some(texts), None),
+            Body::Expression(expression) => (None, Some(expression)),
+        };
+        when.chain(texts.into_iter().flat_map(Texts::ops))
+            .chain(expression.into_iter().flat_map(|own| own.ops()))
+    }
+}
+
+impl Texts {
+    // On the path of every rule, as `convert_got`; see #157.
+    #[inline(always)]
+    fn outcome<'a, R: Recorder<'a>>(
+        &'a self,
+        field: &Field,
+        fields: Fields<'_, 'a>,
+        context: &Context,
+        recorder: &mut R,
+        scratch: &mut MapScratch,
+    ) -> Option<Outcome<'a, 'a>> {
+        let list = field.is_list();
+        let primary = (self.source).read(&self.template, fields, list, recorder);
+        let outcome =
+            primary.map(|got| (self.steps).convert_got(got, field, context, recorder, scratch));
+        if matches!(outcome, Some(Ok(_))) || self.others.is_empty() {
+            return outcome;
+        }
+        let other = self.read_others(field, fields, context, recorder, scratch);
+        other.or(outcome)
     }
 
     /// The outcome of the first source after the first that gives a value, or
@@ -351,20 +464,14 @@ impl CompiledRule {
         outcome
     }
 
-    /// The ops of the condition, then those of the sources.
-    pub(crate) fn ops_mut(&mut self) -> impl Iterator<Item = &mut CompiledOp> {
-        let when = self.when.iter_mut().flat_map(CompiledCondition::ops_mut);
+    fn ops_mut(&mut self) -> impl Iterator<Item = &mut CompiledOp> {
         let others = (self.others.iter_mut()).filter_map(|other| other.steps.as_mut());
-        when.chain(&mut self.steps.via)
-            .chain(others.flat_map(|steps| &mut steps.via))
+        (self.steps.via.iter_mut()).chain(others.flat_map(|steps| &mut steps.via))
     }
 
-    /// In the order of [`ops_mut`](Self::ops_mut).
-    pub(crate) fn ops(&self) -> impl Iterator<Item = &CompiledOp> {
-        let when = self.when.iter().flat_map(CompiledCondition::ops);
+    fn ops(&self) -> impl Iterator<Item = &CompiledOp> {
         let others = (self.others.iter()).filter_map(|other| other.steps.as_ref());
-        when.chain(&self.steps.via)
-            .chain(others.flat_map(|steps| &steps.via))
+        (self.steps.via.iter()).chain(others.flat_map(|steps| &steps.via))
     }
 }
 
@@ -372,6 +479,8 @@ impl CompiledRule {
 #[derive(Clone, Copy)]
 enum Cause<'o> {
     Op(&'o CompiledOp),
+    /// A function or an operator of an expression, or its conversion.
+    Expression(&'static str),
     Type,
     MaxItems,
 }
@@ -381,6 +490,7 @@ impl<'o> Cause<'o> {
     fn name(self) -> &'o str {
         match self {
             Self::Op(op) => op.name(),
+            Self::Expression(by) => by,
             Self::Type => "type",
             Self::MaxItems => "max_items",
         }

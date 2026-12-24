@@ -166,7 +166,7 @@ fn explain_names_the_rule_the_tests_and_the_values() {
     let tests: Vec<_> = (classifier.conditions().iter())
         .map(|test| (test.rule(), test.field(), test.holds()))
         .collect();
-    assert_eq!(tests, [(1, "service", true)]);
+    assert_eq!(tests, [(1, Some("service"), true)]);
     let [read] = classifier.reads() else {
         panic!("{classifier:?}");
     };

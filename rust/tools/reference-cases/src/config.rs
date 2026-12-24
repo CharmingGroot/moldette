@@ -265,6 +265,87 @@ fn bases(root: &Path) -> Vec<(&'static str, String, bool)> {
             .replacen("PATTERN", "a=([0-9])", 1);
         bases.push(("yaml", config, false));
     }
+    bases.push(("yaml", EXPRESSIONS.to_owned(), true));
+    for (from, to) in [
+        ("float(price) * float(quantity)", "price * quantity"),
+        (
+            "float(price) * float(quantity)",
+            "float(price) * float(count)",
+        ),
+        (
+            "float(price) * float(quantity)",
+            "float(price) * float(region)",
+        ),
+        ("float(price) * float(quantity)", "float(skus)"),
+        ("float(price) * float(quantity)", "string(float(price))"),
+        ("float(price) * float(quantity)", "float(price"),
+        ("float(price) * float(quantity)", "total(price)"),
+        ("float(price) * float(quantity)", "price ?? list_price"),
+        (
+            "float(price) * float(quantity)",
+            "price ?? float(list_price)",
+        ),
+        (
+            "float(price) * float(quantity)",
+            "empty_as_none(price) ?? list_price ?? \"0\"",
+        ),
+        (
+            "float(price) * float(quantity)",
+            "empty_as_none(price) ?? list_price",
+        ),
+        (
+            "float(price) * float(quantity)",
+            "extract(price, \"([0-9]+\")",
+        ),
+        (
+            "float(price) * float(quantity)",
+            "extract(price, \"[0-9]+\")",
+        ),
+        ("expr: price ?? list_price", "expr: bool(price)"),
+        (
+            "[year]-[month]-[day]T[hour]:[minute]:[second]",
+            "[month]/[day]/[year repr:last_two]",
+        ),
+        (
+            "timestamp(day, formats=[\"[year]-[month]-[day]T[hour]:[minute]:[second]\"])",
+            "timestamp(day, formats=[\"[year]-[month]-[day]T[hour]:[minute]Z\"], offset=\"+09:00\")",
+        ),
+        (
+            "timestamp(day, formats=[\"[year]-[month]-[day]T[hour]:[minute]:[second]\"])",
+            "timestamp(day, formats=[\"[year]-[month]-[day]T[hour]:[minute]Z\"], offset=\"+00:00\")",
+        ),
+        ("exists(skus) && ", "skus == \"a\" && "),
+        ("int(quantity) > 0", "int(quantity)"),
+        ("int(quantity) > 0", "int(quantity) >"),
+        ("int(quantity) > 0", "int(code) > 0"),
+        ("region in [\"eu\", \"us\"]", "region in []"),
+        ("region in [\"eu\", \"us\"]", "team == \"a\""),
+        ("region in [\"eu\", \"us\"]", "skus == \"a\""),
+        ("region in [\"eu\", \"us\"]", "exists(skus)"),
+        ("region == \"kr\"", "region in [\"eu\", \"us\"]"),
+        ("- from: skus", "- expr: skus"),
+        ("{target: skus, from: skus}", "{target: skus, expr: skus}"),
+        (
+            "{target: skus, from: skus}",
+            "{target: skus, candidates: [{expr: id}]}",
+        ),
+        (
+            "{target: skus, from: skus}",
+            "{target: skus, expr: id, via: [trim]}",
+        ),
+        (
+            "{target: skus, from: skus}",
+            "{target: skus, expr: id, fallback: id}",
+        ),
+        (
+            "{target: skus, from: skus}",
+            "{target: skus, expr: id, from: id}",
+        ),
+        ("- from: region", "- expr: region"),
+        ("default: 0", "default: none"),
+    ] {
+        bases.push(("yaml", EXPRESSIONS.replacen(from, to, 1), false));
+    }
     bases
 }
 
@@ -442,6 +523,7 @@ fn source(entry: &LineageSource) -> String {
                 .collect();
             format!("candidates({})", candidates.join("; "))
         }
+        LineageSource::Expression(text) => format!("expr:{text}"),
         LineageSource::SameName => "same_name".to_owned(),
         _ => "absent".to_owned(),
     }
@@ -470,6 +552,11 @@ fn condition(entry: &LineageCondition) -> String {
         LineageCondition::Test(tested) => tested,
         LineageCondition::All(conditions) => return format!("all({})", list(conditions)),
         LineageCondition::Any(conditions) => return format!("any({})", list(conditions)),
+        LineageCondition::Expression(expression) => {
+            let reads = expression.reads().iter().map(LineageRead::field);
+            let reads = reads.collect::<Vec<_>>().join(",");
+            return format!("expr:{} reads=[{reads}]", expression.text());
+        }
         _ => return "unknown".to_owned(),
     };
     let test = match tested.test() {
@@ -825,6 +912,55 @@ mapper:
     - target: quantity
       from: note
       via: [trim, {extract: {pattern: 'PATTERN'}}]
+"#;
+
+const EXPRESSIONS: &str = r#"schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: total, type: float}
+      - {name: price, type: string}
+      - {name: placed_at, type: timestamp}
+      - {name: skus, type: string, list: true}
+      - {name: team, type: string}
+parser:
+  format: json
+  fields:
+    id: /id
+    price: /price
+    list_price: /list_price
+    quantity: /quantity
+    day: /day
+    region: /region
+    skus: /items/-/sku
+mapper:
+  schema: {name: order, version: 1}
+  classifiers:
+    - from: region
+      fields: [team]
+      rules:
+        - when: region in ["eu", "us"]
+          values: {team: west}
+        - when: region == "kr"
+          values: {team: east}
+  rules:
+    - {target: id, from: id}
+    - target: total
+      expr: float(price) * float(quantity)
+      when:
+        any:
+          - int(quantity) > 0
+          - exists(skus) && team == "west"
+      default: 0
+    - target: price
+      expr: price ?? list_price
+    - target: placed_at
+      expr: 'timestamp(day, formats=["[year]-[month]-[day]T[hour]:[minute]:[second]"])'
+    - {target: skus, from: skus}
+    - {target: team, from: team}
+resp:
+  schema: {name: order, version: 1}
 "#;
 
 const HIDDEN_RULES: &str = r#"schemas:

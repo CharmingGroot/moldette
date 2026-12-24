@@ -41,8 +41,8 @@ pub use diagnostic::{Diagnostic, DiagnosticKind, Report, Severity};
 pub use error::{LoadError, LoadErrorKind, ValueKind};
 pub use examples::{ExampleEntry, Examples, ExpectedStatus, ExpectedValue};
 pub use lineage::{
-    Lineage, LineageCandidate, LineageClassifier, LineageCondition, LineageField, LineagePath,
-    LineageRead, LineageSource, LineageTest,
+    Lineage, LineageCandidate, LineageClassifier, LineageCondition, LineageExpression,
+    LineageField, LineagePath, LineageRead, LineageSource, LineageTest,
 };
 pub use lower::Specs;
 pub use model::{

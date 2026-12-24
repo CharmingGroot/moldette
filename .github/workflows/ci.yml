@@ -209,6 +209,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The Kotlin version implements specification 0.21; see #341.
+      - run: |
+          git fetch --depth 1 origin refs/tags/v0.21.0:refs/tags/v0.21.0
+          rm -r specification docs
+          git checkout v0.21.0 -- specification docs
+        working-directory: .
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin

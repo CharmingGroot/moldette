@@ -201,11 +201,14 @@ impl<'a> ExplainField<'a> {
 
 /// A test in the condition of one rule: the source field it tests, the text
 /// found there, the output of each op applied to it and whether the test
-/// holds (#309).
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// holds (#309); or the expression of a condition, the fields it reads and the
+/// value of each function that ran (#341).
+#[derive(Debug, Clone, PartialEq)]
 pub struct ExplainCondition<'a> {
     rule: usize,
-    field: Cow<'a, str>,
+    field: Option<Cow<'a, str>>,
+    expression: Option<Cow<'a, str>>,
+    reads: Vec<ExplainRead<'a>>,
     text: Option<Cow<'a, str>>,
     steps: Vec<ExplainStep<'a>>,
     holds: bool,
@@ -216,11 +219,30 @@ impl<'a> ExplainCondition<'a> {
     pub fn new(rule: usize, field: impl Into<Cow<'a, str>>, text: Option<Cow<'a, str>>) -> Self {
         Self {
             rule,
-            field: field.into(),
+            field: Some(field.into()),
+            expression: None,
+            reads: Vec::new(),
             text,
             steps: Vec::new(),
             holds: false,
         }
+    }
+
+    /// An expression that does not hold and has no reads and steps yet (#341).
+    pub fn with_expression(rule: usize, expression: impl Into<Cow<'a, str>>) -> Self {
+        Self {
+            rule,
+            field: None,
+            expression: Some(expression.into()),
+            reads: Vec::new(),
+            text: None,
+            steps: Vec::new(),
+            holds: false,
+        }
+    }
+
+    pub fn push_read(&mut self, read: ExplainRead<'a>) {
+        self.reads.push(read);
     }
 
     pub fn push(&mut self, step: ExplainStep<'a>) {
@@ -237,8 +259,20 @@ impl<'a> ExplainCondition<'a> {
         self.rule
     }
 
-    pub fn field(&self) -> &str {
-        &self.field
+    /// The field tested, or `None` for an expression.
+    pub fn field(&self) -> Option<&str> {
+        self.field.as_deref()
+    }
+
+    /// The text of the expression, or `None` for a test on one field.
+    pub fn expression(&self) -> Option<&str> {
+        self.expression.as_deref()
+    }
+
+    /// The fields the expression reads, in the order they were read. They have
+    /// no steps and no value.
+    pub fn reads(&self) -> &[ExplainRead<'a>] {
+        &self.reads
     }
 
     /// The text of the field, or `None` when the record has no text for it.
@@ -257,7 +291,11 @@ impl<'a> ExplainCondition<'a> {
     pub fn into_owned(self) -> ExplainCondition<'static> {
         ExplainCondition {
             rule: self.rule,
-            field: Cow::Owned(self.field.into_owned()),
+            field: self.field.map(|field| Cow::Owned(field.into_owned())),
+            expression: (self.expression).map(|expression| Cow::Owned(expression.into_owned())),
+            reads: (self.reads.into_iter())
+                .map(ExplainRead::into_owned)
+                .collect(),
             text: self.text.map(|text| Cow::Owned(text.into_owned())),
             steps: self
                 .steps
@@ -356,6 +394,9 @@ pub enum ExplainSource<'a> {
     Constant,
     /// The text a `template` writes from the fields read before it (#209).
     Template(Cow<'a, str>),
+    /// The value an expression gives from the fields read before it, as text.
+    /// Its steps are the functions that ran (#341).
+    Expression(Cow<'a, str>),
 }
 
 impl ExplainSource<'_> {
@@ -364,6 +405,7 @@ impl ExplainSource<'_> {
             Self::Field(name) => ExplainSource::Field(Cow::Owned(name.into_owned())),
             Self::Constant => ExplainSource::Constant,
             Self::Template(template) => ExplainSource::Template(Cow::Owned(template.into_owned())),
+            Self::Expression(text) => ExplainSource::Expression(Cow::Owned(text.into_owned())),
         }
     }
 }

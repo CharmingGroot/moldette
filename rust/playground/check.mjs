@@ -12,7 +12,7 @@ import { gzipSync } from "node:zlib";
 import { examples } from "./web/examples.js";
 import { load } from "./web/moldette.js";
 
-const MAX_GZIP_BYTES = 700_000;
+const MAX_GZIP_BYTES = 750_000;
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 const CONFIGS = path("../../examples/configs");

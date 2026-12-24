@@ -1,15 +1,16 @@
 # Regular expressions
 
 Status: Draft\
-Version: 0.21\
+Version: 0.22\
 Date: 2026-12-24
 
 ## Scope
 
 This document defines the regular expressions of a configuration: the
 `pattern` of the `regex` format, the patterns of the `extract`, `replace` and
-`classify` ops, the `matches` pattern of a condition (`../mapper.md`), and the
-start pattern of multi-line records.
+`classify` ops, the `matches` pattern of a condition (`../mapper.md`), the
+patterns of expressions (`../expression.md`), and the start pattern of
+multi-line records.
 
 ## Out of scope
 
@@ -88,7 +89,8 @@ Matching takes steps: each instruction of the compiled pattern and each
 character looked at is one. An implementation MUST count the steps that
 `../reference-cases/backtrack.tsv` gives, so that the same texts reach the
 limit everywhere. One record of a `regex` parser, one run of an
-op on one text, one run of a classifier, and one test of a condition, MUST
+op on one text, one run of a classifier, one test of a condition, and one call
+of a function of an expression, MUST
 take at most `backtrack_steps` steps, over all matches of a `replace` and all
 patterns of a `classify` or a classifier. When they run out:
 
@@ -97,6 +99,7 @@ patterns of a `classify` or a classifier. When they run out:
   its `default`
 - a classifier gives no field (`../mapper.md`)
 - a condition does not hold
+- a function of an expression fails (`../expression.md`)
 
 ## Limits
 
@@ -135,7 +138,7 @@ A rejected pattern is a configuration error of one of these kinds (#194):
 | `atomic_group` | an atomic group, `(?>...)` |
 | `nested_repetition` | a repetition applied to a repetition without a group |
 | `limit` | a pattern beyond a limit of the implementation (Limits) |
-| `capture_groups` | a pattern of an `extract` op without exactly one capture group (#335) |
+| `capture_groups` | a pattern of an `extract` op or function without exactly one capture group (#335) |
 
 The kind of a pattern with one of these problems is the same in every
 implementation; the message is not. When a pattern has more than one problem,

@@ -1,0 +1,8 @@
+{"id":"A-1","price":"19.99","quantity":"3","amount":"50","customer":{"name":" Mina "},"kind":"gift ","ordered_at":"2026-12-24T10:00:00+09:00","shipped_at":"2026-12-24T01:00:01Z","items":[{"sku":"K1"}]}
+{"id":"A-2","price":"abc","quantity":"120","amount":"50","customer":{"name":"Jun"},"kind":"sale","ordered_at":"2026-12-24T10:00:00+09:00","shipped_at":"2026-12-24T01:00:00Z","items":[]}
+{"id":"A-3","amount":"7.5"}
+{"id":"A-4","price":"","quantity":"","kind":"","customer":{"name":""},"ordered_at":"yesterday","shipped_at":"2026-12-24T01:00:00Z","items":null}
+{"id":"A-5","price":2.675,"quantity":0,"customer":{"name":"Ada"},"shipped_at":"2026-12-24T01:00:00Z"}
+{"id":"A-6","price":"0.045","quantity":"1.5","amount":"x"}
+{"id":"A-7","price":"1e308","quantity":"9223372036854775807","amount":"1"}
+{"price":"1","quantity":"1"}

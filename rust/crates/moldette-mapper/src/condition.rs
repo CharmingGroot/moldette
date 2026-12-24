@@ -3,6 +3,7 @@ use std::cmp::Ordering;
 use moldette_core::{BacktrackRegex, Context, RegexLimits, Spans, SpecError};
 use regex::Regex;
 
+use crate::expression::CompiledExpression;
 use crate::op::{CompiledOp, DeclaredOp, MapScratch, Pattern, compile, invalid_argument};
 use crate::ops::{Ops, apply_ops};
 use crate::recorder::Recorder;
@@ -26,6 +27,7 @@ enum Kind {
     },
     All(Vec<Condition>),
     Any(Vec<Condition>),
+    Expression(String),
     /// Ops on a condition that tests no text, which fails the build.
     WithoutText,
 }
@@ -128,6 +130,14 @@ impl Condition {
         Self(Kind::Any(conditions.into_iter().collect()))
     }
 
+    /// Holds when the expression `text`, such as `float(total) > 100`, gives
+    /// `true`, and not when it gives no value. The build fails when it is not a
+    /// valid expression of the type `bool`. Expressions are experimental
+    /// (#341).
+    pub fn expression(text: impl Into<String>) -> Self {
+        Self(Kind::Expression(text.into()))
+    }
+
     fn new(field: impl Into<String>, test: Test) -> Self {
         Self(Kind::Test {
             field: field.into(),
@@ -180,6 +190,9 @@ impl Condition {
             }
             Kind::All(conditions) => CompiledCondition::All(list("when.all", conditions)?),
             Kind::Any(conditions) => CompiledCondition::Any(list("when.any", conditions)?),
+            Kind::Expression(text) => CompiledCondition::Expression(Box::new(
+                CompiledExpression::for_condition(text, limits)?,
+            )),
         })
     }
 }
@@ -220,6 +233,7 @@ pub(crate) enum CompiledCondition {
     },
     All(Vec<CompiledCondition>),
     Any(Vec<CompiledCondition>),
+    Expression(Box<CompiledExpression>),
 }
 
 #[derive(Debug, Clone)]
@@ -267,6 +281,7 @@ impl CompiledCondition {
             Self::All(conditions) | Self::Any(conditions) => {
                 Box::new(conditions.iter_mut().flat_map(Self::ops_mut))
             }
+            Self::Expression(expression) => Box::new(expression.ops_mut()),
         }
     }
 
@@ -276,6 +291,7 @@ impl CompiledCondition {
             Self::All(conditions) | Self::Any(conditions) => {
                 Box::new(conditions.iter().flat_map(Self::ops))
             }
+            Self::Expression(expression) => Box::new(expression.ops()),
         }
     }
 
@@ -293,6 +309,9 @@ impl CompiledCondition {
         let (field, via, test) = match self {
             Self::All(conditions) => return conditions.iter().all(each),
             Self::Any(conditions) => return conditions.iter().any(&mut each),
+            Self::Expression(expression) => {
+                return expression.holds(rule, fields, context, recorder, scratch);
+            }
             Self::Test { field, via, test } => (field, via, test),
         };
         let text = fields.text(field);

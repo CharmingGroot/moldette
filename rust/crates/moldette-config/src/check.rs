@@ -1,19 +1,30 @@
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
-use moldette_core::{matches_every_text, template_fields};
+use moldette_core::{Type, matches_every_text, template_fields};
+use moldette_expr::ExpressionReads;
 use moldette_mapper::{has_utc_name_without_offset, has_year_without_century};
 
 use crate::diagnostic::{Diagnostic, DiagnosticKind, Report};
 use crate::digest::condition_key;
-use crate::fields::{condition_tests, list_field_names, parser_field_names};
+use crate::fields::{ConditionPart, condition_parts, list_field_names, parser_field_names};
 use crate::model::{
-    CandidateEntry, ClassifierEntry, ConditionEntry, Config, FieldTestEntry, MapperSection,
-    OpEntry, RuleEntry, SchemaEntry, SourceEntry, TestEntry,
+    CandidateEntry, ClassifierEntry, ConditionEntry, Config, MapperSection, OpEntry, RuleEntry,
+    SchemaEntry, SourceEntry, TestEntry,
 };
 use crate::node::{index_path, key_path, position_at};
 use crate::position::Position;
 
-type Declared<'c> = (&'c str, String, Option<Position>);
+type Declared<'c> = (Cow<'c, str>, String, Option<Position>);
+
+/// A field that a condition reads.
+struct ConditionRead<'c> {
+    field: Cow<'c, str>,
+    path: String,
+    position: Option<Position>,
+    /// Whether the text is read, and not only that the field is there.
+    reads_text: bool,
+}
 
 impl Config {
     /// Checks the sections against each other, and the `timestamp` formats and
@@ -23,10 +34,11 @@ impl Config {
     /// schema is left to [`Config::build`].
     pub fn check(&self) -> Report {
         let mut diagnostics = Vec::new();
-        let parsed = self
-            .parser
-            .as_ref()
-            .map(|section| parser_field_names(section, "parser"));
+        let parsed = self.parser.as_ref().map(|section| {
+            (parser_field_names(section, "parser").into_iter())
+                .map(|(name, path, position)| (Cow::Borrowed(name), path, position))
+                .collect::<Vec<_>>()
+        });
         // What the rules can read, when it is known.
         let outputs = parsed.clone().map(|mut outputs| {
             outputs.extend(self.mapper.iter().flat_map(classified_fields));
@@ -60,6 +72,7 @@ impl Config {
         }
         if let Some(section) = &self.mapper {
             timestamp_formats(section, &mut diagnostics);
+            expression_timestamp_formats(section, &mut diagnostics);
             let hidden = hidden_rules(section);
             if !hidden.is_empty() {
                 let root = self.root();
@@ -69,6 +82,7 @@ impl Config {
                 }));
             }
         }
+        self.locate_condition_reads(&mut diagnostics);
         let schemas = self.mapper.as_ref().zip(self.resp.as_ref());
         if let Some((mapper, resp)) = schemas.filter(|(mapper, resp)| mapper.schema != resp.schema)
         {
@@ -83,10 +97,35 @@ impl Config {
         }
         Report::new(diagnostics)
     }
+
+    /// Gives a finding about the expression of a condition the position of
+    /// the expression, which the model does not keep.
+    fn locate_condition_reads(&self, diagnostics: &mut [Diagnostic]) {
+        let without_position = |found: &Diagnostic| {
+            let is_read = matches!(
+                found.kind(),
+                DiagnosticKind::UnknownSourceField(_)
+                    | DiagnosticKind::ListSourceInCondition { .. }
+                    | DiagnosticKind::ListSourceInClassifier(_)
+            );
+            is_read && found.position().is_none()
+        };
+        if !diagnostics.iter().any(without_position) {
+            return;
+        }
+        let Some(root) = self.root() else { return };
+        for found in diagnostics
+            .iter_mut()
+            .filter(|found| without_position(found))
+        {
+            let position = position_at(root, found.path());
+            *found = found.clone().with_position(position);
+        }
+    }
 }
 
 fn outputs_contain(outputs: &[Declared<'_>], name: &str) -> bool {
-    outputs.iter().any(|(output, _, _)| *output == name)
+    outputs.iter().any(|(output, _, _)| output == name)
 }
 
 fn has_rule(section: &MapperSection, name: &str) -> bool {
@@ -129,7 +168,7 @@ fn unread_fields(
     outputs: &[Declared<'_>],
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    let mut read: HashSet<&str> = section
+    let mut read: HashSet<Cow<'_, str>> = section
         .rules
         .iter()
         .enumerate()
@@ -143,13 +182,13 @@ fn unread_fields(
                 .fields
                 .iter()
                 .filter(|field| !has_rule(section, &field.name))
-                .map(|field| field.name.as_str()),
+                .map(|field| Cow::Borrowed(field.name.as_str())),
         );
     }
     for (name, path, position) in outputs {
         if !read.contains(name) {
             diagnostics.push(Diagnostic::new(
-                DiagnosticKind::UnreadField((*name).to_owned()),
+                DiagnosticKind::UnreadField(name.to_string()),
                 path.clone(),
                 *position,
             ));
@@ -163,14 +202,14 @@ fn classifier_fields_and_sources(
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     for (name, path, position) in classified_fields(section) {
-        if outputs_contain(parsed, name) {
-            let kind = DiagnosticKind::ClassifiedParserField(name.to_owned());
+        if outputs_contain(parsed, &name) {
+            let kind = DiagnosticKind::ClassifiedParserField(name.into_owned());
             diagnostics.push(Diagnostic::new(kind, path, position));
         }
     }
     for (name, path, position) in classifier_sources(section) {
-        if !outputs_contain(parsed, name) {
-            let kind = DiagnosticKind::UnknownSourceField(name.to_owned());
+        if !outputs_contain(parsed, &name) {
+            let kind = DiagnosticKind::UnknownSourceField(name.into_owned());
             diagnostics.push(Diagnostic::new(kind, path, position));
         }
     }
@@ -181,15 +220,17 @@ fn classifier_list_sources(
     lists: &[&str],
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    let tests_presence = |path: &str| {
-        (section.classifiers.iter().enumerate())
-            .flat_map(|(i, classifier)| classifier_conditions(classifier, i))
-            .any(|(field, tested)| field == path && matches!(tested.test, TestEntry::Exists(_)))
-    };
-    for (name, path, position) in classifier_sources(section) {
-        if lists.contains(&name) && !tests_presence(&path) {
-            let kind = DiagnosticKind::ListSourceInClassifier(name.to_owned());
-            diagnostics.push(Diagnostic::new(kind, path, position));
+    for (i, classifier) in section.classifiers.iter().enumerate() {
+        let path = index_path("mapper.classifiers", i);
+        let sources = source_fields(&classifier.source, &classifier.source_positions, &path);
+        let conditions = (classifier_conditions(classifier, i).into_iter())
+            .filter(|read| read.reads_text)
+            .map(|read| (read.field, read.path, read.position));
+        for (name, path, position) in sources.into_iter().chain(conditions) {
+            if lists.contains(&name.as_ref()) {
+                let kind = DiagnosticKind::ListSourceInClassifier(name.into_owned());
+                diagnostics.push(Diagnostic::new(kind, path, position));
+            }
         }
     }
 }
@@ -212,13 +253,14 @@ fn rule_targets_and_sources(
                 rule.target_position,
             ));
         }
+        field_before_fallback(rule, i, entry, diagnostics);
         let Some(outputs) = outputs else {
             continue;
         };
         for (name, path, position) in rule_sources(rule, i) {
-            if !outputs_contain(outputs, name) {
+            if !outputs_contain(outputs, &name) {
                 diagnostics.push(Diagnostic::new(
-                    DiagnosticKind::UnknownSourceField(name.to_owned()),
+                    DiagnosticKind::UnknownSourceField(name.into_owned()),
                     path,
                     position,
                 ));
@@ -246,9 +288,9 @@ fn list_sources(
         let without_rule = rules.peek().is_none() && !section.explicit_rules;
         for rule in rules.chain(without_rule.then_some(None)) {
             let sources = match rule {
-                Some((i, rule)) => rule_sources(rule, i),
+                Some((i, rule)) => rule_texts(rule, i),
                 None => vec![(
-                    field.name.as_str(),
+                    Cow::Borrowed(field.name.as_str()),
                     index_path(&fields_path, k),
                     field.position,
                 )],
@@ -256,20 +298,15 @@ fn list_sources(
             let (templates, splitting) = rule.map_or_else(Default::default, |(i, rule)| {
                 templates_and_splitting_sources(rule, &index_path("mapper.rules", i))
             });
-            let conditions = rule.map_or_else(Vec::new, |(i, rule)| rule_conditions(rule, i));
+            let is_expression =
+                rule.is_some_and(|(_, rule)| matches!(rule.source, SourceEntry::Expression(_)));
             for (source, path, position) in sources {
-                if !lists.contains(&source) {
+                if !lists.contains(&source.as_ref()) {
                     continue;
                 }
-                let (field, source) = (field.name.clone(), source.to_owned());
-                let tested = conditions
-                    .iter()
-                    .find(|(field_path, _)| *field_path == path);
-                let kind = if let Some((_, tested)) = tested {
-                    if matches!(tested.test, TestEntry::Exists(_)) {
-                        continue;
-                    }
-                    DiagnosticKind::ListSourceInCondition { field, source }
+                let (field, source) = (field.name.clone(), source.into_owned());
+                let kind = if is_expression {
+                    DiagnosticKind::ListSourceInExpression { field, source }
                 } else if templates.contains(&path) {
                     DiagnosticKind::ListSourceInTemplate { field, source }
                 } else if !field_is_list(entry, &field) {
@@ -281,7 +318,39 @@ fn list_sources(
                 };
                 diagnostics.push(Diagnostic::new(kind, path, position));
             }
+            let conditions = rule.map_or_else(Vec::new, |(i, rule)| rule_conditions(rule, i));
+            for read in conditions {
+                if read.reads_text && lists.contains(&read.field.as_ref()) {
+                    let kind = DiagnosticKind::ListSourceInCondition {
+                        field: field.name.clone(),
+                        source: read.field.into_owned(),
+                    };
+                    diagnostics.push(Diagnostic::new(kind, read.path, read.position));
+                }
+            }
         }
+    }
+}
+
+/// Warns about an expression such as `price ?? amount` for a field that is not
+/// a `string`: the text of `price` is taken also when it does not convert.
+fn field_before_fallback(
+    rule: &RuleEntry,
+    index: usize,
+    entry: &SchemaEntry,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let SourceEntry::Expression(text) = &rule.source else {
+        return;
+    };
+    let converts =
+        (entry.fields.iter()).any(|field| field.name == rule.target && field.ty != Type::String);
+    if converts && ExpressionReads::of(text).is_some_and(|reads| reads.has_field_fallback()) {
+        diagnostics.push(Diagnostic::new(
+            DiagnosticKind::FieldBeforeFallback(rule.target.clone()),
+            key_path(&index_path("mapper.rules", index), "expr"),
+            rule.source_positions.first().copied().flatten(),
+        ));
     }
 }
 
@@ -347,8 +416,10 @@ fn when_vias<'c>(
     when: Option<&'c ConditionEntry>,
     rule_path: &str,
 ) -> impl Iterator<Item = (String, &'c [OpEntry])> {
-    (when_tests(when, rule_path).into_iter())
-        .map(|(path, tested)| (key_path(&path, "via"), tested.via.as_slice()))
+    (when_parts(when, rule_path).into_iter()).filter_map(|(path, part)| match part {
+        ConditionPart::Test(tested) => Some((key_path(&path, "via"), tested.via.as_slice())),
+        ConditionPart::Expression(_) => None,
+    })
 }
 
 fn timestamp_formats(section: &MapperSection, diagnostics: &mut Vec<Diagnostic>) {
@@ -366,23 +437,62 @@ fn timestamp_formats(section: &MapperSection, diagnostics: &mut Vec<Diagnostic>)
             let is_local = is_local_time(offset.as_deref(), time_zone.as_deref());
             let formats_path = key_path(&index_path(&via_path, j), "timestamp.formats");
             for (k, format) in formats.iter().enumerate() {
-                if has_year_without_century(format) {
-                    diagnostics.push(Diagnostic::new(
-                        DiagnosticKind::YearWithoutCentury(format.clone()),
-                        index_path(&formats_path, k),
-                        None,
-                    ));
-                }
-                if is_local && has_utc_name_without_offset(format) {
-                    diagnostics.push(Diagnostic::new(
-                        DiagnosticKind::UtcNameWithoutOffset(format.clone()),
-                        index_path(&formats_path, k),
-                        None,
-                    ));
-                }
+                timestamp_format(format, is_local, &index_path(&formats_path, k), diagnostics);
             }
         }
     }
+}
+
+fn timestamp_format(format: &str, is_local: bool, path: &str, diagnostics: &mut Vec<Diagnostic>) {
+    let mut report = |kind| diagnostics.push(Diagnostic::new(kind, path.to_owned(), None));
+    if has_year_without_century(format) {
+        report(DiagnosticKind::YearWithoutCentury(format.to_owned()));
+    }
+    if is_local && has_utc_name_without_offset(format) {
+        report(DiagnosticKind::UtcNameWithoutOffset(format.to_owned()));
+    }
+}
+
+fn expression_timestamp_formats(section: &MapperSection, diagnostics: &mut Vec<Diagnostic>) {
+    for (path, text) in expressions(section) {
+        let reads = ExpressionReads::of(text).unwrap_or_default();
+        for timestamp in reads.timestamp_formats() {
+            let is_local =
+                is_local_time(timestamp.offset.as_deref(), timestamp.time_zone.as_deref());
+            for format in &timestamp.formats {
+                timestamp_format(format, is_local, &path, diagnostics);
+            }
+        }
+    }
+}
+
+/// Each expression of the mapper section, with its key path.
+fn expressions(section: &MapperSection) -> Vec<(String, &str)> {
+    let mut expressions = Vec::new();
+    for (i, classifier) in section.classifiers.iter().enumerate() {
+        let path = key_path(&index_path("mapper.classifiers", i), "rules");
+        for (j, rule) in classifier.rules.iter().enumerate() {
+            expressions.extend(when_expressions(rule.when.as_ref(), &index_path(&path, j)));
+        }
+    }
+    for (i, rule) in section.rules.iter().enumerate() {
+        let path = index_path("mapper.rules", i);
+        expressions.extend(when_expressions(rule.when.as_ref(), &path));
+        if let SourceEntry::Expression(text) = &rule.source {
+            expressions.push((key_path(&path, "expr"), text));
+        }
+    }
+    expressions
+}
+
+fn when_expressions<'c>(
+    when: Option<&'c ConditionEntry>,
+    path: &str,
+) -> impl Iterator<Item = (String, &'c str)> {
+    (when_parts(when, path).into_iter()).filter_map(|(path, part)| match part {
+        ConditionPart::Expression(text) => Some((path, text)),
+        ConditionPart::Test(_) => None,
+    })
 }
 
 /// Whether a time whose format reads no offset is read in another offset than
@@ -462,20 +572,32 @@ fn field_is_list(entry: &SchemaEntry, name: &str) -> bool {
         .any(|field| field.name == name && field.list)
 }
 
+/// The fields a rule reads, also in its condition.
 fn rule_sources(rule: &RuleEntry, index: usize) -> Vec<Declared<'_>> {
     let rule_path = index_path("mapper.rules", index);
     let mut sources = source_fields(&rule.source, &rule.source_positions, &rule_path);
-    if let Some(fallback) = &rule.fallback {
-        sources.push((
-            fallback.as_str(),
-            key_path(&rule_path, "fallback"),
-            rule.fallback_position,
-        ));
-    }
-    for (path, tested) in rule_conditions(rule, index) {
-        sources.push((tested.field.as_str(), path, tested.field_position));
-    }
+    sources.extend(fallback_field(rule, &rule_path));
+    let conditions = rule_conditions(rule, index).into_iter();
+    sources.extend(conditions.map(|read| (read.field, read.path, read.position)));
     sources
+}
+
+/// The fields whose text or list a rule takes its value from.
+fn rule_texts(rule: &RuleEntry, index: usize) -> Vec<Declared<'_>> {
+    let rule_path = index_path("mapper.rules", index);
+    let mut sources = source_fields(&rule.source, &rule.source_positions, &rule_path);
+    if let SourceEntry::Expression(text) = &rule.source {
+        let reads = ExpressionReads::of(text).unwrap_or_default();
+        sources.retain(|(name, _, _)| reads.texts().iter().any(|text| text == name));
+    }
+    sources.extend(fallback_field(rule, &rule_path));
+    sources
+}
+
+fn fallback_field<'c>(rule: &'c RuleEntry, rule_path: &str) -> Option<Declared<'c>> {
+    let name = rule.fallback.as_deref()?;
+    let path = key_path(rule_path, "fallback");
+    Some((Cow::Borrowed(name), path, rule.fallback_position))
 }
 
 fn source_fields<'c>(
@@ -490,16 +612,22 @@ fn source_fields<'c>(
             template_fields(template)
                 .unwrap_or_default()
                 .into_iter()
-                .map(|name| (name, path.clone(), position(0)))
+                .map(|name| (Cow::Borrowed(name), path.clone(), position(0)))
                 .collect()
         }
-        SourceEntry::From(name) => vec![(name.as_str(), key_path(path, "from"), position(0))],
+        SourceEntry::Expression(text) => {
+            let path = key_path(path, "expr");
+            (expression_fields(text).into_iter())
+                .map(|(name, _)| (name, path.clone(), position(0)))
+                .collect()
+        }
+        SourceEntry::From(name) => vec![(name.into(), key_path(path, "from"), position(0))],
         SourceEntry::Coalesce(names) => {
             let coalesce_path = key_path(path, "coalesce");
             names
                 .iter()
                 .enumerate()
-                .map(|(j, name)| (name.as_str(), index_path(&coalesce_path, j), position(j)))
+                .map(|(j, name)| (name.into(), index_path(&coalesce_path, j), position(j)))
                 .collect()
         }
         SourceEntry::Constant(_) => Vec::new(),
@@ -515,22 +643,52 @@ fn source_fields<'c>(
     }
 }
 
-/// The tests in the `when` of the rule at `path`, each with the path of its
-/// condition.
-fn when_tests<'c>(
+/// The fields an expression names, each with whether its text is read. None
+/// for an expression that is not valid, which the build rejects.
+fn expression_fields(text: &str) -> Vec<(Cow<'_, str>, bool)> {
+    let reads = ExpressionReads::of(text).unwrap_or_default();
+    (reads.fields().iter())
+        .map(|name| (Cow::Owned(name.clone()), reads.texts().contains(name)))
+        .collect()
+}
+
+/// The parts of the `when` of the rule at `path`, each with its own path.
+fn when_parts<'c>(
     when: Option<&'c ConditionEntry>,
     path: &str,
-) -> Vec<(String, &'c FieldTestEntry)> {
+) -> Vec<(String, ConditionPart<'c>)> {
     when.map_or_else(Vec::new, |when| {
-        condition_tests(when, &key_path(path, "when"))
+        condition_parts(when, &key_path(path, "when"))
     })
 }
 
-/// The tests in the `when` of a rule, each with the path of its field.
-fn rule_conditions(rule: &RuleEntry, index: usize) -> Vec<(String, &FieldTestEntry)> {
-    (when_tests(rule.when.as_ref(), &index_path("mapper.rules", index)).into_iter())
-        .map(|(path, tested)| (key_path(&path, "field"), tested))
-        .collect()
+/// The fields that the `when` of the rule at `path` reads.
+fn when_reads<'c>(when: Option<&'c ConditionEntry>, path: &str) -> Vec<ConditionRead<'c>> {
+    let mut reads = Vec::new();
+    for (path, part) in when_parts(when, path) {
+        match part {
+            ConditionPart::Test(tested) => reads.push(ConditionRead {
+                field: Cow::Borrowed(&tested.field),
+                path: key_path(&path, "field"),
+                position: tested.field_position,
+                reads_text: !matches!(tested.test, TestEntry::Exists(_)),
+            }),
+            ConditionPart::Expression(text) => {
+                let fields = expression_fields(text).into_iter();
+                reads.extend(fields.map(|(field, reads_text)| ConditionRead {
+                    field,
+                    path: path.clone(),
+                    position: None,
+                    reads_text,
+                }));
+            }
+        }
+    }
+    reads
+}
+
+fn rule_conditions(rule: &RuleEntry, index: usize) -> Vec<ConditionRead<'_>> {
+    when_reads(rule.when.as_ref(), &index_path("mapper.rules", index))
 }
 
 /// The fields the classifiers give.
@@ -540,7 +698,7 @@ fn classified_fields(section: &MapperSection) -> Vec<Declared<'_>> {
             let path = key_path(&index_path("mapper.classifiers", i), "fields");
             (classifier.fields.iter().enumerate()).map(move |(j, name)| {
                 let position = classifier.field_positions.get(j).copied().flatten();
-                (name.as_str(), index_path(&path, j), position)
+                (name.into(), index_path(&path, j), position)
             })
         })
         .collect()
@@ -554,21 +712,17 @@ fn classifier_sources(section: &MapperSection) -> Vec<Declared<'_>> {
             let mut sources = source_fields(&entry.source, &entry.source_positions, &path);
             sources.extend(
                 (classifier_conditions(entry, i).into_iter())
-                    .map(|(path, tested)| (tested.field.as_str(), path, tested.field_position)),
+                    .map(|read| (read.field, read.path, read.position)),
             );
             sources
         })
         .collect()
 }
 
-/// The tests in the rules of a classifier, each with the path of its field.
-fn classifier_conditions(
-    classifier: &ClassifierEntry,
-    index: usize,
-) -> Vec<(String, &FieldTestEntry)> {
+/// The fields that the conditions of a classifier read.
+fn classifier_conditions(classifier: &ClassifierEntry, index: usize) -> Vec<ConditionRead<'_>> {
     let path = key_path(&index_path("mapper.classifiers", index), "rules");
     (classifier.rules.iter().enumerate())
-        .flat_map(|(i, rule)| when_tests(rule.when.as_ref(), &index_path(&path, i)))
-        .map(|(path, tested)| (key_path(&path, "field"), tested))
+        .flat_map(|(i, rule)| when_reads(rule.when.as_ref(), &index_path(&path, i)))
         .collect()
 }

@@ -100,7 +100,7 @@ error: order.yaml: parser: unknown key `separator` at line 10, column 3
 | Message | Cause | Fix |
 |---|---|---|
 | ``unknown key `separator` `` | a key the section does not have, often a typo or a key of another format | see the keys of that section; `delimited` takes `delimiter` |
-| ``missing one of `from`, `coalesce`, `constant`, `template`, `candidates` `` | a rule without a source | give exactly one of them |
+| ``missing one of `from`, `coalesce`, `constant`, `template`, `candidates`, `expr` `` | a rule without a source | give exactly one of them |
 | ``keys `default` and `keep_unmatched` cannot be used together`` | two keys that exclude each other | keep one |
 | ``expected …`` | a value of the wrong kind, such as a list where text is expected | in JSON, text must be a string and an integer a number |
 | ``unknown field type `number` `` | not one of `string`, `int`, `float`, `bool`, `timestamp`, `ip` | use one of them |
@@ -110,6 +110,8 @@ error: order.yaml: parser: unknown key `separator` at line 10, column 3
 | ``the template of field `x` names parser field `y`, which gives a list`` | a `template` names a parser field whose JSON path has `-` | read one element, such as `/items/0/sku`, or map the list to a list field with `from` |
 | ``required field `x` has no source in any record`` | a required field has no rule and no parser field of the same name | add a rule or a parser field |
 | ``field `x` has a rule after a rule without `when` `` | a rule that can never apply, as the one before it takes every record | put the rule without `when` last |
+| ``expression is not valid at character 7: …`` | an `expr`, or a `when` written as a text, with a mistake in its syntax or its types; the character is counted in the expression | the message names the operator or the function; a field is a text until `int`, `float` or another function converts it |
+| ``the expression of field `x` reads the text of parser field `y`, which gives a list`` | an `expr` reads a parser field whose JSON path has `-` | test it with `exists`, or read one element |
 | ``the condition of field `x` tests the text of parser field `y`, which gives a list`` | a `when` compares a parser field whose JSON path has `-` | test it with `exists`, or read one element |
 | ``a classifier reads the text of parser field `x`, which gives a list`` | the source or a `when` of a classifier reads a parser field whose JSON path has `-` | read one element, such as `/items/0/sku`, or test the field with `exists` |
 | ``the parser outputs a field `x` as well`` | a name in the `fields` of a classifier is also a parser field | rename one of them |
@@ -121,6 +123,7 @@ error: order.yaml: parser: unknown key `separator` at line 10, column 3
 | ``deprecated field `x` is mapped`` (warning) | a field marked `deprecated` still gets a value | stop mapping it when readers no longer need it |
 | ``format `x` can read the last two digits of a year without its century, which are not used as a year`` (warning) | a branch of a `timestamp` format has `[year repr:last_two]` without `[year repr:century]`; a text that takes it gets `year` or the reference time, or no value | read a four-digit year, or write the century with a `replace` before the op |
 | ``format `x` has `Z`, `UTC` or `GMT` as text, which is read in the `time_zone` or `offset` of the op`` (warning) | the designator in a `timestamp` format is only compared, so a time in UTC is read as local time | read these texts in a rule of their own with `when` and without `time_zone` or `offset`, see [the configuration guide](CONFIGURATION.md) |
+| ``a field before `??` in the expression of field `x` is taken also when its text does not convert …`` (warning) | `price ?? amount` for a field that is not a `string` takes the text of `price` whenever the field is in the record | convert each side, as in `float(price) ?? float(amount)` |
 | `` `mapper.classifiers[0].rules[0]` always applies before this rule`` (warning) | a rule of a classifier or a `classify` op has the pattern of an earlier rule, which has no `when` or the same one | remove one of them, change its pattern, or put the rule with a `when` first |
 | ``later rules with a pattern never apply, as every text matches `x*` `` (warning) | a pattern such as `.*`, or one that ends with a stray vertical bar, matches the empty text as well | fix the pattern, move the rule to the end, or use `default` |
 

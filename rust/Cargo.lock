@@ -919,6 +919,7 @@ name = "moldette-config"
 version = "0.21.0"
 dependencies = [
  "moldette-core",
+ "moldette-expr",
  "moldette-mapper",
  "moldette-parser",
  "moldette-resp",
@@ -937,12 +938,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "moldette-expr"
+version = "0.21.0"
+dependencies = [
+ "moldette-core",
+ "serde_json",
+]
+
+[[package]]
 name = "moldette-mapper"
 version = "0.21.0"
 dependencies = [
  "aho-corasick",
  "jiff",
  "moldette-core",
+ "moldette-expr",
  "moldette-test-tracing",
  "regex",
  "regex-automata",

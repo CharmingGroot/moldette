@@ -1,0 +1,17 @@
+[package]
+name = "moldette-expr"
+version.workspace = true
+description = "The expression language of moldette: typed expressions over the fields of a record"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords = ["etl", "expression", "mapping", "language"]
+categories = ["parser-implementations", "text-processing"]
+
+[dependencies]
+moldette-core = { workspace = true }
+
+[dev-dependencies]
+serde_json = "1.0.157"

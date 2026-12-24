@@ -145,6 +145,18 @@ impl TimestampDefaults {
         Self::default()
     }
 
+    pub(crate) fn from_parts(
+        year: Option<i32>,
+        offset: Option<String>,
+        time_zone: Option<String>,
+    ) -> Self {
+        Self {
+            year,
+            offset,
+            time_zone,
+        }
+    }
+
     /// The year of a text whose format reads no year. The build fails
     /// outside -9999 to 9999.
     pub fn year(mut self, year: i32) -> Self {

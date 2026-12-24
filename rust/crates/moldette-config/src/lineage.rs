@@ -1,6 +1,7 @@
 use moldette_core::template_fields;
+use moldette_expr::ExpressionReads;
 
-use crate::fields::condition_tests;
+use crate::fields::{ConditionPart, condition_parts};
 use crate::model::{
     CandidateEntry, ClassifierEntry, ConditionEntry, Config, FormatEntry, OpEntry, ParserSection,
     RuleEntry, SourceEntry, TestEntry,
@@ -99,7 +100,7 @@ impl LineageField {
         &self.source
     }
 
-    /// The fields of `from`, `coalesce`, `template` or the `candidates`, or
+    /// The fields of `from`, `coalesce`, `template`, `expr` or the `candidates`, or
     /// the field of the same name, followed by the `fallback`.
     pub fn reads(&self) -> &[LineageRead] {
         &self.reads
@@ -122,14 +123,33 @@ impl LineageField {
     }
 }
 
-/// The condition of a rule: a test on a parser field, or `all` or `any` with
-/// the conditions they hold (#309, #318).
+/// The condition of a rule: a test on a parser field, `all` or `any` with
+/// the conditions they hold (#309, #318), or an expression (#341).
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum LineageCondition {
     Test(LineageTest),
     All(Vec<LineageCondition>),
     Any(Vec<LineageCondition>),
+    Expression(LineageExpression),
+}
+
+/// An expression in a condition and the parser fields it reads (#341).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineageExpression {
+    text: String,
+    reads: Vec<LineageRead>,
+}
+
+impl LineageExpression {
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// Each field once, in the order of the text.
+    pub fn reads(&self) -> &[LineageRead] {
+        &self.reads
+    }
 }
 
 /// A parser field that a condition tests, the names of the ops applied to its
@@ -182,6 +202,8 @@ pub enum LineageSource {
     Template(String),
     /// The `candidates` in the order they are tried (#331).
     Candidates(Vec<LineageCandidate>),
+    /// The text of `expr`, which reads the parser fields it names (#341).
+    Expression(String),
     /// No rule, so the parser field of the same name is read.
     SameName,
     /// No rule and `explicit_rules`, so the field is always absent.
@@ -400,7 +422,18 @@ fn source_lineage(
             let reads = reads.cloned().collect();
             (LineageSource::Candidates(candidates), reads)
         }
+        SourceEntry::Expression(text) => (
+            LineageSource::Expression(text.clone()),
+            expression_reads(text, origins),
+        ),
     }
+}
+
+fn expression_reads(text: &str, origins: &Origins<'_>) -> Vec<LineageRead> {
+    let reads = ExpressionReads::of(text).unwrap_or_default();
+    (reads.fields().iter())
+        .map(|name| read(name, false, origins))
+        .collect()
 }
 
 fn candidate_lineage(entry: &CandidateEntry, origins: &Origins<'_>) -> LineageCandidate {
@@ -416,9 +449,15 @@ fn classifier_lineage(entry: &ClassifierEntry, parsed: &Origins<'_>) -> LineageC
     let (source, reads) = source_lineage(&entry.source, parsed);
     let mut tested: Vec<LineageRead> = Vec::new();
     for when in entry.rules.iter().filter_map(|rule| rule.when.as_ref()) {
-        for (_, test) in condition_tests(when, "") {
-            if !tested.iter().any(|read| read.field == test.field) {
-                tested.push(read(&test.field, false, parsed));
+        for (_, part) in condition_parts(when, "") {
+            let reads = match part {
+                ConditionPart::Test(test) => vec![read(&test.field, false, parsed)],
+                ConditionPart::Expression(text) => expression_reads(text, parsed),
+            };
+            for read in reads {
+                if !tested.iter().any(|known| known.field == read.field) {
+                    tested.push(read);
+                }
             }
         }
     }
@@ -464,6 +503,10 @@ fn condition(when: &ConditionEntry, origins: &Origins<'_>) -> LineageCondition {
         }
         ConditionEntry::All(conditions) => LineageCondition::All(list(conditions)),
         ConditionEntry::Any(conditions) => LineageCondition::Any(list(conditions)),
+        ConditionEntry::Expression(text) => LineageCondition::Expression(LineageExpression {
+            text: text.clone(),
+            reads: expression_reads(text, origins),
+        }),
     }
 }
 

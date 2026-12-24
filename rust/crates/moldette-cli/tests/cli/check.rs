@@ -68,6 +68,26 @@ fn prints_the_source_reads_and_ops_of_each_candidate() {
 }
 
 #[test]
+fn prints_the_expressions_with_the_fields_they_read() {
+    let output = check(&format!("{CONFORMANCE}/mapper-expr-when/config.yaml"));
+    assert!(output.status.success());
+    let field = &stdout_json(&output)["lineage"]["fields"][1];
+    let read = |field: &str| {
+        json!({
+            "field": field,
+            "fallback": false,
+            "origin": [{"format": "json", "path": format!("/{field}")}],
+        })
+    };
+    assert_eq!(field["source"], json!({"expr": "-float(total)"}));
+    assert_eq!(field["reads"], json!([read("total")]));
+    assert_eq!(
+        field["when"],
+        json!({"expr": r#"type == "refund""#, "reads": [read("type")]})
+    );
+}
+
+#[test]
 fn prints_the_same_output_for_yaml_and_json_configurations() {
     let yaml = check(&format!("{CONFIG_FIXTURES}/nginx_access.yaml"));
     let json = check(&format!("{CONFIG_FIXTURES}/nginx_access.json"));

@@ -414,7 +414,8 @@ fn rejects_conflicting_or_missing_rule_source() {
                 "coalesce".into(),
                 "constant".into(),
                 "template".into(),
-                "candidates".into()
+                "candidates".into(),
+                "expr".into(),
             ]),
             "mapper.rules[0]",
             Some((4, 7))

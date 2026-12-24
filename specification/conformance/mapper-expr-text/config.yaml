@@ -1,0 +1,37 @@
+limits: {backtrack_steps: 200}
+
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: code, type: string}
+      - {name: load, type: float}
+      - {name: ordered_at, type: timestamp}
+      - {name: paid_at, type: timestamp}
+      - {name: day, type: string}
+      - {name: address, type: ip}
+      - {name: number, type: string}
+      - {name: masked, type: string}
+      - {name: checked, type: bool}
+
+parser:
+  format: json
+  fields: {id: /id, note: /note, day: /day, time: /time, paid: /paid, address: /address, value: /value}
+
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - {target: id, expr: 'lowercase(id)'}
+    - {target: code, expr: 'empty_as_none(split(id, "-", 1)) ?? "none"'}
+    - {target: load, expr: 'extract(note, r"load ([0-9.]+)%")'}
+    - {target: ordered_at, expr: 'timestamp(concat(day, " ", time), formats=["[day]/[month]/[year] [hour]:[minute]", "[day]/[month]/[year] [hour]"], time_zone="Asia/Seoul")'}
+    - {target: paid_at, expr: 'timestamp(paid, formats=["[month]-[day] [hour]:[minute]"], year=2026, offset="+09:00") ?? timestamp(paid)'}
+    - {target: day, expr: 'string(timestamp(paid))'}
+    - {target: address, expr: 'ip(trim(address))'}
+    - {target: number, expr: 'concat(string(float(value)), "|", string(int(value) ?? -1), "|", string(value == "1"))'}
+    - {target: masked, expr: 'replace(note, "([0-9])[0-9]*", "${1}*")'}
+    - {target: checked, expr: 'matches(note, "^(?!.*skip).*[0-9]")'}
+
+resp:
+  schema: {name: order, version: 1}

@@ -9,7 +9,7 @@ use moldette_resp::RespSpec;
 use crate::diagnostic::Report;
 use crate::digest::digest;
 use crate::error::{LoadError, LoadErrorKind};
-use crate::fields::{body_path, parser_field_names};
+use crate::fields::{ConditionPart, body_path, condition_parts, parser_field_names};
 use crate::lineage::Lineage;
 use crate::model::{
     CandidateEntry, ClassifierEntry, ClassifierRuleEntry, ConditionEntry, Config, FieldEntry,
@@ -431,6 +431,7 @@ fn classifier(
         SourceEntry::Template(template) => Classifier::template(template, fields),
         SourceEntry::Constant(_) => return Err(unknown_key("constant", path)),
         SourceEntry::Candidates(_) => return Err(unknown_key("candidates", path)),
+        SourceEntry::Expression(_) => return Err(unknown_key("expr", path)),
     };
     classifier = classifier.with_ops(ops(via, registry)?);
     for (i, entry) in rules.iter().enumerate() {
@@ -483,6 +484,7 @@ fn candidate(
         SourceEntry::Coalesce(_) => return Err(unknown_key("coalesce", path)),
         SourceEntry::Constant(_) => return Err(unknown_key("constant", path)),
         SourceEntry::Candidates(_) => return Err(unknown_key("candidates", path)),
+        SourceEntry::Expression(_) => return Err(unknown_key("expr", path)),
     };
     Ok(candidate.with_ops(ops(&entry.via, registry)?))
 }
@@ -500,6 +502,7 @@ fn rule(entry: &RuleEntry, path: &str, registry: &Registry) -> Result<Rule, Load
                 .collect::<Result<Vec<_>, _>>()?;
             Rule::candidates(&entry.target, candidates)
         }
+        SourceEntry::Expression(text) => Rule::expression(&entry.target, text),
     };
     let rule = match &entry.fallback {
         Some(from) => rule.fallback(from),
@@ -589,6 +592,7 @@ fn condition(entry: &ConditionEntry, registry: &Registry) -> Result<Condition, L
         ConditionEntry::Test(tested) => tested,
         ConditionEntry::All(conditions) => return Ok(Condition::all(list(conditions)?)),
         ConditionEntry::Any(conditions) => return Ok(Condition::any(list(conditions)?)),
+        ConditionEntry::Expression(text) => return Ok(Condition::expression(text)),
     };
     let condition = match test {
         TestEntry::Equals(text) => Condition::equals(field, text),
@@ -619,7 +623,15 @@ fn condition_path(entry: &ConditionEntry, name: &str, value: &str, path: &str) -
         ConditionEntry::Test(tested) => op_path(&tested.via, name, value)
             .map(|op| key_path(path, &op))
             .or_else(|| test_path(&tested.test, name, value).map(|key| key_path(path, key))),
+        ConditionEntry::Expression(_) => None,
     }
+}
+
+/// The path in `when` of the first expression `text`.
+fn condition_expression_path(when: &ConditionEntry, text: &str, path: &str) -> Option<String> {
+    (condition_parts(when, path).into_iter())
+        .find(|(_, part)| matches!(part, ConditionPart::Expression(found) if *found == text))
+        .map(|(path, _)| path)
 }
 
 fn test_path(test: &TestEntry, name: &str, value: &str) -> Option<&'static str> {
@@ -645,6 +657,15 @@ fn classifier_error_path(classifiers: &[ClassifierEntry], err: &SpecError) -> Op
             pattern: value,
             ..
         } => (name, value),
+        SpecError::InvalidExpression { text, .. } => {
+            return classifiers().find_map(|(path, entry)| {
+                let path = key_path(&path, "rules");
+                entry.rules.iter().enumerate().find_map(|(i, rule)| {
+                    let path = key_path(&index_path(&path, i), "when");
+                    condition_expression_path(rule.when.as_ref()?, text, &path)
+                })
+            });
+        }
         _ => {
             let names = classifiers().flat_map(|(path, entry)| {
                 let path = key_path(&path, "fields");
@@ -710,6 +731,18 @@ fn rule_error_path(rules: &[RuleEntry], schema: &OutputSchema, err: &SpecError) 
             ..
         } => rules_in_schema_order(rules, schema)
             .find_map(|(i, rule)| Some(rule_path(i, &argument_path(rule, name, value)?))),
+        SpecError::InvalidExpression {
+            field: Some(target),
+            text,
+            ..
+        } => of_target(target)
+            .find(|(_, rule)| matches!(&rule.source, SourceEntry::Expression(own) if own == text))
+            .map(|(i, _)| rule_path(i, "expr")),
+        SpecError::InvalidExpression { text, .. } => {
+            rules_in_schema_order(rules, schema).find_map(|(i, rule)| {
+                condition_expression_path(rule.when.as_ref()?, text, &rule_path(i, "when"))
+            })
+        }
         _ => None,
     };
     located.unwrap_or_else(|| "mapper".to_owned())

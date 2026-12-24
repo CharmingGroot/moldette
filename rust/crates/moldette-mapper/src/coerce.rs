@@ -1,9 +1,11 @@
 use std::borrow::Cow;
 
 use moldette_core::{Timestamp, Type, Value};
-use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
+use time::{OffsetDateTime, UtcOffset};
 
+// On the path of every rule, as `convert_text`; see #157.
+#[inline(always)]
 pub(crate) fn coerce<'a>(text: Cow<'a, str>, ty: Type) -> Option<Value<'a>> {
     match ty {
         Type::String => Some(Value::Str(text)),
@@ -33,6 +35,17 @@ pub(crate) fn to_timestamp(time: OffsetDateTime) -> Option<Timestamp> {
         time.nanosecond(),
         time.offset().whole_seconds(),
     )
+}
+
+/// The text of a timestamp in a response.
+pub(crate) fn rfc3339_text(timestamp: Timestamp) -> Option<String> {
+    OffsetDateTime::from_unix_timestamp(timestamp.seconds())
+        .ok()?
+        .replace_nanosecond(timestamp.nanos())
+        .ok()?
+        .checked_to_offset(UtcOffset::from_whole_seconds(timestamp.offset_seconds()).ok()?)?
+        .format(&Rfc3339)
+        .ok()
 }
 
 #[cfg(test)]
