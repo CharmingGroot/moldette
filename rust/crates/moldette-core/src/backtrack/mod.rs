@@ -94,6 +94,7 @@ impl RegexLimits {
     /// Checks `pattern` and compiles it for backtracking when it has
     /// look-around, a backreference, an atomic group or a possessive
     /// repetition. `None` is a pattern for the linear-time engine.
+    #[doc(hidden)]
     pub fn backtracking(&self, pattern: &str) -> Result<Option<BacktrackRegex>, PatternErrorKind> {
         match check_pattern(pattern) {
             Ok(()) => Ok(None),

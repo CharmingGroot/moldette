@@ -31,6 +31,10 @@ implements specification 0.20, 0.21.0 implements specification 0.21, and
 
 ### Changed
 
+- `moldette`: the types of `moldette-core` that a program needs are exported
+  by name. Twelve helpers of the other crates, such as `parse_template` and
+  `BacktrackRegex`, are no longer exported. `moldette-core` still has them,
+  hidden from its documentation, and they can change in any release (#353).
 - `moldette-parser`: spaces and tabs around the quotes of a `delimited` column
   are skipped, so `1, "a,b", 7` has three columns. It had four, with ` "a` and
   `b"`. A column such as ` "a" b`, which was a text without quotes, now makes
