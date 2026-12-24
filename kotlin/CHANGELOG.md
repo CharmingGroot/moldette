@@ -30,6 +30,13 @@ This release implements specification 0.21.
   or `next_key`, with `ParserSection.valueEnd` and
   `LoadErrorKind.UnknownValueEnd` (#330). A `when` over the `LoadErrorKind`s
   without `else` needs a new branch.
+- `mapper`: `Rule.candidates` with `Candidate` tries several sources, each with
+  its own ops, and takes the first that gives a value (#331).
+- `config`: the key `candidates` of a rule, in place of `from`, `coalesce`,
+  `constant` and `template`, with `SourceEntry.Candidates` and
+  `CandidateEntry`. The lineage has `LineageSource.Candidates` with a
+  `LineageCandidate` for each (#331). A `when` over the `SourceEntry`s or the
+  `LineageSource`s without `else` needs a new branch.
 
 ### Changed
 

@@ -3,6 +3,7 @@ package io.github.charminggroot.moldette.config
 import io.github.charminggroot.moldette.core.Field
 import io.github.charminggroot.moldette.core.OutputSchema
 import io.github.charminggroot.moldette.core.SpecException
+import io.github.charminggroot.moldette.mapper.Candidate
 import io.github.charminggroot.moldette.mapper.Classifier
 import io.github.charminggroot.moldette.mapper.ClassifierRule
 import io.github.charminggroot.moldette.mapper.Condition
@@ -231,7 +232,7 @@ private fun classifier(
             is SourceEntry.From -> Classifier(source.name, entry.fields)
             is SourceEntry.Coalesce -> Classifier.coalesce(source.names, entry.fields)
             is SourceEntry.Template -> Classifier.template(source.template, entry.fields)
-            is SourceEntry.Constant -> error("a classifier is read without a constant")
+            is SourceEntry.Constant, is SourceEntry.Candidates -> error("a classifier is read without them")
         }
     classifier = classifier.withOps(ops(entry.via, registry))
     for (item in entry.rules) {
@@ -259,11 +260,25 @@ private fun rule(
             is SourceEntry.Coalesce -> Rule.coalesce(entry.target, source.names)
             is SourceEntry.Constant -> Rule.constant(entry.target, source.value)
             is SourceEntry.Template -> Rule.template(entry.target, source.template)
+            is SourceEntry.Candidates -> Rule.candidates(entry.target, source.candidates.map { candidate(it, registry) })
         }
     entry.fallback?.let { rule = rule.fallback(it) }
     entry.default?.let { rule = rule.default(it) }
     entry.condition?.let { rule = rule.`when`(condition(it, registry)) }
     return rule.withOps(ops(entry.via, registry))
+}
+
+private fun candidate(
+    entry: CandidateEntry,
+    registry: Registry,
+): Candidate {
+    val candidate =
+        when (val source = entry.source) {
+            is SourceEntry.From -> Candidate(source.name)
+            is SourceEntry.Template -> Candidate.template(source.template)
+            else -> error("a candidate is read with `from` or `template`")
+        }
+    return candidate.withOps(ops(entry.via, registry))
 }
 
 private fun ops(
@@ -446,16 +461,34 @@ private fun argumentPath(
     value: String,
 ): String? {
     if (name == "default") return if (rule.default == value) "default" else null
-    if (name == "template") {
-        val source = rule.source
-        return if (source is SourceEntry.Template && source.template == value) "template" else null
-    }
+    val source = rule.source
+    if (name == "template" && source is SourceEntry.Template && source.template == value) return "template"
     rule.condition?.let { conditionPath(it, name, value, "when") }?.let { return it }
     if (name == "coalesce.from") {
-        val source = rule.source
         return if (source is SourceEntry.Coalesce && source.names.isEmpty()) "coalesce" else null
     }
+    if (source is SourceEntry.Candidates) {
+        if (name == "candidates" && source.candidates.isEmpty()) return "candidates"
+        val own = source.candidates.withIndex().firstNotNullOfOrNull { (i, candidate) -> candidatePath(candidate, i, name, value) }
+        if (own != null) return own
+    }
     return opPath(rule.via, name, value)
+}
+
+private fun candidatePath(
+    entry: CandidateEntry,
+    index: Int,
+    name: String,
+    value: String,
+): String? {
+    val source = entry.source
+    val argument =
+        if (name == "template" && source is SourceEntry.Template && source.template == value) {
+            "template"
+        } else {
+            opPath(entry.via, name, value)
+        }
+    return argument?.let { keyPath(indexPath("candidates", index), it) }
 }
 
 /** The path of the argument from the `via` that holds it. */

@@ -43,6 +43,14 @@ This release implements specification 0.21.
 - `moldette-config`: the key `value_end` of a `kv` parser, `pair_delimiter` by
   default or `next_key`, with `ParserSection::value_end` and
   `LoadErrorKind::UnknownValueEnd` (#330).
+- `moldette-mapper`: `Rule::candidates` with `Candidate` tries several sources,
+  each with its own ops, and takes the first that gives a value (#331).
+- `moldette-config`: the key `candidates` of a rule, in place of `from`,
+  `coalesce`, `constant` and `template`, with `SourceEntry::Candidates` and
+  `CandidateEntry`. The lineage has `LineageSource::Candidates` with a
+  `LineageCandidate` for each (#331).
+- `moldette-cli`: the lineage that `moldette check` prints has the source of
+  such a rule as `{"candidates": [{"source", "reads", "ops"}]}` (#331).
 
 ### Changed
 

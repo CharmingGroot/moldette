@@ -1,11 +1,9 @@
-use std::slice;
-
 use moldette_core::template_fields;
 
 use crate::fields::condition_tests;
 use crate::model::{
-    ClassifierEntry, ConditionEntry, Config, FormatEntry, OpEntry, ParserSection, RuleEntry,
-    SourceEntry, TestEntry,
+    CandidateEntry, ClassifierEntry, ConditionEntry, Config, FormatEntry, OpEntry, ParserSection,
+    RuleEntry, SourceEntry, TestEntry,
 };
 
 /// Where each field of the mapper's output schema comes from, computed from
@@ -101,8 +99,8 @@ impl LineageField {
         &self.source
     }
 
-    /// The fields of `from` or `coalesce`, or the field of the same name,
-    /// followed by the `fallback`.
+    /// The fields of `from`, `coalesce`, `template` or the `candidates`, or
+    /// the field of the same name, followed by the `fallback`.
     pub fn reads(&self) -> &[LineageRead] {
         &self.reads
     }
@@ -182,10 +180,35 @@ pub enum LineageSource {
     /// The value of `template`, which reads the parser fields it names
     /// (#209).
     Template(String),
+    /// The `candidates` in the order they are tried (#331).
+    Candidates(Vec<LineageCandidate>),
     /// No rule, so the parser field of the same name is read.
     SameName,
     /// No rule and `explicit_rules`, so the field is always absent.
     Absent,
+}
+
+/// One of the `candidates` of a rule: its source, the parser fields it reads
+/// and the names of its own ops, which run before those of the rule (#331).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineageCandidate {
+    source: LineageSource,
+    reads: Vec<LineageRead>,
+    ops: Vec<String>,
+}
+
+impl LineageCandidate {
+    pub fn source(&self) -> &LineageSource {
+        &self.source
+    }
+
+    pub fn reads(&self) -> &[LineageRead] {
+        &self.reads
+    }
+
+    pub fn ops(&self) -> &[String] {
+        &self.ops
+    }
 }
 
 /// One field read for an output field or a classifier.
@@ -351,7 +374,14 @@ fn source_lineage(
     source: &SourceEntry,
     origins: &Origins<'_>,
 ) -> (LineageSource, Vec<LineageRead>) {
-    let fields: Vec<String> = match source {
+    let read = |name: &String| read(name, false, origins);
+    match source {
+        SourceEntry::From(name) => (LineageSource::From, vec![read(name)]),
+        SourceEntry::Coalesce(names) => {
+            let reads = names.iter().map(read).collect();
+            (LineageSource::Coalesce, reads)
+        }
+        SourceEntry::Constant(value) => (LineageSource::Constant(value.clone()), Vec::new()),
         SourceEntry::Template(template) => {
             let mut fields: Vec<String> = Vec::new();
             for name in template_fields(template).unwrap_or_default() {
@@ -359,20 +389,27 @@ fn source_lineage(
                     fields.push(name.to_owned());
                 }
             }
-            fields
+            let reads = fields.iter().map(read).collect();
+            (LineageSource::Template(template.clone()), reads)
         }
-        _ => Vec::new(),
-    };
-    let (source, primary) = match source {
-        SourceEntry::From(name) => (LineageSource::From, slice::from_ref(name)),
-        SourceEntry::Coalesce(names) => (LineageSource::Coalesce, names.as_slice()),
-        SourceEntry::Constant(value) => (LineageSource::Constant(value.clone()), &[][..]),
-        SourceEntry::Template(template) => {
-            (LineageSource::Template(template.clone()), fields.as_slice())
+        SourceEntry::Candidates(candidates) => {
+            let candidates: Vec<_> = (candidates.iter())
+                .map(|entry| candidate_lineage(entry, origins))
+                .collect();
+            let reads = candidates.iter().flat_map(|candidate| &candidate.reads);
+            let reads = reads.cloned().collect();
+            (LineageSource::Candidates(candidates), reads)
         }
-    };
-    let reads = primary.iter().map(|name| read(name, false, origins));
-    (source, reads.collect())
+    }
+}
+
+fn candidate_lineage(entry: &CandidateEntry, origins: &Origins<'_>) -> LineageCandidate {
+    let (source, reads) = source_lineage(&entry.source, origins);
+    LineageCandidate {
+        source,
+        reads,
+        ops: entry.via.iter().map(|op| op_name(op).to_owned()).collect(),
+    }
 }
 
 fn classifier_lineage(entry: &ClassifierEntry, parsed: &Origins<'_>) -> LineageClassifier {

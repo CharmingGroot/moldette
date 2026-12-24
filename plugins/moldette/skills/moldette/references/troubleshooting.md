@@ -63,7 +63,9 @@ index.
 
 A `default` applies only when no text is read: a text that is read and then
 rejected leaves the field emptied, not defaulted. A `fallback` is read whenever
-the source gives no value, including when its text is rejected.
+the source gives no value, including when its text is rejected. With
+`candidates`, each candidate tried has its own reads, in order, and the last one
+is the one used.
 
 ## Why a record is malformed
 
@@ -87,13 +89,13 @@ error: order.yaml: parser: unknown key `separator` at line 10, column 3
 | Message | Cause | Fix |
 |---|---|---|
 | ``unknown key `separator` `` | a key the section does not have, often a typo or a key of another format | see the keys of that section; `delimited` takes `delimiter` |
-| ``missing one of `from`, `coalesce`, `constant`, `template` `` | a rule without a source | give exactly one of them |
+| ``missing one of `from`, `coalesce`, `constant`, `template`, `candidates` `` | a rule without a source | give exactly one of them |
 | ``keys `default` and `keep_unmatched` cannot be used together`` | two keys that exclude each other | keep one |
 | ``expected …`` | a value of the wrong kind, such as a list where text is expected | in JSON, text must be a string and an integer a number |
 | ``unknown field type `number` `` | not one of `string`, `int`, `float`, `bool`, `timestamp`, `ip` | use one of them |
 | ``schema `t` version 2 is not defined`` | `mapper.schema` or `resp.schema` names a schema that `schemas` does not declare | match the name and version |
 | ``field `x` is not in the output schema`` | a rule targets a field the schema does not have | add the field or fix the target |
-| ``the parser outputs no field `amt` `` | `from`, `coalesce`, `template`, `fallback` or `when` names a field that neither the parser nor a classifier gives | add it to `parser.fields` or to the `fields` of a classifier, or fix the name; a classifier itself reads parser fields only |
+| ``the parser outputs no field `amt` `` | a rule, one of its `candidates`, a classifier or a `when` names a field that neither the parser nor a classifier gives | add it to `parser.fields` or to the `fields` of a classifier, or fix the name; a classifier itself reads parser fields only |
 | ``the template of field `x` names parser field `y`, which gives a list`` | a `template` names a parser field whose JSON path has `-` | read one element, such as `/items/0/sku`, or map the list to a list field with `from` |
 | ``required field `x` has no source in any record`` | a required field has no rule and no parser field of the same name | add a rule or a parser field |
 | ``field `x` has a rule after a rule without `when` `` | a rule that can never apply, as the one before it takes every record | put the rule without `when` last |

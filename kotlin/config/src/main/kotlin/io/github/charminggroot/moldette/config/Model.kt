@@ -314,7 +314,7 @@ public sealed interface TestEntry {
     ) : TestEntry
 }
 
-/** The source of a rule: exactly one of `from`, `coalesce`, `constant` and `template`. */
+/** The source of a rule: exactly one of `from`, `coalesce`, `constant`, `template` and `candidates`. */
 public sealed interface SourceEntry {
     @ConsistentCopyVisibility
     public data class From internal constructor(
@@ -336,6 +336,28 @@ public sealed interface SourceEntry {
     public data class Template internal constructor(
         public val template: String,
     ) : SourceEntry
+
+    /** Sources with their own ops; the first that gives a value is taken (#331). */
+    @ConsistentCopyVisibility
+    public data class Candidates internal constructor(
+        public val candidates: List<CandidateEntry>,
+    ) : SourceEntry
+}
+
+/**
+ * One item of `candidates`: `from` or `template`, and the ops applied to its
+ * text before those of the rule (#331).
+ */
+public class CandidateEntry internal constructor(
+    public val source: SourceEntry,
+    public val via: List<OpEntry>,
+    internal val sourcePositions: List<Position?>,
+) {
+    override fun equals(other: Any?): Boolean = other is CandidateEntry && source == other.source && via == other.via
+
+    override fun hashCode(): Int = 31 * source.hashCode() + via.hashCode()
+
+    override fun toString(): String = "CandidateEntry(source=$source, via=$via)"
 }
 
 /** One item of `via`: an op name, or a map from one op name to its arguments. */
@@ -630,8 +652,16 @@ private fun source(
             SourceEntry.Coalesce(names.map { it.first }.readOnly()) to names.map { it.second }
         }
         "template" -> SourceEntry.Template(cursor.string()) to listOf(cursor.node.position)
+        "candidates" -> SourceEntry.Candidates(cursor.list(::candidate).readOnly()) to emptyList()
         else -> SourceEntry.Constant(cursor.string()) to emptyList()
     }
+}
+
+private fun candidate(cursor: Cursor): CandidateEntry {
+    val map = cursor.map()
+    map.allow(listOf("from", "template", "via"))
+    val (source, sourcePositions) = source(map, listOf("from", "template"))
+    return CandidateEntry(source, map.get("via")?.list(::op).orEmpty().readOnly(), sourcePositions)
 }
 
 private fun classifier(cursor: Cursor): ClassifierEntry {
@@ -666,8 +696,9 @@ private fun classifier(cursor: Cursor): ClassifierEntry {
 
 private fun rule(cursor: Cursor): RuleEntry {
     val map = cursor.map()
-    map.allow(listOf("target", "from", "coalesce", "constant", "template", "fallback", "via", "default", "when"))
-    val (source, sourcePositions) = source(map, listOf("from", "coalesce", "constant", "template"))
+    map.allow(listOf("target", "from", "coalesce", "constant", "template", "candidates", "fallback", "via", "default", "when"))
+    val (source, sourcePositions) = source(map, listOf("from", "coalesce", "constant", "template", "candidates"))
+    map.atMostOneOf(listOf("candidates", "fallback"))
     val fallbackCursor = map.get("fallback")
     val fallback = fallbackCursor?.string()
     val target = map.require("target")

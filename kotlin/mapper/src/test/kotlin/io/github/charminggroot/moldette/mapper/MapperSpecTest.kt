@@ -366,6 +366,119 @@ class MapperSpecTest {
         assertEquals(listOf("quantity"), both.emptied)
     }
 
+    private fun quantityCandidates(): Rule =
+        Rule
+            .candidates(
+                "quantity",
+                listOf(
+                    Candidate("note").extract("qty=(\\S+)"),
+                    Candidate("note").extract("(\\S+) pieces"),
+                    Candidate.template("{tens}{ones}"),
+                ),
+            ).trim()
+
+    @Test
+    fun aCandidateRejectedByAnOpOrTheConversionLeavesTheFieldToTheNext() {
+        val cases =
+            listOf(
+                Triple(listOf("note" to "qty=3, or more"), null, true),
+                Triple(listOf("note" to "qty=3 or 4 pieces"), 3L, false),
+                Triple(listOf("note" to "qty=three, 4 pieces"), 4L, false),
+                Triple(listOf("note" to "none", "tens" to "1", "ones" to "2 "), 12L, false),
+                Triple(listOf("tens" to "1", "ones" to "2"), 12L, false),
+                Triple(listOf("note" to "none", "tens" to "1"), null, true),
+                Triple(listOf("tens" to "1"), null, false),
+            )
+        for ((fields, expected, emptied) in cases) {
+            val mapped = mapWith(quantityCandidates(), *fields.toTypedArray())
+            assertEquals(expected?.let(Value::Int), mapped.get("quantity"), "$fields")
+            assertEquals(if (emptied) listOf("quantity") else emptyList(), mapped.emptied, "$fields")
+        }
+    }
+
+    @Test
+    fun defaultAppliesWhenNoCandidateReadsAText() {
+        val rule = quantityCandidates().default("1")
+        assertEquals(Value.Int(1), mapWith(rule, "tens" to "1").get("quantity"))
+        val rejected = mapWith(rule, "note" to "none")
+        assertNull(rejected.get("quantity"))
+        assertEquals(listOf("quantity"), rejected.emptied)
+        assertEquals(Value.Int(7), mapWith(rule.fallback("n"), "note" to "none", "n" to "7").get("quantity"))
+    }
+
+    @Test
+    fun candidatesOfAListFieldSplitOnTheirOwnOrWithTheRule() {
+        val schema = OutputSchema.builder("order", 1).field(Field("counts", Type.INT).list()).build()
+
+        fun map(
+            rule: Rule,
+            vararg fields: Pair<String, String>,
+        ): Pair<Value?, List<String>> {
+            val mapped = MapperSpec.builder(schema).rule(rule).build().map(record(*fields))
+            return mapped.get("counts") to mapped.emptied
+        }
+
+        fun list(vararg items: Long): Value = Value.List(items.map(Value::Int))
+        val own =
+            Rule
+                .candidates("counts", listOf(Candidate("a").extract("\\[(.*)\\]").splitAll(','), Candidate("b")))
+                .trim()
+        assertEquals(list(1, 2) to emptyList(), map(own, "a" to "[1, 2]"))
+        assertEquals(list(1) to listOf("counts[1]"), map(own, "a" to "[1, x]"))
+        assertEquals(list(5) to emptyList(), map(own, "a" to "1, 2", "b" to " 5 "))
+        val shared =
+            Rule
+                .candidates("counts", listOf(Candidate("a").extract("\\[(.*)\\]"), Candidate("b")))
+                .splitAll(',')
+                .trim()
+        assertEquals(list(5, 6) to emptyList(), map(shared, "a" to "1, 2", "b" to "5, 6"))
+
+        val scalar = Rule.candidates("quantity", listOf(Candidate("a").splitAll(',')))
+        for ((rule, target) in listOf(own.splitAll(';') to schema, scalar to orderSchema())) {
+            val err = assertFailsWith<SpecException.InvalidArgument> { MapperSpec.builder(target).rule(rule).build() }
+            assertEquals("split.index" to "", err.name to err.value)
+        }
+    }
+
+    @Test
+    fun rejectsARuleWithoutCandidatesAndAnInvalidCandidate() {
+        fun build(vararg candidates: Candidate) =
+            MapperSpec.builder(orderSchema()).rule(Rule.candidates("quantity", candidates.toList())).build()
+        val empty = assertFailsWith<SpecException.InvalidArgument> { build() }
+        assertEquals("candidates" to "", empty.name to empty.value)
+        val template = assertFailsWith<SpecException.InvalidArgument> { build(Candidate("a"), Candidate.template("{a")) }
+        assertEquals("template" to "{a", template.name to template.value)
+        assertFailsWith<SpecException.InvalidPattern> { build(Candidate("a").extract("a")) }
+    }
+
+    @Test
+    fun aRuleKeepsTheCandidatesItWasGiven() {
+        val candidates = mutableListOf(Candidate("a"))
+        val rule = Rule.candidates("quantity", candidates)
+        candidates.clear()
+        assertEquals(Value.Int(3), mapWith(rule, "a" to "3").get("quantity"))
+    }
+
+    @Test
+    fun explainRecordsEachCandidateTriedInOrder() {
+        val spec = MapperSpec.builder(orderSchema()).rule(quantityCandidates()).explicitRules().build()
+        val record = record("note" to "qty=three 4 pieces")
+        val events = Events()
+        assertEquals(spec.map(record), spec.run(record, Context(), events, null))
+        assertEquals(
+            listOf(
+                "read note qty=three 4 pieces",
+                "step extract three",
+                "step trim three",
+                "coerced null",
+                "read note qty=three 4 pieces",
+                "step extract 4",
+                "step trim 4",
+            ),
+            events.events.dropWhile { it != "field quantity" }.drop(1).take(7),
+        )
+    }
+
     @Test
     fun explicitRulesLeaveFieldsWithoutARuleAbsent() {
         val fields = arrayOf("order_id" to "A-1", "quantity" to "3", "paid" to "true")

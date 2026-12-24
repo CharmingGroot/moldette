@@ -263,7 +263,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::{Comparison, Condition, Op, Ops, TimestampDefaults, Unmatched};
+    use crate::{Candidate, Comparison, Condition, Op, Ops, TimestampDefaults, Unmatched};
 
     const LOG_TIME: &str =
         "[day]/[month repr:short]/[year]:[hour]:[minute]:[second] [offset_hour][offset_minute]";
@@ -1521,6 +1521,170 @@ mod tests {
         let mapped = spec.map(&both_unconvertible);
         assert_eq!(mapped.get("quantity"), None);
         assert_eq!(mapped.emptied().collect::<Vec<_>>(), ["quantity"]);
+    }
+
+    fn quantity_candidates() -> Rule {
+        let candidates = [
+            Candidate::new("note").extract(r"qty=(\S+)"),
+            Candidate::new("note").extract(r"(\S+) pieces"),
+            Candidate::template("{tens}{ones}"),
+        ];
+        Rule::candidates("quantity", candidates).trim()
+    }
+
+    #[test]
+    fn a_candidate_rejected_by_an_op_or_the_conversion_leaves_the_field_to_the_next() {
+        for (fields, expected, emptied) in [
+            (&[("note", "qty=3, or more")][..], None, true),
+            (&[("note", "qty=3 or 4 pieces")][..], Some(3), false),
+            (&[("note", "qty=three, 4 pieces")][..], Some(4), false),
+            (
+                &[("note", "none"), ("tens", "1"), ("ones", "2 ")][..],
+                Some(12),
+                false,
+            ),
+            (&[("tens", "1"), ("ones", "2")][..], Some(12), false),
+            (&[("note", "none"), ("tens", "1")][..], None, true),
+            (&[("tens", "1")][..], None, false),
+        ] {
+            let mapped = map_with(quantity_candidates(), fields);
+            let quantity = expected.map(Value::Int);
+            assert_eq!(mapped.get("quantity"), quantity.as_ref(), "{fields:?}");
+            assert_eq!(mapped.emptied().count(), usize::from(emptied), "{fields:?}");
+        }
+    }
+
+    #[test]
+    fn default_applies_when_no_candidate_reads_a_text() {
+        let rule = || quantity_candidates().default("1");
+        let mapped = map_with(rule(), &[("tens", "1")]);
+        assert_eq!(mapped.get("quantity"), Some(&Value::Int(1)));
+        let mapped = map_with(rule(), &[("note", "none")]);
+        assert_eq!(mapped.get("quantity"), None);
+        assert_eq!(mapped.emptied().collect::<Vec<_>>(), ["quantity"]);
+        let mapped = map_with(rule().fallback("n"), &[("note", "none"), ("n", "7")]);
+        assert_eq!(mapped.get("quantity"), Some(&Value::Int(7)));
+    }
+
+    #[test]
+    fn candidates_of_a_list_field_split_on_their_own_or_with_the_rule() {
+        let schema = || {
+            OutputSchema::builder("order", 1)
+                .field(Field::new("counts", Type::Int).list())
+                .build()
+                .expect("valid schema")
+        };
+        let map = |rule: Rule, fields: &[(&'static str, &'static str)]| {
+            let spec = MapperSpec::builder(schema()).rule(rule).build();
+            let mapped = spec.expect("valid rule").map(&record(fields)).into_owned();
+            let emptied: Vec<String> = mapped.emptied().map(str::to_owned).collect();
+            (mapped.get("counts").cloned(), emptied)
+        };
+        let list =
+            |items: &[i64]| Some(Value::List(items.iter().map(|&n| Value::Int(n)).collect()));
+        let own = || {
+            let candidates = [
+                Candidate::new("a").extract(r"\[(.*)\]").split_all(','),
+                Candidate::new("b"),
+            ];
+            Rule::candidates("counts", candidates).trim()
+        };
+        assert_eq!(map(own(), &[("a", "[1, 2]")]), (list(&[1, 2]), vec![]));
+        assert_eq!(
+            map(own(), &[("a", "[1, x]")]),
+            (list(&[1]), vec!["counts[1]".to_owned()])
+        );
+        assert_eq!(
+            map(own(), &[("a", "1, 2"), ("b", " 5 ")]),
+            (list(&[5]), vec![])
+        );
+
+        let shared = Rule::candidates(
+            "counts",
+            [
+                Candidate::new("a").extract(r"\[(.*)\]"),
+                Candidate::new("b"),
+            ],
+        );
+        let shared = shared.split_all(',').trim();
+        assert_eq!(
+            map(shared, &[("a", "1, 2"), ("b", "5, 6")]),
+            (list(&[5, 6]), vec![])
+        );
+
+        for (rule, field) in [
+            (own().split_all(';'), schema()),
+            (
+                Rule::candidates("quantity", [Candidate::new("a").split_all(',')]),
+                order_schema(),
+            ),
+        ] {
+            assert_eq!(
+                MapperSpec::builder(field).rule(rule).build(),
+                Err(SpecError::InvalidArgument {
+                    name: "split.index".into(),
+                    value: String::new(),
+                })
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_a_rule_without_candidates_and_an_invalid_candidate() {
+        let build = |candidates: Vec<Candidate>| {
+            MapperSpec::builder(order_schema())
+                .rule(Rule::candidates("quantity", candidates))
+                .build()
+        };
+        let argument = |name: &str, value: &str| {
+            Err(SpecError::InvalidArgument {
+                name: name.into(),
+                value: value.into(),
+            })
+        };
+        assert_eq!(build(vec![]), argument("candidates", ""));
+        let template = Candidate::template("{a");
+        assert_eq!(
+            build(vec![Candidate::new("a"), template]),
+            argument("template", "{a")
+        );
+        assert!(build(vec![Candidate::new("a").extract("a")]).is_err());
+    }
+
+    #[test]
+    fn explain_records_each_candidate_tried_in_order() {
+        let spec = MapperSpec::builder(order_schema())
+            .rule(quantity_candidates())
+            .explicit_rules()
+            .build()
+            .expect("valid rule");
+        let record = record(&[("note", "qty=three 4 pieces")]);
+
+        let (mapped, explain) = spec.explain(&record);
+
+        assert_eq!(mapped, spec.map(&record));
+        let note = || ExplainSource::Field(Cow::Borrowed("note"));
+        let text = Some("qty=three 4 pieces");
+        assert_eq!(
+            explain.field("quantity"),
+            Some(&explained_field(
+                "quantity",
+                [
+                    explained(
+                        note(),
+                        text,
+                        &[("extract", Some("three")), ("trim", Some("three"))],
+                        None,
+                    ),
+                    explained(
+                        note(),
+                        text,
+                        &[("extract", Some("4")), ("trim", Some("4"))],
+                        Some(Value::Int(4)),
+                    ),
+                ],
+            ))
+        );
     }
 
     #[test]

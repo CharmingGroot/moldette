@@ -39,9 +39,9 @@ mapper:
       via:
         - classify: {rules: [{pattern: "^\\d{3,}$", value: large}], default: small}
     - target: tags
-      from: tags
-      via:
-        - split: {separator: ","}
+      candidates:
+        - {from: tags, via: [{split: {separator: ","}}]}
+        - {template: "{alt}"}
 resp:
   schema: {name: order, version: 1}
 """

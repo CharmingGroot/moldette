@@ -72,7 +72,7 @@ error fails the build and a warning does not.
 
 | Finding | Severity |
 |---|---|
-| a `from`, `coalesce`, `template`, `fallback` or a `field` in a `when` names a field that neither the parser outputs nor a classifier gives | error |
+| a `from`, also of an item of `candidates`, a `coalesce`, `template`, `fallback` or a `field` in a `when` names a field that neither the parser outputs nor a classifier gives | error |
 | a classifier reads or tests a field the parser does not output | error |
 | a classifier gives a field that the parser outputs as well | error |
 | a required field has no rule and no field of a parser or a classifier with the same name | error |

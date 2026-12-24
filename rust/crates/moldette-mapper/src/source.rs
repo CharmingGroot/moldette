@@ -28,7 +28,8 @@ impl Source {
 
     /// Reads the text, or the list when `list` is set. `pieces` are those
     /// [`compile`](Self::compile) gives.
-    #[inline]
+    // Read on the path of every rule; see #331.
+    #[inline(always)]
     pub(crate) fn read<'a, 'r, R: Recorder<'a>>(
         &'a self,
         pieces: &'a [TemplatePiece],

@@ -208,6 +208,31 @@ mapper:
     }
 
     @Test
+    fun tracesTheReadsAndOpsOfEachCandidate() {
+        val rule =
+            """
+            |    - target: amount
+            |      candidates:
+            |        - {from: total, via: [trim, {split: {separator: "/", index: 0}}]}
+            |        - template: "{whole}.{cents}"
+            |      via: [empty_as_none]
+            |
+            """.trimMargin()
+        val config = "${ORDER_SCHEMA}mapper:\n  schema: {name: order, version: 1}\n  rules:\n$rule"
+        val field = assertNotNull(lineageYaml(config, Registry()).field("amount"))
+        val source = field.source as LineageSource.Candidates
+        assertEquals(
+            listOf(
+                Triple(LineageSource.From, listOf("total"), listOf("trim", "split")),
+                Triple(LineageSource.Template("{whole}.{cents}"), listOf("whole", "cents"), emptyList()),
+            ),
+            source.candidates.map { candidate -> Triple(candidate.source, candidate.reads.map { it.field }, candidate.ops) },
+        )
+        assertEquals(listOf("total", "whole", "cents"), field.reads.map { it.field })
+        assertEquals(listOf("empty_as_none"), field.ops)
+    }
+
+    @Test
     fun recordsTheDefaultOfARule() {
         val config = "${ORDER_SCHEMA}mapper:\n  schema: {name: order, version: 1}\n  rules:\n    - {target: amount, from: total, default: '0'}\n"
         val lineage = lineageYaml(config, Registry())

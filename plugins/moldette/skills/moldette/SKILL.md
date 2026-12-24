@@ -126,6 +126,10 @@ version is unknown.
 - **`fallback` versus `coalesce`.** `fallback` is read when the source gives no
   value after its ops and conversion. `coalesce` picks the first source field
   present in the record and does not move on when that value fails to convert.
+- **A value written in different ways** takes `candidates` in place of `from`,
+  after moldette 0.20: a list of `{from, via}` or `{template, via}`, of which the
+  first that gives a value after its ops and conversion fills the field. The
+  `via` of the rule runs after that of each candidate.
 - **A rule that depends on other fields takes `when`**, from moldette 0.18:
   `when: {field: type, equals: refund}`, with `in`, `matches` or `exists` in
   place of `equals`. From 0.19 also `gt`, `gte`, `lt` and `lte` with a number,

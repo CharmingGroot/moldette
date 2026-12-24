@@ -7,6 +7,10 @@ pub const CONFIG_FIXTURES: &str = concat!(
     "/../moldette-config/tests/fixtures"
 );
 pub const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../moldette/tests/data");
+pub const CONFORMANCE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../../specification/conformance"
+);
 pub const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
 
 pub fn moldette(args: &[&str]) -> Output {

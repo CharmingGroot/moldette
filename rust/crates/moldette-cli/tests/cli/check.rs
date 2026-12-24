@@ -1,6 +1,6 @@
 use std::process::Output;
 
-use super::{CONFIG_FIXTURES, FIXTURES, moldette, stderr};
+use super::{CONFIG_FIXTURES, CONFORMANCE, FIXTURES, moldette, stderr};
 use serde_json::{Value, json};
 
 fn check(path: &str) -> Output {
@@ -42,6 +42,29 @@ fn prints_digest_and_lineage_of_a_valid_configuration() {
             "when": null,
         })
     );
+}
+
+#[test]
+fn prints_the_source_reads_and_ops_of_each_candidate() {
+    let output = check(&format!("{CONFORMANCE}/mapper-candidates/config.yaml"));
+    assert!(output.status.success());
+    let field = &stdout_json(&output)["lineage"]["fields"][2];
+    let read = |ops: Value| {
+        json!({
+            "source": "from",
+            "reads": [{
+                "field": "qty",
+                "fallback": false,
+                "origin": [{"format": "json", "path": "/qty"}],
+            }],
+            "ops": ops,
+        })
+    };
+    let candidates = &field["source"]["candidates"];
+    assert_eq!(candidates[0], read(json!(["split"])));
+    assert_eq!(candidates[1], read(json!([])));
+    assert_eq!(field["reads"].as_array().map(Vec::len), Some(3));
+    assert_eq!(field["ops"], json!(["trim", "replace"]));
 }
 
 #[test]

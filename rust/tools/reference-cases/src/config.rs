@@ -218,6 +218,29 @@ fn bases(root: &Path) -> Vec<(&'static str, String, bool)> {
         "parser: {format: json, fields: {id: /id}, value_end: next_key}\n".to_owned(),
         false,
     ));
+    bases.push(("yaml", CANDIDATES.to_owned(), true));
+    for (from, to) in [
+        ("{day}T{time}Z", "{day"),
+        ("{day}T{time}Z", "{day}T{hour}Z"),
+        ("{day}T{time}Z", "{day}T{skus}Z"),
+        ("(\\S+)'}}]}", "\\S+'}}]}"),
+        (
+            "- from: skus",
+            "- {from: skus, via: [{split: {separator: ' '}}]}",
+        ),
+        ("- from: skus", "- coalesce: [skus]"),
+        ("- from: skus", "- {}"),
+        ("- from: skus", "- skus"),
+        ("default: '2026-01-01T00:00:00Z'", "fallback: note"),
+        ("[day]/[month]/[year]", "[day]/[month]/[year repr:last_two]"),
+    ] {
+        bases.push(("yaml", CANDIDATES.replacen(from, to, 1), false));
+    }
+    bases.push((
+        "yaml",
+        "schemas: [{name: a, version: 1, fields: [{name: b, type: string}]}]\nmapper: {schema: {name: a, version: 1}, rules: [{target: b, candidates: []}]}\n".to_owned(),
+        false,
+    ));
     bases
 }
 
@@ -374,12 +397,27 @@ fn built(specs: &Specs) -> String {
     out
 }
 
-fn source(source: &LineageSource) -> String {
-    match source {
+fn source(entry: &LineageSource) -> String {
+    match entry {
         LineageSource::From => "from".to_owned(),
         LineageSource::Coalesce => "coalesce".to_owned(),
         LineageSource::Constant(value) => format!("constant:{value}"),
         LineageSource::Template(template) => format!("template:{template}"),
+        LineageSource::Candidates(candidates) => {
+            let candidates: Vec<String> = candidates
+                .iter()
+                .map(|candidate| {
+                    let reads: Vec<_> = candidate.reads().iter().map(LineageRead::field).collect();
+                    format!(
+                        "{} reads=[{}] ops=[{}]",
+                        source(candidate.source()),
+                        reads.join(","),
+                        candidate.ops().join(",")
+                    )
+                })
+                .collect();
+            format!("candidates({})", candidates.join("; "))
+        }
         LineageSource::SameName => "same_name".to_owned(),
         _ => "absent".to_owned(),
     }
@@ -554,6 +592,37 @@ mapper:
     - {target: id, template: "{region}-{number}", default: none}
     - {target: placed_at, template: "{date}T{time}Z", fallback: date}
     - {target: label, template: "{{{region}}}", via: [trim]}
+resp:
+  schema: {name: order, version: 1}
+"#;
+
+const CANDIDATES: &str = r#"schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: ordered_at, type: timestamp}
+      - {name: skus, type: string, list: true}
+parser:
+  format: json
+  fields: {note: /note, day: /day, time: /time, skus: /items/-/sku}
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - target: ordered_at
+      candidates:
+        - {from: note, via: [{extract: {pattern: 'at=(\S+)'}}]}
+        - from: note
+          via:
+            - extract: {pattern: 'on (\S+)'}
+            - timestamp: {formats: ["[day]/[month]/[year]"]}
+        - template: "{day}T{time}Z"
+      via: [trim]
+      default: '2026-01-01T00:00:00Z'
+    - target: skus
+      when: {field: note, exists: true}
+      candidates:
+        - from: skus
+        - {from: note, via: [{split: {separator: ","}}]}
 resp:
   schema: {name: order, version: 1}
 "#;

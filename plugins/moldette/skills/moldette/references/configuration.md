@@ -451,7 +451,8 @@ A rule reads one parser field (`from`), the first present of several
 text (`template`, with `{name}` for a field and `{{`, `}}` for braces), with
 an optional `fallback` field and `default` text. A `template` reads no text
 when a field it names is missing, so `fallback` and `default` apply.
-A rule can also have a condition, `when` ([Conditions](#conditions)).
+A rule can also have a condition, `when` ([Conditions](#conditions)), and
+several sources with their own ops ([Candidates](#candidates)).
 
 ```yaml
 schemas:
@@ -543,6 +544,62 @@ E-2,,40.00
 
 Without `empty_as_none`, the second record reads the empty `debit`, and
 `amount` is listed in `emptied`.
+
+### Candidates
+
+`candidates` takes the place of `from`, `coalesce`, `constant` and `template`
+when a value is written in different ways. Each candidate has a `from` or a
+`template` and its own `via`. They are tried in order, and the first one that
+gives a value fills the field. A candidate gives none when its field is
+missing, when an op cannot handle the text or when the text does not convert to
+the field type. The `via` of the rule runs after that of the candidate, so ops
+that all of them need are written once.
+
+```yaml
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: ordered_at, type: timestamp}
+
+parser:
+  format: json
+  fields: {id: /id, note: /note, received_at: /received_at}
+
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - target: ordered_at
+      candidates:
+        - {from: note, via: [{extract: {pattern: 'at=(\S+)'}}]}
+        - from: note
+          via:
+            - extract: {pattern: 'on (\S+)'}
+            - timestamp: {formats: ["[day]/[month]/[year]"]}
+        - {from: received_at}
+
+resp:
+  schema: {name: order, version: 1}
+```
+
+```text input
+{"id":"A-1","note":"at=2026-10-01T10:15:32Z","received_at":"2026-10-05T00:00:00Z"}
+{"id":"A-2","note":"at=unknown on 01/10/2026","received_at":"2026-10-05T00:00:00Z"}
+{"id":"A-3","note":"by phone","received_at":"2026-10-05T00:00:00Z"}
+{"id":"A-4","note":"by phone"}
+```
+
+```json output
+{"status":"ok","fields":{"id":"A-1","ordered_at":"2026-10-01T10:15:32Z"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2","ordered_at":"2026-10-01T00:00:00Z"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-3","ordered_at":"2026-10-05T00:00:00Z"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-4"},"emptied":["ordered_at"]}
+```
+
+`default` applies only when no candidate reads a text. `fallback` is not
+allowed next to `candidates`: add it as the last candidate. `moldette explain`
+shows the candidates that were tried, in order, as the `reads` of the field.
 
 ### Conditions
 
