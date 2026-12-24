@@ -278,7 +278,7 @@ API가 바뀔 수 있고 patch 릴리스에서는 바뀌지 않습니다. Rust c
 릴리스 바이너리와 이미지에는 빌드 출처 증명이 있어 직접 확인할 수 있습니다.
 
 ```bash
-gh attestation verify moldette-cli-0.22.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
+gh attestation verify moldette-cli-0.23.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
 ```
 
 ## 기여

@@ -114,7 +114,8 @@ the error messages release `v0.14.0`, the CSV header release `v0.15.0`, the
 backtracking patterns release `v0.16.0`, the year parts and line limit
 release `v0.17.0`, the conditions release `v0.18.0`, the classifiers release
 `v0.19.0`, the rule checks release `v0.20.0`, the library use release
-`v0.21.0` and the expressions release `v0.22.0`.
+`v0.21.0`, the expressions release `v0.22.0` and the faster expressions
+release `v0.23.0`.
 
 ### M0 core
 
@@ -328,7 +329,15 @@ release `v0.17.0`, the conditions release `v0.18.0`, the classifiers release
 1. expressions in `expr` and `when`, experimental, in Rust, specification 0.22 (#341)
 2. `CHANGELOG.md` and the plugin version updated; release 0.22.0, confirmed by the maintainer first
 
-## After v0.22
+### v0.23 faster expressions
+
+1. parts that several expressions have in common computed once for a record (#341)
+2. a chain of `&&` or `||` one level deep, specification 0.23 (#341)
+3. spaces and tabs around the quotes of a `delimited` column (#350)
+4. the items of `moldette-core` that `moldette` exports named one by one (#353)
+5. `CHANGELOG.md` and the plugin version updated; release 0.23.0, confirmed by the maintainer first
+
+## After v0.23
 
 | Item | Content |
 |---|---|
