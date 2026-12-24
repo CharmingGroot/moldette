@@ -17,6 +17,9 @@ This release implements specification 0.21.
 
 ### Added
 
+- `config`: `limits.regex_size_kib` and `LimitsSection.regexSizeKib` set the
+  size limit of the patterns in KiB, so that it can be below 1 MiB. As
+  `regex_size_mib`, it bounds the patterns that need backtracking (#332).
 - `parser`: `Format.Text` gives the whole record without its trailing line break
   as the path `text` (#334). A `when` over `Format` or `FormatEntry` without
   `else` needs a new branch.

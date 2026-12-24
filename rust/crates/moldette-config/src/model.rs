@@ -23,11 +23,14 @@ pub struct Config {
 }
 
 /// Limits of the regular expressions of the configuration: sizes in MiB
-/// (#193), and the steps of the patterns that need backtracking (#196).
+/// (#193) or, for `regex_size_kib`, in KiB (#332), and the steps of the
+/// patterns that need backtracking (#196).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct LimitsSection {
     pub regex_size_mib: Option<u32>,
+    /// Not together with `regex_size_mib`.
+    pub regex_size_kib: Option<u32>,
     pub regex_cache_mib: Option<u32>,
     pub classify_cache_mib: Option<u32>,
     pub backtrack_steps: Option<u32>,
@@ -643,17 +646,36 @@ fn mapper(cursor: Cursor<'_>) -> Result<MapperSection, LoadError> {
     })
 }
 
+struct Positive(u32);
+
+impl TryFrom<u64> for Positive {
+    type Error = ();
+
+    fn try_from(value: u64) -> Result<Self, ()> {
+        match u32::try_from(value) {
+            Ok(value) if value > 0 => Ok(Self(value)),
+            _ => Err(()),
+        }
+    }
+}
+
 fn limits(cursor: Cursor<'_>) -> Result<LimitsSection, LoadError> {
     let map = cursor.map()?;
     map.allow(&[
         "regex_size_mib",
+        "regex_size_kib",
         "regex_cache_mib",
         "classify_cache_mib",
         "backtrack_steps",
     ])?;
+    map.at_most_one_of(&["regex_size_mib", "regex_size_kib"])?;
     let limit = |key| map.get(key).map(|cursor| cursor.integer()).transpose();
     Ok(LimitsSection {
         regex_size_mib: limit("regex_size_mib")?,
+        regex_size_kib: (map.get("regex_size_kib"))
+            .map(|cursor| cursor.integer::<Positive>())
+            .transpose()?
+            .map(|Positive(kib)| kib),
         regex_cache_mib: limit("regex_cache_mib")?,
         classify_cache_mib: limit("classify_cache_mib")?,
         backtrack_steps: limit("backtrack_steps")?,

@@ -32,6 +32,9 @@ This release implements specification 0.21.
 
 ### Added
 
+- `moldette-config`: `limits.regex_size_kib` and `LimitsSection::regex_size_kib`
+  set the size limit of the patterns in KiB, so that it can be below 1 MiB. It
+  is not given together with `regex_size_mib` (#332).
 - `moldette-parser`: `Format::Text` gives the whole record without its trailing
   line break as the path `text` (#334).
 - `moldette-config`: the format `text`, with `FormatEntry::Text` (#334).

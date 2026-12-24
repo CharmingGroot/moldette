@@ -544,6 +544,28 @@ fn reads_limits() {
         ),
         (Some(20), None, Some(64), Some(5))
     );
+    let config = Config::from_yaml("limits: {regex_size_kib: 256}\n").expect("valid YAML");
+    let limits = config.limits.expect("limits section");
+    assert_eq!(limits.regex_size_kib, Some(256));
+    assert_eq!(limits.regex_size_mib, None);
+    let err = yaml_error("limits: {regex_size_kib: 0}\n");
+    assert_eq!(
+        location(&err),
+        (
+            &LoadErrorKind::IntegerOutOfRange("0".into()),
+            "limits.regex_size_kib",
+            Some((1, 26))
+        )
+    );
+    let err = yaml_error("limits: {regex_size_kib: 256, regex_size_mib: 1}\n");
+    assert_eq!(
+        location(&err),
+        (
+            &LoadErrorKind::ConflictingKeys("regex_size_kib".into(), "regex_size_mib".into()),
+            "limits",
+            Some((1, 31))
+        )
+    );
     let err = yaml_error("limits: {regex_cache: 4}\n");
     assert_eq!(
         location(&err),

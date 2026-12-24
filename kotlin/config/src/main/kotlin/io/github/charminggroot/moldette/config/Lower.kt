@@ -154,7 +154,7 @@ private fun parserSpec(
     if (section.hasHeader) builder.header()
     builder.valueEnd(section.valueEnd)
     limits?.backtrackSteps?.let(builder::backtrackSteps)
-    limits?.regexSizeMib?.let { builder.regexSizeLimit(it shl 20) }
+    limits?.regexSize()?.let(builder::regexSizeLimit)
     return try {
         builder.build()
     } catch (err: SpecException) {
@@ -217,7 +217,7 @@ private fun mapperSpec(
     for (entry in section.rules) builder.rule(rule(entry, registry))
     if (section.isExplicitRules) builder.explicitRules()
     limits?.backtrackSteps?.let(builder::backtrackSteps)
-    limits?.regexSizeMib?.let { builder.regexSizeLimit(it shl 20) }
+    limits?.regexSize()?.let(builder::regexSizeLimit)
     return try {
         builder.build()
     } catch (err: SpecException) {
@@ -529,6 +529,8 @@ private fun opPath(
     }
     return null
 }
+
+private fun LimitsSection.regexSize(): Long? = regexSizeKib?.let { it shl 10 } ?: regexSizeMib?.let { it shl 20 }
 
 private fun respSpec(
     section: RespSection,
