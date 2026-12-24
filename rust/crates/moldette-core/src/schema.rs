@@ -4,6 +4,7 @@ use crate::{SpecError, validate_field_names};
 
 /// Types an output field can have.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Type {
     String,
     Int,

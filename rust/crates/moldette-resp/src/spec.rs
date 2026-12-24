@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use moldette_core::{EmptiedField, Mapped, OutputSchema, Response, StatusCounts};
+use moldette_core::{EmptiedField, Mapped, MissingRequired, OutputSchema, Response, StatusCounts};
 
 use crate::telemetry;
 
@@ -39,10 +39,10 @@ impl RespSpec {
             .map(|field| Cow::Borrowed(field.name()))
             .collect();
         if !missing.is_empty() {
-            return Response::MissingRequired {
-                fields: missing,
-                emptied: self.emptied_fields(&mapped),
-            };
+            return Response::MissingRequired(MissingRequired::new(
+                missing,
+                self.emptied_fields(&mapped),
+            ));
         }
         if self.strict {
             let emptied = self.emptied_fields(&mapped);
@@ -175,13 +175,13 @@ mod tests {
 
         assert_eq!(
             order_builder().strict().build().respond(mapped),
-            Response::MissingRequired {
-                fields: vec!["order_id".into(), "ordered_at".into()],
-                emptied: vec![
+            Response::MissingRequired(MissingRequired::new(
+                vec!["order_id".into(), "ordered_at".into()],
+                vec![
                     EmptiedField::new("status", "lookup"),
                     EmptiedField::new("ordered_at", "timestamp"),
-                ],
-            }
+                ]
+            ))
         );
     }
 

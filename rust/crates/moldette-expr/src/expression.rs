@@ -323,6 +323,10 @@ impl<'a, 'e, F, E: Environment<'a, F>> Evaluation<'a, 'e, F, E> {
 
 /// The text that `string` gives for a value, with that of a timestamp from
 /// `timestamp_text`.
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "a new variant needs an arm of its own (#353)"
+)]
 pub fn value_text<'a>(
     value: Value<'a>,
     timestamp_text: impl Fn(Timestamp) -> Option<String>,
@@ -335,6 +339,7 @@ pub fn value_text<'a>(
         Value::Timestamp(value) => timestamp_text(value)?,
         Value::Ip(value) => value.to_string(),
         Value::List(_) => return None,
+        _ => return None,
     }))
 }
 

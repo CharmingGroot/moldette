@@ -6,6 +6,10 @@ use time::{OffsetDateTime, UtcOffset};
 
 // On the path of every rule, as `convert_text`; see #157.
 #[inline(always)]
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "a new variant needs an arm of its own (#353)"
+)]
 pub(crate) fn coerce<'a>(text: Cow<'a, str>, ty: Type) -> Option<Value<'a>> {
     match ty {
         Type::String => Some(Value::Str(text)),
@@ -22,6 +26,7 @@ pub(crate) fn coerce<'a>(text: Cow<'a, str>, ty: Type) -> Option<Value<'a>> {
         },
         Type::Timestamp => parse_rfc3339(&text).map(Value::Timestamp),
         Type::Ip => text.parse().ok().map(Value::Ip),
+        _ => None,
     }
 }
 

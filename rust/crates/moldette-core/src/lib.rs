@@ -42,7 +42,7 @@ pub use pattern::{can_match_empty, check_pattern, matches_every_text};
 pub use record::FieldRecord;
 #[doc(hidden)]
 pub use required::{fold_letters, required_texts};
-pub use response::{Malformed, Response, StatusCounts};
+pub use response::{Malformed, MissingRequired, Response, StatusCounts};
 pub use schema::{Field, OutputSchema, OutputSchemaBuilder, Type};
 #[doc(hidden)]
 pub use template::{TemplatePiece, parse_template, template_fields};
@@ -62,6 +62,7 @@ mod tests {
         assert_send_sync::<Value<'_>>();
         assert_send_sync::<FieldRecord<'_>>();
         assert_send_sync::<Mapped<'_>>();
+        assert_send_sync::<MissingRequired<'_>>();
         assert_send_sync::<Response<'_>>();
         assert_send_sync::<StatusCounts>();
         assert_send_sync::<OutputSchema>();

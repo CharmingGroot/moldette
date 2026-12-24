@@ -30,6 +30,19 @@ specification 0.23.
 
 ## Unreleased
 
+### Changed
+
+- `moldette-core`: `Type` and `Value` are `#[non_exhaustive]`, so a `match` on
+  one needs a `_` arm and a new field type no longer breaks it.
+  `Comparison` of `moldette-mapper` and `ExpectedValue` of `moldette-config`
+  are as well (#353).
+- `moldette-core`: `Response::MissingRequired` holds a `MissingRequired` in
+  place of the fields `fields` and `emptied`, which are now read with methods of
+  these names (#353).
+- `moldette-mapper`: `has_year_without_century` and
+  `has_utc_name_without_offset` are helpers of `moldette-config`. They are
+  hidden from the documentation and can change in any release (#353).
+
 ## 0.23.0 (2026-12-25)
 
 This release implements specification 0.23.

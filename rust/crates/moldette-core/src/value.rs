@@ -5,6 +5,7 @@ use crate::Timestamp;
 
 /// A value converted to an output schema type.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum Value<'a> {
     Str(Cow<'a, str>),
     Int(i64),

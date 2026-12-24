@@ -3,17 +3,14 @@ use std::fmt;
 
 use crate::{EmptiedField, Mapped};
 
-/// The outcome for one record. Failures are values, not errors (#3).
+/// The outcome for one record. Failures are values, not errors (#3). There is
+/// one variant per status, and no other is added before a new major version
+/// (#353).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Response<'a> {
     Ok(Mapped<'a>),
     Malformed(Malformed),
-    /// Required fields without a value, and every field the mapper emptied. A
-    /// field in both held text that was rejected (#250).
-    MissingRequired {
-        fields: Vec<Cow<'a, str>>,
-        emptied: Vec<EmptiedField<'a>>,
-    },
+    MissingRequired(MissingRequired<'a>),
     /// Fields emptied by the mapper while strict mode is on (#5).
     Emptied(Vec<EmptiedField<'a>>),
 }
@@ -23,12 +20,7 @@ impl Response<'_> {
         match self {
             Self::Ok(mapped) => Response::Ok(mapped.into_owned()),
             Self::Malformed(m) => Response::Malformed(m),
-            Self::MissingRequired { fields, emptied } => Response::MissingRequired {
-                fields: (fields.into_iter())
-                    .map(|field| Cow::Owned(field.into_owned()))
-                    .collect(),
-                emptied: owned(emptied),
-            },
+            Self::MissingRequired(missing) => Response::MissingRequired(missing.into_owned()),
             Self::Emptied(fields) => Response::Emptied(owned(fields)),
         }
     }
@@ -36,6 +28,37 @@ impl Response<'_> {
 
 fn owned(emptied: Vec<EmptiedField<'_>>) -> Vec<EmptiedField<'static>> {
     emptied.into_iter().map(EmptiedField::into_owned).collect()
+}
+
+/// The required fields of a record without a value, and every field the mapper
+/// emptied. A field in both held text that was rejected (#250).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MissingRequired<'a> {
+    fields: Vec<Cow<'a, str>>,
+    emptied: Vec<EmptiedField<'a>>,
+}
+
+impl<'a> MissingRequired<'a> {
+    pub fn new(fields: Vec<Cow<'a, str>>, emptied: Vec<EmptiedField<'a>>) -> Self {
+        Self { fields, emptied }
+    }
+
+    pub fn fields(&self) -> &[Cow<'a, str>] {
+        &self.fields
+    }
+
+    pub fn emptied(&self) -> &[EmptiedField<'a>] {
+        &self.emptied
+    }
+
+    pub fn into_owned(self) -> MissingRequired<'static> {
+        MissingRequired {
+            fields: (self.fields.into_iter())
+                .map(|field| Cow::Owned(field.into_owned()))
+                .collect(),
+            emptied: owned(self.emptied),
+        }
+    }
 }
 
 /// The number of responses per status. The resp layer never returns
@@ -73,7 +96,7 @@ impl<'r, 'a: 'r> FromIterator<&'r Response<'a>> for StatusCounts {
             match response {
                 Response::Ok(_) => counts.ok += 1,
                 Response::Malformed(_) => counts.malformed += 1,
-                Response::MissingRequired { .. } => counts.missing_required += 1,
+                Response::MissingRequired(_) => counts.missing_required += 1,
                 Response::Emptied(_) => counts.emptied += 1,
             }
         }
@@ -122,16 +145,16 @@ mod tests {
     #[test]
     fn missing_required_into_owned_keeps_both_lists() {
         let name = String::from("amount");
-        let response = Response::MissingRequired {
-            fields: vec![Cow::Borrowed(name.as_str())],
-            emptied: vec![EmptiedField::new(name.as_str(), "type")],
-        };
+        let response = Response::MissingRequired(MissingRequired::new(
+            vec![Cow::Borrowed(name.as_str())],
+            vec![EmptiedField::new(name.as_str(), "type")],
+        ));
         assert_eq!(
             response.into_owned(),
-            Response::MissingRequired {
-                fields: vec!["amount".into()],
-                emptied: vec![EmptiedField::new("amount", "type")],
-            }
+            Response::MissingRequired(MissingRequired::new(
+                vec!["amount".into()],
+                vec![EmptiedField::new("amount", "type")]
+            ))
         );
     }
 
@@ -140,16 +163,13 @@ mod tests {
         let responses = [
             Response::Ok(Mapped::new()),
             Response::Malformed(Malformed::new("unterminated quote")),
-            Response::MissingRequired {
-                fields: vec!["order_id".into()],
-                emptied: Vec::new(),
-            },
+            Response::MissingRequired(MissingRequired::new(vec!["order_id".into()], Vec::new())),
             Response::Ok(Mapped::new()),
             Response::Emptied(vec![EmptiedField::new("status", "type")]),
-            Response::MissingRequired {
-                fields: vec!["amount".into()],
-                emptied: vec![EmptiedField::new("amount", "type")],
-            },
+            Response::MissingRequired(MissingRequired::new(
+                vec!["amount".into()],
+                vec![EmptiedField::new("amount", "type")],
+            )),
             Response::Ok(Mapped::new()),
         ];
 

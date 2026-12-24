@@ -453,7 +453,7 @@ impl Counts {
         match response {
             Response::Ok(_) => self.ok += 1,
             Response::Malformed(_) => self.malformed += 1,
-            Response::MissingRequired { .. } => self.missing_required += 1,
+            Response::MissingRequired(_) => self.missing_required += 1,
             Response::Emptied(_) => self.emptied += 1,
         }
     }
