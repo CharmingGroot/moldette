@@ -1,7 +1,7 @@
 use moldette_core::SpecError;
 
 /// A function on a text that the caller runs, with its literal arguments.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum TextFunction {
     Trim,
     Lowercase,

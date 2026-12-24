@@ -12,15 +12,59 @@ pub(crate) enum Node {
     ToFloat(Box<Node>),
     Not(Box<Node>),
     Negate(Box<Node>),
-    And(Box<Node>, Box<Node>),
-    Or(Box<Node>, Box<Node>),
+    /// The conditions of a chain of `&&`, two or more.
+    And(Vec<Node>),
+    Or(Vec<Node>),
     Coalesce(Box<Node>, Box<Node>),
     Compare(Operator, Box<Node>, Box<Node>),
+    CompareNumbers(Operator, Box<Node>, Box<Node>),
     Arithmetic(Operator, Box<Node>, Box<Node>),
     In(Box<Node>, Vec<Value<'static>>),
     If(Box<[Node; 3]>),
     Concat(Vec<Node>),
     Call(Function, Box<Node>),
+    /// A part that occurs more than once, with its position in a
+    /// [`Memo`](crate::Memo).
+    Shared(usize, Box<Node>),
+}
+
+impl Node {
+    pub(crate) fn operands(&self) -> Vec<&Node> {
+        match self {
+            Self::Literal(_) | Self::Field(_) | Self::Exists(_) => Vec::new(),
+            Self::ToFloat(operand)
+            | Self::Not(operand)
+            | Self::Negate(operand)
+            | Self::In(operand, _)
+            | Self::Call(_, operand)
+            | Self::Shared(_, operand) => vec![operand],
+            Self::Coalesce(left, right)
+            | Self::Compare(_, left, right)
+            | Self::CompareNumbers(_, left, right)
+            | Self::Arithmetic(_, left, right) => vec![left, right],
+            Self::If(parts) => parts.iter().collect(),
+            Self::And(parts) | Self::Or(parts) | Self::Concat(parts) => parts.iter().collect(),
+        }
+    }
+
+    /// In the order of [`operands`](Self::operands).
+    pub(crate) fn operands_mut(&mut self) -> Vec<&mut Node> {
+        match self {
+            Self::Literal(_) | Self::Field(_) | Self::Exists(_) => Vec::new(),
+            Self::ToFloat(operand)
+            | Self::Not(operand)
+            | Self::Negate(operand)
+            | Self::In(operand, _)
+            | Self::Call(_, operand)
+            | Self::Shared(_, operand) => vec![operand],
+            Self::Coalesce(left, right)
+            | Self::Compare(_, left, right)
+            | Self::CompareNumbers(_, left, right)
+            | Self::Arithmetic(_, left, right) => vec![left, right],
+            Self::If(parts) => parts.iter_mut().collect(),
+            Self::And(parts) | Self::Or(parts) | Self::Concat(parts) => parts.iter_mut().collect(),
+        }
+    }
 }
 
 /// A function of one value.

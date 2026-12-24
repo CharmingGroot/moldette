@@ -6,9 +6,11 @@ use moldette_core::{
     BacktrackRegex, Context, FieldRecord, RegexLimits, Spans, SpecError, StepLimitError,
     TemplatePiece,
 };
+use moldette_expr::Expression;
 
 use crate::classify::Patterns;
 use crate::condition::{CompiledCondition, Condition};
+use crate::expression::Function;
 use crate::op::{CompiledOp, DeclaredOp, MapScratch, backtracking_pattern, invalid_argument};
 use crate::ops::{Ops, apply_ops};
 use crate::recorder::{Discard, Recorder};
@@ -222,17 +224,25 @@ impl CompiledClassifier {
         self.declared.fields.len()
     }
 
-    /// Adds the values for `record` to `classified`.
+    pub(crate) fn expressions_mut<'e>(
+        &'e mut self,
+        expressions: &mut Vec<&'e mut Expression<Function>>,
+    ) {
+        for condition in self.conditions.iter_mut().flatten() {
+            condition.expressions_mut(expressions);
+        }
+    }
+
+    /// Adds the values for the record of `fields` to `classified`.
     pub(crate) fn run<'a, R: Recorder<'a>>(
         &'a self,
-        record: &FieldRecord<'a>,
+        fields: Fields<'_, 'a>,
         context: &Context,
         classified: &mut FieldRecord<'a>,
         recorder: &mut R,
         scratch: &mut MapScratch,
     ) {
         recorder.classifier();
-        let fields = Fields::new(record, None);
         let text = self.text(fields, context, recorder, scratch);
         let first = self.first_rule(text.as_deref(), fields, context, recorder, scratch);
         let (rule, values) = match first {

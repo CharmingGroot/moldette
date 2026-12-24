@@ -29,6 +29,15 @@ implements specification 0.20, 0.21.0 implements specification 0.21, and
 
 ## Unreleased
 
+### Changed
+
+- `moldette-mapper`: a part that several expressions of a configuration have
+  in common, such as a pattern on the same field, is computed once for a
+  record. Results do not change (#341).
+- `moldette-expr`: `Expression::evaluate` and `Expression::holds` take an
+  optional `Memo` with these results, `share_parts` finds the common parts, and
+  `Environment::call` takes a text that may be borrowed (#341).
+
 ## 0.22.0 (2026-12-24)
 
 This release implements specification 0.22.

@@ -54,18 +54,20 @@ pub fn mapper_spec(workload: Workload) -> MapperSpec {
 /// Records each iteration of a [`Rules`] case maps.
 pub const RULE_RECORDS: usize = 1024;
 
-/// Rule sets that stress the regular expressions of the mapper (#222). Every
-/// rule reads the field `message`. `Classify` matches all its patterns in one
-/// search per record; `Extract` runs one search per rule, so a record is
-/// searched `rules` times.
+/// Rule sets that stress the regular expressions and the expressions of the
+/// mapper (#222, #341). Every rule reads the field `message`. `Classify`
+/// matches all its patterns in one search per record; `Extract` runs one search
+/// per rule, so a record is searched `rules` times. `Combine` has one
+/// expression per rule, which combines four of 20 conditions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rules {
     Classify { rules: usize, unicode: bool },
     Extract { rules: usize },
+    Combine { rules: usize },
 }
 
 impl Rules {
-    pub const ALL: [Rules; 7] = [
+    pub const ALL: [Rules; 9] = [
         Rules::Classify {
             rules: 10,
             unicode: false,
@@ -85,6 +87,8 @@ impl Rules {
         Rules::Extract { rules: 1 },
         Rules::Extract { rules: 5 },
         Rules::Extract { rules: 20 },
+        Rules::Combine { rules: 20 },
+        Rules::Combine { rules: 200 },
     ];
 
     pub fn name(self) -> String {
@@ -94,6 +98,7 @@ impl Rules {
                 format!("classify/{classes}/{rules}")
             }
             Rules::Extract { rules } => format!("extract/{rules}"),
+            Rules::Combine { rules } => format!("combine/{rules}"),
         }
     }
 
@@ -123,6 +128,28 @@ impl Rules {
                     rules.push(Rule::new(target, "message").extract(format!(r"key{k}=(\w+)")));
                 }
             }
+            Rules::Combine { rules: count } => {
+                let condition = |i: usize| match i % 20 {
+                    i @ 0..10 => format!(r#"matches(message, "code=\\d*{i} ")"#),
+                    i => format!(
+                        r#"((int(extract(message, "(\\d+) ms")) > {}) ?? false)"#,
+                        i * 45
+                    ),
+                };
+                for k in 0..count {
+                    let target = format!("is{k}");
+                    schema = schema.field(Field::new(target.as_str(), Type::Bool));
+                    let [a, b, c, d] =
+                        [k, k / 20 + 7 * k + 3, 11 * k + 5, 13 * k + 9].map(condition);
+                    let text = if k % 4 == 0 {
+                        let one = |condition| format!("if({condition}, 1, 0)");
+                        format!("{} + {} + {} + {} >= 2", one(a), one(b), one(c), one(d))
+                    } else {
+                        format!("{a} && {b} || {c} && !{d}")
+                    };
+                    rules.push(Rule::expression(target, text));
+                }
+            }
         }
         let schema = schema.build().expect("valid schema");
         rules
@@ -143,7 +170,7 @@ impl Rules {
             .map(|i| {
                 let word = if i % 4 == 0 { "café" } else { "cafe" };
                 let message = match self {
-                    Rules::Classify { rules, .. } => format!(
+                    Rules::Classify { rules, .. } | Rules::Combine { rules } => format!(
                         "worker{w} {word} job {i} finished code={code:03} {ms} ms after retry {r} on queue q{q}",
                         w = i % 7,
                         code = i % (rules + rules / 2),
@@ -249,7 +276,7 @@ mod tests {
                             classified += 1;
                         }
                     }
-                    Rules::Extract { rules: count } => {
+                    Rules::Extract { rules: count } | Rules::Combine { rules: count } => {
                         assert_eq!(mapped.iter().count(), count, "{}", rules.name());
                     }
                 }

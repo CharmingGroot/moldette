@@ -34,7 +34,11 @@ mapper/extract/1/owned 3.00
 mapper/extract/5 6.00
 mapper/extract/5/owned 11.00
 mapper/extract/20 21.00
-mapper/extract/20/owned 41.00";
+mapper/extract/20/owned 41.00
+mapper/combine/20 3.24
+mapper/combine/20/owned 6.00
+mapper/combine/200 3.25
+mapper/combine/200/owned 6.00";
 
 #[test]
 fn allocations_per_record_match_the_recorded_counts() {

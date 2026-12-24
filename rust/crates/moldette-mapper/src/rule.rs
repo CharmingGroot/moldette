@@ -4,11 +4,11 @@ use moldette_core::{
     Context, ExpressionError, ExpressionErrorKind, Field, Mapped, RegexLimits, SpecError,
     TemplatePiece, Type, Value,
 };
-use moldette_expr::Missing;
+use moldette_expr::{Expression, Missing};
 
 use crate::coerce::{coerce, to_timestamp};
 use crate::condition::{CompiledCondition, Condition};
-use crate::expression::CompiledExpression;
+use crate::expression::{CompiledExpression, Function};
 use crate::op::{self, CompiledOp, DeclaredOp, MapScratch, invalid_argument};
 use crate::ops::{Ops, apply_ops};
 use crate::recorder::{Discard, Recorder};
@@ -340,6 +340,18 @@ impl PartialEq for CompiledRule {
 impl Eq for CompiledRule {}
 
 impl CompiledRule {
+    pub(crate) fn expressions_mut<'e>(
+        &'e mut self,
+        expressions: &mut Vec<&'e mut Expression<Function>>,
+    ) {
+        if let Some(when) = &mut self.when {
+            when.expressions_mut(expressions);
+        }
+        if let Body::Expression(expression) = &mut self.body {
+            expressions.push(expression.declared_mut());
+        }
+    }
+
     pub(crate) fn applies<'a, R: Recorder<'a>>(
         &'a self,
         position: usize,

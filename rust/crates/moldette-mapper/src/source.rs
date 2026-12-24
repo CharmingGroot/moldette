@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 
 use moldette_core::{FieldRecord, SpecError, TemplatePiece, parse_template};
+use moldette_expr::Memo;
 
 use crate::op::invalid_argument;
 use crate::recorder::Recorder;
@@ -68,25 +69,40 @@ impl Source {
 }
 
 /// The fields a rule reads: those the classifiers give, and those of the
-/// record (#320).
+/// record (#320). With a memo, the expressions that read them share results.
 #[derive(Clone, Copy)]
 pub(crate) struct Fields<'r, 'a> {
     record: &'r FieldRecord<'a>,
-    classified: Option<&'r FieldRecord<'a>>,
+    more: Option<&'r More<'a>>,
+}
+
+/// What only some specs have for a record. Rules take [`Fields`] by value, so
+/// both are behind one reference.
+pub(crate) struct More<'a> {
+    pub(crate) classified: Option<FieldRecord<'a>>,
+    pub(crate) memo: Option<Memo<'a>>,
 }
 
 impl<'r, 'a> Fields<'r, 'a> {
-    pub(crate) fn new(
-        record: &'r FieldRecord<'a>,
-        classified: Option<&'r FieldRecord<'a>>,
-    ) -> Self {
-        Self { record, classified }
+    pub(crate) fn new(record: &'r FieldRecord<'a>) -> Self {
+        Self { record, more: None }
+    }
+
+    pub(crate) fn with(record: &'r FieldRecord<'a>, more: &'r More<'a>) -> Self {
+        Self {
+            record,
+            more: Some(more),
+        }
+    }
+
+    pub(crate) fn memo(self) -> Option<&'r Memo<'a>> {
+        self.more.and_then(|more| more.memo.as_ref())
     }
 
     #[inline]
     pub(crate) fn text(self, name: &str) -> Option<&'r Cow<'a, str>> {
-        self.classified
-            .and_then(|classified| classified.get_cow(name))
+        self.more
+            .and_then(|more| more.classified.as_ref()?.get_cow(name))
             .or_else(|| self.record.get_cow(name))
     }
 

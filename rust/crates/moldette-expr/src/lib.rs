@@ -13,14 +13,18 @@ mod checker;
 mod expression;
 mod lexer;
 mod library;
+mod memo;
 mod node;
 mod number;
 mod parser;
 mod reads;
+mod sharing;
 
-pub use expression::{Environment, Expression, Missing, value_text};
+pub use expression::{Environment, Expression, value_text};
 pub use library::{Library, TextFunction};
+pub use memo::{Memo, Missing};
 pub use reads::{ExpressionReads, TimestampFormats};
+pub use sharing::share_parts;
 
 #[cfg(test)]
 mod tests {
