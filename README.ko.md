@@ -32,8 +32,8 @@ moldette는 이런 레코드를 읽어 원하는 스키마로 바꿉니다. 값�
   들어 있는 경우도 처리합니다.
 - **값을 정리하고 변환합니다.** 추출, 치환, 표 조회, 패턴 분류, 시각 파싱, 여러 필드
   합치기를 조합할 수 있습니다.
-- **새 언어를 배울 필요가 없습니다.** 규칙은 표현식 언어가 아니라 YAML 키로
-  작성합니다. 그래서 모든 규칙을 실행하기 전에 검사할 수 있습니다.
+- **스크립트를 작성할 필요가 없습니다.** 규칙은 YAML 키로 작성하고, 여러 필드로
+  계산하는 값만 한 줄 표현식으로 작성합니다. 모든 규칙은 실행하기 전에 검사합니다.
 - **필요한 변환을 직접 추가할 수 있습니다.** 기본 변환으로 부족하면 Rust나 Kotlin
   애플리케이션에서 변환이나 입력 형식을 등록하고, YAML에서 이름으로 사용합니다.
 - **결과를 스키마로 검증합니다.** 실패한 레코드는 이유와 함께 남기고 나머지는 계속
@@ -194,6 +194,7 @@ val response = pipeline.process(record)
 
 결과는 Rust 버전과 같지만 일부 정규식은 지원하지 않습니다. 목록은
 [Kotlin README](https://github.com/CharmingGroot/moldette/blob/main/kotlin/README.md)에 있습니다.
+표현식은 아직 Rust 버전에서만 사용할 수 있습니다.
 
 </details>
 
@@ -277,7 +278,7 @@ API가 바뀔 수 있고 patch 릴리스에서는 바뀌지 않습니다. Rust c
 릴리스 바이너리와 이미지에는 빌드 출처 증명이 있어 직접 확인할 수 있습니다.
 
 ```bash
-gh attestation verify moldette-cli-0.21.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
+gh attestation verify moldette-cli-0.22.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
 ```
 
 ## 기여
