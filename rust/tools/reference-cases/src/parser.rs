@@ -3,7 +3,7 @@
 //! texts in record order and the lists of the declared fields.
 
 use moldette_core::FieldRecord;
-use moldette_parser::{Format, ParserSpec};
+use moldette_parser::{Format, ParserSpec, ValueEnd};
 use serde_json::{Value, json};
 
 use crate::json;
@@ -201,6 +201,48 @@ fn cases() -> Vec<(Value, Vec<String>)> {
             json!({"format": "json", "fields": [["x", "/a"], ["x", "/b"]]}),
             vec![],
         ),
+        (
+            json!({"format": "kv", "pair": " ", "kv": "=", "value_end": "next_key", "fields": [["a", "a"], ["b", "b"], ["c", "c"], ["a2", "a"]]}),
+            [
+                "a=one two b=2 c=three",
+                "  a=one  two   b=2  ",
+                "a=one two  \r\n",
+                "a= b=2",
+                "a=  ",
+                "a= one b=2",
+                "a=1 flag b=2",
+                "flag a=1",
+                "a=x = y =z b=2",
+                "a=x=y z b=2",
+                "a=see d=1 now b=2",
+                "a=1 a=2 3",
+                "a=\"one b=2\" flag b=3",
+                "a=\"one\"two b=2",
+                "a=the \"b\" b=2",
+                "a=\"open b=2",
+                "a=C:\\new dir b=2",
+                "a=caf\u{e9} \u{1f600} \u{fc}=1 b=2",
+                "a=1 =2 b=3",
+                "=1 a=2",
+                "a==1 b=2",
+                "a",
+                "",
+            ]
+            .map(String::from)
+            .to_vec(),
+        ),
+        (
+            json!({"format": "kv", "pair": ",", "kv": ":", "value_end": "next_key", "fields": [["a", "a"], ["b", "b"]]}),
+            vec![
+                "a:1,5,b:x,y".into(),
+                ",,a:1,,2,b:3,,".into(),
+                "a:12:30,b:1".into(),
+            ],
+        ),
+        (
+            json!({"format": "json", "value_end": "next_key", "fields": [["x", "/a"]]}),
+            vec![],
+        ),
     ]
 }
 
@@ -236,6 +278,9 @@ fn build(spec: &Value) -> Result<ParserSpec, String> {
     }
     if let Some(values) = spec["none_values"].as_array() {
         builder = builder.none_values(values.iter().filter_map(Value::as_str));
+    }
+    if spec["value_end"] == "next_key" {
+        builder = builder.value_end(ValueEnd::NextKey);
     }
     builder.build().map_err(|err| err.to_string())
 }

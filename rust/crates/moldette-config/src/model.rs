@@ -1,5 +1,6 @@
 use moldette_core::Type;
 use moldette_mapper::Comparison;
+use moldette_parser::ValueEnd;
 
 use crate::arguments::Arguments;
 use crate::cursor::{Cursor, MapReader};
@@ -97,6 +98,8 @@ pub struct ParserSection {
     pub columns: Vec<String>,
     /// Whether a `delimited` input starts with a header.
     pub header: bool,
+    /// Where a `kv` value without quotes ends (#330).
+    pub value_end: ValueEnd,
     pub(crate) field_positions: Vec<Option<Position>>,
 }
 
@@ -111,6 +114,7 @@ impl PartialEq for ParserSection {
             &self.ignored,
             &self.columns,
             self.header,
+            self.value_end,
         ) == (
             &other.format,
             &other.fields,
@@ -120,6 +124,7 @@ impl PartialEq for ParserSection {
             &other.ignored,
             &other.columns,
             other.header,
+            other.value_end,
         )
     }
 }
@@ -377,7 +382,15 @@ pub(crate) const BUILT_IN_FORMATS: [(&str, &[&str]); 4] = [
     ("json", &["ignored"]),
     ("delimited", &["delimiter", "columns", "header"]),
     ("regex", &["pattern"]),
-    ("kv", &["pair_delimiter", "key_value_delimiter", "ignored"]),
+    (
+        "kv",
+        &[
+            "pair_delimiter",
+            "key_value_delimiter",
+            "value_end",
+            "ignored",
+        ],
+    ),
 ];
 
 pub(crate) const BUILT_IN_OPS: [(&str, &[&str]); 10] = [
@@ -527,6 +540,15 @@ fn parser(map: &MapReader<'_>, extra_keys: &[&str]) -> Result<ParserSection, Loa
     parser_section(map, format)
 }
 
+fn value_end(cursor: &Cursor<'_>) -> Result<ValueEnd, LoadError> {
+    let name = cursor.string()?;
+    Ok(match name.as_str() {
+        "pair_delimiter" => ValueEnd::PairDelimiter,
+        "next_key" => ValueEnd::NextKey,
+        _ => return Err(cursor.error(LoadErrorKind::UnknownValueEnd(name))),
+    })
+}
+
 fn parser_section(map: &MapReader<'_>, format: FormatEntry) -> Result<ParserSection, LoadError> {
     let (fields, field_positions) = map
         .get("fields")
@@ -546,8 +568,13 @@ fn parser_section(map: &MapReader<'_>, format: FormatEntry) -> Result<ParserSect
         FormatEntry::Json | FormatEntry::Kv { .. } => texts("ignored")?,
         _ => Vec::new(),
     };
+    let value_end = match format {
+        FormatEntry::Kv { .. } => map.get("value_end").as_ref().map(value_end).transpose()?,
+        _ => None,
+    };
     Ok(ParserSection {
         format,
+        value_end: value_end.unwrap_or_default(),
         ignored,
         columns: if is_delimited {
             texts("columns")?

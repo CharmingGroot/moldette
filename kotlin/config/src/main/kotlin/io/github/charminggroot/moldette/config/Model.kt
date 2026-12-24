@@ -2,6 +2,7 @@ package io.github.charminggroot.moldette.config
 
 import io.github.charminggroot.moldette.core.Type
 import io.github.charminggroot.moldette.mapper.Comparison
+import io.github.charminggroot.moldette.parser.ValueEnd
 import java.util.Collections
 
 private const val U32_MAX = 4_294_967_295L
@@ -122,9 +123,11 @@ public class ParserSection internal constructor(
     public val columns: List<String>,
     /** Whether a `delimited` input starts with a header. */
     public val hasHeader: Boolean,
+    /** Where a `kv` value without quotes ends (#330). */
+    public val valueEnd: ValueEnd,
     internal val fieldPositions: List<Position?>,
 ) {
-    private fun key(): List<Any?> = listOf(format, fields, bodies, isEmptyAsNone, noneValues, ignored, columns, hasHeader)
+    private fun key(): List<Any?> = listOf(format, fields, bodies, isEmptyAsNone, noneValues, ignored, columns, hasHeader, valueEnd)
 
     override fun equals(other: Any?): Boolean = other is ParserSection && key() == other.key()
 
@@ -132,7 +135,7 @@ public class ParserSection internal constructor(
 
     override fun toString(): String =
         "ParserSection(format=$format, fields=$fields, bodies=$bodies, isEmptyAsNone=$isEmptyAsNone, " +
-            "noneValues=$noneValues, ignored=$ignored, columns=$columns, hasHeader=$hasHeader)"
+            "noneValues=$noneValues, ignored=$ignored, columns=$columns, hasHeader=$hasHeader, valueEnd=$valueEnd)"
 }
 
 /** The `format` key with its sibling argument keys. */
@@ -427,7 +430,7 @@ internal val BUILT_IN_FORMATS: List<Pair<String, List<String>>> =
         "json" to listOf("ignored"),
         "delimited" to listOf("delimiter", "columns", "header"),
         "regex" to listOf("pattern"),
-        "kv" to listOf("pair_delimiter", "key_value_delimiter", "ignored"),
+        "kv" to listOf("pair_delimiter", "key_value_delimiter", "value_end", "ignored"),
     )
 
 internal val BUILT_IN_OPS: List<Pair<String, List<String>>> =
@@ -565,8 +568,16 @@ private fun parserSection(
             },
         columns = if (format is FormatEntry.Delimited) map.get("columns")?.list(Cursor::string).orEmpty().readOnly() else emptyList(),
         hasHeader = format is FormatEntry.Delimited && map.flag("header"),
+        valueEnd = (if (format is FormatEntry.Kv) map.get("value_end")?.let(::valueEnd) else null) ?: ValueEnd.PAIR_DELIMITER,
     )
 }
+
+private fun valueEnd(cursor: Cursor): ValueEnd =
+    when (val name = cursor.string()) {
+        "pair_delimiter" -> ValueEnd.PAIR_DELIMITER
+        "next_key" -> ValueEnd.NEXT_KEY
+        else -> throw cursor.error(LoadErrorKind.UnknownValueEnd(name))
+    }
 
 private fun body(cursor: Cursor): BodyEntry {
     val map = cursor.map()

@@ -5,7 +5,7 @@ use moldette_core::{FieldRecord, Malformed, RegexLimits, SpecError, validate_fie
 use crate::custom::{CustomFormat, CustomPaths, Parser};
 use crate::delimited::DelimitedColumns;
 use crate::json::JsonPaths;
-use crate::kv::KvKeys;
+use crate::kv::{KvKeys, ValueEnd};
 use crate::regex::RegexGroups;
 use crate::slots::with_slots;
 use crate::telemetry;
@@ -40,7 +40,8 @@ pub enum Format {
     /// uses the backslash escapes of JSON strings. A key with no
     /// `key_value_delimiter` leaves its field absent, and a pair with an empty
     /// key is malformed. A trailing line break is ignored. The delimiters must
-    /// differ and cannot be `"`, `\n` or `\r`.
+    /// differ and cannot be `"`, `\n` or `\r`. Where a value without quotes
+    /// ends is set with [`ParserSpecBuilder::value_end`].
     Kv {
         pair_delimiter: char,
         key_value_delimiter: char,
@@ -71,7 +72,8 @@ impl Format {
 /// built.
 ///
 /// Two specs are equal when they are built from equal formats, fields, bodies,
-/// `empty_as_none`, `none_values`, `ignored`, `columns` and `header` settings
+/// `empty_as_none`, `none_values`, `ignored`, `columns`, `header` and
+/// `value_end` settings
 /// and regex limits, so a custom format must share its parser.
 #[derive(Debug, Clone)]
 pub struct ParserSpec {
@@ -88,6 +90,7 @@ pub struct ParserSpec {
     known: Option<Paths>,
     columns: Vec<String>,
     header: bool,
+    value_end: ValueEnd,
     regex_limits: RegexLimits,
 }
 
@@ -144,6 +147,7 @@ impl ParserSpec {
             ignored: Vec::new(),
             columns: Vec::new(),
             header: false,
+            value_end: ValueEnd::default(),
             regex_limits: RegexLimits::default(),
         }
     }
@@ -331,6 +335,7 @@ impl PartialEq for ParserSpec {
             && self.ignored == other.ignored
             && self.columns == other.columns
             && self.header == other.header
+            && self.value_end == other.value_end
             && self.regex_limits == other.regex_limits
     }
 }
@@ -342,6 +347,7 @@ impl Paths {
         format: Format,
         paths: &[String],
         columns: &[String],
+        value_end: ValueEnd,
         limits: RegexLimits,
     ) -> Result<Self, SpecError> {
         Ok(match format {
@@ -353,7 +359,12 @@ impl Paths {
             Format::Kv {
                 pair_delimiter,
                 key_value_delimiter,
-            } => Self::Kv(KvKeys::new(pair_delimiter, key_value_delimiter, paths)?),
+            } => Self::Kv(KvKeys::new(
+                pair_delimiter,
+                key_value_delimiter,
+                value_end,
+                paths,
+            )?),
             Format::Custom(format) => Self::Custom(format.resolve(paths)?),
         })
     }
@@ -399,6 +410,7 @@ pub struct ParserSpecBuilder {
     ignored: Vec<String>,
     columns: Vec<String>,
     header: bool,
+    value_end: ValueEnd,
     regex_limits: RegexLimits,
 }
 
@@ -452,6 +464,13 @@ impl ParserSpecBuilder {
     /// [`ParserSpec::has_header`].
     pub fn header(mut self) -> Self {
         self.header = true;
+        self
+    }
+
+    /// Sets where a value without quotes ends; the `kv` format only. The
+    /// default is [`ValueEnd::PairDelimiter`].
+    pub fn value_end(mut self, value_end: ValueEnd) -> Self {
+        self.value_end = value_end;
         self
     }
 
@@ -510,10 +529,17 @@ impl ParserSpecBuilder {
                 });
             }
         }
+        if self.value_end == ValueEnd::NextKey && !matches!(self.format, Format::Kv { .. }) {
+            return Err(SpecError::InvalidArgument {
+                name: "value_end".into(),
+                value: "next_key".into(),
+            });
+        }
         let paths_spec = Paths::new(
             self.format.clone(),
             &paths,
             &self.columns,
+            self.value_end,
             self.regex_limits,
         )?;
         if let Paths::Json(json) = &paths_spec
@@ -530,6 +556,7 @@ impl ParserSpecBuilder {
                     self.format.clone(),
                     &known,
                     &[],
+                    self.value_end,
                     self.regex_limits,
                 )?)
             }
@@ -556,6 +583,7 @@ impl ParserSpecBuilder {
             known,
             columns: self.columns,
             header: self.header,
+            value_end: self.value_end,
             regex_limits: self.regex_limits,
         })
     }
@@ -1326,6 +1354,94 @@ mod tests {
         );
         let record = query.parse("id=A-1&page=2").expect("valid record");
         assert_eq!(fields(&record), [("order_id", "A-1"), ("page", "2")]);
+    }
+
+    #[test]
+    fn kv_values_up_to_the_next_key_contain_pair_delimiters() {
+        let spec = ParserSpec::builder(LOGFMT)
+            .field("id", "id")
+            .field("buyer", "buyer")
+            .field("status", "status")
+            .value_end(ValueEnd::NextKey)
+            .build()
+            .expect("valid spec");
+        let cases: [(&str, &[(&str, &str)]); 16] = [
+            (
+                "id=A-1 buyer=North Sea Trading status=paid",
+                &[
+                    ("id", "A-1"),
+                    ("buyer", "North Sea Trading"),
+                    ("status", "paid"),
+                ],
+            ),
+            (
+                "buyer=North  Sea   id=A-1",
+                &[("id", "A-1"), ("buyer", "North  Sea")],
+            ),
+            ("buyer=North Sea  \n", &[("buyer", "North Sea")]),
+            ("buyer= id=A-1", &[("id", "A-1"), ("buyer", "")]),
+            ("buyer=  ", &[("buyer", "")]),
+            ("buyer= North id=A-1", &[("id", "A-1"), ("buyer", " North")]),
+            (
+                "id=A-1 RUSH buyer=Sea",
+                &[("id", "A-1 RUSH"), ("buyer", "Sea")],
+            ),
+            ("RUSH id=A-1", &[("id", "A-1")]),
+            (
+                "buyer=a = b =c id=A-1",
+                &[("id", "A-1"), ("buyer", "a = b =c")],
+            ),
+            ("buyer=a=b c id=A-1", &[("id", "A-1"), ("buyer", "a=b c")]),
+            (
+                "buyer=see x=1 now id=A-1",
+                &[("id", "A-1"), ("buyer", "see")],
+            ),
+            ("id=A-1 id=A 2", &[("id", "A-1")]),
+            (
+                r#"buyer="Sea id=B" RUSH id=A-1"#,
+                &[("id", "A-1"), ("buyer", "Sea id=B")],
+            ),
+            (
+                r#"buyer=the "Sea" id=A-1"#,
+                &[("id", "A-1"), ("buyer", r#"the "Sea""#)],
+            ),
+            (
+                "buyer=\u{bd81}\u{d574} \u{bb34}\u{c5ed} \u{c0c1}\u{d0dc}=x",
+                &[("buyer", "\u{bd81}\u{d574} \u{bb34}\u{c5ed}")],
+            ),
+            ("", &[]),
+        ];
+        for (raw, expected) in cases {
+            let record = spec.parse(raw).expect("valid record");
+            assert_eq!(fields(&record), expected, "{raw}");
+        }
+        assert!(spec.parse("=x id=A-1").is_err());
+        assert!(spec.parse(r#"buyer="Sea"x id=A-1"#).is_err());
+        assert_eq!(
+            spec.unknown_fields("RUSH id=A 1 lot=2 buyer=\"Sea\" now status=paid today"),
+            ["RUSH", "lot", "now"]
+        );
+    }
+
+    #[test]
+    fn value_end_is_for_kv_only() {
+        let build = |format, value_end| {
+            ParserSpec::builder(format)
+                .value_end(value_end)
+                .build()
+                .map(|_| ())
+        };
+        assert_eq!(build(LOGFMT, ValueEnd::NextKey), Ok(()));
+        for format in [Format::Json, CSV] {
+            assert_eq!(build(format.clone(), ValueEnd::PairDelimiter), Ok(()));
+            assert_eq!(
+                build(format, ValueEnd::NextKey),
+                Err(SpecError::InvalidArgument {
+                    name: "value_end".into(),
+                    value: "next_key".into(),
+                })
+            );
+        }
     }
 
     #[test]

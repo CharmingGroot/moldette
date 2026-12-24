@@ -37,6 +37,12 @@ This release implements specification 0.21.
   reads no offset, when the op has a `time_zone` or an `offset` other than
   UTC. The kind is `DiagnosticKind::UtcNameWithoutOffset` (#333).
 - `moldette-mapper`: `has_utc_name_without_offset` (#333).
+- `moldette-parser`: `ParserSpecBuilder::value_end` with `ValueEnd::NextKey`
+  reads a `kv` value without quotes up to the next key, so that it may contain
+  the pair delimiter (#330).
+- `moldette-config`: the key `value_end` of a `kv` parser, `pair_delimiter` by
+  default or `next_key`, with `ParserSection::value_end` and
+  `LoadErrorKind::UnknownValueEnd` (#330).
 
 ### Changed
 

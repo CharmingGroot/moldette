@@ -101,6 +101,8 @@ pub enum LoadErrorKind {
     TypeMismatch(ValueKind),
     IntegerOutOfRange(String),
     UnknownFieldType(String),
+    /// The `value_end` of a `kv` parser is not one of its names.
+    UnknownValueEnd(String),
     /// No entry of `schemas` has this name and version.
     UnknownSchema {
         name: String,
@@ -154,6 +156,10 @@ impl fmt::Display for LoadErrorKind {
             Self::UnknownFieldType(name) => write!(
                 f,
                 "unknown field type `{name}`; the types are string, int, float, bool, timestamp and ip"
+            ),
+            Self::UnknownValueEnd(name) => write!(
+                f,
+                "unknown value end `{name}`; the values are pair_delimiter and next_key"
             ),
             Self::UnknownSchema { name, version } => {
                 write!(f, "schema `{name}` version {version} is not defined")

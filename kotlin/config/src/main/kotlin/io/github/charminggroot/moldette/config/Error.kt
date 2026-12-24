@@ -117,6 +117,13 @@ public sealed interface LoadErrorKind {
             "unknown field type `$name`; the types are string, int, float, bool, timestamp and ip"
     }
 
+    /** The `value_end` of a `kv` parser is not one of its names. */
+    public data class UnknownValueEnd(
+        public val name: String,
+    ) : LoadErrorKind {
+        override val message: String get() = "unknown value end `$name`; the values are pair_delimiter and next_key"
+    }
+
     /** No entry of `schemas` has this name and version. */
     public data class UnknownSchema(
         public val name: String,

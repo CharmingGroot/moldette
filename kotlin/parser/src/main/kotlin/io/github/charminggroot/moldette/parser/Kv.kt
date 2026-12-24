@@ -8,6 +8,7 @@ private const val BACKSLASH = '\\'.code
 internal class KvKeys(
     private val pairDelimiter: Int,
     private val keyValueDelimiter: Int,
+    private val valueEnd: ValueEnd,
     private val keys: List<String>,
 ) {
     private val pair = codePointText(pairDelimiter)
@@ -49,6 +50,10 @@ internal class KvKeys(
         if (delimiter == pairDelimiter) return Triple(key, null, after)
         if (key.isEmpty()) malformed("pair has no key")
         if (!after.startsWith('"')) {
+            if (valueEnd == ValueEnd.NEXT_KEY) {
+                val (value, next) = splitAtNextKey(after)
+                return Triple(key, value, next)
+            }
             val at = after.indexOf(pair)
             return if (at < 0) Triple(key, after, "") else Triple(key, after.substring(0, at), after.substring(at + pair.length))
         }
@@ -56,6 +61,34 @@ internal class KvKeys(
         if (rest.isEmpty()) return Triple(key, value, "")
         if (!rest.startsWith(pair)) malformed("text follows a closing quote")
         return Triple(key, value, rest.substring(pair.length))
+    }
+
+    /**
+     * The value at the start of `text` and the text from the next key on. A
+     * key is a word after pair delimiters that a key-value delimiter follows.
+     */
+    private fun splitAtNextKey(text: String): Pair<String, String> {
+        var end = 0
+        var word = -1
+        var followsPair = false
+        var i = 0
+        while (i < text.length) {
+            val c = text.codePointAt(i)
+            if (c == pairDelimiter) {
+                if (!followsPair) end = i
+                word = -1
+                followsPair = true
+            } else {
+                if (c == keyValueDelimiter) {
+                    if (word >= 0) return text.substring(0, end) to text.substring(word)
+                } else if (followsPair) {
+                    word = i
+                }
+                followsPair = false
+            }
+            i += Character.charCount(c)
+        }
+        return (if (followsPair) text.substring(0, end) else text) to ""
     }
 
     private fun unquote(quoted: String): Pair<String, String> {

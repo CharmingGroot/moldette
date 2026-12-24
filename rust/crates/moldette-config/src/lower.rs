@@ -284,6 +284,7 @@ fn parser_spec(
     if section.header {
         builder = builder.header();
     }
+    builder = builder.value_end(section.value_end);
     if let Some(mib) = limits.and_then(|limits| limits.regex_size_mib) {
         builder = builder.regex_size_limit(bytes(mib));
     }

@@ -1,0 +1,12 @@
+{"status":"ok","fields":{"id":"A-1","buyer":"North Sea Trading","total":12.5},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2","buyer":"North  Sea"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-3","buyer":"","total":3.0},"emptied":[]}
+{"status":"ok","fields":{"id":"A-4","buyer":"North Sea id=B","total":4.0},"emptied":[]}
+{"status":"ok","fields":{"id":"A-5","note":"a = b =c","total":5.0},"emptied":[]}
+{"status":"ok","fields":{"id":"A-6","note":"ratio=2 to 1","total":6.0},"emptied":[]}
+{"status":"ok","fields":{"id":"A-7","note":"see","total":7.0},"emptied":[]}
+{"status":"ok","fields":{"id":"A-8","note":"the \"blue\" one"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-9"},"emptied":["total"]}
+{"status":"malformed","reason":"text follows a closing quote","record":10}
+{"status":"malformed","reason":"pair has no key","record":11}
+{"status":"missing_required","fields":["id"],"emptied":[],"record":12}

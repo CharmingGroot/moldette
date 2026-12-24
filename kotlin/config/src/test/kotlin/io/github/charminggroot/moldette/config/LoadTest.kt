@@ -199,6 +199,9 @@ mapper:
         val type = yamlError("schemas:\n  - {name: order, version: 1, fields: [{name: id, type: decimal}]}\n")
         assertEquals(Triple(LoadErrorKind.UnknownFieldType("decimal"), "schemas[0].fields[0].type", 2 to 57), location(type))
 
+        val valueEnd = yamlError("parser: {format: kv, pair_delimiter: ' ', key_value_delimiter: '=', value_end: line}\n")
+        assertEquals(Triple(LoadErrorKind.UnknownValueEnd("line"), "parser.value_end", 1 to 80), location(valueEnd))
+
         for (version in listOf("\"1\"", "1.0", "-1")) {
             val json = jsonError("""{"resp": {"schema": {"name": "order", "version": $version}}}""")
             assertEquals(Triple(LoadErrorKind.TypeMismatch(ValueKind.INTEGER), "resp.schema.version", null), location(json))

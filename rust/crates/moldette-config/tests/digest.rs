@@ -155,6 +155,9 @@ fn digests_configurations_that_differ_differently() {
             "delimiter: \",\"\n  none_values: [\"\"]",
         ),
         CSV_ORDERS.replace("via: [trim]", "via: [trim], default: '1'"),
+        "parser: {format: kv, pair_delimiter: ' ', key_value_delimiter: '='}".to_owned(),
+        "parser: {format: kv, pair_delimiter: ' ', key_value_delimiter: '=', value_end: next_key}"
+            .to_owned(),
         "parser: {format: json}".to_owned(),
         "parser: {format: json, ignored: [/a]}".to_owned(),
         "parser: {format: json, none_values: [/a]}".to_owned(),
