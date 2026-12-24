@@ -4,6 +4,8 @@ use moldette_core::{Timestamp, Type, Value};
 use time::format_description::well_known::Rfc3339;
 use time::{OffsetDateTime, UtcOffset};
 
+// On the path of every rule, as `convert_text`; see #157.
+#[inline(always)]
 pub(crate) fn coerce<'a>(text: Cow<'a, str>, ty: Type) -> Option<Value<'a>> {
     match ty {
         Type::String => Some(Value::Str(text)),
