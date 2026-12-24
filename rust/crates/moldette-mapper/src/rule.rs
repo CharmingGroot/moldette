@@ -131,12 +131,13 @@ impl Rule {
             .as_ref()
             .map(|condition| condition.compile(limits))
             .transpose()?;
-        if self.candidates.is_empty() {
+        let Some((first, rest)) = self.candidates.split_first() else {
             return Err(invalid_argument("candidates", ""));
-        }
+        };
         let fallback = self.fallback.clone().map(Candidate::new);
-        let candidates: Vec<_> = self.candidates.iter().cloned().chain(fallback).collect();
-        let templates = (candidates.iter())
+        let others: Vec<_> = rest.iter().cloned().chain(fallback).collect();
+        let template = first.source.compile()?;
+        let templates = (others.iter())
             .map(|candidate| candidate.source.compile())
             .collect::<Result<Vec<_>, _>>()?;
         if let Some(value) = &self.default
@@ -144,28 +145,41 @@ impl Rule {
         {
             return Err(invalid_argument("default", value));
         }
-        let list_op = list_op_of(&self.via, field)?;
-        let sources = (candidates.into_iter().zip(templates))
-            .map(|(candidate, template)| {
-                let own_list_op = list_op_of(&candidate.via, field)?;
-                if own_list_op.is_some() && list_op.is_some() {
-                    return Err(invalid_argument("split.index", ""));
-                }
-                Ok(CompiledCandidate {
-                    source: candidate.source,
-                    template,
-                    via: compile_ops(&candidate.via, limits)?,
-                    list_op: own_list_op,
-                })
+        let shared_list_op = list_op_of(&self.via, field)?;
+        let own_steps = |candidate: &Candidate| {
+            let list_op = list_op_of(&candidate.via, field)?;
+            if list_op.is_some() && shared_list_op.is_some() {
+                return Err(invalid_argument("split.index", ""));
+            }
+            let via = compile_ops(&candidate.via, limits)?;
+            Ok(Steps { via, list_op })
+        };
+        let steps = own_steps(first)?;
+        let other_steps = (others.iter())
+            .map(|other| {
+                (other.via != first.via)
+                    .then(|| own_steps(other))
+                    .transpose()
             })
-            .collect::<Result<_, _>>()?;
-        let via = compile_ops(&self.via, limits)?;
+            .collect::<Result<Vec<_>, _>>()?;
+        let shared = Steps {
+            via: compile_ops(&self.via, limits)?,
+            list_op: shared_list_op,
+        };
+        let others = (others.into_iter().zip(templates).zip(other_steps))
+            .map(|((candidate, template), steps)| CompiledCandidate {
+                source: candidate.source,
+                template,
+                steps: steps.map(|steps| steps.then(shared.clone())),
+            })
+            .collect();
         Ok(CompiledRule {
-            declared: self,
             when,
-            candidates: sources,
-            via,
-            list_op,
+            source: first.source.clone(),
+            template,
+            steps: steps.then(shared),
+            others,
+            declared: self,
         })
     }
 }
@@ -223,77 +237,32 @@ fn compile_ops(via: &[DeclaredOp], limits: &RegexLimits) -> Result<Vec<CompiledO
     via.iter().map(|op| op.compile(limits)).collect()
 }
 
+/// The ops of a source and the position of the one that splits its text into
+/// the items of a list field.
 #[derive(Debug, Clone)]
-struct CompiledCandidate {
-    source: Source,
-    template: Vec<TemplatePiece>,
+struct Steps {
     via: Vec<CompiledOp>,
     list_op: Option<usize>,
 }
 
-/// The ops of a candidate, then those of its rule.
-#[derive(Clone, Copy)]
-struct Chain<'a> {
-    own: &'a [CompiledOp],
-    shared: &'a [CompiledOp],
-}
-
-impl<'a> Chain<'a> {
-    fn apply<R: Recorder<'a>>(
-        self,
-        text: Cow<'a, str>,
-        context: &Context,
-        recorder: &mut R,
-        scratch: &mut MapScratch,
-    ) -> Option<Cow<'a, str>> {
-        let text = apply_ops(self.own, text, context, recorder, scratch)?;
-        apply_ops(self.shared, text, context, recorder, scratch)
-    }
-
-    /// The ops before the one that splits the text into items, that op, and
-    /// the ops of each item. `own` and `shared` are its position.
-    fn around(
-        self,
-        own: Option<usize>,
-        shared: Option<usize>,
-    ) -> (Self, Option<&'a CompiledOp>, Self) {
-        let none = &self.own[..0];
-        let (leading, op, per_item) = match (own, shared) {
-            (Some(i), _) => (
-                (&self.own[..i], none),
-                self.own.get(i),
-                (&self.own[i + 1..], self.shared),
-            ),
-            (None, Some(i)) => (
-                (self.own, &self.shared[..i]),
-                self.shared.get(i),
-                (none, &self.shared[i + 1..]),
-            ),
-            (None, None) => ((none, none), None, (self.own, self.shared)),
-        };
-        let chain = |(own, shared)| Self { own, shared };
-        (chain(leading), op, chain(per_item))
-    }
-
-    /// The last op with those before it.
-    fn split_last(self) -> Option<(&'a CompiledOp, Self)> {
-        let (last, own, shared) = match (self.shared.split_last(), self.own.split_last()) {
-            (Some((last, shared)), _) => (last, self.own, shared),
-            (None, Some((last, own))) => (last, own, self.shared),
-            (None, None) => return None,
-        };
-        Some((last, Self { own, shared }))
-    }
+/// A source tried after the first one of a rule.
+#[derive(Debug, Clone)]
+struct CompiledCandidate {
+    source: Source,
+    template: Vec<TemplatePiece>,
+    /// `None` when they are those of the first source.
+    steps: Option<Steps>,
 }
 
 #[derive(Debug, Clone)]
 pub(crate) struct CompiledRule {
     declared: Rule,
     when: Option<CompiledCondition>,
-    /// The sources in the order they are tried, with the fallback last.
-    candidates: Vec<CompiledCandidate>,
-    via: Vec<CompiledOp>,
-    list_op: Option<usize>,
+    source: Source,
+    template: Vec<TemplatePiece>,
+    steps: Steps,
+    /// The sources after the first, with the fallback last.
+    others: Vec<CompiledCandidate>,
 }
 
 impl PartialEq for CompiledRule {
@@ -328,17 +297,14 @@ impl CompiledRule {
         scratch: &mut MapScratch,
     ) {
         let list = field.is_list();
-        let mut found = false;
-        let mut value = None;
-        for candidate in &self.candidates {
-            let read = (candidate.source).read(&candidate.template, fields, list, recorder);
-            found |= read.is_some();
-            value = read.and_then(|got| {
-                self.convert_got(candidate, got, field, context, recorder, scratch)
-            });
-            if value.is_some() {
-                break;
-            }
+        let primary = (self.source).read(&self.template, fields, list, recorder);
+        let mut found = primary.is_some();
+        let mut value = primary
+            .and_then(|got| (self.steps).convert_got(got, field, context, recorder, scratch));
+        if value.is_none() && !self.others.is_empty() {
+            let (read, other) = self.read_others(field, fields, context, recorder, scratch);
+            found |= read;
+            value = other;
         }
         if let (false, Some(default)) = (found, &self.declared.default) {
             recorder.constant(default);
@@ -362,23 +328,60 @@ impl CompiledRule {
         }
     }
 
-    /// The ops of the condition, then those of the candidates and the rule.
+    /// Whether a source after the first reads a text, and the value of the
+    /// first of them that gives one.
+    #[inline(never)]
+    fn read_others<'a, R: Recorder<'a>>(
+        &'a self,
+        field: &Field,
+        fields: Fields<'_, 'a>,
+        context: &Context,
+        recorder: &mut R,
+        scratch: &mut MapScratch,
+    ) -> (bool, Option<(Value<'a>, Vec<usize>)>) {
+        let mut found = false;
+        for other in &self.others {
+            let read = (other.source).read(&other.template, fields, field.is_list(), recorder);
+            found |= read.is_some();
+            let steps = other.steps.as_ref().unwrap_or(&self.steps);
+            let value =
+                read.and_then(|got| steps.convert_got(got, field, context, recorder, scratch));
+            if value.is_some() {
+                return (found, value);
+            }
+        }
+        (found, None)
+    }
+
+    /// The ops of the condition, then those of the sources.
     pub(crate) fn ops_mut(&mut self) -> impl Iterator<Item = &mut CompiledOp> {
         let when = self.when.iter_mut().flat_map(CompiledCondition::ops_mut);
-        let own = (self.candidates.iter_mut()).flat_map(|candidate| &mut candidate.via);
-        when.chain(own).chain(&mut self.via)
+        let others = (self.others.iter_mut()).filter_map(|other| other.steps.as_mut());
+        when.chain(&mut self.steps.via)
+            .chain(others.flat_map(|steps| &mut steps.via))
     }
 
     /// In the order of [`ops_mut`](Self::ops_mut).
     pub(crate) fn ops(&self) -> impl Iterator<Item = &CompiledOp> {
         let when = self.when.iter().flat_map(CompiledCondition::ops);
-        let own = (self.candidates.iter()).flat_map(|candidate| &candidate.via);
-        when.chain(own).chain(&self.via)
+        let others = (self.others.iter()).filter_map(|other| other.steps.as_ref());
+        when.chain(&self.steps.via)
+            .chain(others.flat_map(|steps| &steps.via))
+    }
+}
+
+impl Steps {
+    /// These steps followed by those of the rule, of which at most one splits
+    /// the text into items.
+    fn then(mut self, shared: Self) -> Self {
+        let own = self.via.len();
+        self.list_op = self.list_op.or(shared.list_op.map(|i| own + i));
+        self.via.extend(shared.via);
+        self
     }
 
     fn convert_got<'a, R: Recorder<'a>>(
         &'a self,
-        candidate: &'a CompiledCandidate,
         got: Got<'a, '_>,
         field: &Field,
         context: &Context,
@@ -386,50 +389,46 @@ impl CompiledRule {
         scratch: &mut MapScratch,
     ) -> Option<(Value<'a>, Vec<usize>)> {
         match got {
-            Got::Read(read) => self.convert(candidate, read, field, context, recorder, scratch),
-            Got::Detached(text) => self.detached(candidate, text, field, context, scratch),
+            Got::Read(read) => self.convert(read, field, context, recorder, scratch),
+            Got::Detached(text) => self.detached(text, field, context, scratch),
         }
     }
 
     fn detached(
         &self,
-        candidate: &CompiledCandidate,
         text: &str,
         field: &Field,
         context: &Context,
         scratch: &mut MapScratch,
     ) -> Option<(Value<'static>, Vec<usize>)> {
         let read = Read::Text(Cow::Borrowed(text));
-        let (value, failed) =
-            self.convert(candidate, read, field, context, &mut Discard, scratch)?;
+        let (value, failed) = self.convert(read, field, context, &mut Discard, scratch)?;
         Some((value.into_owned(), failed))
     }
 
     fn convert<'a, R: Recorder<'a>>(
         &'a self,
-        candidate: &'a CompiledCandidate,
         read: Read<'a>,
         field: &Field,
         context: &Context,
         recorder: &mut R,
         scratch: &mut MapScratch,
     ) -> Option<(Value<'a>, Vec<usize>)> {
-        let chain = Chain {
-            own: &candidate.via,
-            shared: &self.via,
-        };
         let Some(limit) = field.item_limit() else {
             let Read::Text(text) = read else {
                 return None;
             };
-            return convert_text(chain, text, field.ty(), context, recorder, scratch)
+            return convert_text(&self.via, text, field.ty(), context, recorder, scratch)
                 .map(|value| (value, Vec::new()));
         };
         let (items, per_item) = match read {
-            Read::Items(items) => (items, chain),
+            Read::Items(items) => (items, &self.via[..]),
             Read::Text(text) => {
-                let (leading, list_op, per_item) = chain.around(candidate.list_op, self.list_op);
-                let text = leading.apply(text, context, recorder, scratch)?;
+                let (leading, list_op, per_item) = match self.list_op {
+                    Some(i) => (&self.via[..i], self.via.get(i), &self.via[i + 1..]),
+                    None => (&[][..], None, &self.via[..]),
+                };
+                let text = apply_ops(leading, text, context, recorder, scratch)?;
                 (op::items(text, list_op), per_item)
             }
         };
@@ -450,7 +449,7 @@ impl CompiledRule {
 }
 
 fn convert_text<'a, R: Recorder<'a>>(
-    ops: Chain<'a>,
+    ops: &'a [CompiledOp],
     text: Cow<'a, str>,
     ty: Type,
     context: &Context,
@@ -459,12 +458,12 @@ fn convert_text<'a, R: Recorder<'a>>(
 ) -> Option<Value<'a>> {
     let value = match (ops.split_last(), ty) {
         (Some((last @ CompiledOp::Timestamp(reader), leading)), Type::Timestamp) => {
-            let text = leading.apply(text, context, recorder, scratch)?;
+            let text = apply_ops(leading, text, context, recorder, scratch)?;
             let time = reader.read_rfc3339(&text, context.reference());
             recorder.step_time(last, time.as_ref());
             to_timestamp(time?).map(Value::Timestamp)
         }
-        _ => coerce(ops.apply(text, context, recorder, scratch)?, ty),
+        _ => coerce(apply_ops(ops, text, context, recorder, scratch)?, ty),
     };
     recorder.coerced(value.as_ref());
     value
