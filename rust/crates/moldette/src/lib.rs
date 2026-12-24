@@ -6,9 +6,9 @@
 //!   `classify` and `timestamp`, and resp checks the result against the
 //!   schema.
 //! - Each record gets one [`Response`]: `Ok`, which lists the fields whose
-//!   text could not be converted, `MissingRequired`, `Malformed`, or
-//!   `Emptied` when strict mode rejects such fields. A bad record does not
-//!   stop the others.
+//!   text gave no value and the op or conversion that failed,
+//!   `MissingRequired`, `Malformed`, or `Emptied` when strict mode rejects
+//!   such fields. A bad record does not stop the others.
 //! - A configuration is checked when it is built. An unknown field, a wrong op
 //!   or a required field with no source is an error before any record is
 //!   read.

@@ -209,4 +209,4 @@ effect when the pod restarts.
 
 Images built from release tags carry a build provenance attestation:
 
-    gh attestation verify oci://ghcr.io/charminggroot/moldette-sidecar:0.20.0 -R CharmingGroot/moldette
+    gh attestation verify oci://ghcr.io/charminggroot/moldette-sidecar:0.21.0 -R CharmingGroot/moldette

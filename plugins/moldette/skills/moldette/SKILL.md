@@ -14,7 +14,7 @@ the caller, or by a Rust program that registers its own formats and ops.
 
 The `moldette` command checks a configuration and runs it over records;
 `moldette-sidecar` serves the same over HTTP next to an application. Check
-the installed version with `moldette --version`: this skill describes 0.20, and
+the installed version with `moldette --version`: this skill describes 0.21, and
 notes which version a newer key or option needs.
 
 ## Working on a configuration
@@ -129,7 +129,7 @@ version is unknown.
   value after its ops and conversion. `coalesce` picks the first source field
   present in the record and does not move on when that value fails to convert.
 - **A value written in different ways** takes `candidates` in place of `from`,
-  after moldette 0.20: a list of `{from, via}` or `{template, via}`, of which the
+  from moldette 0.21: a list of `{from, via}` or `{template, via}`, of which the
   first that gives a value after its ops and conversion fills the field. The
   `via` of the rule runs after that of each candidate.
 - **A rule that depends on other fields takes `when`**, from moldette 0.18:
