@@ -1,0 +1,57 @@
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: amount, type: float}
+      - {name: discount, type: float}
+      - {name: note, type: string}
+      - {name: skus, type: string, list: true}
+      - {name: priority, type: string}
+      - {name: desk, type: string}
+
+parser:
+  format: json
+  fields:
+    id: /id
+    type: /type
+    status: /status
+    total: /total
+    discount: /discount
+    note: /note
+    region: /region
+    skus: /items/-/sku
+
+mapper:
+  schema: {name: order, version: 1}
+  classifiers:
+    - from: region
+      fields: [desk]
+      rules:
+        - when: 'float(total) >= 1000'
+          values: {desk: key-accounts}
+        - pattern: '^ap-'
+          when: '!(status in ["closed"])'
+          values: {desk: asia}
+      default: {desk: general}
+  rules:
+    - {target: id, from: id}
+    - {target: amount, expr: '-float(total)', when: 'type == "refund"'}
+    - {target: amount, expr: 'float(total)', when: 'type in ["charge", "capture"]'}
+    - {target: amount, from: total, when: 'int(total) > 0'}
+    - {target: discount, from: discount, when: 'status == "paid" && float(total) > 100'}
+    - {target: note, from: note, when: '!(note == "")'}
+    - {target: note, constant: none given}
+    - {target: skus, from: skus, when: 'exists(skus) || status == "paid"'}
+    - target: priority
+      constant: high
+      when:
+        all:
+          - 'float(total) > 100 || desk == "key-accounts"'
+          - {field: status, equals: paid}
+          - any: ['matches(note, "(?i)urgent")', 'exists(discount)']
+    - {target: priority, constant: low}
+    - {target: desk, from: desk}
+
+resp:
+  schema: {name: order, version: 1}

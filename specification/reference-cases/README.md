@@ -9,6 +9,7 @@ next to it in the table leaves open.
 | `regex.tsv` | patterns, whether they can match the empty text, texts, and the matches and capture groups found | `../syntax/regex.md` |
 | `backtrack.tsv` | patterns that need backtracking, written by hand and generated, texts, the capture groups found with 20,000 steps allowed, or `"limit"`, and the steps taken | `../syntax/regex.md` |
 | `mapper.tsv` | texts and what each field type converts them to, and what the `replace` op writes | `../syntax/values.md`, `../syntax/timestamps.md`, `../mapper.md` |
+| `expression.tsv` | records, expressions and the value, state or error each gives for a field type | `../expression.md` |
 | `timestamp.tsv` | formats of the `timestamp` op, texts and the times read | `../syntax/timestamps.md` |
 | `parser.tsv` | parser specs, records and the fields read | `../parser.md`, `../syntax/json.md` |
 | `spec.tsv` | values and the JSON text written for them | `../syntax/values.md`, `../syntax/timestamps.md`, `../syntax/json.md` |
@@ -23,6 +24,7 @@ The files are written from `../../rust` with `moldette-reference-cases`:
 cargo run -p moldette-reference-cases -- regex > ../specification/reference-cases/regex.tsv
 cargo run -p moldette-reference-cases -- backtrack > ../specification/reference-cases/backtrack.tsv
 cargo run -p moldette-reference-cases -- mapper > ../specification/reference-cases/mapper.tsv
+cargo run -p moldette-reference-cases -- expression > ../specification/reference-cases/expression.tsv
 cargo run -p moldette-reference-cases -- timestamp > ../specification/reference-cases/timestamp.tsv
 cargo run -p moldette-reference-cases -- parser > ../specification/reference-cases/parser.tsv
 cargo run -p moldette-reference-cases -- spec > ../specification/reference-cases/spec.tsv

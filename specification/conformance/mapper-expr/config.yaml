@@ -1,0 +1,54 @@
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: total, type: float}
+      - {name: first_price, type: float}
+      - {name: any_price, type: float}
+      - {name: quantity, type: int}
+      - {name: boxes, type: int}
+      - {name: weight, type: float}
+      - {name: size, type: string}
+      - {name: label, type: string}
+      - {name: gift, type: bool}
+      - {name: has_items, type: bool}
+      - {name: shipped_late, type: bool}
+      - {name: rate, type: float}
+
+parser:
+  format: json
+  fields:
+    id: /id
+    price: /price
+    quantity: /quantity
+    amount: /amount
+    customer name: /customer/name
+    kind: /kind
+    ordered_at: /ordered_at
+    shipped_at: /shipped_at
+    skus: /items/-/sku
+
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - {target: id, expr: 'id'}
+    - {target: total, expr: 'round(float(price) * float(quantity), 2) ?? float(amount)'}
+    - {target: first_price, expr: 'price ?? amount'}
+    - {target: any_price, expr: 'float(price) ?? float(amount)', default: "0"}
+    - {target: quantity, expr: 'quantity', default: "1"}
+    - target: boxes
+      expr: |
+        if(int(quantity) % 12 == 0,
+           int(float(quantity) / 12),
+           int(round(float(quantity) / 12 + 0.5)))
+    - {target: weight, expr: 'int(quantity) * 2'}
+    - {target: size, expr: 'if(int(quantity) >= 100, "bulk", "retail")'}
+    - {target: label, expr: 'concat(uppercase(trim(`customer name`)), " / ", id)', default: unknown}
+    - {target: gift, expr: 'trim(kind) in ["gift", "present"]'}
+    - {target: has_items, expr: 'exists(skus)'}
+    - {target: shipped_late, expr: 'timestamp(shipped_at) > timestamp(ordered_at)'}
+    - {target: rate, expr: '100.0 / float(quantity)'}
+
+resp:
+  schema: {name: order, version: 1}

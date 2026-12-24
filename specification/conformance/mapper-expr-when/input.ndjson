@@ -1,0 +1,7 @@
+{"id":"A-1","type":"refund","status":"paid","total":"250","discount":"10","note":"URGENT","region":"ap-2","items":[{"sku":"K1"},{"sku":"K2"}]}
+{"id":"A-2","type":"charge","status":"closed","total":"99.5","discount":"5","note":"","region":"ap-1","items":[]}
+{"id":"A-3","type":"other","status":"paid","total":"12","region":"eu-1"}
+{"id":"A-4","type":"other","status":"paid","total":"abc","discount":"3","note":"later","region":"ap-1","items":[{"sku":"K3"}]}
+{"id":"A-5","total":"5000","discount":"3","region":"eu-1"}
+{"id":"A-6","status":"paid","total":"1000","discount":"20","region":"eu-1"}
+{"id":"A-7"}
