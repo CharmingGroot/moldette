@@ -2,6 +2,7 @@ package io.github.charminggroot.moldette.config
 
 import io.github.charminggroot.moldette.core.Type
 import io.github.charminggroot.moldette.mapper.Comparison
+import io.github.charminggroot.moldette.parser.ValueEnd
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
@@ -110,7 +111,8 @@ private class Encoder {
                 (if (section.noneValues.isEmpty()) 0 else 2) +
                 (if (section.ignored.isEmpty()) 0 else 4) +
                 (if (section.columns.isEmpty()) 0 else 8) +
-                (if (section.hasHeader) 16 else 0),
+                (if (section.hasHeader) 16 else 0) +
+                (if (section.valueEnd == ValueEnd.NEXT_KEY) 32 else 0),
         )
         for (texts in listOf(section.noneValues, section.ignored, section.columns)) {
             if (texts.isNotEmpty()) list(texts, ::text)

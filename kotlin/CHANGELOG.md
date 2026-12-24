@@ -23,6 +23,13 @@ This release implements specification 0.21.
   `DiagnosticKind.UtcNameWithoutOffset` (#333). A `when` over the
   `DiagnosticKind`s without `else` needs a new branch.
 - `mapper`: `hasUtcNameWithoutOffset` (#333).
+- `parser`: `ParserSpec.Builder.valueEnd` with `ValueEnd.NEXT_KEY` reads a `kv`
+  value without quotes up to the next key, so that it may contain the pair
+  delimiter (#330).
+- `config`: the key `value_end` of a `kv` parser, `pair_delimiter` by default
+  or `next_key`, with `ParserSection.valueEnd` and
+  `LoadErrorKind.UnknownValueEnd` (#330). A `when` over the `LoadErrorKind`s
+  without `else` needs a new branch.
 
 ### Changed
 

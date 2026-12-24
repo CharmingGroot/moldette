@@ -27,6 +27,7 @@ public class ParserSpec private constructor(
      * [checkHeader] instead of [parse].
      */
     public val hasHeader: Boolean,
+    private val valueEnd: ValueEnd,
     private val limits: BacktrackLimits,
 ) {
     /**
@@ -121,10 +122,11 @@ public class ParserSpec private constructor(
             ignored == other.ignored &&
             columns == other.columns &&
             hasHeader == other.hasHeader &&
+            valueEnd == other.valueEnd &&
             limits == other.limits
 
     override fun hashCode(): Int = 
-        listOf(format, fields, bodies, emptyAsNone, noneValues, ignored, columns, hasHeader, limits).hashCode()
+        listOf(format, fields, bodies, emptyAsNone, noneValues, ignored, columns, hasHeader, valueEnd, limits).hashCode()
 
     override fun toString(): String = "ParserSpec(format=${format.name}, fields=$fields, bodies=${bodies.map { it.first }})"
 
@@ -138,6 +140,7 @@ public class ParserSpec private constructor(
         private var ignored: List<String> = emptyList()
         private var columns: List<String> = emptyList()
         private var header = false
+        private var valueEnd = ValueEnd.PAIR_DELIMITER
         private var limits = BacktrackLimits()
 
         public fun field(
@@ -174,6 +177,12 @@ public class ParserSpec private constructor(
         public fun header(): Builder = apply { header = true }
 
         /**
+         * Sets where a value without quotes ends, for the `kv` format only.
+         * The default is [ValueEnd.PAIR_DELIMITER].
+         */
+        public fun valueEnd(valueEnd: ValueEnd): Builder = apply { this.valueEnd = valueEnd }
+
+        /**
          * Accepts a `regex` pattern with look-around, backreferences, atomic
          * groups or possessive repetitions, which may take `steps` steps on
          * one record; a record that needs more is malformed. 0, the default,
@@ -203,7 +212,10 @@ public class ParserSpec private constructor(
                 if (columns.isNotEmpty()) throw SpecException.InvalidArgument("columns", columns.first())
                 if (header) throw SpecException.InvalidArgument("header", "true")
             }
-            val paths = Paths.of(format, allPaths, columns, limits)
+            if (valueEnd != ValueEnd.PAIR_DELIMITER && format !is Format.Kv) {
+                throw SpecException.InvalidArgument("value_end", "next_key")
+            }
+            val paths = Paths.of(format, allPaths, columns, valueEnd, limits)
             if (paths is Paths.Json) {
                 for (i in fields.size..<allPaths.size) {
                     if (paths.json.lists[i]) throw SpecException.InvalidPath(allPaths[i])
@@ -213,7 +225,19 @@ public class ParserSpec private constructor(
                 if (format != Format.Json && format !is Format.Kv) throw SpecException.InvalidArgument("ignored", ignored.first())
                 Paths.of(format, ignored)
             }
-            return ParserSpec(format, fields.toList(), paths, bodies.toList(), emptyAsNone, noneValues, ignored, columns, header, limits)
+            return ParserSpec(
+                format,
+                fields.toList(),
+                paths,
+                bodies.toList(),
+                emptyAsNone,
+                noneValues,
+                ignored,
+                columns,
+                header,
+                valueEnd,
+                limits,
+            )
         }
     }
 
@@ -312,13 +336,14 @@ private sealed interface Paths {
             format: Format,
             paths: List<String>,
             columns: List<String> = emptyList(),
+            valueEnd: ValueEnd = ValueEnd.PAIR_DELIMITER,
             limits: BacktrackLimits = BacktrackLimits(),
         ): Paths =
             when (format) {
                 Format.Json -> Json(JsonPaths(paths))
                 is Format.Delimited -> Delimited(DelimitedColumns(format.delimiter, paths, columns))
                 is Format.Regex -> Regex(RegexGroups(format.pattern, paths, limits))
-                is Format.Kv -> Kv(KvKeys(format.pairDelimiter, format.keyValueDelimiter, paths))
+                is Format.Kv -> Kv(KvKeys(format.pairDelimiter, format.keyValueDelimiter, valueEnd, paths))
                 is Format.Custom -> Custom(resolve(format.parser, paths))
             }
 

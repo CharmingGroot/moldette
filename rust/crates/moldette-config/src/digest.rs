@@ -1,5 +1,6 @@
 use moldette_core::Type;
 use moldette_mapper::Comparison;
+use moldette_parser::ValueEnd;
 use sha2::{Digest, Sha256};
 
 use crate::arguments::Arguments;
@@ -165,6 +166,7 @@ impl Encoder {
             ignored,
             columns,
             header,
+            value_end,
             field_positions: _,
         } = section;
         self.format(format);
@@ -175,7 +177,8 @@ impl Encoder {
                 + 2 * u8::from(!none_values.is_empty())
                 + 4 * u8::from(!ignored.is_empty())
                 + 8 * u8::from(!columns.is_empty())
-                + 16 * u8::from(*header),
+                + 16 * u8::from(*header)
+                + 32 * u8::from(*value_end == ValueEnd::NextKey),
         );
         for texts in [none_values, ignored, columns] {
             if !texts.is_empty() {

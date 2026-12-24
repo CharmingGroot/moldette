@@ -14,6 +14,15 @@ class ParserSpecTest {
     private val csv = Format.Delimited(',')
     private val logfmt = Format.Kv(' ', '=')
 
+    @Test
+    fun valueEndIsForKvOnly() {
+        ParserSpec.builder(logfmt).valueEnd(ValueEnd.NEXT_KEY).build()
+        ParserSpec.builder(Format.Json).valueEnd(ValueEnd.PAIR_DELIMITER).build()
+        for (format in listOf(Format.Json, Format.Delimited(','.code))) {
+            assertFailsWith<SpecException.InvalidArgument> { ParserSpec.builder(format).valueEnd(ValueEnd.NEXT_KEY).build() }
+        }
+    }
+
     private fun spec(
         format: Format,
         vararg fields: Pair<String, String>,

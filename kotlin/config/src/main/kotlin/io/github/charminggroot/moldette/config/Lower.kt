@@ -150,6 +150,7 @@ private fun parserSpec(
     if (section.ignored.isNotEmpty()) builder.ignored(section.ignored)
     if (section.columns.isNotEmpty()) builder.columns(section.columns)
     if (section.hasHeader) builder.header()
+    builder.valueEnd(section.valueEnd)
     limits?.backtrackSteps?.let(builder::backtrackSteps)
     limits?.regexSizeMib?.let { builder.regexSizeLimit(it shl 20) }
     return try {

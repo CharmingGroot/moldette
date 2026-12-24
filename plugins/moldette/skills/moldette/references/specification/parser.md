@@ -107,6 +107,7 @@ pair with that key gives the value.
 |---|---|---|
 | `pair_delimiter` | the character between pairs | yes |
 | `key_value_delimiter` | the character between a key and its value | yes |
+| `value_end` | `pair_delimiter` or `next_key`, where a value without quotes ends | no, `pair_delimiter` |
 
 The two delimiters MUST differ, and neither can be `"`, line feed or carriage
 return. Consecutive pair delimiters count as one, and a pair splits at the
@@ -114,6 +115,16 @@ first key-value delimiter. A value starting with `"` is quoted: it may contain
 both delimiters and uses the backslash escapes of JSON strings. A key without
 a key-value delimiter leaves its field without a value, and a pair with an
 empty key makes the record `malformed`.
+
+A value without quotes ends at the first pair delimiter. With
+`value_end: next_key` it ends before the pair delimiters that precede the next
+key, or at the end of the record without the pair delimiters there. The next
+key is the first text of one or more characters other than the two delimiters
+that follows a pair delimiter and is directly followed by a key-value
+delimiter. The value may thus contain pair delimiters, and a word without a
+key-value delimiter after it is part of the value. In
+`id=A-1 buyer=North Sea Trading status=paid`, `buyer` is `North Sea Trading`.
+Quoted values are read alike with both settings.
 
 ## Bodies
 

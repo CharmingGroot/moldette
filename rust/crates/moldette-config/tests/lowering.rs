@@ -222,7 +222,7 @@ parser:
 
         mod kv {
             use moldette_config::Registry;
-            use moldette_parser::{Format, ParserSpec};
+            use moldette_parser::{Format, ParserSpec, ValueEnd};
 
             use crate::common::build_yaml;
 
@@ -243,6 +243,38 @@ parser:
                 assert_eq!(specs.parser(), Some(&expected));
                 assert!(specs.schemas().is_empty());
                 assert!(specs.mapper().is_none() && specs.resp().is_none());
+            }
+
+            #[test]
+            fn builds_a_section_whose_values_end_at_the_next_key() {
+                let build = |value_end: &str| {
+                    build_yaml(
+                        &format!(
+                            "parser: {{format: kv, pair_delimiter: ' ', key_value_delimiter: '='{value_end}, fields: {{id: id}}}}"
+                        ),
+                        &Registry::new(),
+                    )
+                    .expect("specs are built")
+                    .parser()
+                    .cloned()
+                };
+                let expected = |value_end| {
+                    ParserSpec::builder(Format::Kv {
+                        pair_delimiter: ' ',
+                        key_value_delimiter: '=',
+                    })
+                    .field("id", "id")
+                    .value_end(value_end)
+                    .build()
+                    .ok()
+                };
+                assert_eq!(build(", value_end: next_key"), expected(ValueEnd::NextKey));
+                assert_eq!(
+                    build(", value_end: pair_delimiter"),
+                    expected(ValueEnd::PairDelimiter)
+                );
+                assert_eq!(build(""), build(", value_end: pair_delimiter"));
+                assert_ne!(build(""), build(", value_end: next_key"));
             }
 
             #[test]

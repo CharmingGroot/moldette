@@ -1,0 +1,12 @@
+id=A-1 buyer=North Sea Trading total=12.50
+buyer=North  Sea   id=A-2 
+id=A-3 buyer= total=3
+id=A-4 buyer="North Sea id=B" RUSH total=4
+RUSH id=A-5 note=a = b =c total=5
+id=A-6 note=ratio=2 to 1 total=6
+id=A-7 note=see lot=3 today total=7
+id=A-8 note=the "blue" one
+id=A-9 total=9 EUR
+id=A-10 note="blue"one total=1
+=x id=A-11
+buyer=North Sea

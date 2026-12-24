@@ -8,10 +8,25 @@ use crate::text::without_line_break;
 const QUOTE: char = '"';
 const BACKSLASH: char = '\\';
 
+/// Where a value without quotes ends in the `kv` format.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum ValueEnd {
+    /// At the first pair delimiter.
+    #[default]
+    PairDelimiter,
+    /// Before the pair delimiters that precede the next key, a word directly
+    /// followed by a key-value delimiter, or at the end of the record without
+    /// the pair delimiters there. The value may contain pair delimiters, and a
+    /// word without a value after it is part of it (#330).
+    NextKey,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct KvKeys {
     pair_delimiter: char,
     key_value_delimiter: char,
+    value_end: ValueEnd,
     keys: Vec<String>,
 }
 
@@ -19,6 +34,7 @@ impl KvKeys {
     pub(crate) fn new(
         pair_delimiter: char,
         key_value_delimiter: char,
+        value_end: ValueEnd,
         keys: &[String],
     ) -> Result<Self, SpecError> {
         if is_reserved(pair_delimiter) {
@@ -36,6 +52,7 @@ impl KvKeys {
         Ok(Self {
             pair_delimiter,
             key_value_delimiter,
+            value_end,
             keys: keys.to_vec(),
         })
     }
@@ -118,10 +135,13 @@ impl KvKeys {
             return Err(Malformed::new("pair has no key"));
         }
         let Some(quoted) = after.strip_prefix(QUOTE) else {
-            return Ok(match after.split_once(self.pair_delimiter) {
-                Some((value, next)) => (key, Some(Cow::Borrowed(value)), next),
-                None => (key, Some(Cow::Borrowed(after)), ""),
-            });
+            let (value, next) = match self.value_end {
+                ValueEnd::PairDelimiter => {
+                    (after.split_once(self.pair_delimiter)).unwrap_or((after, ""))
+                }
+                ValueEnd::NextKey => self.split_at_next_key(after),
+            };
+            return Ok((key, Some(Cow::Borrowed(value)), next));
         };
         let (value, after) = unquote(quoted)?;
         if after.is_empty() {
@@ -131,6 +151,35 @@ impl KvKeys {
             .strip_prefix(self.pair_delimiter)
             .map(|next| (key, Some(value), next))
             .ok_or_else(|| Malformed::new("text follows a closing quote"))
+    }
+
+    /// The value at the start of `text` and the text from the next key on. A
+    /// key is a word after pair delimiters that a key-value delimiter follows.
+    fn split_at_next_key<'a>(&self, text: &'a str) -> (&'a str, &'a str) {
+        let mut end = 0;
+        let mut word = None;
+        let mut follows_pair = false;
+        for (at, c) in text.char_indices() {
+            if c == self.pair_delimiter {
+                if !follows_pair {
+                    end = at;
+                }
+                word = None;
+                follows_pair = true;
+                continue;
+            }
+            if c == self.key_value_delimiter {
+                if let Some(start) = word.take()
+                    && let (Some(value), Some(next)) = (text.get(..end), text.get(start..))
+                {
+                    return (value, next);
+                }
+            } else if follows_pair {
+                word = Some(at);
+            }
+            follows_pair = false;
+        }
+        (text.trim_end_matches(self.pair_delimiter), "")
     }
 }
 

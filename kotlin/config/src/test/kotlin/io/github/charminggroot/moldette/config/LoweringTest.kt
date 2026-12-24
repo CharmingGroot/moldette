@@ -13,6 +13,7 @@ import io.github.charminggroot.moldette.mapper.Unmatched
 import io.github.charminggroot.moldette.parser.Format
 import io.github.charminggroot.moldette.parser.ParseResult
 import io.github.charminggroot.moldette.parser.ParserSpec
+import io.github.charminggroot.moldette.parser.ValueEnd
 import io.github.charminggroot.moldette.resp.RespSpec
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -171,6 +172,18 @@ parser:
         assertEquals(ParserSpec.builder(Format.Kv(' ', '=')).field("id", "id").build(), specs.parser)
         assertTrue(specs.schemas.isEmpty())
         assertTrue(specs.mapper == null && specs.resp == null)
+    }
+
+    @Test
+    fun buildsASectionWhoseValuesEndAtTheNextKey() {
+        fun build(valueEnd: String) =
+            buildYaml("parser: {format: kv, pair_delimiter: ' ', key_value_delimiter: '='$valueEnd, fields: {id: id}}", Registry()).parser
+
+        fun expected(valueEnd: ValueEnd) = ParserSpec.builder(Format.Kv(' ', '=')).field("id", "id").valueEnd(valueEnd).build()
+        assertEquals(expected(ValueEnd.NEXT_KEY), build(", value_end: next_key"))
+        assertEquals(expected(ValueEnd.PAIR_DELIMITER), build(", value_end: pair_delimiter"))
+        assertEquals(build(""), build(", value_end: pair_delimiter"))
+        assertNotEquals(build(""), build(", value_end: next_key"))
     }
 
     @Test

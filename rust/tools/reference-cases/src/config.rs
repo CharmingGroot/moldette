@@ -209,6 +209,15 @@ fn bases(root: &Path) -> Vec<(&'static str, String, bool)> {
         let config = UTC_NAMES.replacen("time_zone: Asia/Seoul", argument, 1);
         bases.push(("yaml", config, false));
     }
+    for value_end in ["next_key", "pair_delimiter", "Next_key", "' '"] {
+        let config = ORDER_TEXT.replacen("next_key", value_end, 1);
+        bases.push(("yaml", config, false));
+    }
+    bases.push((
+        "yaml",
+        "parser: {format: json, fields: {id: /id}, value_end: next_key}\n".to_owned(),
+        false,
+    ));
     bases
 }
 
@@ -697,6 +706,21 @@ mapper:
     - {target: title, from: message}
 resp:
   schema: {name: event, version: 1}
+"#;
+
+const ORDER_TEXT: &str = r#"schemas:
+  - {name: order, version: 1, fields: [{name: id, type: string}, {name: buyer, type: string}]}
+parser:
+  format: json
+  bodies:
+    - path: /text
+      format: kv
+      pair_delimiter: " "
+      key_value_delimiter: "="
+      value_end: next_key
+      fields: {id: id, buyer: buyer}
+mapper: {schema: {name: order, version: 1}}
+resp: {schema: {name: order, version: 1}}
 "#;
 
 const EXTRACT: &str = r#"schemas:

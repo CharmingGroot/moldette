@@ -1,0 +1,21 @@
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: buyer, type: string}
+      - {name: note, type: string}
+      - {name: total, type: float}
+
+parser:
+  format: kv
+  pair_delimiter: " "
+  key_value_delimiter: "="
+  value_end: next_key
+  fields: {id: id, buyer: buyer, note: note, total: total}
+
+mapper:
+  schema: {name: order, version: 1}
+
+resp:
+  schema: {name: order, version: 1}

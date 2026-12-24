@@ -333,6 +333,18 @@ fn rejects_value_of_wrong_kind_at_its_path() {
         )
     );
 
+    let err = yaml_error(
+        "parser: {format: kv, pair_delimiter: ' ', key_value_delimiter: '=', value_end: line}\n",
+    );
+    assert_eq!(
+        location(&err),
+        (
+            &LoadErrorKind::UnknownValueEnd("line".into()),
+            "parser.value_end",
+            Some((1, 80))
+        )
+    );
+
     for version in [r#""1""#, "1.0", "-1"] {
         let err = json_error(&format!(
             r#"{{"resp": {{"schema": {{"name": "order", "version": {version}}}}}}}"#

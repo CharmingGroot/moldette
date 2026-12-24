@@ -72,6 +72,7 @@ class RustCasesTest {
         }
         if (spec["empty_as_none"] == true) builder = builder.emptyAsNone()
         (spec["none_values"] as List<String>?)?.let { builder = builder.noneValues(it) }
+        if (spec["value_end"] == "next_key") builder = builder.valueEnd(ValueEnd.NEXT_KEY)
         return builder.build()
     }
 

@@ -35,7 +35,7 @@ emptying fields that looked fine on paper.
    | one JSON object | `json` | JSON Pointer: `/customer/id`, `/items/0/sku` |
    | CSV or other delimited line | `delimited` with `delimiter` | column index as text: `"0"`, `"1"`; or the names in `columns` |
    | log line with a fixed layout (nginx, syslog) | `regex` with `pattern` | name of a capture group |
-   | `key=value` pairs, logfmt | `kv` with `pair_delimiter`, `key_value_delimiter` | the key |
+   | `key=value` pairs, logfmt | `kv` with `pair_delimiter`, `key_value_delimiter`; `value_end: next_key` when values without quotes contain the pair delimiter | the key |
 
    A field that holds text in another format, such as a JSON body after a
    delimited header, is parsed again with `bodies`.

@@ -301,6 +301,47 @@ level=warn msg="retry \"A-2\"" duration_ms=
 {"status":"ok","fields":{"level":"warn","message":"retry \"A-2\""},"emptied":["duration_ms"]}
 ```
 
+A value without quotes ends at the first pair delimiter, so a value that
+contains one loses the rest. `value_end: next_key` reads such a value up to
+the next key, a word directly followed by the key-value delimiter:
+
+```yaml
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: buyer, type: string}
+      - {name: status, type: string}
+
+parser:
+  format: kv
+  pair_delimiter: " "
+  key_value_delimiter: "="
+  value_end: next_key
+  fields: {id: id, buyer: buyer, status: status}
+
+mapper:
+  schema: {name: order, version: 1}
+
+resp:
+  schema: {name: order, version: 1}
+```
+
+```text input
+id=A-1 buyer=North Sea Trading status=paid
+id=A-2 buyer=Harbor status=on hold
+```
+
+```json output
+{"status":"ok","fields":{"id":"A-1","buyer":"North Sea Trading","status":"paid"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2","buyer":"Harbor","status":"on hold"},"emptied":[]}
+```
+
+A word of the value that is directly followed by the key-value delimiter still
+starts a new pair, as in `note=see lot=3`. A word that belongs to no key, such
+as a flag, becomes part of the value before it.
+
 ### ignored
 
 `moldette run --report-unknown` lists, after the run, the fields of the

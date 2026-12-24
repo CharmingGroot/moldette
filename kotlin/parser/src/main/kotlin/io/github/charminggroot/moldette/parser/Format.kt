@@ -14,7 +14,10 @@ public sealed interface Format {
     /** A regular expression in the syntax of the Rust `regex` crate, whose named groups are the paths. */
     public data class Regex(public val pattern: String) : Format
 
-    /** `key=value` pairs, with code point delimiters. */
+    /**
+     * `key=value` pairs, with code point delimiters. Where a value without
+     * quotes ends is set with [ParserSpec.Builder.valueEnd].
+     */
     public data class Kv(public val pairDelimiter: Int, public val keyValueDelimiter: Int) : Format {
         public constructor(pairDelimiter: Char, keyValueDelimiter: Char) : this(pairDelimiter.code, keyValueDelimiter.code)
     }
@@ -39,6 +42,20 @@ internal val Format.name: String
             is Format.Kv -> "kv"
             is Format.Custom -> parser.name
         }
+
+/** Where a value without quotes ends in the `kv` format. */
+public enum class ValueEnd {
+    /** At the first pair delimiter. */
+    PAIR_DELIMITER,
+
+    /**
+     * Before the pair delimiters that precede the next key, a word directly
+     * followed by a key-value delimiter, or at the end of the record without
+     * the pair delimiters there. The value may contain pair delimiters, and a
+     * word without a value after it is part of it (#330).
+     */
+    NEXT_KEY,
+}
 
 /**
  * A format defined by the caller and added with [Format.custom].

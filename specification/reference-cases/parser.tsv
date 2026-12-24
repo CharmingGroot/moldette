@@ -117,3 +117,32 @@ S	{"fields":[["x","a=b"]],"format":"kv","kv":"=","pair":" "}	error
 S	{"fields":[["x","a"]],"format":"regex","pattern":"(?P<a>x"}	error
 S	{"fields":[["x","b"]],"format":"regex","pattern":"(?P<a>x)"}	error
 S	{"fields":[["x","/a"],["x","/b"]],"format":"json"}	error
+S	{"fields":[["a","a"],["b","b"],["c","c"],["a2","a"]],"format":"kv","kv":"=","pair":" ","value_end":"next_key"}	ok
+R	"a=one two b=2 c=three"	{"lists":[],"texts":[["a","one two"],["b","2"],["c","three"],["a2","one two"]]}
+R	"  a=one  two   b=2  "	{"lists":[],"texts":[["a","one  two"],["b","2"],["a2","one  two"]]}
+R	"a=one two  \r\n"	{"lists":[],"texts":[["a","one two"],["a2","one two"]]}
+R	"a= b=2"	{"lists":[],"texts":[["a",""],["b","2"],["a2",""]]}
+R	"a=  "	{"lists":[],"texts":[["a",""],["a2",""]]}
+R	"a= one b=2"	{"lists":[],"texts":[["a"," one"],["b","2"],["a2"," one"]]}
+R	"a=1 flag b=2"	{"lists":[],"texts":[["a","1 flag"],["b","2"],["a2","1 flag"]]}
+R	"flag a=1"	{"lists":[],"texts":[["a","1"],["a2","1"]]}
+R	"a=x = y =z b=2"	{"lists":[],"texts":[["a","x = y =z"],["b","2"],["a2","x = y =z"]]}
+R	"a=x=y z b=2"	{"lists":[],"texts":[["a","x=y z"],["b","2"],["a2","x=y z"]]}
+R	"a=see d=1 now b=2"	{"lists":[],"texts":[["a","see"],["b","2"],["a2","see"]]}
+R	"a=1 a=2 3"	{"lists":[],"texts":[["a","1"],["a2","1"]]}
+R	"a=\"one b=2\" flag b=3"	{"lists":[],"texts":[["a","one b=2"],["b","3"],["a2","one b=2"]]}
+R	"a=\"one\"two b=2"	malformed
+R	"a=the \"b\" b=2"	{"lists":[],"texts":[["a","the \"b\""],["b","2"],["a2","the \"b\""]]}
+R	"a=\"open b=2"	malformed
+R	"a=C:\\new dir b=2"	{"lists":[],"texts":[["a","C:\\new dir"],["b","2"],["a2","C:\\new dir"]]}
+R	"a=café 😀 ü=1 b=2"	{"lists":[],"texts":[["a","café 😀"],["b","2"],["a2","café 😀"]]}
+R	"a=1 =2 b=3"	{"lists":[],"texts":[["a","1 =2"],["b","3"],["a2","1 =2"]]}
+R	"=1 a=2"	malformed
+R	"a==1 b=2"	{"lists":[],"texts":[["a","=1"],["b","2"],["a2","=1"]]}
+R	"a"	{"lists":[],"texts":[]}
+R	""	{"lists":[],"texts":[]}
+S	{"fields":[["a","a"],["b","b"]],"format":"kv","kv":":","pair":",","value_end":"next_key"}	ok
+R	"a:1,5,b:x,y"	{"lists":[],"texts":[["a","1,5"],["b","x,y"]]}
+R	",,a:1,,2,b:3,,"	{"lists":[],"texts":[["a","1,,2"],["b","3"]]}
+R	"a:12:30,b:1"	{"lists":[],"texts":[["a","12:30"],["b","1"]]}
+S	{"fields":[["x","/a"]],"format":"json","value_end":"next_key"}	error
