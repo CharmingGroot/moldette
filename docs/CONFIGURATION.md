@@ -64,7 +64,7 @@ not json
 
 ```json output
 {"status":"ok","fields":{"id":"A-1","status":"paid","total":25.5,"paid":true,"created_at":"2026-11-18T09:30:00Z"},"emptied":[]}
-{"status":"missing_required","fields":["total"],"emptied":["total"],"record":2}
+{"status":"missing_required","fields":["total"],"emptied":["total"],"emptied_by":{"total":"type"},"record":2}
 {"status":"missing_required","fields":["total","created_at"],"emptied":[],"record":3}
 {"status":"malformed","reason":"invalid JSON: expected ident at line 1 column 2","record":4}
 ```
@@ -155,7 +155,7 @@ S-3,"The ""Big"" box",
 ```json output
 {"status":"ok","fields":{"id":"S-1","name":"Desk lamp","quantity":3},"emptied":[]}
 {"status":"ok","fields":{"id":"S-2","name":"Chair, oak","quantity":12},"emptied":[]}
-{"status":"ok","fields":{"id":"S-3","name":"The \"Big\" box"},"emptied":["quantity"]}
+{"status":"ok","fields":{"id":"S-3","name":"The \"Big\" box"},"emptied":["quantity"],"emptied_by":{"quantity":"type"}}
 ```
 
 The empty last column of the third record is not an integer, so `quantity` is
@@ -195,7 +195,7 @@ S-2,"Chair, oak",many
 
 ```json output
 {"status":"ok","fields":{"id":"S-1","quantity":3},"emptied":[]}
-{"status":"ok","fields":{"id":"S-2"},"emptied":["quantity"]}
+{"status":"ok","fields":{"id":"S-2"},"emptied":["quantity"],"emptied_by":{"quantity":"type"}}
 ```
 
 The header gives no response. It is compared with `columns` before any record
@@ -298,7 +298,7 @@ level=warn msg="retry \"A-2\"" duration_ms=
 
 ```json output
 {"status":"ok","fields":{"level":"info","message":"order saved","duration_ms":12},"emptied":[]}
-{"status":"ok","fields":{"level":"warn","message":"retry \"A-2\""},"emptied":["duration_ms"]}
+{"status":"ok","fields":{"level":"warn","message":"retry \"A-2\""},"emptied":["duration_ms"],"emptied_by":{"duration_ms":"type"}}
 ```
 
 A value without quotes ends at the first pair delimiter, so a value that
@@ -384,7 +384,7 @@ cache cleared
 ```json output
 {"status":"ok","fields":{"id":"A-1","quantity":3},"emptied":[]}
 {"status":"ok","fields":{"id":"A-2","quantity":2},"emptied":[]}
-{"status":"missing_required","fields":["id"],"emptied":["id","quantity"],"record":3}
+{"status":"missing_required","fields":["id"],"emptied":["id","quantity"],"emptied_by":{"id":"extract","quantity":"extract"},"record":3}
 ```
 
 ### ignored
@@ -486,8 +486,10 @@ resp:
 
 The mapper fills each field of one schema from the parser fields. A field
 without a rule reads the parser field of the same name. A field whose source
-text is read but which ends without a value is listed in `emptied`. The keys,
-the rules and the ops are in [mapper.md](../specification/mapper.md).
+text is read but which ends without a value is listed in `emptied`, and
+`emptied_by` names the op that gave no value, or `type` when the text did not
+convert to the field type. The keys, the rules and the ops are in
+[mapper.md](../specification/mapper.md).
 
 ### Rules
 
@@ -639,7 +641,7 @@ resp:
 {"status":"ok","fields":{"id":"A-1","ordered_at":"2026-10-01T10:15:32Z"},"emptied":[]}
 {"status":"ok","fields":{"id":"A-2","ordered_at":"2026-10-01T00:00:00Z"},"emptied":[]}
 {"status":"ok","fields":{"id":"A-3","ordered_at":"2026-10-05T00:00:00Z"},"emptied":[]}
-{"status":"ok","fields":{"id":"A-4"},"emptied":["ordered_at"]}
+{"status":"ok","fields":{"id":"A-4"},"emptied":["ordered_at"],"emptied_by":{"ordered_at":"extract"}}
 ```
 
 `default` applies only when no candidate reads a text. `fallback` is not
@@ -997,7 +999,7 @@ id=US-1002 status=X total=80 placed=yesterday note="   "
 
 ```json output
 {"status":"ok","fields":{"id":"EU-1001","region":"eu","number":1001,"status":"paid","total":1250,"placed_at":"2026-11-18T09:30:00+01:00","note":"gift","wrapped":true},"emptied":[]}
-{"status":"ok","fields":{"id":"US-1002","region":"us","number":1002,"status":"unknown","total":80,"wrapped":false},"emptied":["placed_at","note"]}
+{"status":"ok","fields":{"id":"US-1002","region":"us","number":1002,"status":"unknown","total":80,"wrapped":false},"emptied":["placed_at","note"],"emptied_by":{"placed_at":"timestamp","note":"empty_as_none"}}
 ```
 
 ### Lists
@@ -1044,7 +1046,7 @@ web-2;10.0.0.2, 10.0.0.300;80,443,8080,9000
 
 ```json output
 {"status":"ok","fields":{"name":"web-1","addresses":["10.0.0.1","::1"],"ports":[80,443]},"emptied":[]}
-{"status":"ok","fields":{"name":"web-2","addresses":["10.0.0.2"]},"emptied":["addresses[1]","ports"]}
+{"status":"ok","fields":{"name":"web-2","addresses":["10.0.0.2"]},"emptied":["addresses[1]","ports"],"emptied_by":{"addresses[1]":"type","ports":"max_items"}}
 ```
 
 A list field that reads a JSON path with `-` takes the values found there as
@@ -1081,7 +1083,7 @@ resp:
 ```
 
 ```json output
-{"status":"ok","fields":{"id":"A-1","skus":["B-7","C-3"],"quantities":[2]},"emptied":["quantities[1]"]}
+{"status":"ok","fields":{"id":"A-1","skus":["B-7","C-3"],"quantities":[2]},"emptied":["quantities[1]"],"emptied_by":{"quantities[1]":"type"}}
 {"status":"ok","fields":{"id":"A-2","skus":[],"quantities":[]},"emptied":[]}
 ```
 
@@ -1122,7 +1124,7 @@ resp:
 
 ```json output
 {"status":"ok","fields":{"id":"A-1","total":25.5},"emptied":[]}
-{"status":"emptied","fields":["total"],"record":2}
+{"status":"emptied","fields":["total"],"emptied_by":{"total":"type"},"record":2}
 {"status":"ok","fields":{"id":"A-3"},"emptied":[]}
 ```
 

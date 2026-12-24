@@ -1,8 +1,8 @@
 # Mapper
 
 Status: Draft\
-Version: 0.19\
-Date: 2026-12-23
+Version: 0.21\
+Date: 2026-12-24
 
 ## Scope
 
@@ -343,4 +343,4 @@ rule has no `split` without `index`.
 | Error | When |
 |---|---|
 | configuration rejected | a rule for a field not in the schema, a rule after a rule without `when` for the same field, a classifier without exactly one of `from`, `coalesce` and `template`, with an empty `fields` or `rules`, with a name in `fields` that is empty or that it or another classifier has already, with a name in `values` or `default` that is not in `fields`, with a rule without `pattern` and `when`, with an invalid `pattern` or with a `split` without `index`, a condition without exactly one of `field`, `all` and `any`, a `field` with none or more than one test, a test or `via` next to `all` or `any`, `via` with `exists`, an empty `in`, `all` or `any`, a `split` without `index` in a condition, an invalid `matches` pattern, none or more than one of `from`, `coalesce`, `constant`, `template` and `candidates`, an empty `candidates`, a candidate without exactly one of `from` and `template`, `candidates` with `fallback`, a `template` with a `{` not closed, an empty name or a lone `}`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, `offset` with `time_zone`, a `time_zone` not in the time zone database, a `replace` pattern that can match the empty text, a `with` that refers to a group the pattern does not have or has another `$`, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
-| emptied | a source text was read and the field or an item ends without a value |
+| emptied | a source text was read and the field or an item ends without a value; the cause is reported with it (`core.md`) |

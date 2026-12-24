@@ -1,8 +1,8 @@
 # Resp
 
 Status: Draft\
-Version: 0.12\
-Date: 2026-12-16
+Version: 0.21\
+Date: 2026-12-24
 
 ## Scope
 
@@ -38,8 +38,9 @@ The first row that applies gives the status of the response.
 `missing_required` lists the missing fields in schema order, and the emptied
 fields as `emptied` does, in strict mode or not. `emptied` lists
 the emptied fields in schema order, followed by the emptied items of list
-fields (`name[index]`) in the order the mapper reports them. `ok` keeps the
-mapped record, with its emptied fields and items.
+fields (`name[index]`) in the order the mapper reports them. Both keep the
+cause of each. `ok` keeps the mapped record, with its emptied fields and items
+and their causes.
 
 ## Errors
 

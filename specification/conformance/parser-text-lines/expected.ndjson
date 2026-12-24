@@ -1,6 +1,6 @@
 {"status":"ok","fields":{"line":"order A-1 saved, quantity 3","id":"A-1"},"emptied":[]}
-{"status":"ok","fields":{"line":"\"order A-2\" is quoted"},"emptied":["id"]}
-{"status":"ok","fields":{"line":"  order A-3 "},"emptied":["id"]}
-{"status":"ok","fields":{"line":""},"emptied":["id"]}
-{"status":"ok","fields":{"line":"{\"id\": \"A-4\"}"},"emptied":["id"]}
+{"status":"ok","fields":{"line":"\"order A-2\" is quoted"},"emptied":["id"],"emptied_by":{"id":"extract"}}
+{"status":"ok","fields":{"line":"  order A-3 "},"emptied":["id"],"emptied_by":{"id":"extract"}}
+{"status":"ok","fields":{"line":""},"emptied":["id"],"emptied_by":{"id":"extract"}}
+{"status":"ok","fields":{"line":"{\"id\": \"A-4\"}"},"emptied":["id"],"emptied_by":{"id":"extract"}}
 {"status":"ok","fields":{"line":"order A-5","id":"A-5"},"emptied":[]}

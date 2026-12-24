@@ -1,5 +1,6 @@
 package io.github.charminggroot.moldette.resp
 
+import io.github.charminggroot.moldette.core.EmptiedField
 import io.github.charminggroot.moldette.core.Mapped
 import io.github.charminggroot.moldette.core.OutputSchema
 import io.github.charminggroot.moldette.core.Response
@@ -45,12 +46,12 @@ public data class RespSpec private constructor(
         return responses to StatusCounts.of(responses)
     }
 
-    private fun emptiedFields(mapped: Mapped): List<String> {
+    private fun emptiedFields(mapped: Mapped): List<EmptiedField> {
         val reported = mapped.emptied
-        val emptied = schema.fields.map { it.name }.filterTo(ArrayList()) { it in reported }
-        for (name in reported) {
-            if (schema.field(name) == null && name !in emptied) {
-                emptied.add(name)
+        val emptied = schema.fields.mapNotNullTo(ArrayList()) { field -> reported.firstOrNull { it.name == field.name } }
+        for (field in reported) {
+            if (schema.field(field.name) == null && emptied.none { it.name == field.name }) {
+                emptied.add(field)
             }
         }
         return emptied

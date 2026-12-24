@@ -12,8 +12,8 @@ class ResponseTest {
                 Response.Malformed(Malformed("unterminated quote")),
                 Response.MissingRequired(listOf("order_id"), emptyList()),
                 Response.Ok(Mapped()),
-                Response.Emptied(listOf("status")),
-                Response.MissingRequired(listOf("amount"), listOf("amount")),
+                Response.Emptied(listOf(EmptiedField("status", "type"))),
+                Response.MissingRequired(listOf("amount"), listOf(EmptiedField("amount", "type"))),
                 Response.Ok(Mapped()),
             )
         assertEquals(StatusCounts(ok = 3, malformed = 1, missingRequired = 2, emptied = 1), StatusCounts.of(responses))

@@ -271,7 +271,7 @@ internal sealed interface CompiledCondition {
                     if (test is CompiledTest.Exists) {
                         (text != null || fields.list(field) != null) == test.expected
                     } else {
-                        text?.let { applyOps(via, it, context, recorder, scratch) }?.let(test::holds) ?: false
+                        text?.let { test.holds(applyOps(via, it, context, recorder, scratch) { return@let false }) } ?: false
                     }
                 recorder.tested(holds)
                 holds

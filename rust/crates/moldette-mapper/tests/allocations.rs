@@ -121,8 +121,8 @@ fn map_allocates_only_for_its_output_when_ops_borrow() {
             for (name, value) in mapped.iter() {
                 rebuilt.insert(name, value.clone());
             }
-            for name in mapped.emptied() {
-                rebuilt.mark_emptied(name);
+            for field in mapped.emptied() {
+                rebuilt.mark_emptied(field.name(), field.by());
             }
             rebuilt
         });

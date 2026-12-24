@@ -4,11 +4,15 @@
 //! `missing_required` or `emptied`:
 //!
 //! - `ok`: `fields`, the mapped fields in schema order, and `emptied`, the
-//!   names of fields emptied by a fallback.
+//!   names of the fields whose text gave no value.
 //! - `malformed`: `reason`.
 //! - `missing_required`: `fields`, the names of the required fields without a
 //!   value, and `emptied`, the names of every emptied field.
 //! - `emptied`: `fields`, the names of the fields.
+//!
+//! When there are emptied fields, `emptied_by` follows their names: an object
+//! of what gave no value for each, the name of an op, `type` for the
+//! conversion to the field type or `max_items` (#157).
 //!
 //! A response other than `ok` can name its record with `record`, a number.
 //!
@@ -23,8 +27,8 @@
 //! them; the representation is chosen for JSON.
 
 use moldette_core::{
-    Explain, ExplainClassifier, ExplainCondition, ExplainRead, ExplainSource, ExplainStep, Mapped,
-    Response, Timestamp, Value,
+    EmptiedField, Explain, ExplainClassifier, ExplainCondition, ExplainRead, ExplainSource,
+    ExplainStep, Mapped, Response, Timestamp, Value,
 };
 use serde_core::ser::{SerializeMap, SerializeStruct};
 use serde_core::{Serialize, Serializer};
@@ -75,7 +79,7 @@ impl Serialize for JsonResponse<'_, '_> {
             Response::Ok(mapped) => {
                 map.serialize_entry("status", "ok")?;
                 map.serialize_entry("fields", &Fields(mapped))?;
-                map.serialize_entry("emptied", &Emptied(mapped))?;
+                emptied_entries(&mut map, "emptied", || mapped.emptied())?;
             }
             Response::Malformed(malformed) => {
                 map.serialize_entry("status", "malformed")?;
@@ -84,11 +88,11 @@ impl Serialize for JsonResponse<'_, '_> {
             Response::MissingRequired { fields, emptied } => {
                 map.serialize_entry("status", "missing_required")?;
                 map.serialize_entry("fields", fields)?;
-                map.serialize_entry("emptied", emptied)?;
+                emptied_entries(&mut map, "emptied", || emptied.iter())?;
             }
             Response::Emptied(fields) => {
                 map.serialize_entry("status", "emptied")?;
-                map.serialize_entry("fields", fields)?;
+                emptied_entries(&mut map, "fields", || fields.iter())?;
             }
         }
         if let (Some(record), false) = (self.record, matches!(self.response, Response::Ok(_))) {
@@ -296,11 +300,45 @@ impl Serialize for Fields<'_, '_> {
     }
 }
 
-struct Emptied<'r, 'a>(&'r Mapped<'a>);
+/// Writes the names of `emptied` as `key`, then `emptied_by` unless there are
+/// none (#157).
+fn emptied_entries<'r, 'a: 'r, M, I>(
+    map: &mut M,
+    key: &str,
+    emptied: impl Fn() -> I,
+) -> Result<(), M::Error>
+where
+    M: SerializeMap,
+    I: Iterator<Item = &'r EmptiedField<'a>>,
+{
+    map.serialize_entry(key, &Names(&emptied))?;
+    if emptied().next().is_some() {
+        map.serialize_entry("emptied_by", &Causes(&emptied))?;
+    }
+    Ok(())
+}
 
-impl Serialize for Emptied<'_, '_> {
+struct Names<'f, F>(&'f F);
+
+impl<'r, 'a: 'r, F, I> Serialize for Names<'_, F>
+where
+    F: Fn() -> I,
+    I: Iterator<Item = &'r EmptiedField<'a>>,
+{
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_seq(self.0.emptied())
+        serializer.collect_seq((self.0)().map(EmptiedField::name))
+    }
+}
+
+struct Causes<'f, F>(&'f F);
+
+impl<'r, 'a: 'r, F, I> Serialize for Causes<'_, F>
+where
+    F: Fn() -> I,
+    I: Iterator<Item = &'r EmptiedField<'a>>,
+{
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_map((self.0)().map(|field| (field.name(), field.by())))
     }
 }
 
@@ -335,15 +373,15 @@ mod tests {
         let mut mapped = Mapped::new();
         mapped.insert("id", Value::Str("A-1".into()));
         mapped.insert("amount", Value::Float(2.5));
-        mapped.mark_emptied("paid");
+        mapped.mark_emptied("paid", "extract");
         let response = Response::Ok(mapped);
         assert_eq!(
             text(&JsonResponse::new(&response)),
-            r#"{"status":"ok","fields":{"id":"A-1","amount":2.5},"emptied":["paid"]}"#
+            r#"{"status":"ok","fields":{"id":"A-1","amount":2.5},"emptied":["paid"],"emptied_by":{"paid":"extract"}}"#
         );
         assert_eq!(
             text(&JsonResponse::with_explain(&response, None)),
-            r#"{"status":"ok","fields":{"id":"A-1","amount":2.5},"emptied":["paid"],"explain":null}"#
+            r#"{"status":"ok","fields":{"id":"A-1","amount":2.5},"emptied":["paid"],"emptied_by":{"paid":"extract"},"explain":null}"#
         );
     }
 
@@ -353,13 +391,16 @@ mod tests {
             (
                 Response::MissingRequired {
                     fields: vec!["id".into()],
-                    emptied: vec!["id".into(), "paid".into()],
+                    emptied: vec![
+                        EmptiedField::new("id", "extract"),
+                        EmptiedField::new("paid", "type"),
+                    ],
                 },
-                r#"{"status":"missing_required","fields":["id"],"emptied":["id","paid"]}"#,
+                r#"{"status":"missing_required","fields":["id"],"emptied":["id","paid"],"emptied_by":{"id":"extract","paid":"type"}}"#,
             ),
             (
-                Response::Emptied(vec!["total".into(), "paid".into()]),
-                r#"{"status":"emptied","fields":["total","paid"]}"#,
+                Response::Emptied(vec![EmptiedField::new("total", "type")]),
+                r#"{"status":"emptied","fields":["total"],"emptied_by":{"total":"type"}}"#,
             ),
             (
                 Response::Malformed(Malformed::new("unexpected end")),

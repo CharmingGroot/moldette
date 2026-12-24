@@ -259,16 +259,35 @@ mod tests {
     use std::{panic, thread};
 
     use moldette_core::{
-        ExplainField, ExplainRead, ExplainSource, ExplainStep, Field, Timestamp, Type, Value,
+        EmptiedField, ExplainField, ExplainRead, ExplainSource, ExplainStep, Field, Timestamp,
+        Type, Value,
     };
 
     use super::*;
     use crate::{Candidate, Comparison, Condition, Op, Ops, TimestampDefaults, Unmatched};
 
+    fn emptied<'m>(mapped: &'m Mapped<'_>) -> Vec<(&'m str, &'m str)> {
+        let fields = mapped.emptied();
+        fields.map(|field| (field.name(), field.by())).collect()
+    }
+
     const LOG_TIME: &str =
         "[day]/[month repr:short]/[year]:[hour]:[minute]:[second] [offset_hour][offset_minute]";
     const LOCAL_TIME: &str = "[year]-[month]-[day] [hour]:[minute]:[second]";
     const UNIX_TIME: &str = "[unix_timestamp]";
+
+    #[derive(Debug)]
+    struct Reject;
+
+    impl Op for Reject {
+        fn apply<'a>(&'a self, _text: &'a str) -> Option<Cow<'a, str>> {
+            None
+        }
+
+        fn name(&self) -> &str {
+            "reject"
+        }
+    }
 
     #[derive(Debug)]
     struct StripPrefix(char);
@@ -420,8 +439,8 @@ mod tests {
             Some(&Value::List(vec![Value::Str("web".into())]))
         );
         assert_eq!(
-            mapped.emptied().collect::<Vec<_>>(),
-            ["addresses[2]", "ports"]
+            emptied(&mapped),
+            [("addresses[2]", "type"), ("ports", "max_items")]
         );
 
         let mapped = spec.map(&record(&[("ports", "80,443")]));
@@ -539,7 +558,7 @@ mod tests {
         );
         assert_eq!(mapped.get("tags"), Some(&Value::List(Vec::new())));
         assert_eq!(mapped.get("name"), None);
-        assert_eq!(mapped.emptied().collect::<Vec<_>>(), ["ports[1]"]);
+        assert_eq!(emptied(&mapped), [("ports[1]", "type")]);
 
         let (_, explain) = spec.explain(&record);
         let reads = explain.field("ports").expect("ports").reads();
@@ -568,7 +587,7 @@ mod tests {
         );
         let mapped = spec.map(&over);
         assert_eq!(mapped.get("ports"), None);
-        assert_eq!(mapped.emptied().collect::<Vec<_>>(), ["ports"]);
+        assert_eq!(emptied(&mapped), [("ports", "max_items")]);
     }
 
     #[test]
@@ -625,7 +644,7 @@ mod tests {
                     matches!(mapped.get("order_id"), Some(Value::Str(Cow::Borrowed(value))) if *value == kind),
                     "{message:?}"
                 ),
-                None => assert_eq!(mapped.emptied().collect::<Vec<_>>(), ["order_id"]),
+                None => assert_eq!(emptied(&mapped), [("order_id", "classify")]),
             }
             assert_eq!(mapped.get("paid"), Some(&Value::Bool(paid)), "{message:?}");
         }
@@ -790,7 +809,7 @@ mod tests {
 
         let split_first = map_with(Rule::new("quantity", "qty").split(' ', 0).trim(), &fields);
         assert_eq!(split_first.get("quantity"), None);
-        assert_eq!(split_first.emptied().collect::<Vec<_>>(), ["quantity"]);
+        assert_eq!(emptied(&split_first), [("quantity", "type")]);
     }
 
     #[test]
@@ -1409,7 +1428,7 @@ mod tests {
 
         let mapped = map_with(rule.clone(), &[("count", "x"), ("n", "4")]);
         assert_eq!(mapped.get("quantity"), None);
-        assert_eq!(mapped.emptied().collect::<Vec<_>>(), ["quantity"]);
+        assert_eq!(emptied(&mapped), [("quantity", "type")]);
 
         let mapped = map_with(rule.fallback("n"), &[("count", "x"), ("n", "4")]);
         assert_eq!(mapped.get("quantity"), Some(&Value::Int(4)));
@@ -1435,7 +1454,7 @@ mod tests {
         assert_eq!(mapped.emptied().count(), 0);
 
         let mapped = map_with(rule(), &[("date", "2026-11-18"), ("time", "")]);
-        assert_eq!(mapped.emptied().collect::<Vec<_>>(), ["ordered_at"]);
+        assert_eq!(emptied(&mapped), [("ordered_at", "type")]);
 
         let mapped = map_with(
             rule().fallback("at"),
@@ -1494,7 +1513,7 @@ mod tests {
 
         let mapped = map_with(rule, &[("id", ""), ("order_no", "")]);
         assert_eq!(mapped.get("order_id"), None);
-        assert_eq!(mapped.emptied().collect::<Vec<_>>(), ["order_id"]);
+        assert_eq!(emptied(&mapped), [("order_id", "empty_as_none")]);
     }
 
     #[test]
@@ -1520,7 +1539,53 @@ mod tests {
         let both_unconvertible = record(&[("qty", "three"), ("count", "3.0")]);
         let mapped = spec.map(&both_unconvertible);
         assert_eq!(mapped.get("quantity"), None);
-        assert_eq!(mapped.emptied().collect::<Vec<_>>(), ["quantity"]);
+        assert_eq!(emptied(&mapped), [("quantity", "type")]);
+    }
+
+    #[test]
+    fn an_emptied_field_names_the_op_or_the_conversion_without_a_value() {
+        let day = || Rule::new("ordered_at", "raw").timestamp(["[year]-[month]-[day]"]);
+        for (rule, text, by) in [
+            (
+                Rule::new("quantity", "raw").extract(r"a=(\S+)"),
+                "b=1",
+                "extract",
+            ),
+            (
+                Rule::new("quantity", "raw").extract(r"a=(\S+)"),
+                "a=x",
+                "type",
+            ),
+            (
+                Rule::new("quantity", "raw").trim().split(' ', 1),
+                "1",
+                "split",
+            ),
+            (
+                Rule::new("quantity", "raw").lookup([("a", "1")]),
+                "b",
+                "lookup",
+            ),
+            (Rule::new("quantity", "raw").via(Reject), "1", "reject"),
+            (Rule::template("quantity", "{raw} pieces"), "1", "type"),
+            (
+                Rule::new("order_id", "raw").empty_as_none(),
+                "",
+                "empty_as_none",
+            ),
+            (day(), "today", "timestamp"),
+            (day().trim(), "today", "timestamp"),
+            (Rule::new("ordered_at", "raw"), "today", "type"),
+            (
+                Rule::new("quantity", "raw").fallback("raw").extract("(b)"),
+                "a",
+                "extract",
+            ),
+        ] {
+            let mapped = map_with(rule.clone(), &[("raw", text)]);
+            let found: Vec<_> = mapped.emptied().map(EmptiedField::by).collect();
+            assert_eq!(found, [by], "{rule:?} on {text:?}");
+        }
     }
 
     fn quantity_candidates() -> Rule {
@@ -1534,23 +1599,34 @@ mod tests {
 
     #[test]
     fn a_candidate_rejected_by_an_op_or_the_conversion_leaves_the_field_to_the_next() {
-        for (fields, expected, emptied) in [
-            (&[("note", "qty=3, or more")][..], None, true),
-            (&[("note", "qty=3 or 4 pieces")][..], Some(3), false),
-            (&[("note", "qty=three, 4 pieces")][..], Some(4), false),
+        for (fields, expected, by) in [
+            (&[("note", "qty=3, or more")][..], None, Some("extract")),
+            (&[("note", "qty=3 or 4 pieces")][..], Some(3), None),
+            (&[("note", "qty=three, 4 pieces")][..], Some(4), None),
             (
                 &[("note", "none"), ("tens", "1"), ("ones", "2 ")][..],
                 Some(12),
-                false,
+                None,
             ),
-            (&[("tens", "1"), ("ones", "2")][..], Some(12), false),
-            (&[("note", "none"), ("tens", "1")][..], None, true),
-            (&[("tens", "1")][..], None, false),
+            (
+                &[("note", "none"), ("tens", "1"), ("ones", "x")][..],
+                None,
+                Some("type"),
+            ),
+            (&[("note", "qty=three")][..], None, Some("extract")),
+            (&[("tens", "1"), ("ones", "2")][..], Some(12), None),
+            (
+                &[("note", "none"), ("tens", "1")][..],
+                None,
+                Some("extract"),
+            ),
+            (&[("tens", "1")][..], None, None),
         ] {
             let mapped = map_with(quantity_candidates(), fields);
             let quantity = expected.map(Value::Int);
             assert_eq!(mapped.get("quantity"), quantity.as_ref(), "{fields:?}");
-            assert_eq!(mapped.emptied().count(), usize::from(emptied), "{fields:?}");
+            let expected: Vec<_> = by.map(|by| ("quantity", by)).into_iter().collect();
+            assert_eq!(emptied(&mapped), expected, "{fields:?}");
         }
     }
 
@@ -1561,7 +1637,7 @@ mod tests {
         assert_eq!(mapped.get("quantity"), Some(&Value::Int(1)));
         let mapped = map_with(rule(), &[("note", "none")]);
         assert_eq!(mapped.get("quantity"), None);
-        assert_eq!(mapped.emptied().collect::<Vec<_>>(), ["quantity"]);
+        assert_eq!(emptied(&mapped), [("quantity", "extract")]);
         let mapped = map_with(rule().fallback("n"), &[("note", "none"), ("n", "7")]);
         assert_eq!(mapped.get("quantity"), Some(&Value::Int(7)));
     }
@@ -1577,7 +1653,10 @@ mod tests {
         let map = |rule: Rule, fields: &[(&'static str, &'static str)]| {
             let spec = MapperSpec::builder(schema()).rule(rule).build();
             let mapped = spec.expect("valid rule").map(&record(fields)).into_owned();
-            let emptied: Vec<String> = mapped.emptied().map(str::to_owned).collect();
+            let emptied: Vec<String> = mapped
+                .emptied()
+                .map(|field| field.name().to_owned())
+                .collect();
             (mapped.get("counts").cloned(), emptied)
         };
         let list =
@@ -1929,7 +2008,7 @@ mod tests {
         let spec = payment_spec();
         let mapped = spec.map(&record(&[("kind", "refund"), ("refunded", "x")]));
         assert_eq!(mapped.get("amount"), None);
-        assert_eq!(mapped.emptied().collect::<Vec<_>>(), ["amount"]);
+        assert_eq!(emptied(&mapped), [("amount", "type")]);
 
         let mapped = spec.map(&record(&[("kind", "charge"), ("charged", "9")]));
         assert_eq!(mapped.get("amount"), Some(&Value::Float(9.0)));
@@ -2494,10 +2573,10 @@ mod tests {
                 vec![("tries", "x")],
                 Some("success"),
                 None,
-                vec!["attempts"],
+                vec![("attempts", "extract")],
             ),
         ];
-        for (fields, outcome, attempts, emptied) in cases {
+        for (fields, outcome, attempts, expected) in cases {
             let mapped = spec.map(&record(&fields));
             assert_eq!(
                 mapped.get("outcome"),
@@ -2509,7 +2588,7 @@ mod tests {
                 attempts.map(Value::Int).as_ref(),
                 "{fields:?}"
             );
-            assert_eq!(mapped.emptied().collect::<Vec<_>>(), emptied, "{fields:?}");
+            assert_eq!(emptied(&mapped), expected, "{fields:?}");
         }
     }
 
@@ -2837,7 +2916,7 @@ mod tests {
             let mut record = FieldRecord::new();
             record.insert("message", text.to_owned());
             let mapped = spec.map(&record);
-            let emptied = mapped.emptied().any(|name| name == "order_id");
+            let emptied = mapped.emptied().any(|field| field.name() == "order_id");
             let value = match mapped.get("order_id") {
                 Some(Value::Str(text)) => Some(text.to_string()),
                 _ => None,

@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use moldette::config::{Config, Registry, Specs};
-use moldette::{Malformed, Mapped, Response, StatusCounts, Timestamp, Value};
+use moldette::{EmptiedField, Malformed, Mapped, Response, StatusCounts, Timestamp, Value};
 
 const ACCESS_LOG_YAML: &str =
     include_str!("../../moldette-config/tests/fixtures/nginx_access.yaml");
@@ -38,23 +38,24 @@ fn timestamp(seconds: i64, nanos: u32, offset_seconds: i32) -> Value<'static> {
 
 fn ok(
     values: impl IntoIterator<Item = (&'static str, Value<'static>)>,
-    emptied: &[&'static str],
+    emptied: &[(&'static str, &'static str)],
 ) -> Response<'static> {
     let mut mapped = Mapped::new();
     for (name, value) in values {
         mapped.insert(name, value);
     }
-    for name in emptied {
-        mapped.mark_emptied(*name);
+    for (name, by) in emptied {
+        mapped.mark_emptied(*name, *by);
     }
     Response::Ok(mapped)
 }
 
-fn missing(fields: &[&'static str], emptied: &[&'static str]) -> Response<'static> {
-    let names = |names: &[&'static str]| names.iter().map(|name| Cow::Borrowed(*name)).collect();
+fn missing(fields: &[&'static str], emptied: &[(&'static str, &'static str)]) -> Response<'static> {
     Response::MissingRequired {
-        fields: names(fields),
-        emptied: names(emptied),
+        fields: fields.iter().map(|name| Cow::Borrowed(*name)).collect(),
+        emptied: (emptied.iter())
+            .map(|(name, by)| EmptiedField::new(*name, *by))
+            .collect(),
     }
 }
 
@@ -170,7 +171,7 @@ mod regex {
                             ("user_agent", text("Mozilla/5.0")),
                             ("site", text("web-01")),
                         ],
-                        &["bytes"],
+                        &[("bytes", "type")],
                     ),
                     ok(
                         [
@@ -188,8 +189,8 @@ mod regex {
                         ],
                         &[],
                     ),
-                    missing(&["client"], &["client"]),
-                    missing(&["time"], &["time"]),
+                    missing(&["client"], &[("client", "type")]),
+                    missing(&["time"], &[("time", "timestamp")]),
                     malformed("record does not match the pattern"),
                     ok(
                         [
@@ -347,7 +348,7 @@ mod regex {
 }
 
 mod delimited {
-    use moldette::{Pipeline, Response, Value};
+    use moldette::{EmptiedField, Pipeline, Response, Value};
 
     use crate::{
         ORDER_BODIES, ORDER_EXPORT_CSV, ORDER_EXPORT_YAML, assert_responses, counts, malformed,
@@ -373,7 +374,12 @@ mod delimited {
             pipeline.process(HEADER),
             missing(
                 &["placed_at", "quantity"],
-                &["placed_at", "quantity", "unit_price", "gift"]
+                &[
+                    ("placed_at", "timestamp"),
+                    ("quantity", "type"),
+                    ("unit_price", "type"),
+                    ("gift", "lookup")
+                ]
             )
         );
 
@@ -425,11 +431,11 @@ mod delimited {
                         ("product", text("Marker")),
                         ("quantity", Value::Int(2)),
                     ],
-                    &["unit_price", "gift"],
+                    &[("unit_price", "type"), ("gift", "lookup")],
                 ),
-                missing(&["quantity"], &["quantity"]),
+                missing(&["quantity"], &[("quantity", "type")]),
                 missing(&["id"], &[]),
-                missing(&["placed_at"], &["placed_at"]),
+                missing(&["placed_at"], &[("placed_at", "timestamp")]),
                 missing(&["quantity"], &[]),
                 ok(
                     [
@@ -459,7 +465,10 @@ mod delimited {
 
         assert_eq!(
             responses[3],
-            Response::Emptied(vec!["unit_price".into(), "gift".into()])
+            Response::Emptied(vec![
+                EmptiedField::new("unit_price", "type"),
+                EmptiedField::new("gift", "lookup"),
+            ])
         );
         assert_eq!(counts(status_counts), (4, 2, 4, 1));
     }
@@ -543,10 +552,10 @@ mod json {
                         ("total", Value::Float(9.99)),
                         ("created_at", timestamp(1_794_999_600, 0, 0)),
                     ],
-                    &["first_quantity", "paid"],
+                    &[("first_quantity", "type"), ("paid", "type")],
                 ),
                 missing(&["total"], &[]),
-                missing(&["id", "created_at"], &["created_at"]),
+                missing(&["id", "created_at"], &[("created_at", "type")]),
                 any_malformed(),
                 any_malformed(),
                 any_malformed(),
@@ -561,7 +570,9 @@ mod kv {
     use moldette::mapper::{Rule, TimestampDefaults};
     use moldette::parser::{Format, ParserSpec};
     use moldette::resp::RespSpec;
-    use moldette::{Context, Field, OutputSchema, Pipeline, Response, Timestamp, Type, Value};
+    use moldette::{
+        Context, EmptiedField, Field, OutputSchema, Pipeline, Response, Timestamp, Type, Value,
+    };
 
     #[test]
     fn runs_layer_specs_built_without_configuration() {
@@ -643,7 +654,7 @@ mod kv {
             pipeline.process(lines[0]),
             Response::MissingRequired {
                 fields: vec!["ordered_at".into()],
-                emptied: vec!["ordered_at".into()],
+                emptied: vec![EmptiedField::new("ordered_at", "timestamp")],
             }
         );
     }

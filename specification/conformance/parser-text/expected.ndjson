@@ -5,5 +5,5 @@
 {"status":"ok","fields":{"note":"read"},"emptied":[]}
 {"status":"ok","fields":{"note":"read"},"emptied":[]}
 {"status":"ok","fields":{"note":"read"},"emptied":[]}
-{"status":"ok","fields":{"line":"{\"order A-5\":1}","id":"A-5\":1}","note":"read"},"emptied":["quantity"]}
+{"status":"ok","fields":{"line":"{\"order A-5\":1}","id":"A-5\":1}","note":"read"},"emptied":["quantity"],"emptied_by":{"quantity":"extract"}}
 {"status":"ok","fields":{"note":"read"},"emptied":[]}

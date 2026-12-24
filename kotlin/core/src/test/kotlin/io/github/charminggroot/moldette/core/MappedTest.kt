@@ -10,10 +10,10 @@ class MappedTest {
     fun emptiedFieldsAreReportedAndAbsent() {
         val mapped = Mapped()
         mapped.insert("amount", Value.Float(12.5))
-        mapped.markEmptied("ordered_at")
+        mapped.markEmptied("ordered_at", "timestamp")
         assertEquals(Value.Float(12.5), mapped.get("amount"))
         assertNull(mapped.get("ordered_at"))
-        assertEquals(listOf("ordered_at"), mapped.emptied)
+        assertEquals(listOf(EmptiedField("ordered_at", "timestamp")), mapped.emptied)
     }
 
     @Test

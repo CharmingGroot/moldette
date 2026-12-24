@@ -298,38 +298,36 @@ impl CompiledRule {
     ) {
         let list = field.is_list();
         let primary = (self.source).read(&self.template, fields, list, recorder);
-        let mut found = primary.is_some();
-        let mut value = primary
-            .and_then(|got| (self.steps).convert_got(got, field, context, recorder, scratch));
-        if value.is_none() && !self.others.is_empty() {
-            let (read, other) = self.read_others(field, fields, context, recorder, scratch);
-            found |= read;
-            value = other;
+        let mut outcome =
+            primary.map(|got| (self.steps).convert_got(got, field, context, recorder, scratch));
+        if !matches!(outcome, Some(Ok(_))) && !self.others.is_empty() {
+            let other = self.read_others(field, fields, context, recorder, scratch);
+            outcome = other.or(outcome);
         }
-        if let (false, Some(default)) = (found, &self.declared.default) {
+        if let (None, Some(default)) = (&outcome, &self.declared.default) {
             recorder.constant(default);
             let converted = coerce(Cow::Borrowed(default.as_str()), field.ty());
             recorder.coerced(converted.as_ref());
-            value = converted.map(|value| (value, Vec::new()));
+            outcome = converted.map(|value| Ok((value, Vec::new())));
         }
-        match value {
-            Some((value, failed_items)) => {
-                for index in failed_items {
+        match outcome {
+            Some(Ok((value, failed_items))) => {
+                for (index, by) in failed_items {
                     telemetry::emptied(field.name());
-                    mapped.mark_emptied(format!("{}[{index}]", field.name()));
+                    mapped.mark_emptied(format!("{}[{index}]", field.name()), by.name());
                 }
                 mapped.insert(field.name(), value);
             }
-            None if found => {
+            Some(Err(by)) => {
                 telemetry::emptied(field.name());
-                mapped.mark_emptied(field.name());
+                mapped.mark_emptied(field.name(), by.name());
             }
             None => {}
         }
     }
 
-    /// Whether a source after the first reads a text, and the value of the
-    /// first of them that gives one.
+    /// The outcome of the first source after the first that gives a value, or
+    /// of the last one that reads a text.
     #[inline(never)]
     fn read_others<'a, R: Recorder<'a>>(
         &'a self,
@@ -338,19 +336,19 @@ impl CompiledRule {
         context: &Context,
         recorder: &mut R,
         scratch: &mut MapScratch,
-    ) -> (bool, Option<(Value<'a>, Vec<usize>)>) {
-        let mut found = false;
+    ) -> Option<Outcome<'a, 'a>> {
+        let mut outcome = None;
         for other in &self.others {
             let read = (other.source).read(&other.template, fields, field.is_list(), recorder);
-            found |= read.is_some();
+            let Some(got) = read else { continue };
             let steps = other.steps.as_ref().unwrap_or(&self.steps);
-            let value =
-                read.and_then(|got| steps.convert_got(got, field, context, recorder, scratch));
-            if value.is_some() {
-                return (found, value);
+            let converted = steps.convert_got(got, field, context, recorder, scratch);
+            if converted.is_ok() {
+                return Some(converted);
             }
+            outcome = Some(converted);
         }
-        (found, None)
+        outcome
     }
 
     /// The ops of the condition, then those of the sources.
@@ -370,6 +368,28 @@ impl CompiledRule {
     }
 }
 
+/// What gave no value for a text.
+#[derive(Clone, Copy)]
+enum Cause<'o> {
+    Op(&'o CompiledOp),
+    Type,
+    MaxItems,
+}
+
+impl<'o> Cause<'o> {
+    /// The name [`EmptiedField::by`](moldette_core::EmptiedField::by) gives.
+    fn name(self) -> &'o str {
+        match self {
+            Self::Op(op) => op.name(),
+            Self::Type => "type",
+            Self::MaxItems => "max_items",
+        }
+    }
+}
+
+/// The value of a text with the items left out of a list.
+type Outcome<'o, 'a> = Result<(Value<'a>, Vec<(usize, Cause<'o>)>), Cause<'o>>;
+
 impl Steps {
     /// These steps followed by those of the rule, of which at most one splits
     /// the text into items.
@@ -380,6 +400,8 @@ impl Steps {
         self
     }
 
+    // On the path of every rule, as `convert` and `convert_text`; see #157.
+    #[inline(always)]
     fn convert_got<'a, R: Recorder<'a>>(
         &'a self,
         got: Got<'a, '_>,
@@ -387,40 +409,54 @@ impl Steps {
         context: &Context,
         recorder: &mut R,
         scratch: &mut MapScratch,
-    ) -> Option<(Value<'a>, Vec<usize>)> {
+    ) -> Outcome<'a, 'a> {
         match got {
             Got::Read(read) => self.convert(read, field, context, recorder, scratch),
             Got::Detached(text) => self.detached(text, field, context, scratch),
         }
     }
 
-    fn detached(
-        &self,
+    fn detached<'o>(
+        &'o self,
         text: &str,
         field: &Field,
         context: &Context,
         scratch: &mut MapScratch,
-    ) -> Option<(Value<'static>, Vec<usize>)> {
+    ) -> Outcome<'o, 'static> {
         let read = Read::Text(Cow::Borrowed(text));
         let (value, failed) = self.convert(read, field, context, &mut Discard, scratch)?;
-        Some((value.into_owned(), failed))
+        Ok((value.into_owned(), failed))
     }
 
-    fn convert<'a, R: Recorder<'a>>(
-        &'a self,
+    #[inline(always)]
+    fn convert<'o: 'a, 'a, R: Recorder<'a>>(
+        &'o self,
         read: Read<'a>,
         field: &Field,
         context: &Context,
         recorder: &mut R,
         scratch: &mut MapScratch,
-    ) -> Option<(Value<'a>, Vec<usize>)> {
+    ) -> Outcome<'o, 'a> {
         let Some(limit) = field.item_limit() else {
             let Read::Text(text) = read else {
-                return None;
+                return Err(Cause::Type);
             };
             return convert_text(&self.via, text, field.ty(), context, recorder, scratch)
                 .map(|value| (value, Vec::new()));
         };
+        self.convert_list(read, limit, field.ty(), context, recorder, scratch)
+    }
+
+    #[inline(never)]
+    fn convert_list<'o: 'a, 'a, R: Recorder<'a>>(
+        &'o self,
+        read: Read<'a>,
+        limit: usize,
+        ty: Type,
+        context: &Context,
+        recorder: &mut R,
+        scratch: &mut MapScratch,
+    ) -> Outcome<'o, 'a> {
         let (items, per_item) = match read {
             Read::Items(items) => (items, &self.via[..]),
             Read::Text(text) => {
@@ -428,43 +464,48 @@ impl Steps {
                     Some(i) => (&self.via[..i], self.via.get(i), &self.via[i + 1..]),
                     None => (&[][..], None, &self.via[..]),
                 };
-                let text = apply_ops(leading, text, context, recorder, scratch)?;
+                let text =
+                    apply_ops(leading, text, context, recorder, scratch).map_err(Cause::Op)?;
                 (op::items(text, list_op), per_item)
             }
         };
         if items.len() > limit {
-            return None;
+            return Err(Cause::MaxItems);
         }
         let mut values = Vec::with_capacity(items.len());
         let mut failed = Vec::new();
         for (index, item) in items.into_iter().enumerate() {
             recorder.element(index, &item);
-            match convert_text(per_item, item, field.ty(), context, recorder, scratch) {
-                Some(value) => values.push(value),
-                None => failed.push(index),
+            match convert_text(per_item, item, ty, context, recorder, scratch) {
+                Ok(value) => values.push(value),
+                Err(by) => failed.push((index, by)),
             }
         }
-        Some((Value::List(values), failed))
+        Ok((Value::List(values), failed))
     }
 }
 
-fn convert_text<'a, R: Recorder<'a>>(
-    ops: &'a [CompiledOp],
+#[inline(always)]
+fn convert_text<'o: 'a, 'a, R: Recorder<'a>>(
+    ops: &'o [CompiledOp],
     text: Cow<'a, str>,
     ty: Type,
     context: &Context,
     recorder: &mut R,
     scratch: &mut MapScratch,
-) -> Option<Value<'a>> {
+) -> Result<Value<'a>, Cause<'o>> {
     let value = match (ops.split_last(), ty) {
         (Some((last @ CompiledOp::Timestamp(reader), leading)), Type::Timestamp) => {
-            let text = apply_ops(leading, text, context, recorder, scratch)?;
+            let text = apply_ops(leading, text, context, recorder, scratch).map_err(Cause::Op)?;
             let time = reader.read_rfc3339(&text, context.reference());
             recorder.step_time(last, time.as_ref());
-            to_timestamp(time?).map(Value::Timestamp)
+            to_timestamp(time.ok_or(Cause::Op(last))?).map(Value::Timestamp)
         }
-        _ => coerce(apply_ops(ops, text, context, recorder, scratch)?, ty),
+        _ => coerce(
+            apply_ops(ops, text, context, recorder, scratch).map_err(Cause::Op)?,
+            ty,
+        ),
     };
     recorder.coerced(value.as_ref());
-    value
+    value.ok_or(Cause::Type)
 }

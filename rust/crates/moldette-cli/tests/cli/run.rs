@@ -196,6 +196,7 @@ fn reference_time_gives_the_year_of_timestamps_without_one() {
             "status": "missing_required",
             "fields": ["time"],
             "emptied": ["time"],
+            "emptied_by": {"time": "timestamp"},
             "record": record,
         })
     };

@@ -12,11 +12,11 @@ public sealed interface Response {
      */
     public data class MissingRequired(
         public val fields: List<String>,
-        public val emptied: List<String>,
+        public val emptied: List<EmptiedField>,
     ) : Response
 
     /** Fields emptied by the mapper while strict mode is on (#5). */
-    public data class Emptied(public val fields: List<String>) : Response
+    public data class Emptied(public val fields: List<EmptiedField>) : Response
 }
 
 /**

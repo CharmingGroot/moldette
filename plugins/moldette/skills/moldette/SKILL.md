@@ -60,7 +60,8 @@ emptying fields that looked fine on paper.
 
 6. **Iterate** until every sample gives the expected status. An `emptied`
    field means a text was read but did not survive the ops or the type
-   conversion. A field of `missing_required` is also in `emptied` when its
+   conversion; `emptied_by` names the op, or `type` for the conversion
+   (from moldette 0.21). A field of `missing_required` is also in `emptied` when its
    text was rejected; otherwise nothing was read for it. `record` is the
    number of the record in the input. With `classifiers`, or when the
    configuration will be edited again, keep the samples with the values they
@@ -204,7 +205,7 @@ resp:
 
 ```json output
 {"status":"ok","fields":{"id":"A-1","customer":"C-100","total":25.5,"created_at":"2026-11-18T09:30:00Z"},"emptied":[]}
-{"status":"missing_required","fields":["total"],"emptied":["total"],"record":2}
+{"status":"missing_required","fields":["total"],"emptied":["total"],"emptied_by":{"total":"type"},"record":2}
 ```
 
 The second record's `total` is a text that is not a number, so the field has

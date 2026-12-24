@@ -1,8 +1,8 @@
 # Core: schemas, values and responses
 
 Status: Draft\
-Version: 0.13\
-Date: 2026-12-16
+Version: 0.21\
+Date: 2026-12-24
 
 ## Scope
 
@@ -77,14 +77,26 @@ A response has one of these statuses:
 
 | Status | Members |
 |---|---|
-| `ok` | `fields`: the fields that have a value, with their values, in schema order; `emptied`: the emptied fields |
-| `missing_required` | `fields`: the missing fields in schema order; `emptied`: the emptied fields, required or not |
-| `emptied` | `fields`: the emptied fields |
+| `ok` | `fields`: the fields that have a value, with their values, in schema order; `emptied`: the emptied fields; `emptied_by`: the cause of each |
+| `missing_required` | `fields`: the missing fields in schema order; `emptied`: the emptied fields, required or not; `emptied_by`: the cause of each |
+| `emptied` | `fields`: the emptied fields; `emptied_by`: the cause of each |
 | `malformed` | `reason`: why the record could not be read |
 
 An emptied field is named by its name. An emptied item of a list field is
 named `name[index]`, with its zero-based position among the parts the rule
 made.
+
+`emptied_by` gives each emptied field and item the cause of its missing value
+(#157):
+
+| Cause | When |
+|---|---|
+| the name of an op, such as `extract` | the op gave no value for the text |
+| `type` | the text does not convert to the field type |
+| `max_items` | the list has more items than its field allows |
+
+When a field has several sources, the cause is that of the last source whose
+text was read. A response without emptied fields has no `emptied_by`.
 
 A field in both lists of `missing_required` held a source text that ended
 without a value; a field only in `fields` had no source text.

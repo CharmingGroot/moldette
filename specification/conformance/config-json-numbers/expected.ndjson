@@ -1,4 +1,4 @@
 {"status":"ok","fields":{"id":"A-1","second":"a","skus":["S-1","S-2"],"placed_at":"2024-02-29T09:30:00+09:00","size":"large"},"emptied":[]}
-{"status":"emptied","fields":["second","skus","placed_at"],"record":2}
-{"status":"emptied","fields":["size"],"record":3}
+{"status":"emptied","fields":["second","skus","placed_at"],"emptied_by":{"second":"split","skus":"max_items","placed_at":"timestamp"},"record":2}
+{"status":"emptied","fields":["size"],"emptied_by":{"size":"classify"},"record":3}
 {"status":"ok","fields":{"id":"A-4","size":"unknown"},"emptied":[]}

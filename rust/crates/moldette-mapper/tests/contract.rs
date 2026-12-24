@@ -1,6 +1,8 @@
 use std::borrow::Cow;
 
-use moldette_core::{Field, FieldRecord, OutputSchema, SpecError, Timestamp, Type, Value};
+use moldette_core::{
+    EmptiedField, Field, FieldRecord, OutputSchema, SpecError, Timestamp, Type, Value,
+};
 use moldette_mapper::{MapperSpec, Rule};
 
 fn schema(fields: impl IntoIterator<Item = Field>) -> OutputSchema {
@@ -121,7 +123,11 @@ fn reports_values_ops_or_conversion_cannot_handle_as_emptied() {
     let mapped = spec.map(&record);
     assert_eq!(mapped.get("amount"), None);
     assert_eq!(mapped.get("region"), None);
-    assert_eq!(mapped.emptied().collect::<Vec<_>>(), ["amount", "region"]);
+    let emptied = [
+        EmptiedField::new("amount", "type"),
+        EmptiedField::new("region", "extract"),
+    ];
+    assert!(mapped.emptied().eq(&emptied));
     assert_eq!(mapped.get("id"), Some(&Value::Str("A-1".into())));
 }
 

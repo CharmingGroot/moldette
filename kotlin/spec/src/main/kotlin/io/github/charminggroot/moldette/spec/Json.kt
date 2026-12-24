@@ -1,5 +1,6 @@
 package io.github.charminggroot.moldette.spec
 
+import io.github.charminggroot.moldette.core.EmptiedField
 import io.github.charminggroot.moldette.core.Explain
 import io.github.charminggroot.moldette.core.ExplainClassifier
 import io.github.charminggroot.moldette.core.ExplainCondition
@@ -16,11 +17,15 @@ import io.github.charminggroot.moldette.core.Value
 // `missing_required` or `emptied`:
 //
 // - `ok`: `fields`, the mapped fields in schema order, and `emptied`, the
-//   names of fields emptied by a fallback.
+//   names of the fields whose text gave no value.
 // - `malformed`: `reason`.
 // - `missing_required`: `fields`, the names of the required fields without a
 //   value, and `emptied`, the names of every emptied field.
 // - `emptied`: `fields`, the names of the fields.
+//
+// When there are emptied fields, `emptied_by` follows their names: an object
+// of what gave no value for each, the name of an op, `type` for the
+// conversion to the field type or `max_items` (#157).
 //
 // A response other than `ok` can name its record with `record`, a number.
 //
@@ -57,7 +62,7 @@ public class JsonResponse private constructor(
                     writeValue(out, value)
                 }
                 out.append("},\"emptied\":")
-                writeStrings(out, response.mapped.emptied)
+                writeEmptied(out, response.mapped.emptied)
             }
             is Response.Malformed -> {
                 out.append("\"malformed\",\"reason\":")
@@ -67,11 +72,11 @@ public class JsonResponse private constructor(
                 out.append("\"missing_required\",\"fields\":")
                 writeStrings(out, response.fields)
                 out.append(",\"emptied\":")
-                writeStrings(out, response.emptied)
+                writeEmptied(out, response.emptied)
             }
             is Response.Emptied -> {
                 out.append("\"emptied\",\"fields\":")
-                writeStrings(out, response.fields)
+                writeEmptied(out, response.fields)
             }
         }
         if (record != null && response !is Response.Ok) out.append(",\"record\":").append(record.toString())
@@ -280,6 +285,23 @@ private fun writeSteps(
         out.append('}')
     }
     out.append(']')
+}
+
+/** Writes the names of `emptied`, then `emptied_by` unless there are none (#157). */
+private fun writeEmptied(
+    out: Appendable,
+    emptied: List<EmptiedField>,
+) {
+    writeStrings(out, emptied.map { it.name })
+    if (emptied.isEmpty()) return
+    out.append(",\"emptied_by\":{")
+    emptied.forEachIndexed { index, field ->
+        if (index > 0) out.append(',')
+        writeString(out, field.name)
+        out.append(':')
+        writeString(out, field.by)
+    }
+    out.append('}')
 }
 
 private fun writeStrings(

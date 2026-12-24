@@ -318,6 +318,7 @@ release `v0.17.0`, the conditions release `v0.18.0`, the classifiers release
 4. `candidates` of a rule, sources with their own ops that are tried in order, in Rust and Kotlin, specification 0.21 (#331)
 5. `regex_size_kib` of the `limits` section, for size limits below 1 MiB, in Rust and Kotlin, specification 0.21 (#332)
 6. the format `text`, which gives the whole record as one field, in Rust and Kotlin, specification 0.21 (#334)
+7. `emptied_by` in a response, what gave no value for each emptied field, in Rust and Kotlin, specification 0.21 (#157)
 
 ## After v0.21
 

@@ -29,7 +29,7 @@ pub use explain::{
     Explain, ExplainClassifier, ExplainCondition, ExplainField, ExplainRead, ExplainSource,
     ExplainStep,
 };
-pub use mapped::Mapped;
+pub use mapped::{EmptiedField, Mapped};
 pub use names::validate_field_names;
 pub use pattern::{
     PatternErrorKind, RegexLimits, can_match_empty, check_pattern, matches_every_text,

@@ -1,5 +1,6 @@
 package io.github.charminggroot.moldette.resp
 
+import io.github.charminggroot.moldette.core.EmptiedField
 import io.github.charminggroot.moldette.core.Field
 import io.github.charminggroot.moldette.core.Mapped
 import io.github.charminggroot.moldette.core.OutputSchema
@@ -30,7 +31,7 @@ class ContractTest {
     private fun withEmptied(
         mapped: Mapped,
         vararg names: String,
-    ): Mapped = mapped.apply { names.forEach(::markEmptied) }
+    ): Mapped = mapped.apply { names.forEach { markEmptied(it, "type") } }
 
     @Test
     fun okReturnsMappedUnchanged() {
@@ -56,10 +57,10 @@ class ContractTest {
         assertEquals(Response.MissingRequired(listOf("amount"), emptyList()), spec.respond(withoutAmount))
         val emptiedAmount =
             Mapped().apply {
-                markEmptied("amount")
+                markEmptied("amount", "extract")
                 insert("coupon", Value.Str("WELCOME"))
             }
-        assertEquals(Response.MissingRequired(listOf("id", "amount"), listOf("amount")), spec.respond(emptiedAmount))
+        assertEquals(Response.MissingRequired(listOf("id", "amount"), listOf(EmptiedField("amount", "extract"))), spec.respond(emptiedAmount))
     }
 
     @Test
@@ -76,11 +77,11 @@ class ContractTest {
         assertEquals(Response.Ok(extra), strict.respond(extra))
         assertIs<Response.Ok>(lenient.respond(withEmptied(complete(), "discount", "note")))
         assertEquals(
-            Response.Emptied(listOf("note", "discount")),
+            Response.Emptied(listOf(EmptiedField("note", "type"), EmptiedField("discount", "type"))),
             strict.respond(withEmptied(complete(), "discount", "note")),
         )
         assertEquals(
-            Response.MissingRequired(listOf("id", "amount"), listOf("note")),
+            Response.MissingRequired(listOf("id", "amount"), listOf(EmptiedField("note", "type"))),
             strict.respond(withEmptied(Mapped(), "note")),
         )
     }

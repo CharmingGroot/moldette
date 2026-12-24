@@ -74,7 +74,7 @@ failed: {path}: example 2 at line 4
   code: expected no value, got "NONE"
   applied: no rule of mapper.classifiers[0]
 failed: {path}: example 3 at line 6
-  status: expected malformed, got {{"status":"ok","fields":{{"code":"NONE"}},"emptied":["ratio"]}}
+  status: expected malformed, got {{"status":"ok","fields":{{"code":"NONE"}},"emptied":["ratio"],"emptied_by":{{"ratio":"type"}}}}
   applied: no rule of mapper.classifiers[0]
 failed: {path}: example 4 at line 8
   status: expected ok, got {{"status":"malformed","reason":"expected a JSON object, found an array"}}

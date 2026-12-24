@@ -1,5 +1,6 @@
 package io.github.charminggroot.moldette.mapper
 
+import io.github.charminggroot.moldette.core.EmptiedField
 import io.github.charminggroot.moldette.core.Field
 import io.github.charminggroot.moldette.core.FieldRecord
 import io.github.charminggroot.moldette.core.OutputSchema
@@ -71,7 +72,7 @@ class ContractTest {
         val mapped = spec.map(record("id" to "A-1", "amount" to "twelve", "region" to "north"))
         assertNull(mapped.get("amount"))
         assertNull(mapped.get("region"))
-        assertEquals(listOf("amount", "region"), mapped.emptied)
+        assertEquals(listOf(EmptiedField("amount", "type"), EmptiedField("region", "extract")), mapped.emptied)
         assertEquals(Value.Str("A-1"), mapped.get("id"))
     }
 
