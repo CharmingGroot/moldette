@@ -58,7 +58,7 @@ Each layer is usable on its own and exchanges only `moldette-core` types (#3).
 ```
 moldette-core      Value, FieldRecord, OutputSchema, Mapped, Response, SpecError
    ^      ^      ^
-parser  mapper  resp          each depends on core only
+parser  mapper  resp          each depends on core only; mapper also on moldette-expr
    ^      ^      ^
 moldette-config     configuration -> specs, cross-layer checks, lineage
    ^
@@ -70,6 +70,7 @@ moldette-cli   moldette-sidecar    `moldette` binary; record processing over HTT
 moldette-spec       output formats of responses (JSON); depends on moldette-core only
 ```
 
+`moldette-expr` holds the expression language and depends on core only (#341).
 No pipeline crate depends on `moldette-spec`, so the library has no
 serialization dependency (#84).
 
@@ -78,11 +79,11 @@ serialization dependency (#84).
 | Layer | Components |
 |---|---|
 | parser | `json`, `delimited`, `regex`, `kv` (`value_end` #330), `text` (#334), header + body composition; `empty_as_none`, `none_values` (#95), `ignored` (#252), `columns` and `header` (#125) |
-| mapper | rule keys `target`, `from`, `coalesce`, `constant`, `template` (#209), `candidates` (#331), `via`, `fallback` (#14), `default` (#95); ops `trim`, `split`, `extract`, `replace`, `lowercase`, `uppercase` (#209), `lookup` (`default`, `keep_unmatched`), `timestamp` (`year`, `offset`, `time_zone` #208, the caller's reference time #149), `classify` (`default`, #151), `empty_as_none`; implicit coercion to string, int, float, bool, timestamp, ip; `explain` (#6, #39) |
+| mapper | rule keys `target`, `from`, `coalesce`, `constant`, `template` (#209), `candidates` (#331), `expr` (experimental, #341), `via`, `fallback` (#14), `default` (#95); ops `trim`, `split`, `extract`, `replace`, `lowercase`, `uppercase` (#209), `lookup` (`default`, `keep_unmatched`), `timestamp` (`year`, `offset`, `time_zone` #208, the caller's reference time #149), `classify` (`default`, #151), `empty_as_none`; implicit coercion to string, int, float, bool, timestamp, ip; `explain` (#6, #39) |
 | resp | statuses `Ok`, `Malformed`, `MissingRequired`, `Emptied` (strict mode, #5); strict mode |
 
-Custom parsers and ops are registered as Rust types. Configuration has no
-expression language (#4).
+Custom parsers and ops are registered as Rust types. The expression language
+of `expr` and `when` is experimental (#341, instead of #4).
 
 ## Cross-cutting rules
 

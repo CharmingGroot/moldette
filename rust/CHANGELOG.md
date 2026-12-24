@@ -28,6 +28,42 @@ implements specification 0.20, and 0.21.0 implements specification 0.21.
 
 ## Unreleased
 
+This version implements specification 0.22.
+
+### Added
+
+- `moldette-expr`: a new crate with the expression language, which
+  `moldette-mapper` runs. Expressions are experimental: a minor release may
+  change what one means (#341).
+- `moldette-mapper`: `Rule::expression` gives the value of a field from an
+  expression such as `float(price) * int(quantity)`, and
+  `Condition::expression` tests one. Types are checked when the specification
+  is built (#341).
+- `moldette-config`: the key `expr` of a rule, in place of `from`, `coalesce`,
+  `constant`, `template` and `candidates`, and a `when` written as a text, also
+  inside `all` and `any` and in the rules of a classifier. The model has
+  `SourceEntry::Expression` and `ConditionEntry::Expression`, and the lineage
+  `LineageSource::Expression` and `LineageCondition::Expression` with a
+  `LineageExpression` (#341).
+- `moldette-config`: `moldette check` and the report of a built configuration
+  give an error for an expression that reads the text of a list, with
+  `DiagnosticKind::ListSourceInExpression`, and a warning for `price ?? amount`
+  in a field that is not a `string`, with `DiagnosticKind::FieldBeforeFallback`.
+  The findings about `timestamp` formats cover those in expressions (#341).
+- `moldette-core`: `SpecError::InvalidExpression` with `ExpressionError` and
+  `ExpressionErrorKind`, `ExplainSource::Expression`,
+  `ExplainCondition::with_expression`, `expression` and `reads`, and `Display`
+  for `Type` (#341).
+- `moldette-spec` and `moldette-cli`: the explain record and the lineage show
+  an expression as `{"expr": "..."}` with the fields it reads (#341).
+
+### Changed
+
+- `moldette-core`: `ExplainCondition::field` returns an `Option`, `None` for an
+  expression, and `ExplainCondition` no longer implements `Eq` (#341).
+- `moldette-config`: a `when` that is a text is read as an expression. It was
+  rejected with `expected a map` before (#341).
+
 ## 0.21.0 (2026-12-24)
 
 This release implements specification 0.21.

@@ -291,6 +291,10 @@ impl Encoder {
                 self.tag(4);
                 self.list(candidates, Self::candidate);
             }
+            SourceEntry::Expression(text) => {
+                self.tag(5);
+                self.text(text);
+            }
         }
     }
 
@@ -354,6 +358,10 @@ impl Encoder {
                 self.tag(24 + with_when / 4 + with_default / 3);
                 self.list(candidates, Self::candidate);
             }
+            SourceEntry::Expression(text) => {
+                self.tag(32 + with_when / 4 + with_default / 3);
+                self.text(text);
+            }
         }
         self.option(fallback.as_ref(), |encoder, name| encoder.text(name));
         self.list(via, Self::op);
@@ -385,6 +393,10 @@ impl Encoder {
             ConditionEntry::Any(conditions) => {
                 self.tag(2);
                 self.list(conditions, Self::condition);
+            }
+            ConditionEntry::Expression(text) => {
+                self.tag(4);
+                self.text(text);
             }
         }
     }

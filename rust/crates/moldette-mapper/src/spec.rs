@@ -2288,8 +2288,8 @@ mod tests {
         assert_eq!(
             tests,
             [
-                (0, "state", vec![("trim", Some("open"))], false),
-                (1, "state", vec![], true),
+                (0, Some("state"), vec![("trim", Some("open"))], false),
+                (1, Some("state"), vec![], true),
             ]
         );
         assert!(field.reads()[0].steps().is_empty());
@@ -2308,7 +2308,10 @@ mod tests {
             field
                 .conditions()
                 .iter()
-                .map(|condition| (condition.field(), condition.text(), condition.holds()))
+                .map(|condition| {
+                    let field = condition.field().expect("condition on a field");
+                    (field, condition.text(), condition.holds())
+                })
                 .collect()
         };
         assert_eq!(
@@ -2384,6 +2387,26 @@ mod tests {
 
         fn coerced(&mut self, value: Option<&Value<'a>>) {
             self.0.push(format!("coerced {value:?}"));
+        }
+
+        fn condition_expression(&mut self, rule: usize, text: &'a str) {
+            self.0.push(format!("condition {rule} {text:?}"));
+        }
+
+        fn expression(&mut self, text: &'a str) {
+            self.0.push(format!("expression {text:?}"));
+        }
+
+        fn called(&mut self, function: &'static str, value: Option<&Value<'a>>) {
+            self.0.push(format!("called {function} {value:?}"));
+        }
+
+        fn result(&mut self, value: &Value<'a>) {
+            self.0.push(format!("result {value:?}"));
+        }
+
+        fn evaluated(&mut self, value: Option<&Value<'a>>) {
+            self.0.push(format!("evaluated {value:?}"));
         }
     }
 

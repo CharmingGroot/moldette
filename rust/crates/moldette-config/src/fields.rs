@@ -25,21 +25,32 @@ pub(crate) fn parser_field_names<'s>(
     names
 }
 
-/// The tests of a condition at `path`, each with its own path.
-pub(crate) fn condition_tests<'c>(
+/// A part of a condition that reads fields.
+#[derive(Clone, Copy)]
+pub(crate) enum ConditionPart<'c> {
+    Test(&'c FieldTestEntry),
+    Expression(&'c str),
+}
+
+/// The tests and expressions of a condition at `path`, each with its own
+/// path.
+pub(crate) fn condition_parts<'c>(
     entry: &'c ConditionEntry,
     path: &str,
-) -> Vec<(String, &'c FieldTestEntry)> {
+) -> Vec<(String, ConditionPart<'c>)> {
     let list = |key: &str, conditions: &'c [ConditionEntry]| {
         let list_path = key_path(path, key);
         conditions
             .iter()
             .enumerate()
-            .flat_map(|(i, condition)| condition_tests(condition, &index_path(&list_path, i)))
+            .flat_map(|(i, condition)| condition_parts(condition, &index_path(&list_path, i)))
             .collect()
     };
     match entry {
-        ConditionEntry::Test(test) => vec![(path.to_owned(), test)],
+        ConditionEntry::Test(test) => vec![(path.to_owned(), ConditionPart::Test(test))],
+        ConditionEntry::Expression(text) => {
+            vec![(path.to_owned(), ConditionPart::Expression(text))]
+        }
         ConditionEntry::All(conditions) => list("all", conditions),
         ConditionEntry::Any(conditions) => list("any", conditions),
     }

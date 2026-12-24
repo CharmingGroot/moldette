@@ -1,7 +1,7 @@
 # Mapper
 
 Status: Draft\
-Version: 0.21\
+Version: 0.22\
 Date: 2026-12-24
 
 ## Scope
@@ -14,7 +14,8 @@ fields.
 
 The field types and the text each accepts, defined in `core.md`. The syntax of
 regular expressions, defined in `syntax/regex.md`, and of `timestamp`
-formats, defined in `syntax/timestamps.md`.
+formats, defined in `syntax/timestamps.md`. Expressions, defined in
+`expression.md`.
 
 ## Terminology
 
@@ -58,11 +59,12 @@ conditions (Conditions).
 | Key | Value | Required |
 |---|---|---|
 | `target` | the schema field | yes |
-| `from` | the parser field to read | one of `from`, `coalesce`, `constant`, `template` and `candidates` |
-| `coalesce` | parser fields; the first one present in the record is read | one of `from`, `coalesce`, `constant`, `template` and `candidates` |
-| `constant` | a text taken without reading the record | one of `from`, `coalesce`, `constant`, `template` and `candidates` |
-| `template` | a text in which `{name}` is the text of the parser field `name` | one of `from`, `coalesce`, `constant`, `template` and `candidates` |
-| `candidates` | sources with their own ops, tried in order (Candidates) | one of `from`, `coalesce`, `constant`, `template` and `candidates` |
+| `from` | the parser field to read | exactly one of `from` to `expr` |
+| `coalesce` | parser fields; the first one present in the record is read | exactly one of `from` to `expr` |
+| `constant` | a text taken without reading the record | exactly one of `from` to `expr` |
+| `template` | a text in which `{name}` is the text of the parser field `name` | exactly one of `from` to `expr` |
+| `candidates` | sources with their own ops, tried in order (Candidates) | exactly one of `from` to `expr` |
+| `expr` | an expression that gives the value (Expressions) | exactly one of `from` to `expr` |
 | `fallback` | the parser field read when the source gives no value, after ops and conversion | no |
 | `default` | the text taken when no source text is read; it MUST convert to the field type | no |
 | `via` | ops applied in order to the text before conversion | no |
@@ -102,10 +104,49 @@ For a list field, a candidate that gives a list fills the field, also when some
 of its items are left out. The ops of the candidate and those of the rule have
 at most one `split` without `index` together (Lists).
 
+### Expressions
+
+`expr` is a text with an expression (`expression.md`), which gives the value of
+the field from one or more fields of the record (#341). It is experimental, as
+that document says. The type of the expression MUST be the field type, with two
+exceptions:
+
+- a `string` is converted to the field type as a source text is
+- an `int` is converted to the closest double for a `float` field
+
+When the expression is absent, `default` applies, and without it the field has
+no value. When the expression fails, or its text does not convert, the field is
+emptied with the cause of the expression, or `type`.
+
+The conversion comes after the whole expression. For a `float` field,
+`price ?? amount` gives the text of `price` whenever the field is in the
+record, also when it is not a number, while `float(price) ?? float(amount)`
+goes on to `amount`. The configuration check warns about the first form
+(`configuration.md`).
+
+`expr` MUST be rejected with `via` or `fallback` in the same rule, and for a
+list field. A field whose path has `-` (`parser.md`) is only read by `exists`.
+
+```yaml
+rules:
+  - target: total
+    expr: 'round(float(price) * float(quantity), 2) ?? float(amount)'
+  - target: size
+    expr: 'if(int(quantity) >= 100, "bulk", "retail")'
+  - target: discount
+    from: discount
+    when: 'status == "paid" && float(total) > 100'
+```
+
 ## Conditions
 
-`when` is a condition: a map with `field`, the parser field it tests, and
-exactly one test (#309), or a map with `all` or `any` alone (#318).
+`when` is a condition, in one of three forms:
+
+- a map with `field`, the parser field it tests, and exactly one test (#309)
+- a map with `all` or `any` alone (#318)
+- a text with an expression of the type `bool` (`expression.md`), which is
+  experimental (#341). The condition holds when the expression gives `true`,
+  and not when it gives `false`, is absent or fails.
 
 | Key | Value | The condition holds when |
 |---|---|---|
@@ -123,8 +164,9 @@ exactly one test (#309), or a map with `all` or `any` alone (#318).
 | `all` | a list of one or more conditions | each of them holds |
 | `any` | a list of one or more conditions | one of them holds |
 
-The conditions of `all` and `any` are written as `when` is, so they nest. They
-are tested in order, and the tests end as soon as the result is known.
+The conditions of `all` and `any` are written as `when` is, so they nest and
+can be expressions. They are tested in order, and the tests end as soon as the
+result is known.
 
 A test other than `exists` MAY have the key `via`, a list of ops (Ops) applied
 in order to the text of the field before the test. When an op gives no value,
@@ -176,8 +218,8 @@ rules:
 A classifier reads one text, finds the first of its rules that applies, and
 gives the values of that rule as fields (#320). The rules of the mapper read
 these fields by name as they read parser fields: in `from`, `coalesce`,
-`template`, `fallback` and `when`, and for a schema field of the same name
-without a rule. Where the rest of this document says "in the record" of a
+`template`, `expr`, `fallback` and `when`, and for a schema field of the same
+name without a rule. Where the rest of this document says "in the record" of a
 field a rule reads, a field a classifier gives counts as well.
 
 | Key | Value | Required |
@@ -342,5 +384,5 @@ rule has no `split` without `index`.
 
 | Error | When |
 |---|---|
-| configuration rejected | a rule for a field not in the schema, a rule after a rule without `when` for the same field, a classifier without exactly one of `from`, `coalesce` and `template`, with an empty `fields` or `rules`, with a name in `fields` that is empty or that it or another classifier has already, with a name in `values` or `default` that is not in `fields`, with a rule without `pattern` and `when`, with an invalid `pattern` or with a `split` without `index`, a condition without exactly one of `field`, `all` and `any`, a `field` with none or more than one test, a test or `via` next to `all` or `any`, `via` with `exists`, an empty `in`, `all` or `any`, a `split` without `index` in a condition, an invalid `matches` pattern, none or more than one of `from`, `coalesce`, `constant`, `template` and `candidates`, an empty `candidates`, a candidate without exactly one of `from` and `template`, `candidates` with `fallback`, a `template` with a `{` not closed, an empty name or a lone `}`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, `offset` with `time_zone`, a `time_zone` not in the time zone database, a `replace` pattern that can match the empty text, a `with` that refers to a group the pattern does not have or has another `$`, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
-| emptied | a source text was read and the field or an item ends without a value; the cause is reported with it (`core.md`) |
+| configuration rejected | a rule for a field not in the schema, a rule after a rule without `when` for the same field, a classifier without exactly one of `from`, `coalesce` and `template`, with an empty `fields` or `rules`, with a name in `fields` that is empty or that it or another classifier has already, with a name in `values` or `default` that is not in `fields`, with a rule without `pattern` and `when`, with an invalid `pattern` or with a `split` without `index`, a condition that is a map without exactly one of `field`, `all` and `any`, a `field` with none or more than one test, a test or `via` next to `all` or `any`, `via` with `exists`, an empty `in`, `all` or `any`, a `split` without `index` in a condition, an invalid `matches` pattern, an expression that `expression.md` rejects or whose type the field or the condition does not take, `expr` with `via` or `fallback` or for a list field, none or more than one of `from`, `coalesce`, `constant`, `template`, `candidates` and `expr`, an empty `candidates`, a candidate without exactly one of `from` and `template`, `candidates` with `fallback`, a `template` with a `{` not closed, an empty name or a lone `}`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, `offset` with `time_zone`, a `time_zone` not in the time zone database, a `replace` pattern that can match the empty text, a `with` that refers to a group the pattern does not have or has another `$`, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
+| emptied | a source text was read and the field or an item ends without a value, or the expression of the field fails; the cause is reported with it (`core.md`) |

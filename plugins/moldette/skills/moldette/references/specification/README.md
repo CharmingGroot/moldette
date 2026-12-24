@@ -1,7 +1,7 @@
 # moldette specification
 
 Status: Draft\
-Version: 0.21\
+Version: 0.22\
 Date: 2026-12-24
 
 This directory defines what every implementation of moldette does: which
@@ -21,6 +21,7 @@ is fixed.
 | `framing.md` | splitting input into records: lines, multi-line records, JSON values |
 | `parser.md` | the `parser` section and its formats |
 | `mapper.md` | the `mapper` section, rules, ops and lists |
+| `expression.md` | the expressions of a rule and of a condition: syntax, types, functions, missing values |
 | `resp.md` | the `resp` section and the status of a response |
 | `syntax/regex.md` | regular expressions |
 | `syntax/values.md` | the text of integers, floats, flags and IP addresses, read and written |
@@ -55,6 +56,7 @@ version.
 | 0.19 | the `classifiers` of the mapper, lists of rules that each give several fields at once (#320) |
 | 0.20 | the warnings of the configuration check about rules of a `classify` op or a classifier that never apply because of an earlier rule (#324) |
 | 0.21 | the kind `capture_groups` of the error of an `extract` pattern without exactly one capture group (#335); the warning of the configuration check about a `timestamp` format that has `Z`, `UTC` or `GMT` as text and is read in another offset (#333); `value_end` of the `kv` format (#330); the `candidates` of a rule, sources with their own ops that are tried in order (#331); `regex_size_kib` of the `limits` section (#332); the `text` format (#334); the member `emptied_by` of a response, what gave no value for each emptied field (#157) |
+| 0.22 | expressions, as the `expr` of a rule and as a `when` written as a text, experimental (#341) |
 
 Each implementation records the specification version it implements in its
 README and CHANGELOG. A release of an implementation that fixes a difference

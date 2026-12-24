@@ -23,6 +23,59 @@ pub enum SpecError {
         pattern: String,
         kind: PatternErrorKind,
     },
+    /// An expression was rejected. `field` is the output field of its rule,
+    /// or `None` for the expression of a condition (#341).
+    InvalidExpression {
+        field: Option<String>,
+        text: String,
+        error: Box<ExpressionError>,
+    },
+}
+
+/// Why an expression was rejected and where (#341).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExpressionError {
+    kind: ExpressionErrorKind,
+    message: String,
+    offset: usize,
+}
+
+impl ExpressionError {
+    /// An error at the byte `offset` of the expression.
+    pub fn new(kind: ExpressionErrorKind, message: impl Into<String>, offset: usize) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+            offset,
+        }
+    }
+
+    pub fn kind(&self) -> ExpressionErrorKind {
+        self.kind
+    }
+
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    pub fn offset(&self) -> usize {
+        self.offset
+    }
+}
+
+/// The kind of an [`ExpressionError`], the same in every implementation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ExpressionErrorKind {
+    Syntax,
+    /// An operator, a function, the field or the condition does not take the
+    /// type.
+    Type,
+    /// A function that does not exist or an argument it does not take.
+    Argument,
+    /// Too long, too deep or too many nodes.
+    Limit,
+    Pattern(PatternErrorKind),
 }
 
 impl fmt::Display for SpecError {
@@ -46,6 +99,15 @@ impl fmt::Display for SpecError {
                 pattern,
                 kind,
             } => write!(f, "argument `{name}` has pattern `{pattern}`: {kind}"),
+            Self::InvalidExpression { text, error, .. } => {
+                let before = text.get(..error.offset).unwrap_or(text);
+                let character = before.chars().count() + 1;
+                write!(
+                    f,
+                    "expression is not valid at character {character}: {}",
+                    error.message
+                )
+            }
         }
     }
 }
@@ -65,6 +127,23 @@ mod tests {
         assert_eq!(
             err.to_string(),
             "argument `delimiter` has invalid value `\"`"
+        );
+    }
+
+    #[test]
+    fn invalid_expression_counts_characters() {
+        let err = SpecError::InvalidExpression {
+            field: None,
+            text: "\"ß\" +".into(),
+            error: Box::new(ExpressionError::new(
+                ExpressionErrorKind::Syntax,
+                "expected a value",
+                6,
+            )),
+        };
+        assert_eq!(
+            err.to_string(),
+            "expression is not valid at character 6: expected a value"
         );
     }
 

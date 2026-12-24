@@ -24,7 +24,7 @@ mod value;
 
 pub use backtrack::{BacktrackRegex, Spans, StepLimitError};
 pub use context::Context;
-pub use error::SpecError;
+pub use error::{ExpressionError, ExpressionErrorKind, SpecError};
 pub use explain::{
     Explain, ExplainClassifier, ExplainCondition, ExplainField, ExplainRead, ExplainSource,
     ExplainStep,
@@ -59,6 +59,7 @@ mod tests {
         assert_send_sync::<StatusCounts>();
         assert_send_sync::<OutputSchema>();
         assert_send_sync::<SpecError>();
+        assert_send_sync::<ExpressionError>();
         assert_send_sync::<PatternErrorKind>();
         assert_send_sync::<RegexLimits>();
         assert_send_sync::<BacktrackRegex>();

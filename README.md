@@ -216,6 +216,7 @@ records and find out why a field is empty:
 |---|---|
 | Input | JSON, CSV and other delimited text, `key=value` pairs, and anything a regular expression can read. One format can be nested in a field of another. |
 | Operations | trim, split, extract, replace, change case, look up in a table, classify by pattern, parse timestamps, combine fields |
+| Expressions (experimental) | calculate a value from several fields, like `round(float(price) * int(quantity), 2)`, with types checked before the first record |
 | Missing values | try several fields in order, then a fallback, a default or a constant |
 | Conditions | apply a rule only when other fields equal a text, match a pattern, exist or hold a number above or below a limit |
 | Classification | find the first of many patterns and conditions that applies, and fill several fields from it, such as a code, a category and a level |
@@ -244,9 +245,9 @@ repeated, and the orders and order lines are generated. Every record comes out
 
 ## When to use something else
 
-- Your rules need arithmetic inside the YAML file. A rule can depend on other
-  fields with `when`, but there is no expression language, so calculations go
-  into an op you register from Rust or Kotlin.
+- Your rules need a full scripting language. [Expressions](https://github.com/CharmingGroot/moldette/blob/main/docs/CONFIGURATION.md#expressions)
+  calculate the value of a field, but they have no loops or variables. Anything
+  beyond them goes into an op you register from Rust or Kotlin.
 - You need to join, aggregate, deduplicate or split records. moldette looks at
   one record at a time.
 - You want one tool that also fetches and stores the data. moldette reads files,

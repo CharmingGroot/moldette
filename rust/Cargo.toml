@@ -14,6 +14,7 @@ repository = "https://github.com/CharmingGroot/moldette"
 moldette = { path = "crates/moldette", version = "0.21.0" }
 moldette-config = { path = "crates/moldette-config", version = "0.21.0" }
 moldette-core = { path = "crates/moldette-core", version = "0.21.0" }
+moldette-expr = { path = "crates/moldette-expr", version = "0.21.0" }
 moldette-mapper = { path = "crates/moldette-mapper", version = "0.21.0" }
 moldette-parser = { path = "crates/moldette-parser", version = "0.21.0" }
 moldette-resp = { path = "crates/moldette-resp", version = "0.21.0" }

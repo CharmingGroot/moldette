@@ -1,7 +1,7 @@
 # Core: schemas, values and responses
 
 Status: Draft\
-Version: 0.21\
+Version: 0.22\
 Date: 2026-12-24
 
 ## Scope
@@ -92,7 +92,8 @@ made.
 | Cause | When |
 |---|---|
 | the name of an op, such as `extract` | the op gave no value for the text |
-| `type` | the text does not convert to the field type |
+| `type` | the text does not convert to the field type, or to the type of a function of an expression |
+| the name of a function or an operator of an expression, such as `round` or `/` | it gave no value (`expression.md`) |
 | `max_items` | the list has more items than its field allows |
 
 When a field has several sources, the cause is that of the last source whose

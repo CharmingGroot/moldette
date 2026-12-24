@@ -64,6 +64,7 @@ impl Diagnostic {
             | DiagnosticKind::SplitOfListSource { .. }
             | DiagnosticKind::ListSourceInTemplate { .. }
             | DiagnosticKind::ListSourceInCondition { .. }
+            | DiagnosticKind::ListSourceInExpression { .. }
             | DiagnosticKind::ListSourceInClassifier(_)
             | DiagnosticKind::ClassifiedParserField(_) => Severity::Error,
             DiagnosticKind::AbsentField(_)
@@ -72,7 +73,8 @@ impl Diagnostic {
             | DiagnosticKind::YearWithoutCentury(_)
             | DiagnosticKind::UtcNameWithoutOffset(_)
             | DiagnosticKind::RepeatedRule { .. }
-            | DiagnosticKind::RuleForEveryText(_) => Severity::Warning,
+            | DiagnosticKind::RuleForEveryText(_)
+            | DiagnosticKind::FieldBeforeFallback(_) => Severity::Warning,
         }
     }
 
@@ -135,6 +137,9 @@ pub enum DiagnosticKind {
     /// The `when` of a rule tests the text of a parser field whose JSON path
     /// reads every element of an array, which has no text (#309). An error.
     ListSourceInCondition { field: String, source: String },
+    /// The `expr` of a rule reads the text of a parser field whose JSON path
+    /// reads every element of an array outside `exists` (#341). An error.
+    ListSourceInExpression { field: String, source: String },
     /// A classifier reads the text of a parser field whose JSON path reads
     /// every element of an array, or a condition in it tests the text (#320).
     /// An error.
@@ -161,6 +166,11 @@ pub enum DiagnosticKind {
     /// text and the rule has no `when`, so no later rule with a pattern
     /// applies (#324). A warning.
     RuleForEveryText(String),
+    /// The `expr` of this field, which is not a `string`, is `a ?? b` with a
+    /// field before the last `??`. The text of the field is the value whenever
+    /// the field is in the record, also when it does not convert (#341). A
+    /// warning.
+    FieldBeforeFallback(String),
 }
 
 impl fmt::Display for DiagnosticKind {
@@ -192,6 +202,10 @@ impl fmt::Display for DiagnosticKind {
                 f,
                 "the condition of field `{field}` tests the text of parser field `{source}`, which gives a list"
             ),
+            Self::ListSourceInExpression { field, source } => write!(
+                f,
+                "the expression of field `{field}` reads the text of parser field `{source}`, which gives a list"
+            ),
             Self::ListSourceInClassifier(source) => write!(
                 f,
                 "a classifier reads the text of parser field `{source}`, which gives a list"
@@ -213,6 +227,10 @@ impl fmt::Display for DiagnosticKind {
             Self::RuleForEveryText(pattern) => write!(
                 f,
                 "later rules with a pattern never apply, as every text matches `{pattern}`"
+            ),
+            Self::FieldBeforeFallback(field) => write!(
+                f,
+                "a field before `??` in the expression of field `{field}` is taken also when its text does not convert; convert each side, as in `float(a) ?? float(b)`"
             ),
         }
     }

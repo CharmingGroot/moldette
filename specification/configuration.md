@@ -86,24 +86,25 @@ error fails the build and a warning does not.
 | a `when` tests a parser field whose path has `-` with another test than `exists`, or an expression reads it outside `exists` | error |
 | a classifier reads the text of a parser field whose path has `-`, or tests it with another test than `exists` | error |
 | a branch of a `timestamp` format reads the last two digits of a year without the century or the full year of the same calendar | warning |
-| a branch of a `timestamp` format has the word `Z`, `UTC` or `GMT` as text and reads no offset, and the op has an `offset` or a `time_zone` other than UTC | warning |
+| a branch of a `timestamp` format has the word `Z`, `UTC` or `GMT` as text and reads no offset, and the op or the function has an `offset` or a `time_zone` other than UTC | warning |
 | a rule of a `classify` op or a classifier has the same `pattern` as an earlier rule, or neither has one, and the earlier rule has no `when` or the same one | warning |
 | a rule of a `classify` op or a classifier has no `when` and a `pattern` that matches every text, and a later rule has a `pattern` | warning |
-| the `expr` of a field of another type than `string` has the type `string`, and is `a ?? b` with a field as `a` | warning |
+| the `expr` of a field of another type than `string` has the type `string` and is a chain of `??` with a field before the last `??` | warning |
 
 The last five findings concern the mapper section alone.
 
 A finding about a `timestamp` format is reported for each such format, with
-the key path of the format and without a line and column. `mapper.md` defines
-which formats it names.
+the key path of the format and without a line and column. For a format in an
+expression, the key path is that of the `expr` or the `when`. `mapper.md`
+defines which formats it names.
 
 The findings about rules are reported for each `classify` op and each
 classifier on its own (#324). A repeated rule is reported with the key path of
 the rule and names the first such earlier rule. Patterns are compared as
 written, and two conditions are the same when they have the same keys and
 values, in lists in the same order, or are expressions of the same text. A
-pattern that matches every text is reported once, with the key path of the pattern, and the rules after it are
-not examined. `syntax/regex.md` defines which patterns match every text.
+pattern that matches every text is reported once, with the key path of the
+pattern, and the rules after it are not examined. `syntax/regex.md` defines which patterns match every text.
 
 ## Formats and ops beyond the built-in ones
 

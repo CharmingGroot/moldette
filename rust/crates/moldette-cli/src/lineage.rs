@@ -53,6 +53,10 @@ fn condition(entry: &LineageCondition) -> Value {
         LineageCondition::Test(tested) => tested,
         LineageCondition::All(conditions) => return json!({ "all": list(conditions) }),
         LineageCondition::Any(conditions) => return json!({ "any": list(conditions) }),
+        LineageCondition::Expression(expression) => {
+            let reads: Vec<_> = expression.reads().iter().map(read).collect();
+            return json!({ "expr": expression.text(), "reads": reads });
+        }
         _ => return Value::Null,
     };
     let (key, test) = match tested.test() {
@@ -81,6 +85,7 @@ fn source(source: &LineageSource) -> Value {
         LineageSource::Candidates(candidates) => {
             json!({ "candidates": candidates.iter().map(candidate).collect::<Vec<_>>() })
         }
+        LineageSource::Expression(text) => json!({ "expr": text }),
         LineageSource::SameName => json!("same_name"),
         LineageSource::Absent => json!("absent"),
         _ => Value::Null,

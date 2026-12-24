@@ -71,6 +71,7 @@ EXAMPLE_TESTS = {
     "specification/README.md": ("moldette-config", "--test docs", None),
     "specification/configuration.md": ("moldette-config", "--test docs", None),
     "specification/core.md": ("moldette-config", "--test docs", None),
+    "specification/expression.md": ("moldette-config", "--test docs", None),
     "specification/framing.md": ("moldette-config", "--test docs", None),
     "specification/parser.md": ("moldette-config", "--test docs", None),
     "specification/mapper.md": ("moldette-config", "--test docs", None),

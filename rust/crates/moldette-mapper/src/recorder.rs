@@ -4,9 +4,11 @@ use moldette_core::{
     Explain, ExplainClassifier, ExplainCondition, ExplainField, ExplainRead, ExplainSource,
     ExplainStep, OutputSchema, Value,
 };
+use moldette_expr::value_text;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
+use crate::coerce::rfc3339_text;
 use crate::op::CompiledOp;
 
 // One execution path for map and explain; see #39.
@@ -27,6 +29,11 @@ pub(crate) trait Recorder<'a> {
     /// those of the output field or the classifier; the steps that follow belong to it until
     /// [`tested`](Self::tested) (#309, #318).
     fn condition(&mut self, rule: usize, field: &'a str, text: Option<&Cow<'a, str>>);
+
+    /// Starts the expression of the condition of the rule at `rule`; the reads
+    /// and functions that follow belong to it until [`tested`](Self::tested)
+    /// (#341).
+    fn condition_expression(&mut self, rule: usize, text: &'a str);
 
     fn tested(&mut self, holds: bool);
 
@@ -56,6 +63,20 @@ pub(crate) trait Recorder<'a> {
     }
 
     fn coerced(&mut self, value: Option<&Value<'a>>);
+
+    /// Starts the expression that gives the value of the output field; the
+    /// reads and functions that follow belong to it until
+    /// [`evaluated`](Self::evaluated) (#341).
+    fn expression(&mut self, text: &'a str);
+
+    fn called(&mut self, function: &'static str, value: Option<&Value<'a>>);
+
+    /// Tells the value of the expression before its conversion to the type of
+    /// the field.
+    fn result(&mut self, value: &Value<'a>);
+
+    /// Ends the expression with the value of the field.
+    fn evaluated(&mut self, value: Option<&Value<'a>>);
 }
 
 pub(crate) struct Discard;
@@ -70,6 +91,8 @@ impl<'a> Recorder<'a> for Discard {
     fn field(&mut self, _name: &'a str) {}
 
     fn condition(&mut self, _rule: usize, _field: &'a str, _text: Option<&Cow<'a, str>>) {}
+
+    fn condition_expression(&mut self, _rule: usize, _text: &'a str) {}
 
     fn tested(&mut self, _holds: bool) {}
 
@@ -88,6 +111,14 @@ impl<'a> Recorder<'a> for Discard {
     fn step_time(&mut self, _op: &'a CompiledOp, _time: Option<&OffsetDateTime>) {}
 
     fn coerced(&mut self, _value: Option<&Value<'a>>) {}
+
+    fn expression(&mut self, _text: &'a str) {}
+
+    fn called(&mut self, _function: &'static str, _value: Option<&Value<'a>>) {}
+
+    fn result(&mut self, _value: &Value<'a>) {}
+
+    fn evaluated(&mut self, _value: Option<&Value<'a>>) {}
 }
 
 pub(crate) struct ExplainRecorder<'a> {
@@ -97,6 +128,14 @@ pub(crate) struct ExplainRecorder<'a> {
     condition: Option<ExplainCondition<'a>>,
     read: Option<ExplainRead<'a>>,
     source: Option<ExplainSource<'a>>,
+    expression: Option<ExpressionTrace<'a>>,
+}
+
+/// The expression of an output field that is evaluated.
+struct ExpressionTrace<'a> {
+    text: &'a str,
+    steps: Vec<ExplainStep<'a>>,
+    result: Option<Cow<'a, str>>,
 }
 
 impl<'a> ExplainRecorder<'a> {
@@ -108,6 +147,7 @@ impl<'a> ExplainRecorder<'a> {
             condition: None,
             read: None,
             source: None,
+            expression: None,
         }
     }
 
@@ -165,6 +205,10 @@ impl<'a> Recorder<'a> for ExplainRecorder<'a> {
         self.condition = Some(ExplainCondition::new(rule, field, text.cloned()));
     }
 
+    fn condition_expression(&mut self, rule: usize, text: &'a str) {
+        self.condition = Some(ExplainCondition::with_expression(rule, text));
+    }
+
     fn tested(&mut self, holds: bool) {
         let Some(mut condition) = self.condition.take() else {
             return;
@@ -179,6 +223,10 @@ impl<'a> Recorder<'a> for ExplainRecorder<'a> {
 
     fn read(&mut self, field: &'a str, text: Option<&Cow<'a, str>>) {
         let source = ExplainSource::Field(Cow::Borrowed(field));
+        if let Some(condition) = &mut self.condition {
+            condition.push_read(ExplainRead::new(source, text.cloned()));
+            return;
+        }
         self.source = Some(source.clone());
         self.open_read(ExplainRead::new(source, text.cloned()));
     }
@@ -221,5 +269,44 @@ impl<'a> Recorder<'a> for ExplainRecorder<'a> {
         if let (Some(read), Some(value)) = (&mut self.read, value) {
             read.set_value(value.clone());
         }
+    }
+
+    fn expression(&mut self, text: &'a str) {
+        self.expression = Some(ExpressionTrace {
+            text,
+            steps: Vec::new(),
+            result: None,
+        });
+    }
+
+    fn called(&mut self, function: &'static str, value: Option<&Value<'a>>) {
+        let output = value.and_then(|value| value_text(value.clone(), rfc3339_text));
+        let step = ExplainStep::new(function, output);
+        if let Some(condition) = &mut self.condition {
+            condition.push(step);
+        } else if let Some(expression) = &mut self.expression {
+            expression.steps.push(step);
+        }
+    }
+
+    fn result(&mut self, value: &Value<'a>) {
+        if let Some(expression) = &mut self.expression {
+            expression.result = value_text(value.clone(), rfc3339_text);
+        }
+    }
+
+    fn evaluated(&mut self, value: Option<&Value<'a>>) {
+        let Some(expression) = self.expression.take() else {
+            return;
+        };
+        let source = ExplainSource::Expression(Cow::Borrowed(expression.text));
+        let mut read = ExplainRead::new(source, expression.result);
+        for step in expression.steps {
+            read.push(step);
+        }
+        if let Some(value) = value {
+            read.set_value(value.clone());
+        }
+        self.open_read(read);
     }
 }

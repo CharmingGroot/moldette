@@ -1,3 +1,5 @@
+use std::fmt;
+
 use crate::{SpecError, validate_field_names};
 
 /// Types an output field can have.
@@ -9,6 +11,20 @@ pub enum Type {
     Bool,
     Timestamp,
     Ip,
+}
+
+/// The name of the type in a configuration, such as `string`.
+impl fmt::Display for Type {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::String => "string",
+            Self::Int => "int",
+            Self::Float => "float",
+            Self::Bool => "bool",
+            Self::Timestamp => "timestamp",
+            Self::Ip => "ip",
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

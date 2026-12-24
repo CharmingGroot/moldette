@@ -12,6 +12,7 @@ categories = ["config", "parser-implementations"]
 
 [dependencies]
 moldette-core = { workspace = true }
+moldette-expr = { workspace = true }
 moldette-mapper = { workspace = true }
 moldette-parser = { workspace = true }
 moldette-resp = { workspace = true }

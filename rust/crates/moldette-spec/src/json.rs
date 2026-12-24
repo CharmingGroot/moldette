@@ -226,7 +226,15 @@ struct ExplainConditionJson<'r, 'a>(&'r ExplainCondition<'a>);
 impl Serialize for ExplainConditionJson<'_, '_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut map = serializer.serialize_struct("ExplainCondition", 5)?;
-        map.serialize_field("field", self.0.field())?;
+        if let Some(expression) = self.0.expression() {
+            map.serialize_field("expr", expression)?;
+            map.serialize_field("holds", &self.0.holds())?;
+            map.serialize_field("reads", &Seq(self.0.reads(), ExplainReadJson))?;
+            map.serialize_field("rule", &self.0.rule())?;
+            map.serialize_field("steps", &Seq(self.0.steps(), ExplainStepJson))?;
+            return map.end();
+        }
+        map.serialize_field("field", &self.0.field())?;
         map.serialize_field("holds", &self.0.holds())?;
         map.serialize_field("rule", &self.0.rule())?;
         if self.0.steps().is_empty() {
@@ -270,6 +278,11 @@ impl Serialize for ExplainSourceJson<'_, '_> {
             ExplainSource::Template(template) => {
                 let mut map = serializer.serialize_map(Some(1))?;
                 map.serialize_entry("template", template)?;
+                map.end()
+            }
+            ExplainSource::Expression(text) => {
+                let mut map = serializer.serialize_map(Some(1))?;
+                map.serialize_entry("expr", text)?;
                 map.end()
             }
             _ => serializer.serialize_none(),

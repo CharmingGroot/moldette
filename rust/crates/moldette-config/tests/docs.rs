@@ -28,7 +28,7 @@ const DOCUMENTS: [(&str, &str); 6] = [
 ];
 
 /// The references of the skill, copies of the documents they name.
-const SKILL_REFERENCES: [(&str, &str); 14] = [
+const SKILL_REFERENCES: [(&str, &str); 15] = [
     (
         include_str!("../../../../docs/CONFIGURATION.md"),
         include_str!("../../../../plugins/moldette/skills/moldette/references/configuration.md"),
@@ -57,6 +57,12 @@ const SKILL_REFERENCES: [(&str, &str); 14] = [
         include_str!("../../../../specification/core.md"),
         include_str!(
             "../../../../plugins/moldette/skills/moldette/references/specification/core.md"
+        ),
+    ),
+    (
+        include_str!("../../../../specification/expression.md"),
+        include_str!(
+            "../../../../plugins/moldette/skills/moldette/references/specification/expression.md"
         ),
     ),
     (

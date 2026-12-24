@@ -6,7 +6,8 @@
 //! that an op or the conversion cannot handle is absent and reported as
 //! emptied, with what failed (#5, #157). A rule with several [`Candidate`]s
 //! takes the first that gives a value (#331). A [`Classifier`] gives several
-//! source fields at once from one list of patterns (#320).
+//! source fields at once from one list of patterns (#320). An expression
+//! computes a value or a condition from several source fields (#341).
 //!
 //! With the `tracing` feature, building a spec runs in an `INFO` span
 //! `moldette.mapper.build` that reports a failure as a `DEBUG` event
@@ -23,6 +24,7 @@ mod coerce;
 #[macro_use]
 mod op_methods;
 mod condition;
+mod expression;
 mod op;
 mod ops;
 mod recorder;

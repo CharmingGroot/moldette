@@ -270,14 +270,15 @@ impl PartialEq for RuleEntry {
     }
 }
 
-/// The `when` of a rule: a test on a parser field, or `all` or `any` with the
-/// conditions they hold (#309, #318).
+/// The `when` of a rule: a test on a parser field, `all` or `any` with the
+/// conditions they hold (#309, #318), or a text with an expression (#341).
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConditionEntry {
     Test(FieldTestEntry),
     All(Vec<ConditionEntry>),
     Any(Vec<ConditionEntry>),
+    Expression(String),
 }
 
 /// A parser field, the ops applied to its text and exactly one test on it.
@@ -313,7 +314,7 @@ pub enum TestEntry {
 }
 
 /// The source of a rule: exactly one of `from`, `coalesce`, `constant`,
-/// `template` and `candidates`.
+/// `template`, `candidates` and `expr`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SourceEntry {
@@ -325,6 +326,8 @@ pub enum SourceEntry {
     /// Sources with their own ops; the first that gives a value is taken
     /// (#331).
     Candidates(Vec<CandidateEntry>),
+    /// An expression that gives the value (#341).
+    Expression(String),
 }
 
 /// One item of `candidates`: `from` or `template`, and the ops applied to its
@@ -717,6 +720,10 @@ fn source(map: &MapReader<'_>, keys: &[&'static str]) -> Result<LocatedSource, L
             vec![cursor.node.position],
         ),
         ("candidates", cursor) => (SourceEntry::Candidates(cursor.list(candidate)?), Vec::new()),
+        ("expr", cursor) => (
+            SourceEntry::Expression(cursor.string()?),
+            vec![cursor.node.position],
+        ),
         (_, cursor) => (SourceEntry::Constant(cursor.string()?), Vec::new()),
     })
 }
@@ -791,6 +798,7 @@ fn rule(cursor: Cursor<'_>) -> Result<RuleEntry, LoadError> {
         "constant",
         "template",
         "candidates",
+        "expr",
         "fallback",
         "via",
         "default",
@@ -798,9 +806,18 @@ fn rule(cursor: Cursor<'_>) -> Result<RuleEntry, LoadError> {
     ])?;
     let (source, source_positions) = source(
         &map,
-        &["from", "coalesce", "constant", "template", "candidates"],
+        &[
+            "from",
+            "coalesce",
+            "constant",
+            "template",
+            "candidates",
+            "expr",
+        ],
     )?;
     map.at_most_one_of(&["candidates", "fallback"])?;
+    map.at_most_one_of(&["expr", "fallback"])?;
+    map.at_most_one_of(&["expr", "via"])?;
     let (fallback, fallback_position) = match map.get("fallback") {
         Some(cursor) => (Some(cursor.string()?), cursor.node.position),
         None => (None, None),
@@ -831,6 +848,9 @@ const TEST_KEYS: [&str; 8] = [
 ];
 
 fn condition(cursor: Cursor<'_>) -> Result<ConditionEntry, LoadError> {
+    if let Ok(text) = cursor.string() {
+        return Ok(ConditionEntry::Expression(text));
+    }
     let map = cursor.map()?;
     map.allow(&[&["field", "via", "all", "any"], &TEST_KEYS[..]].concat())?;
     let (key, first) = map.one_of(&["field", "all", "any"])?;

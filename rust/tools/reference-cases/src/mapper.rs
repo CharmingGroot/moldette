@@ -332,7 +332,7 @@ pub(crate) fn write() {
     }
 }
 
-fn pattern_kind(kind: PatternErrorKind) -> &'static str {
+pub(crate) fn pattern_kind(kind: PatternErrorKind) -> &'static str {
     match kind {
         PatternErrorKind::Syntax => "syntax",
         PatternErrorKind::LookAround => "look_around",
@@ -340,6 +340,7 @@ fn pattern_kind(kind: PatternErrorKind) -> &'static str {
         PatternErrorKind::AtomicGroup => "atomic_group",
         PatternErrorKind::NestedRepetition => "nested_repetition",
         PatternErrorKind::Limit => "limit",
+        PatternErrorKind::CaptureGroups => "capture_groups",
         _ => panic!("unexpected kind {kind:?}"),
     }
 }

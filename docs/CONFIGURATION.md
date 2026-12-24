@@ -499,7 +499,8 @@ text (`template`, with `{name}` for a field and `{{`, `}}` for braces), with
 an optional `fallback` field and `default` text. A `template` reads no text
 when a field it names is missing, so `fallback` and `default` apply.
 A rule can also have a condition, `when` ([Conditions](#conditions)), and
-several sources with their own ops ([Candidates](#candidates)).
+several sources with their own ops ([Candidates](#candidates)), or a value
+calculated from several fields ([Expressions](#expressions)).
 
 ```yaml
 schemas:
@@ -762,6 +763,98 @@ resp:
 A range takes two conditions of an `all`, one with `gte` and one with `lt`. To
 leave some records out, put a rule for them first. `moldette explain` shows
 the tests made for each field, with the text after each op.
+
+### Expressions
+
+Expressions are experimental: a minor release may change what one means.
+
+`expr` takes the place of `from` when a value is calculated from several
+fields. A field is always a text, so a number is converted first, with `int`
+or `float`. The expression and its types are checked when the configuration is
+built. A `when` can be an expression as well, one that gives `true` or
+`false`.
+
+```yaml
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: total, type: float}
+      - {name: size, type: string}
+      - {name: customer, type: string}
+      - {name: review, type: bool}
+
+parser:
+  format: json
+  fields:
+    id: /id
+    price: /price
+    quantity: /quantity
+    amount: /amount
+    first name: /customer/first
+    last name: /customer/last
+    status: /status
+
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - target: total
+      expr: round(float(price) * int(quantity), 2) ?? float(amount)
+    - target: size
+      expr: if(int(quantity) >= 100, "bulk", "retail")
+    - target: customer
+      expr: concat(trim(`first name`), " ", trim(`last name`))
+    - target: review
+      constant: "true"
+      when: status == "paid" && !(int(quantity) in [1, 2, 3])
+
+resp:
+  schema: {name: order, version: 1}
+```
+
+```text input
+{"id":"A-1","price":"19.99","quantity":3,"customer":{"first":"Mina ","last":"Park"},"status":"paid"}
+{"id":"A-2","amount":"40","customer":{"first":"Joon"},"status":"paid"}
+{"id":"A-3","price":"1.25","quantity":120,"status":"paid"}
+{"id":"A-4","price":"n/a","quantity":2}
+```
+
+```json output
+{"status":"ok","fields":{"id":"A-1","total":59.97,"size":"retail","customer":"Mina Park"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2","total":40.0},"emptied":[]}
+{"status":"ok","fields":{"id":"A-3","total":150.0,"size":"bulk","review":true},"emptied":[]}
+{"status":"ok","fields":{"id":"A-4","size":"retail"},"emptied":["total"],"emptied_by":{"total":"type"}}
+```
+
+The second order has no `price`, so `??` takes the `amount`, and `size` and
+`customer` have no value as a field they need is missing. In the last order
+`price` is not a number: `total` is emptied, and `emptied_by` names the
+function or the operator that failed, or `type` for a conversion.
+
+The operators are `+ - * / %`, `== != < <= > >=`, `in [...]`, `&& || !` and
+`??`, which takes the right side when the left one has no value. A field whose
+name has other characters than letters, digits and `_` is written in
+backticks. The functions and the rules for missing values are in
+[expression.md](../specification/expression.md).
+
+In YAML, put an expression in single quotes when it starts with a quote, a
+backtick, `!`, `-` or `[`, or contains `: ` or ` #`, or write it as a block
+after `>-`.
+
+- An expression reads a text as it is. `price ?? amount` takes the text of
+  `price` whenever the field is in the record, also when it is not a number,
+  and `moldette check` warns about it. `float(price) ?? float(amount)` moves on
+  to `amount`.
+- `via` and `fallback` are not allowed next to `expr`. Use the functions of the
+  same names as the ops, such as `trim(a)`, and `??`.
+- A list field takes no expression, and an expression reads a parser field that
+  gives a list only in `exists(skus)`.
+- `lookup` and `classify` have no function. Keep the op in a rule, or fill a
+  field with a [classifier](#classifiers) and read it in the expression.
+
+`moldette explain` shows the fields that the expression read and the value of
+each function.
 
 ### Classifiers
 
