@@ -1142,6 +1142,26 @@ fails with a size error usually repeats one, such as `\w{500}`. The ASCII
 classes `(?-u:\w)` and `(?-u:\d)` are far smaller; otherwise `regex_size_mib`
 can be raised.
 
+The time a pattern takes grows with its compiled size and with the length of
+the text. A program that takes patterns from its users can set a limit below
+1 MiB with `regex_size_kib` in place of `regex_size_mib`, such as
+`limits: {regex_size_kib: 256}`:
+
+| Pattern | Compiled size |
+|---|---|
+| `total=([0-9.]+)` | 0.6 KiB |
+| `id=(\S+)` | 2.2 KiB |
+| `(\d{4}-\d{2}-\d{2})` | 40 KiB |
+| `(\w+)` | 49 KiB |
+| `(\w+)@\w+\.\w+` | 147 KiB |
+| `((?:[ab]{1,1000}){1,5})c` | 547 KiB |
+| `(\w{20})` | 976 KiB |
+
+The last but one takes seconds on a text of 64,000 characters. The limit does
+not bound the time by itself, so the length of the records has to be limited
+as well. The sizes are those of the Rust implementation and can change with
+its version.
+
 A `classify` can have thousands of rules. It stays fast when each pattern
 contains a fixed text that few other rules have, such as `a7` in
 `disk.*a7.*failed`, as only the rules whose texts are in the record are tried.

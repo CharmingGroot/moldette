@@ -316,6 +316,7 @@ release `v0.17.0`, the conditions release `v0.18.0`, the classifiers release
 2. a warning about a `timestamp` format that reads a time in UTC as local time, in Rust and Kotlin, specification 0.21 (#333)
 3. `value_end: next_key` of the `kv` format, for values without quotes that contain the pair delimiter, in Rust and Kotlin, specification 0.21 (#330)
 4. `candidates` of a rule, sources with their own ops that are tried in order, in Rust and Kotlin, specification 0.21 (#331)
+5. `regex_size_kib` of the `limits` section, for size limits below 1 MiB, in Rust and Kotlin, specification 0.21 (#332)
 
 ## After v0.21
 

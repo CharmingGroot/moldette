@@ -17,6 +17,9 @@ This release implements specification 0.21.
 
 ### Added
 
+- `config`: `limits.regex_size_kib` and `LimitsSection.regexSizeKib` set the
+  size limit of the patterns in KiB, so that it can be below 1 MiB. As
+  `regex_size_mib`, it bounds the patterns that need backtracking (#332).
 - `config`: the check of a configuration warns about a `timestamp` format that
   has `Z`, `UTC` or `GMT` as text and reads no offset, when the op has a
   `time_zone` or an `offset` other than UTC. The kind is

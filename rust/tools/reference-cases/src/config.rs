@@ -241,6 +241,17 @@ fn bases(root: &Path) -> Vec<(&'static str, String, bool)> {
         "schemas: [{name: a, version: 1, fields: [{name: b, type: string}]}]\nmapper: {schema: {name: a, version: 1}, rules: [{target: b, candidates: []}]}\n".to_owned(),
         false,
     ));
+    for size in [
+        "regex_size_kib: 1",
+        "regex_size_kib: 0",
+        "regex_size_kib: 4294967295",
+        "regex_size_kib: 4294967296",
+        "regex_size_mib: 1, regex_size_kib: 1024",
+        "regex_size_kib: 1024, regex_size_mib: 1",
+    ] {
+        let config = EXTRACT.replacen("PATTERN", "a=([0-9])", 1);
+        bases.push(("yaml", format!("{config}limits: {{{size}}}\n"), false));
+    }
     bases
 }
 

@@ -32,6 +32,9 @@ This release implements specification 0.21.
 
 ### Added
 
+- `moldette-config`: `limits.regex_size_kib` and `LimitsSection::regex_size_kib`
+  set the size limit of the patterns in KiB, so that it can be below 1 MiB. It
+  is not given together with `regex_size_mib` (#332).
 - `moldette-config`: `moldette check` and the report of a built configuration
   warn about a `timestamp` format that has `Z`, `UTC` or `GMT` as text and
   reads no offset, when the op has a `time_zone` or an `offset` other than
