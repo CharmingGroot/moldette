@@ -15,7 +15,7 @@ that registers its own formats and ops.
 
 The `moldette` command checks a configuration and runs it over records;
 `moldette-sidecar` serves the same over HTTP next to an application. Check
-the installed version with `moldette --version`: this skill describes 0.22, and
+the installed version with `moldette --version`: this skill describes 0.23, and
 notes which version a newer key or option needs.
 
 ## Working on a configuration
