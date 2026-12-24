@@ -274,6 +274,7 @@ repeated, and the orders and order lines are generated. Every record comes out
 moldette is at 0.x and has one maintainer. Minor releases can change the
 configuration format, the output and the API. Patch releases don't. The Rust
 crates need Rust 1.88 or later.
+[Compatibility](https://github.com/CharmingGroot/moldette/blob/main/docs/COMPATIBILITY.md) says what version 1.0 will keep.
 
 Release binaries and images are signed with build provenance, which you can
 check:

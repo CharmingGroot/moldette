@@ -49,6 +49,7 @@ impl fmt::Display for ExpectedStatus {
 
 /// The value expected of an output field, with a scalar as its text.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ExpectedValue {
     /// `null`: the field has no value.
     Absent,

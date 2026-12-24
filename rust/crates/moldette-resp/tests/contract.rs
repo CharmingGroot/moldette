@@ -1,4 +1,6 @@
-use moldette_core::{EmptiedField, Field, Mapped, OutputSchema, Response, Type, Value};
+use moldette_core::{
+    EmptiedField, Field, Mapped, MissingRequired, OutputSchema, Response, Type, Value,
+};
 use moldette_resp::RespSpec;
 
 fn order() -> OutputSchema {
@@ -44,29 +46,26 @@ fn missing_required_lists_absent_required_fields_in_schema_order() {
     let spec = RespSpec::builder(order()).build();
     assert_eq!(
         spec.respond(Mapped::new()),
-        Response::MissingRequired {
-            fields: vec!["id".into(), "amount".into()],
-            emptied: Vec::new(),
-        }
+        Response::MissingRequired(MissingRequired::new(
+            vec!["id".into(), "amount".into()],
+            Vec::new()
+        ))
     );
     let mut without_amount = Mapped::new();
     without_amount.insert("id", Value::Str("A-1".into()));
     assert_eq!(
         spec.respond(without_amount),
-        Response::MissingRequired {
-            fields: vec!["amount".into()],
-            emptied: Vec::new(),
-        }
+        Response::MissingRequired(MissingRequired::new(vec!["amount".into()], Vec::new()))
     );
     let mut emptied_amount = Mapped::new();
     emptied_amount.mark_emptied("amount", "extract");
     emptied_amount.insert("coupon", Value::Str("WELCOME".into()));
     assert_eq!(
         spec.respond(emptied_amount),
-        Response::MissingRequired {
-            fields: vec!["id".into(), "amount".into()],
-            emptied: vec![EmptiedField::new("amount", "extract")],
-        }
+        Response::MissingRequired(MissingRequired::new(
+            vec!["id".into(), "amount".into()],
+            vec![EmptiedField::new("amount", "extract")]
+        ))
     );
 }
 
@@ -95,10 +94,10 @@ fn strict_fails_records_with_emptied_fields() {
     );
     assert_eq!(
         strict.respond(with_emptied(Mapped::new(), &["note"])),
-        Response::MissingRequired {
-            fields: vec!["id".into(), "amount".into()],
-            emptied: vec![EmptiedField::new("note", "type")],
-        }
+        Response::MissingRequired(MissingRequired::new(
+            vec!["id".into(), "amount".into()],
+            vec![EmptiedField::new("note", "type")]
+        ))
     );
 }
 

@@ -35,10 +35,9 @@ mod telemetry;
 
 pub use classifier::{Classifier, ClassifierRule};
 pub use condition::{Comparison, Condition};
-pub use op::{
-    MapScratch, Op, TimestampDefaults, Unmatched, has_utc_name_without_offset,
-    has_year_without_century,
-};
+pub use op::{MapScratch, Op, TimestampDefaults, Unmatched};
+#[doc(hidden)]
+pub use op::{has_utc_name_without_offset, has_year_without_century};
 pub use ops::Ops;
 pub use rule::{Candidate, Rule};
 pub use spec::{MapperSpec, MapperSpecBuilder};
