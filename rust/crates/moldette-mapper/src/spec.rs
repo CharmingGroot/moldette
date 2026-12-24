@@ -1130,6 +1130,39 @@ mod tests {
     }
 
     #[test]
+    fn finds_formats_with_a_name_of_utc_and_no_offset() {
+        let cases = [
+            ("[year]-[month]-[day]T[hour]:[minute]:[second]Z", true),
+            ("[hour]:[minute] UTC", true),
+            ("[hour]:[minute] (GMT)", true),
+            (
+                "[hour]:[minute][first [[offset_hour sign:mandatory]:[offset_minute]] [Z]]",
+                true,
+            ),
+            ("[hour]:[minute][optional [Z]]", true),
+            (
+                "[first [[hour]:[minute]Z] [[hour]:[minute][offset_hour]]]",
+                true,
+            ),
+            ("[hour]:[minute]", false),
+            ("[hour]:[minute] GMT[offset_hour sign:mandatory]", false),
+            ("[optional [UTC ]][hour][offset_hour]", false),
+            ("[unix_timestamp]Z", false),
+            ("Zone [hour]:[minute]", false),
+            ("[hour]:[minute]z", false),
+            ("[hour]:[minute] KST", false),
+            ("[hour", false),
+        ];
+        for (format, expected) in cases {
+            assert_eq!(
+                crate::has_utc_name_without_offset(format),
+                expected,
+                "{format}"
+            );
+        }
+    }
+
+    #[test]
     fn two_digits_of_a_year_without_the_century_give_no_year() {
         const TWO_DIGITS: &str = "[day].[month].[year repr:last_two]";
         const OPTIONAL_CENTURY: &str =

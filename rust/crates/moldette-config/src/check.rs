@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use moldette_core::{matches_every_text, template_fields};
-use moldette_mapper::has_year_without_century;
+use moldette_mapper::{has_utc_name_without_offset, has_year_without_century};
 
 use crate::diagnostic::{Diagnostic, DiagnosticKind, Report};
 use crate::digest::condition_key;
@@ -320,9 +320,16 @@ fn when_vias<'c>(
 fn timestamp_formats(section: &MapperSection, diagnostics: &mut Vec<Diagnostic>) {
     for (via_path, via) in vias(section) {
         for (j, op) in via.iter().enumerate() {
-            let OpEntry::Timestamp { formats, .. } = op else {
+            let OpEntry::Timestamp {
+                formats,
+                offset,
+                time_zone,
+                ..
+            } = op
+            else {
                 continue;
             };
+            let is_local = is_local_time(offset.as_deref(), time_zone.as_deref());
             let formats_path = key_path(&index_path(&via_path, j), "timestamp.formats");
             for (k, format) in formats.iter().enumerate() {
                 if has_year_without_century(format) {
@@ -332,9 +339,23 @@ fn timestamp_formats(section: &MapperSection, diagnostics: &mut Vec<Diagnostic>)
                         None,
                     ));
                 }
+                if is_local && has_utc_name_without_offset(format) {
+                    diagnostics.push(Diagnostic::new(
+                        DiagnosticKind::UtcNameWithoutOffset(format.clone()),
+                        index_path(&formats_path, k),
+                        None,
+                    ));
+                }
             }
         }
     }
+}
+
+/// Whether a time whose format reads no offset is read in another offset than
+/// UTC.
+fn is_local_time(offset: Option<&str>, time_zone: Option<&str>) -> bool {
+    offset.is_some_and(|offset| !matches!(offset, "+00:00" | "-00:00"))
+        || time_zone.is_some_and(|name| !matches!(name, "UTC" | "Etc/UTC" | "GMT" | "Etc/GMT"))
 }
 
 /// The classification rules that another rule keeps from applying (#324).

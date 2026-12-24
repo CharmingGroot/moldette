@@ -747,6 +747,39 @@ the length of the gap. The `moldette` command and the sidecar bundle the time
 zone database; in the library, `time_zone` needs the `time-zone` feature of
 the `moldette` crate.
 
+`Z`, `UTC` and `GMT` in a format are text to match, not an offset. With an
+`offset` or a `time_zone`, `[hour]:[minute]Z` reads `09:30Z` as 09:30 of that
+local time, and `moldette check` warns about such a format. When one field has
+both kinds of time, write two rules with `when`, the first for the texts with
+the designator and without `time_zone`:
+
+```yaml
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: placed_at, type: timestamp}
+parser:
+  format: json
+  fields: {placed: /placed}
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - target: placed_at
+      when: {field: placed, matches: 'Z$'}
+      from: placed
+      via:
+        - timestamp: {formats: ["[year]-[month]-[day]T[hour]:[minute]Z"]}
+    - target: placed_at
+      from: placed
+      via:
+        - timestamp:
+            formats: ["[year]-[month]-[day]T[hour]:[minute]"]
+            time_zone: Europe/Berlin
+resp:
+  schema: {name: order, version: 1}
+```
+
 ```yaml
 schemas:
   - name: order

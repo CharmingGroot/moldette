@@ -48,6 +48,7 @@ public data class Diagnostic internal constructor(
                 is DiagnosticKind.UnreadField,
                 is DiagnosticKind.DeprecatedField,
                 is DiagnosticKind.YearWithoutCentury,
+                is DiagnosticKind.UtcNameWithoutOffset,
                 is DiagnosticKind.RepeatedRule,
                 is DiagnosticKind.RuleForEveryText,
                 -> Severity.WARNING
@@ -200,6 +201,19 @@ public sealed interface DiagnosticKind {
         public val format: String,
     ) : DiagnosticKind {
         override val message: String get() = "format `$format` can read the last two digits of a year without its century, which are not used as a year"
+    }
+
+    /**
+     * A branch of the `timestamp` format has the word `Z`, `UTC` or `GMT` and
+     * reads no offset, and the op has a `time_zone` or an `offset` other than
+     * UTC. A text that takes the branch is read in that local time (#333). A
+     * warning, reported with the key path of the format and without a
+     * position.
+     */
+    public data class UtcNameWithoutOffset(
+        public val format: String,
+    ) : DiagnosticKind {
+        override val message: String get() = "format `$format` has `Z`, `UTC` or `GMT` as text, which is read in the `time_zone` or `offset` of the op"
     }
 
     /**

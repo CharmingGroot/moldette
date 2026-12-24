@@ -279,7 +279,15 @@ crate, such as `[day]/[month]/[year] [hour]:[minute]`.
   format, without regard to whether a text can take the branch.
 - A format that reads no offset takes `offset`, the offset of the local time in
   `time_zone`, or UTC without either. `time_zone` is defined in
-  `syntax/timestamps.md`.
+  `syntax/timestamps.md`. Text of the format is compared with the record and
+  not read, so `Z`, `UTC` or `GMT` in a format gives no offset.
+- The configuration check of `configuration.md` reports a warning for a format
+  in which a branch has `Z`, `UTC` or `GMT` as text and reads no offset, when
+  the op has an `offset` other than `+00:00` and `-00:00` or a `time_zone`
+  other than `UTC`, `Etc/UTC`, `GMT` and `Etc/GMT`. The word is a whole run of
+  ASCII letters and digits, compared with case. An offset is read by
+  `[offset_hour]` and by the parts of a Unix timestamp. Like the check of the
+  year, it decides on the structure of the format.
 - A format that reads no time of day reads the start of the day, such as
   `[year]-[month]-[day]` for `2026-11-18`.
 

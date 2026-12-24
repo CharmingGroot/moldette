@@ -586,6 +586,69 @@ fn warns_about_timestamp_formats_that_can_read_two_digits_of_a_year_alone() {
     assert_eq!(diagnostics(&check_yaml(&invalid)), expected[1..]);
 }
 
+const UTC_NAMES: &str = r#"schemas:
+  - {name: order, version: 1, fields: [{name: placed_at, type: timestamp}]}
+parser: {format: json, fields: {placed: /placed}}
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - target: placed_at
+      from: placed
+      via:
+        - timestamp:
+            formats:
+              - "[year]-[month]-[day]T[hour]:[minute]:[second]"
+              - "[year]-[month]-[day]T[hour]:[minute]:[second]Z"
+              - "[year]-[month]-[day]T[hour]:[minute]:[second][first [[offset_hour sign:mandatory]] [ UTC]]"
+            time_zone: Asia/Seoul
+resp:
+  schema: {name: order, version: 1}
+"#;
+
+#[test]
+fn warns_about_timestamp_formats_that_read_a_name_of_utc_as_local_time() {
+    let warning = |format: &str, path| {
+        (
+            DiagnosticKind::UtcNameWithoutOffset(format.into()),
+            Severity::Warning,
+            path,
+            None,
+        )
+    };
+    let expected = [
+        warning(
+            "[year]-[month]-[day]T[hour]:[minute]:[second]Z",
+            "mapper.rules[0].via[0].timestamp.formats[1]",
+        ),
+        warning(
+            "[year]-[month]-[day]T[hour]:[minute]:[second][first [[offset_hour sign:mandatory]] [ UTC]]",
+            "mapper.rules[0].via[0].timestamp.formats[2]",
+        ),
+    ];
+    let specs = build_yaml(UTC_NAMES, &Registry::new()).expect("specs are built");
+    assert_eq!(diagnostics(specs.report()), expected);
+    assert_eq!(
+        specs.report().diagnostics()[0].to_string(),
+        "mapper.rules[0].via[0].timestamp.formats[1]: format \
+         `[year]-[month]-[day]T[hour]:[minute]:[second]Z` has `Z`, `UTC` or `GMT` as text, \
+         which is read in the `time_zone` or `offset` of the op"
+    );
+
+    let zone = "            time_zone: Asia/Seoul\n";
+    let with = |argument: &str| check_yaml(&UTC_NAMES.replace(zone, argument));
+    assert_eq!(
+        diagnostics(&with("            offset: \"+09:00\"\n")),
+        expected
+    );
+    for argument in [
+        "",
+        "            offset: \"+00:00\"\n",
+        "            time_zone: Etc/UTC\n",
+    ] {
+        assert_eq!(diagnostics(&with(argument)), [], "{argument}");
+    }
+}
+
 const HIDDEN_RULES: &str = r#"schemas:
   - name: event
     version: 1
