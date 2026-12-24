@@ -9,6 +9,7 @@ use crate::kv::{KvKeys, ValueEnd};
 use crate::regex::RegexGroups;
 use crate::slots::with_slots;
 use crate::telemetry;
+use crate::text::without_line_break;
 use regex::CaptureLocations;
 
 /// The format of the raw records a spec parses.
@@ -46,6 +47,10 @@ pub enum Format {
         pair_delimiter: char,
         key_value_delimiter: char,
     },
+    /// One record of any text. The only field path is `"text"`, the whole
+    /// record without its trailing line break, and no record is malformed
+    /// (#334).
+    Text,
     /// One record read by a [`Parser`] defined by the caller. A field path is
     /// resolved by [`Parser::path`] when the spec is built, and a trailing
     /// line break is removed before [`Parser::read`].
@@ -63,6 +68,7 @@ impl Format {
             Self::Delimited { .. } => "delimited",
             Self::Regex { .. } => "regex",
             Self::Kv { .. } => "kv",
+            Self::Text => "text",
             Self::Custom(format) => format.name(),
         }
     }
@@ -108,6 +114,7 @@ enum Paths {
     Delimited(DelimitedColumns),
     Regex(RegexGroups),
     Kv(KvKeys),
+    Text,
     Custom(CustomPaths),
 }
 
@@ -365,6 +372,10 @@ impl Paths {
                 value_end,
                 paths,
             )?),
+            Format::Text => match paths.iter().find(|path| *path != "text") {
+                Some(path) => return Err(SpecError::InvalidPath(path.clone())),
+                None => Self::Text,
+            },
             Format::Custom(format) => Self::Custom(format.resolve(paths)?),
         })
     }
@@ -396,6 +407,10 @@ impl Paths {
             Self::Delimited(columns) => columns.find(raw, values),
             Self::Regex(groups) => groups.find(raw, values, locations),
             Self::Kv(keys) => keys.find(raw, values),
+            Self::Text => {
+                values.fill(Some(Cow::Borrowed(without_line_break(raw))));
+                Ok(())
+            }
             Self::Custom(paths) => paths.find(raw, values),
         }
     }
@@ -610,6 +625,68 @@ mod tests {
     }"#;
 
     const CSV: Format = Format::Delimited { delimiter: ',' };
+
+    #[test]
+    fn text_gives_the_record_without_its_line_break() {
+        let spec = ParserSpec::builder(Format::Text)
+            .field("line", "text")
+            .field("copy", "text")
+            .build()
+            .expect("valid spec");
+        for (raw, text) in [
+            ("order A-1\r\n", "order A-1"),
+            (" \"order\nA-1\" \n\n", " \"order\nA-1\" \n"),
+            ("order A-1\r", "order A-1\r"),
+            ("", ""),
+        ] {
+            let record = spec.parse(raw).expect("every text is a record");
+            for name in ["line", "copy"] {
+                let value = record.get_cow(name).expect("a value");
+                assert!(matches!(value, Cow::Borrowed(value) if *value == text));
+            }
+        }
+    }
+
+    #[test]
+    fn text_has_one_path_and_no_arguments_of_other_formats() {
+        for path in ["", "0", "/text", "Text"] {
+            let result = ParserSpec::builder(Format::Text).field("line", path);
+            assert_eq!(result.build(), Err(SpecError::InvalidPath(path.into())));
+        }
+        let text = || ParserSpec::builder(Format::Text).field("line", "text");
+        for (builder, name) in [
+            (text().ignored(["text"]), "ignored"),
+            (text().columns(["text"]), "columns"),
+            (text().header(), "header"),
+            (text().value_end(ValueEnd::NextKey), "value_end"),
+        ] {
+            assert!(
+                matches!(builder.build(), Err(SpecError::InvalidArgument { name: argument, .. }) if argument == name)
+            );
+        }
+    }
+
+    #[test]
+    fn text_with_a_body_and_texts_read_as_no_value() {
+        let body = ParserSpec::builder(CSV)
+            .field("id", "0")
+            .build()
+            .expect("valid body");
+        let spec = ParserSpec::builder(Format::Text)
+            .field("line", "text")
+            .body("text", body)
+            .empty_as_none()
+            .none_values(["-"])
+            .build()
+            .expect("valid spec");
+        let record = spec.parse("A-1,3\n").expect("record is parsed");
+        let fields: Vec<_> = record.iter().collect();
+        assert_eq!(fields, [("line", "A-1,3"), ("id", "A-1")]);
+        for raw in ["", "\n", "-"] {
+            let record = spec.parse(raw).expect("record is parsed");
+            assert_eq!(record.iter().count(), 0);
+        }
+    }
 
     const ACCESS_LOG: &str = r#"203.0.113.7 - - [18/Nov/2026:10:15:32 +0000] "GET /orders?id=A-1 HTTP/1.1" 200 512 "-" "curl/8.5.0""#;
 

@@ -260,6 +260,7 @@ fn parser_spec(
             pair_delimiter: *pair_delimiter,
             key_value_delimiter: *key_value_delimiter,
         },
+        FormatEntry::Text => Format::Text,
         FormatEntry::Custom { name, arguments } => registry.build_format(name, arguments)?,
     };
     let mut builder = section.fields.iter().fold(
@@ -319,6 +320,7 @@ fn path_hint(section: &ParserSection, err: &SpecError) -> Option<&'static str> {
         }
         FormatEntry::Delimited { .. } => Some("a path is one of the names in `columns`"),
         FormatEntry::Regex { .. } => Some("a path is the name of a group in the pattern"),
+        FormatEntry::Text => Some("the only path is `text`"),
         _ => None,
     }
 }

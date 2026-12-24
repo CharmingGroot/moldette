@@ -54,7 +54,7 @@ version.
 | 0.18 | `all` and `any` in the `when` of a rule, the tests `gt`, `gte`, `lt` and `lte`, and `via` in a condition (#318) |
 | 0.19 | the `classifiers` of the mapper, lists of rules that each give several fields at once (#320) |
 | 0.20 | the warnings of the configuration check about rules of a `classify` op or a classifier that never apply because of an earlier rule (#324) |
-| 0.21 | the kind `capture_groups` of the error of an `extract` pattern without exactly one capture group (#335); the warning of the configuration check about a `timestamp` format that has `Z`, `UTC` or `GMT` as text and is read in another offset (#333); `value_end` of the `kv` format (#330); the `candidates` of a rule, sources with their own ops that are tried in order (#331) |
+| 0.21 | the kind `capture_groups` of the error of an `extract` pattern without exactly one capture group (#335); the warning of the configuration check about a `timestamp` format that has `Z`, `UTC` or `GMT` as text and is read in another offset (#333); `value_end` of the `kv` format (#330); the `candidates` of a rule, sources with their own ops that are tried in order (#331); the `text` format (#334) |
 
 Each implementation records the specification version it implements in its
 README and CHANGELOG. A release of an implementation that fixes a difference

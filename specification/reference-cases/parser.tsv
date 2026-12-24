@@ -146,3 +146,16 @@ R	"a:1,5,b:x,y"	{"lists":[],"texts":[["a","1,5"],["b","x,y"]]}
 R	",,a:1,,2,b:3,,"	{"lists":[],"texts":[["a","1,,2"],["b","3"]]}
 R	"a:12:30,b:1"	{"lists":[],"texts":[["a","12:30"],["b","1"]]}
 S	{"fields":[["x","/a"]],"format":"json","value_end":"next_key"}	error
+S	{"fields":[["line","text"],["copy","text"]],"format":"text","none_values":["-"]}	ok
+R	"order A-1"	{"lists":[],"texts":[["line","order A-1"],["copy","order A-1"]]}
+R	" \"orderé\" \r\n"	{"lists":[],"texts":[["line"," \"orderé\" "],["copy"," \"orderé\" "]]}
+R	"a\nb\n\n"	{"lists":[],"texts":[["line","a\nb\n"],["copy","a\nb\n"]]}
+R	"a\r"	{"lists":[],"texts":[["line","a\r"],["copy","a\r"]]}
+R	"-\n"	{"lists":[],"texts":[]}
+R	"﻿"	{"lists":[],"texts":[["line","﻿"],["copy","﻿"]]}
+R	""	{"lists":[],"texts":[["line",""],["copy",""]]}
+S	{"bodies":[["text",{"fields":[["id","/id"]],"format":"json"}]],"format":"text"}	ok
+R	"{\"id\":1}"	{"lists":[],"texts":[["id","1"]]}
+R	"x"	malformed
+S	{"fields":[["line",""]],"format":"text"}	error
+S	{"fields":[["line","0"]],"format":"text"}	error

@@ -22,6 +22,12 @@ public sealed interface Format {
         public constructor(pairDelimiter: Char, keyValueDelimiter: Char) : this(pairDelimiter.code, keyValueDelimiter.code)
     }
 
+    /**
+     * Any text. The only path is `text`, the whole record without its trailing
+     * line break, and no record is malformed (#334).
+     */
+    public data object Text : Format
+
     /** A caller-defined format. Equal only to itself. */
     public class Custom internal constructor(
         internal val parser: Parser<*>,
@@ -40,6 +46,7 @@ internal val Format.name: String
             is Format.Delimited -> "delimited"
             is Format.Regex -> "regex"
             is Format.Kv -> "kv"
+            Format.Text -> "text"
             is Format.Custom -> parser.name
         }
 

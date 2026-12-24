@@ -241,6 +241,19 @@ fn bases(root: &Path) -> Vec<(&'static str, String, bool)> {
         "schemas: [{name: a, version: 1, fields: [{name: b, type: string}]}]\nmapper: {schema: {name: a, version: 1}, rules: [{target: b, candidates: []}]}\n".to_owned(),
         false,
     ));
+    for parser in [
+        "{format: text, fields: {note: text}}",
+        "{format: text, fields: {note: /text}}",
+        "{format: text, fields: {note: text}, ignored: [text]}",
+        "{format: text, fields: {note: text}, pattern: a}",
+        "{format: json, fields: {id: /id}, bodies: [{path: /note, format: text, fields: {note: text}}]}",
+        "{format: json, bodies: [{path: /note, format: text, fields: {note: note}}]}",
+    ] {
+        let config = EXTRACT
+            .replacen("{format: json, fields: {note: /note}}", parser, 1)
+            .replacen("PATTERN", "a=([0-9])", 1);
+        bases.push(("yaml", config, false));
+    }
     bases
 }
 

@@ -32,6 +32,9 @@ This release implements specification 0.21.
 
 ### Added
 
+- `moldette-parser`: `Format::Text` gives the whole record without its trailing
+  line break as the path `text` (#334).
+- `moldette-config`: the format `text`, with `FormatEntry::Text` (#334).
 - `moldette-config`: `moldette check` and the report of a built configuration
   warn about a `timestamp` format that has `Z`, `UTC` or `GMT` as text and
   reads no offset, when the op has a `time_zone` or an `offset` other than
@@ -54,6 +57,8 @@ This release implements specification 0.21.
 
 ### Changed
 
+- `moldette-config`: `text` is the name of a built-in format, so
+  `Registry::format` rejects a format of a program with this name (#334).
 - An `extract` pattern without exactly one capture group is rejected with the
   reason, ``needs exactly one capture group; `(?:...)` groups without
   capturing``. The error is `SpecError::InvalidPattern` with the new

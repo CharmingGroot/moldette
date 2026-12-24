@@ -160,6 +160,8 @@ public sealed interface FormatEntry {
         public val keyValueDelimiter: Int,
     ) : FormatEntry
 
+    public data object Text : FormatEntry
+
     /**
      * A parser registered by the caller, with the remaining keys of the
      * section as its arguments.
@@ -453,6 +455,7 @@ internal val BUILT_IN_FORMATS: List<Pair<String, List<String>>> =
         "delimited" to listOf("delimiter", "columns", "header"),
         "regex" to listOf("pattern"),
         "kv" to listOf("pair_delimiter", "key_value_delimiter", "value_end", "ignored"),
+        "text" to listOf(),
     )
 
 internal val BUILT_IN_OPS: List<Pair<String, List<String>>> =
@@ -560,6 +563,7 @@ private fun parser(
                     map.require("pair_delimiter").character(),
                     map.require("key_value_delimiter").character(),
                 )
+            "text" -> FormatEntry.Text
             else -> FormatEntry.Json
         }
     return parserSection(map, entry)

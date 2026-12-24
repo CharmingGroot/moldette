@@ -135,6 +135,7 @@ private class Encoder {
                 number(format.pairDelimiter.toLong())
                 number(format.keyValueDelimiter.toLong())
             }
+            FormatEntry.Text -> tag(5)
             is FormatEntry.Custom -> {
                 tag(4)
                 text(format.name)

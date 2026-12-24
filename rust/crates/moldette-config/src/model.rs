@@ -144,6 +144,7 @@ pub enum FormatEntry {
         pair_delimiter: char,
         key_value_delimiter: char,
     },
+    Text,
     /// A parser registered by the caller, with the remaining keys of the
     /// section as its arguments.
     Custom {
@@ -397,7 +398,7 @@ pub struct RespSection {
 
 const PARSER_KEYS: [&str; 5] = ["format", "fields", "bodies", "empty_as_none", "none_values"];
 
-pub(crate) const BUILT_IN_FORMATS: [(&str, &[&str]); 4] = [
+pub(crate) const BUILT_IN_FORMATS: [(&str, &[&str]); 5] = [
     ("json", &["ignored"]),
     ("delimited", &["delimiter", "columns", "header"]),
     ("regex", &["pattern"]),
@@ -410,6 +411,7 @@ pub(crate) const BUILT_IN_FORMATS: [(&str, &[&str]); 4] = [
             "ignored",
         ],
     ),
+    ("text", &[]),
 ];
 
 pub(crate) const BUILT_IN_OPS: [(&str, &[&str]); 10] = [
@@ -554,6 +556,7 @@ fn parser(map: &MapReader<'_>, extra_keys: &[&str]) -> Result<ParserSection, Loa
             pair_delimiter: map.require("pair_delimiter")?.character()?,
             key_value_delimiter: map.require("key_value_delimiter")?.character()?,
         },
+        "text" => FormatEntry::Text,
         _ => FormatEntry::Json,
     };
     parser_section(map, format)
