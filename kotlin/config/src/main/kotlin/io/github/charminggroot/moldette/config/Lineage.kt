@@ -47,8 +47,8 @@ public data class LineageField internal constructor(
     public val name: String,
     public val source: LineageSource,
     /**
-     * The fields of `from` or `coalesce`, or the field of the same name,
-     * followed by the `fallback`.
+     * The fields of `from`, `coalesce`, `template` or the `candidates`, or the
+     * field of the same name, followed by the `fallback`.
      */
     public val reads: List<LineageRead>,
     /** The op names of `via`, which the build checks against the names the ops report. */
@@ -102,12 +102,29 @@ public sealed interface LineageSource {
         public val template: String,
     ) : LineageSource
 
+    /** The `candidates` in the order they are tried (#331). */
+    @ConsistentCopyVisibility
+    public data class Candidates internal constructor(
+        public val candidates: List<LineageCandidate>,
+    ) : LineageSource
+
     /** No rule, so the parser field of the same name is read. */
     public data object SameName : LineageSource
 
     /** No rule and `explicit_rules`, so the field is always absent. */
     public data object Absent : LineageSource
 }
+
+/**
+ * One of the `candidates` of a rule: its source, the parser fields it reads and
+ * the names of its own ops, which run before those of the rule (#331).
+ */
+@ConsistentCopyVisibility
+public data class LineageCandidate internal constructor(
+    public val source: LineageSource,
+    public val reads: List<LineageRead>,
+    public val ops: List<String>,
+)
 
 /** One field read for an output field or a classifier. */
 @ConsistentCopyVisibility
@@ -188,6 +205,14 @@ private fun sourceLineage(
             is SourceEntry.Coalesce -> LineageSource.Coalesce to entry.names
             is SourceEntry.Constant -> LineageSource.Constant(entry.value) to emptyList()
             is SourceEntry.Template -> LineageSource.Template(entry.template) to (templateFields(entry.template) ?: emptyList()).distinct()
+            is SourceEntry.Candidates -> {
+                val candidates =
+                    entry.candidates.map { candidate ->
+                        val (source, reads) = sourceLineage(candidate.source, origins)
+                        LineageCandidate(source, reads.readOnly(), candidate.via.map(::opName).readOnly())
+                    }
+                return LineageSource.Candidates(candidates.readOnly()) to candidates.flatMap { it.reads }
+            }
         }
     return source to names.map { read(it, false, origins) }
 }

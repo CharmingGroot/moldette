@@ -7,8 +7,8 @@ use crate::diagnostic::{Diagnostic, DiagnosticKind, Report};
 use crate::digest::condition_key;
 use crate::fields::{condition_tests, list_field_names, parser_field_names};
 use crate::model::{
-    ClassifierEntry, ConditionEntry, Config, FieldTestEntry, MapperSection, OpEntry, RuleEntry,
-    SchemaEntry, SourceEntry, TestEntry,
+    CandidateEntry, ClassifierEntry, ConditionEntry, Config, FieldTestEntry, MapperSection,
+    OpEntry, RuleEntry, SchemaEntry, SourceEntry, TestEntry,
 };
 use crate::node::{index_path, key_path, position_at};
 use crate::position::Position;
@@ -253,14 +253,9 @@ fn list_sources(
                     field.position,
                 )],
             };
-            let splits = rule.is_some_and(|(_, rule)| {
-                rule.via
-                    .iter()
-                    .any(|op| matches!(op, OpEntry::Split { index: None, .. }))
+            let (templates, splitting) = rule.map_or_else(Default::default, |(i, rule)| {
+                templates_and_splitting_sources(rule, &index_path("mapper.rules", i))
             });
-            let rule_key =
-                |key: &str| rule.map(|(i, _)| key_path(&index_path("mapper.rules", i), key));
-            let template = rule_key("template");
             let conditions = rule.map_or_else(Vec::new, |(i, rule)| rule_conditions(rule, i));
             for (source, path, position) in sources {
                 if !lists.contains(&source) {
@@ -275,11 +270,11 @@ fn list_sources(
                         continue;
                     }
                     DiagnosticKind::ListSourceInCondition { field, source }
-                } else if template.as_ref() == Some(&path) {
+                } else if templates.contains(&path) {
                     DiagnosticKind::ListSourceInTemplate { field, source }
                 } else if !field_is_list(entry, &field) {
                     DiagnosticKind::ListSourceOfScalarField { field, source }
-                } else if splits {
+                } else if splitting.contains(&path) {
                     DiagnosticKind::SplitOfListSource { field, source }
                 } else {
                     continue;
@@ -288,6 +283,41 @@ fn list_sources(
             }
         }
     }
+}
+
+/// The candidates of the rule at `path`, each with its own path.
+fn candidates<'c>(rule: &'c RuleEntry, path: &str) -> Vec<(String, &'c CandidateEntry)> {
+    let SourceEntry::Candidates(candidates) = &rule.source else {
+        return Vec::new();
+    };
+    let path = key_path(path, "candidates");
+    (candidates.iter().enumerate())
+        .map(|(i, candidate)| (index_path(&path, i), candidate))
+        .collect()
+}
+
+/// The paths of the templates of the rule at `path`, and those of the sources
+/// whose text a `split` without `index` makes into items.
+fn templates_and_splitting_sources(rule: &RuleEntry, path: &str) -> (Vec<String>, Vec<String>) {
+    let splits = |via: &[OpEntry]| {
+        via.iter()
+            .any(|op| matches!(op, OpEntry::Split { index: None, .. }))
+    };
+    let of_rule = splits(&rule.via);
+    let mut templates = vec![key_path(path, "template")];
+    let mut splitting = Vec::new();
+    if of_rule {
+        let sources = source_fields(&rule.source, &[], path).into_iter();
+        splitting.extend(sources.map(|(_, path, _)| path));
+        splitting.push(key_path(path, "fallback"));
+    }
+    for (path, candidate) in candidates(rule, path) {
+        templates.push(key_path(&path, "template"));
+        if !of_rule && splits(&candidate.via) {
+            splitting.push(key_path(&path, "from"));
+        }
+    }
+    (templates, splitting)
 }
 
 /// Each `via` of the mapper section, with its key path.
@@ -304,6 +334,10 @@ fn vias(section: &MapperSection) -> Vec<(String, &[OpEntry])> {
     for (i, rule) in section.rules.iter().enumerate() {
         let rule_path = index_path("mapper.rules", i);
         vias.extend(when_vias(rule.when.as_ref(), &rule_path));
+        vias.extend(
+            (candidates(rule, &rule_path).into_iter())
+                .map(|(path, candidate)| (key_path(&path, "via"), candidate.via.as_slice())),
+        );
         vias.push((key_path(&rule_path, "via"), &rule.via));
     }
     vias
@@ -469,6 +503,15 @@ fn source_fields<'c>(
                 .collect()
         }
         SourceEntry::Constant(_) => Vec::new(),
+        SourceEntry::Candidates(candidates) => {
+            let path = key_path(path, "candidates");
+            (candidates.iter().enumerate())
+                .flat_map(|(i, candidate)| {
+                    let path = index_path(&path, i);
+                    source_fields(&candidate.source, &candidate.source_positions, &path)
+                })
+                .collect()
+        }
     }
 }
 

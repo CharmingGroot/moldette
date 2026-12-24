@@ -82,6 +82,11 @@ class RustCasesTest {
             LineageSource.Coalesce -> "coalesce"
             is LineageSource.Constant -> "constant:${source.value}"
             is LineageSource.Template -> "template:${source.template}"
+            is LineageSource.Candidates ->
+                source.candidates.joinToString("; ", "candidates(", ")") { candidate ->
+                    val reads = candidate.reads.joinToString(",") { it.field }
+                    "${source(candidate.source)} reads=[$reads] ops=[${candidate.ops.joinToString(",")}]"
+                }
             LineageSource.SameName -> "same_name"
             LineageSource.Absent -> "absent"
         }

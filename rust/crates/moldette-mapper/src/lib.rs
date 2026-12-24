@@ -37,7 +37,7 @@ pub use op::{
     has_year_without_century,
 };
 pub use ops::Ops;
-pub use rule::Rule;
+pub use rule::{Candidate, Rule};
 pub use spec::{MapperSpec, MapperSpecBuilder};
 
 #[cfg(test)]
@@ -55,6 +55,7 @@ mod tests {
         assert_send_sync::<MapperSpec>();
         assert_send_sync::<MapperSpecBuilder>();
         assert_send_sync::<Rule>();
+        assert_send_sync::<Candidate>();
         assert_send_sync::<Condition>();
         assert_send_sync::<Classifier>();
         assert_send_sync::<ClassifierRule>();

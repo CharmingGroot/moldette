@@ -20,7 +20,9 @@ formats, defined in `syntax/timestamps.md`.
 
 - **rule**: how one schema field is filled.
 - **source text**: the text a rule reads, from `from`, `coalesce`,
-  `constant` or `template`.
+  `constant`, `template` or an item of `candidates`.
+- **candidate**: an item of `candidates`, one of the sources a rule tries in
+  order.
 - **op**: a step that changes the text of a rule before it converts to the
   field type.
 - **condition**: the `when` of a rule, a test on a parser field or several
@@ -56,10 +58,11 @@ conditions (Conditions).
 | Key | Value | Required |
 |---|---|---|
 | `target` | the schema field | yes |
-| `from` | the parser field to read | one of `from`, `coalesce`, `constant` and `template` |
-| `coalesce` | parser fields; the first one present in the record is read | one of `from`, `coalesce`, `constant` and `template` |
-| `constant` | a text taken without reading the record | one of `from`, `coalesce`, `constant` and `template` |
-| `template` | a text in which `{name}` is the text of the parser field `name` | one of `from`, `coalesce`, `constant` and `template` |
+| `from` | the parser field to read | one of `from`, `coalesce`, `constant`, `template` and `candidates` |
+| `coalesce` | parser fields; the first one present in the record is read | one of `from`, `coalesce`, `constant`, `template` and `candidates` |
+| `constant` | a text taken without reading the record | one of `from`, `coalesce`, `constant`, `template` and `candidates` |
+| `template` | a text in which `{name}` is the text of the parser field `name` | one of `from`, `coalesce`, `constant`, `template` and `candidates` |
+| `candidates` | sources with their own ops, tried in order (Candidates) | one of `from`, `coalesce`, `constant`, `template` and `candidates` |
 | `fallback` | the parser field read when the source gives no value, after ops and conversion | no |
 | `default` | the text taken when no source text is read; it MUST convert to the field type | no |
 | `via` | ops applied in order to the text before conversion | no |
@@ -73,6 +76,31 @@ that is not part of `}}` MUST be rejected. When a field the template names is
 not in the record, no source text is read, as for a `from` whose field is not
 in the record, so `fallback` and `default` apply. An empty text is a text, so
 `{date}T{time}` with an empty `time` reads `2026-11-18T`.
+
+### Candidates
+
+`candidates` is a list of sources for the field, tried in the order they are
+written (#331). Each item is a map with these keys:
+
+| Key | Value | Required |
+|---|---|---|
+| `from` | the parser field to read | one of `from` and `template` |
+| `template` | a text as for a rule (Rules) | one of `from` and `template` |
+| `via` | ops applied in order to the text of this candidate | no |
+
+The ops of the candidate run first and the ops of the rule after them, as if
+they were one list. A candidate whose source text is not read, whose text an op
+cannot handle, or whose text does not convert to the field type leaves the
+field to the next candidate. The first candidate that gives a value fills the
+field, and the ones after it are not read.
+
+`default` applies when no candidate reads a source text. When one or more read
+a text and none gives a value, the field is emptied. An empty `candidates`, and
+`fallback` in the same rule, MUST be rejected.
+
+For a list field, a candidate that gives a list fills the field, also when some
+of its items are left out. The ops of the candidate and those of the rule have
+at most one `split` without `index` together (Lists).
 
 ## Conditions
 
@@ -297,7 +325,7 @@ The rule of a list field reads one source text, like any rule, and a `split`
 without `index` makes the items of the list from the parts of that text. The
 ops before that `split` run on the whole text, and the ops after it run on
 each item. A rule without such a `split` makes a list of one item. A rule has
-at most one `split` without `index`, and only a list field takes one; a list
+at most one `split` without `index`, counted with the ops of each candidate, and only a list field takes one; a list
 field takes no `default`.
 
 Each item converts to the field type on its own. An item that an op cannot
@@ -314,5 +342,5 @@ rule has no `split` without `index`.
 
 | Error | When |
 |---|---|
-| configuration rejected | a rule for a field not in the schema, a rule after a rule without `when` for the same field, a classifier without exactly one of `from`, `coalesce` and `template`, with an empty `fields` or `rules`, with a name in `fields` that is empty or that it or another classifier has already, with a name in `values` or `default` that is not in `fields`, with a rule without `pattern` and `when`, with an invalid `pattern` or with a `split` without `index`, a condition without exactly one of `field`, `all` and `any`, a `field` with none or more than one test, a test or `via` next to `all` or `any`, `via` with `exists`, an empty `in`, `all` or `any`, a `split` without `index` in a condition, an invalid `matches` pattern, none or more than one of `from`, `coalesce`, `constant` and `template`, a `template` with a `{` not closed, an empty name or a lone `}`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, `offset` with `time_zone`, a `time_zone` not in the time zone database, a `replace` pattern that can match the empty text, a `with` that refers to a group the pattern does not have or has another `$`, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
+| configuration rejected | a rule for a field not in the schema, a rule after a rule without `when` for the same field, a classifier without exactly one of `from`, `coalesce` and `template`, with an empty `fields` or `rules`, with a name in `fields` that is empty or that it or another classifier has already, with a name in `values` or `default` that is not in `fields`, with a rule without `pattern` and `when`, with an invalid `pattern` or with a `split` without `index`, a condition without exactly one of `field`, `all` and `any`, a `field` with none or more than one test, a test or `via` next to `all` or `any`, `via` with `exists`, an empty `in`, `all` or `any`, a `split` without `index` in a condition, an invalid `matches` pattern, none or more than one of `from`, `coalesce`, `constant`, `template` and `candidates`, an empty `candidates`, a candidate without exactly one of `from` and `template`, `candidates` with `fallback`, a `template` with a `{` not closed, an empty name or a lone `}`, a `default` that does not convert, an invalid op argument, `default` with `keep_unmatched`, `offset` with `time_zone`, a `time_zone` not in the time zone database, a `replace` pattern that can match the empty text, a `with` that refers to a group the pattern does not have or has another `$`, a `split` without `index` outside a list field or more than one in a rule, a `default` on a list field |
 | emptied | a source text was read and the field or an item ends without a value |

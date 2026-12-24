@@ -1,0 +1,50 @@
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: ordered_at, type: timestamp}
+      - {name: quantity, type: int}
+      - {name: skus, type: string, list: true, max_items: 3}
+
+parser:
+  format: json
+  fields:
+    id: /id
+    note: /note
+    day: /day
+    time: /time
+    received_at: /received_at
+    qty: /qty
+    items: /items/-/sku
+
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - target: ordered_at
+      candidates:
+        - {from: note, via: [{extract: {pattern: 'at=(\S+)'}}]}
+        - from: note
+          via:
+            - extract: {pattern: 'on (\S+)'}
+            - timestamp: {formats: ["[day]/[month]/[year]"]}
+        - template: "{day}T{time}Z"
+        - {from: received_at}
+    - target: quantity
+      candidates:
+        - {from: qty, via: [{split: {separator: "/", index: 1}}]}
+        - {from: qty}
+        - {from: note, via: [{extract: {pattern: '(\d+) pieces'}}]}
+      via: [trim, {replace: {pattern: '^x', with: ''}}]
+      default: "1"
+    - target: skus
+      candidates:
+        - {from: items}
+        - from: note
+          via:
+            - extract: {pattern: '\[(.*)\]'}
+            - split: {separator: ","}
+      via: [trim, empty_as_none, uppercase]
+
+resp:
+  schema: {name: order, version: 1}

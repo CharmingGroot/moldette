@@ -104,7 +104,7 @@ pub enum Severity {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DiagnosticKind {
-    /// A `from`, `coalesce`, `template`, `fallback` or `when` names a field
+    /// A rule, one of its `candidates`, a classifier or a `when` names a field
     /// that neither the parser outputs nor, for a rule of the mapper, a
     /// classifier gives. An error.
     UnknownSourceField(String),

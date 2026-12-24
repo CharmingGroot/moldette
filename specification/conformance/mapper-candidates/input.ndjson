@@ -1,0 +1,10 @@
+{"id":"A-1","note":"at=2026-10-01T10:15:32Z on 02/10/2026","qty":"2"}
+{"id":"A-2","note":"at=unknown on 01/10/2026","qty":"9/ x3 "}
+{"id":"A-3","note":"at=unknown on 41/10/2026","day":"2026-10-03","time":"08:00:00","received_at":"2026-10-04T00:00:00Z","qty":"9/many"}
+{"id":"A-4","day":"2026-10-03","time":"8","received_at":"2026-10-04T00:00:00Z","qty":"many"}
+{"id":"A-5","note":"at=unknown, 12 pieces [a1, , b2]","qty":"many"}
+{"id":"A-6","items":[{"sku":" c3"},{"sku":" "}]}
+{"id":"A-7","items":[],"note":"[a1,b2]"}
+{"id":"A-8","note":"[a1,b2,c3,d4]"}
+{"id":"A-9","items":[{"sku":"a"},{"sku":"b"},{"sku":"c"},{"sku":"d"}],"note":"[a1]"}
+{"id":"A-10"}

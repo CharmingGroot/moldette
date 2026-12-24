@@ -156,7 +156,19 @@ private class Encoder {
     }
 
     private fun classifier(entry: ClassifierEntry) {
-        when (val source = entry.source) {
+        source(entry.source)
+        list(entry.via, ::op)
+        list(entry.fields, ::text)
+        list(entry.rules) { rule ->
+            option(rule.pattern, ::text)
+            option(rule.condition, ::condition)
+            pairs(rule.values)
+        }
+        pairs(entry.default)
+    }
+
+    private fun source(source: SourceEntry) {
+        when (source) {
             is SourceEntry.From -> {
                 tag(0)
                 text(source.name)
@@ -173,15 +185,16 @@ private class Encoder {
                 tag(3)
                 text(source.template)
             }
+            is SourceEntry.Candidates -> {
+                tag(4)
+                list(source.candidates, ::candidate)
+            }
         }
+    }
+
+    private fun candidate(entry: CandidateEntry) {
+        source(entry.source)
         list(entry.via, ::op)
-        list(entry.fields, ::text)
-        list(entry.rules) { rule ->
-            option(rule.pattern, ::text)
-            option(rule.condition, ::condition)
-            pairs(rule.values)
-        }
-        pairs(entry.default)
     }
 
     private fun schemaRef(reference: SchemaRef) {
@@ -215,6 +228,10 @@ private class Encoder {
             is SourceEntry.Template -> {
                 tag(withCondition + 6 + withDefault / 3)
                 text(source.template)
+            }
+            is SourceEntry.Candidates -> {
+                tag(24 + withCondition / 4 + withDefault / 3)
+                list(source.candidates, ::candidate)
             }
         }
         option(entry.fallback, ::text)

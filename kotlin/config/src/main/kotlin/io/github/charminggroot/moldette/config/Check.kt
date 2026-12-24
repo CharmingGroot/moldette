@@ -172,8 +172,12 @@ private fun listSources(
                 } else {
                     listOf(Declared(field.name, indexPath(fieldsPath(mapped.schemaIndex), k), field.position))
                 }
-            val splits = rule != null && rule.via.any { it is OpEntry.Split && it.index == null }
-            val template = index?.let { keyPath(indexPath("mapper.rules", it), "template") }
+            val (templates, splitting) =
+                if (rule != null) {
+                    templatesAndSplittingSources(rule, indexPath("mapper.rules", index))
+                } else {
+                    emptyList<String>() to emptyList()
+                }
             val conditions = if (rule != null) ruleConditions(rule, index).toMap() else emptyMap()
             for ((source, path, position) in sources) {
                 if (source !in lists) continue
@@ -185,16 +189,43 @@ private fun listSources(
                             } else {
                                 DiagnosticKind.ListSourceInCondition(field.name, source)
                             }
-                        path == template -> DiagnosticKind.ListSourceInTemplate(field.name, source)
+                        path in templates -> DiagnosticKind.ListSourceInTemplate(field.name, source)
                         !entry.fields.any { it.name == field.name && it.isList } ->
                             DiagnosticKind.ListSourceOfScalarField(field.name, source)
-                        splits -> DiagnosticKind.SplitOfListSource(field.name, source)
+                        path in splitting -> DiagnosticKind.SplitOfListSource(field.name, source)
                         else -> continue
                     }
                 diagnostics.add(Diagnostic(kind, path, position))
             }
         }
     }
+}
+
+/** The `candidates` of the rule at `path`, each with its key path. */
+private fun candidates(
+    rule: RuleEntry,
+    path: String,
+): List<Pair<String, CandidateEntry>> {
+    val source = rule.source as? SourceEntry.Candidates ?: return emptyList()
+    return source.candidates.mapIndexed { i, candidate -> indexPath(keyPath(path, "candidates"), i) to candidate }
+}
+
+/** The key paths of the templates of the rule at `path`, and of the sources whose text it splits into items. */
+private fun templatesAndSplittingSources(
+    rule: RuleEntry,
+    path: String,
+): Pair<List<String>, List<String>> {
+    fun splits(via: List<OpEntry>): Boolean = via.any { it is OpEntry.Split && it.index == null }
+    val ofRule = splits(rule.via)
+    val candidates = candidates(rule, path)
+    val templates = listOf(keyPath(path, "template")) + candidates.map { (path, _) -> keyPath(path, "template") }
+    val splitting =
+        if (ofRule) {
+            sourceFields(rule.source, emptyList(), path).map { it.path } + keyPath(path, "fallback")
+        } else {
+            candidates.filter { (_, candidate) -> splits(candidate.via) }.map { (path, _) -> keyPath(path, "from") }
+        }
+    return templates to splitting
 }
 
 /** Each `via` of the mapper section, with its key path. */
@@ -213,6 +244,7 @@ private fun vias(section: MapperSection): List<Pair<String, List<OpEntry>>> {
     section.rules.forEachIndexed { i, rule ->
         val rulePath = indexPath("mapper.rules", i)
         ofConditions(rule.condition, rulePath)
+        candidates(rule, rulePath).mapTo(vias) { (path, candidate) -> keyPath(path, "via") to candidate.via }
         vias.add(keyPath(rulePath, "via") to rule.via)
     }
     return vias
@@ -319,6 +351,10 @@ private fun sourceFields(
         is SourceEntry.Constant -> emptyList()
         is SourceEntry.Template ->
             templateFields(source.template).orEmpty().map { Declared(it, keyPath(path, "template"), positions.getOrNull(0)) }
+        is SourceEntry.Candidates ->
+            source.candidates.withIndex().flatMap { (i, candidate) ->
+                sourceFields(candidate.source, candidate.sourcePositions, indexPath(keyPath(path, "candidates"), i))
+            }
     }
 
 /** The tests in the `when` of the rule at `path`, each with the path of its condition. */

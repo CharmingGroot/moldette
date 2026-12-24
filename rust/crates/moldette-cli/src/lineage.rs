@@ -1,6 +1,6 @@
 use moldette::config::{
-    Lineage, LineageClassifier, LineageCondition, LineageField, LineagePath, LineageRead,
-    LineageSource, TestEntry,
+    Lineage, LineageCandidate, LineageClassifier, LineageCondition, LineageField, LineagePath,
+    LineageRead, LineageSource, TestEntry,
 };
 use serde_json::{Value, json};
 
@@ -78,10 +78,21 @@ fn source(source: &LineageSource) -> Value {
         LineageSource::Coalesce => json!("coalesce"),
         LineageSource::Constant(value) => json!({ "constant": value }),
         LineageSource::Template(template) => json!({ "template": template }),
+        LineageSource::Candidates(candidates) => {
+            json!({ "candidates": candidates.iter().map(candidate).collect::<Vec<_>>() })
+        }
         LineageSource::SameName => json!("same_name"),
         LineageSource::Absent => json!("absent"),
         _ => Value::Null,
     }
+}
+
+fn candidate(candidate: &LineageCandidate) -> Value {
+    json!({
+        "source": source(candidate.source()),
+        "reads": candidate.reads().iter().map(read).collect::<Vec<_>>(),
+        "ops": candidate.ops(),
+    })
 }
 
 fn read(read: &LineageRead) -> Value {

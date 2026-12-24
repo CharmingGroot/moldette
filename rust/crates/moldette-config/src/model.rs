@@ -308,8 +308,8 @@ pub enum TestEntry {
     },
 }
 
-/// The source of a rule: exactly one of `from`, `coalesce`, `constant` and
-/// `template`.
+/// The source of a rule: exactly one of `from`, `coalesce`, `constant`,
+/// `template` and `candidates`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SourceEntry {
@@ -318,6 +318,25 @@ pub enum SourceEntry {
     Constant(String),
     /// A text with `{name}` for the parser field `name` (#209).
     Template(String),
+    /// Sources with their own ops; the first that gives a value is taken
+    /// (#331).
+    Candidates(Vec<CandidateEntry>),
+}
+
+/// One item of `candidates`: `from` or `template`, and the ops applied to its
+/// text before those of the rule (#331).
+#[derive(Debug, Clone, Eq)]
+#[non_exhaustive]
+pub struct CandidateEntry {
+    pub source: SourceEntry,
+    pub via: Vec<OpEntry>,
+    pub(crate) source_positions: Vec<Option<Position>>,
+}
+
+impl PartialEq for CandidateEntry {
+    fn eq(&self, other: &Self) -> bool {
+        (&self.source, &self.via) == (&other.source, &other.via)
+    }
 }
 
 /// One item of `via`: an op name, or a map from one op name to its arguments.
@@ -672,7 +691,23 @@ fn source(map: &MapReader<'_>, keys: &[&'static str]) -> Result<LocatedSource, L
             SourceEntry::Template(cursor.string()?),
             vec![cursor.node.position],
         ),
+        ("candidates", cursor) => (SourceEntry::Candidates(cursor.list(candidate)?), Vec::new()),
         (_, cursor) => (SourceEntry::Constant(cursor.string()?), Vec::new()),
+    })
+}
+
+fn candidate(cursor: Cursor<'_>) -> Result<CandidateEntry, LoadError> {
+    let map = cursor.map()?;
+    map.allow(&["from", "template", "via"])?;
+    let (source, source_positions) = source(&map, &["from", "template"])?;
+    Ok(CandidateEntry {
+        source,
+        source_positions,
+        via: map
+            .get("via")
+            .map(|cursor| cursor.list(op))
+            .transpose()?
+            .unwrap_or_default(),
     })
 }
 
@@ -725,9 +760,22 @@ fn classifier(cursor: Cursor<'_>) -> Result<ClassifierEntry, LoadError> {
 fn rule(cursor: Cursor<'_>) -> Result<RuleEntry, LoadError> {
     let map = cursor.map()?;
     map.allow(&[
-        "target", "from", "coalesce", "constant", "template", "fallback", "via", "default", "when",
+        "target",
+        "from",
+        "coalesce",
+        "constant",
+        "template",
+        "candidates",
+        "fallback",
+        "via",
+        "default",
+        "when",
     ])?;
-    let (source, source_positions) = source(&map, &["from", "coalesce", "constant", "template"])?;
+    let (source, source_positions) = source(
+        &map,
+        &["from", "coalesce", "constant", "template", "candidates"],
+    )?;
+    map.at_most_one_of(&["candidates", "fallback"])?;
     let (fallback, fallback_position) = match map.get("fallback") {
         Some(cursor) => (Some(cursor.string()?), cursor.node.position),
         None => (None, None),

@@ -7,7 +7,7 @@ use crate::condition::{CompiledCondition, Condition};
 use crate::op::{self, CompiledOp, DeclaredOp, MapScratch, invalid_argument};
 use crate::ops::{Ops, apply_ops};
 use crate::recorder::{Discard, Recorder};
-use crate::source::{Fields, Got, Read, Source, read_field};
+use crate::source::{Fields, Got, Read, Source};
 use crate::telemetry;
 
 /// Where one output field takes its value from, and the ops applied to it.
@@ -18,7 +18,7 @@ use crate::telemetry;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rule {
     pub(crate) target: String,
-    source: Source,
+    candidates: Vec<Candidate>,
     fallback: Option<String>,
     via: Vec<DeclaredOp>,
     default: Option<String>,
@@ -57,15 +57,26 @@ impl Rule {
         Self::with_source(target, Source::Template(template.into()))
     }
 
-    fn with_source(target: impl Into<String>, source: Source) -> Self {
+    /// Takes the value of the first of `candidates` that gives one after its
+    /// ops, those of the rule and the conversion to the field's schema type.
+    /// The ops of the rule run after those of the candidate. The build fails
+    /// when `candidates` is empty (#331).
+    pub fn candidates(
+        target: impl Into<String>,
+        candidates: impl IntoIterator<Item = Candidate>,
+    ) -> Self {
         Self {
             target: target.into(),
-            source,
+            candidates: candidates.into_iter().collect(),
             fallback: None,
             via: Vec::new(),
             default: None,
             when: None,
         }
+    }
+
+    fn with_source(target: impl Into<String>, source: Source) -> Self {
+        Self::candidates(target, [Candidate::with_source(source)])
     }
 
     /// Reads the source field `from` when the primary source yields no value.
@@ -120,30 +131,158 @@ impl Rule {
             .as_ref()
             .map(|condition| condition.compile(limits))
             .transpose()?;
-        let template = self.source.compile()?;
+        if self.candidates.is_empty() {
+            return Err(invalid_argument("candidates", ""));
+        }
+        let fallback = self.fallback.clone().map(Candidate::new);
+        let candidates: Vec<_> = self.candidates.iter().cloned().chain(fallback).collect();
+        let templates = (candidates.iter())
+            .map(|candidate| candidate.source.compile())
+            .collect::<Result<Vec<_>, _>>()?;
         if let Some(value) = &self.default
             && (field.is_list() || coerce(Cow::Borrowed(value), field.ty()).is_none())
         {
             return Err(invalid_argument("default", value));
         }
-        let list_ops: Vec<usize> = (0..self.via.len())
-            .filter(|&i| matches!(self.via[i], DeclaredOp::SplitAll(_)))
-            .collect();
-        if list_ops.len() > usize::from(field.is_list()) {
-            return Err(invalid_argument("split.index", ""));
-        }
-        let via = self
-            .via
-            .iter()
-            .map(|op| op.compile(limits))
+        let list_op = list_op_of(&self.via, field)?;
+        let sources = (candidates.into_iter().zip(templates))
+            .map(|(candidate, template)| {
+                let own_list_op = list_op_of(&candidate.via, field)?;
+                if own_list_op.is_some() && list_op.is_some() {
+                    return Err(invalid_argument("split.index", ""));
+                }
+                Ok(CompiledCandidate {
+                    source: candidate.source,
+                    template,
+                    via: compile_ops(&candidate.via, limits)?,
+                    list_op: own_list_op,
+                })
+            })
             .collect::<Result<_, _>>()?;
+        let via = compile_ops(&self.via, limits)?;
         Ok(CompiledRule {
             declared: self,
             when,
-            template,
+            candidates: sources,
             via,
-            list_op: list_ops.first().copied(),
+            list_op,
         })
+    }
+}
+
+/// One of the sources a rule tries in order, with its own ops (#331).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Candidate {
+    source: Source,
+    via: Vec<DeclaredOp>,
+}
+
+impl Candidate {
+    /// Reads the source field `from`.
+    pub fn new(from: impl Into<String>) -> Self {
+        Self::with_source(Source::Field(from.into()))
+    }
+
+    /// Writes `template` as [`Rule::template`] does.
+    pub fn template(template: impl Into<String>) -> Self {
+        Self::with_source(Source::Template(template.into()))
+    }
+
+    fn with_source(source: Source) -> Self {
+        Self {
+            source,
+            via: Vec::new(),
+        }
+    }
+
+    /// Adds the ops of `ops` after those the candidate has.
+    pub fn with_ops(mut self, ops: Ops) -> Self {
+        self.via.extend(ops.into_declared());
+        self
+    }
+
+    op_methods!();
+
+    fn push(mut self, op: DeclaredOp) -> Self {
+        self.via.push(op);
+        self
+    }
+}
+
+/// The position of the op that splits the text into the items of `field`.
+fn list_op_of(via: &[DeclaredOp], field: &Field) -> Result<Option<usize>, SpecError> {
+    let mut list_ops = (0..via.len()).filter(|&i| matches!(via[i], DeclaredOp::SplitAll(_)));
+    let first = list_ops.next();
+    if list_ops.next().is_some() || (first.is_some() && !field.is_list()) {
+        return Err(invalid_argument("split.index", ""));
+    }
+    Ok(first)
+}
+
+fn compile_ops(via: &[DeclaredOp], limits: &RegexLimits) -> Result<Vec<CompiledOp>, SpecError> {
+    via.iter().map(|op| op.compile(limits)).collect()
+}
+
+#[derive(Debug, Clone)]
+struct CompiledCandidate {
+    source: Source,
+    template: Vec<TemplatePiece>,
+    via: Vec<CompiledOp>,
+    list_op: Option<usize>,
+}
+
+/// The ops of a candidate, then those of its rule.
+#[derive(Clone, Copy)]
+struct Chain<'a> {
+    own: &'a [CompiledOp],
+    shared: &'a [CompiledOp],
+}
+
+impl<'a> Chain<'a> {
+    fn apply<R: Recorder<'a>>(
+        self,
+        text: Cow<'a, str>,
+        context: &Context,
+        recorder: &mut R,
+        scratch: &mut MapScratch,
+    ) -> Option<Cow<'a, str>> {
+        let text = apply_ops(self.own, text, context, recorder, scratch)?;
+        apply_ops(self.shared, text, context, recorder, scratch)
+    }
+
+    /// The ops before the one that splits the text into items, that op, and
+    /// the ops of each item. `own` and `shared` are its position.
+    fn around(
+        self,
+        own: Option<usize>,
+        shared: Option<usize>,
+    ) -> (Self, Option<&'a CompiledOp>, Self) {
+        let none = &self.own[..0];
+        let (leading, op, per_item) = match (own, shared) {
+            (Some(i), _) => (
+                (&self.own[..i], none),
+                self.own.get(i),
+                (&self.own[i + 1..], self.shared),
+            ),
+            (None, Some(i)) => (
+                (self.own, &self.shared[..i]),
+                self.shared.get(i),
+                (none, &self.shared[i + 1..]),
+            ),
+            (None, None) => ((none, none), None, (self.own, self.shared)),
+        };
+        let chain = |(own, shared)| Self { own, shared };
+        (chain(leading), op, chain(per_item))
+    }
+
+    /// The last op with those before it.
+    fn split_last(self) -> Option<(&'a CompiledOp, Self)> {
+        let (last, own, shared) = match (self.shared.split_last(), self.own.split_last()) {
+            (Some((last, shared)), _) => (last, self.own, shared),
+            (None, Some((last, own))) => (last, own, self.shared),
+            (None, None) => return None,
+        };
+        Some((last, Self { own, shared }))
     }
 }
 
@@ -151,7 +290,8 @@ impl Rule {
 pub(crate) struct CompiledRule {
     declared: Rule,
     when: Option<CompiledCondition>,
-    template: Vec<TemplatePiece>,
+    /// The sources in the order they are tried, with the fallback last.
+    candidates: Vec<CompiledCandidate>,
     via: Vec<CompiledOp>,
     list_op: Option<usize>,
 }
@@ -188,19 +328,17 @@ impl CompiledRule {
         scratch: &mut MapScratch,
     ) {
         let list = field.is_list();
-        let primary = (self.declared.source).read(&self.template, fields, list, recorder);
-        let mut found = primary.is_some();
-        let mut value =
-            primary.and_then(|got| self.convert_got(got, field, context, recorder, scratch));
-        if value.is_none() {
-            let fallback = self
-                .declared
-                .fallback
-                .as_deref()
-                .and_then(|name| read_field(name, fields, list, recorder));
-            found |= fallback.is_some();
-            value =
-                fallback.and_then(|got| self.convert_got(got, field, context, recorder, scratch));
+        let mut found = false;
+        let mut value = None;
+        for candidate in &self.candidates {
+            let read = (candidate.source).read(&candidate.template, fields, list, recorder);
+            found |= read.is_some();
+            value = read.and_then(|got| {
+                self.convert_got(candidate, got, field, context, recorder, scratch)
+            });
+            if value.is_some() {
+                break;
+            }
         }
         if let (false, Some(default)) = (found, &self.declared.default) {
             recorder.constant(default);
@@ -224,20 +362,23 @@ impl CompiledRule {
         }
     }
 
-    /// The ops of the condition, then those of the rule.
+    /// The ops of the condition, then those of the candidates and the rule.
     pub(crate) fn ops_mut(&mut self) -> impl Iterator<Item = &mut CompiledOp> {
         let when = self.when.iter_mut().flat_map(CompiledCondition::ops_mut);
-        when.chain(&mut self.via)
+        let own = (self.candidates.iter_mut()).flat_map(|candidate| &mut candidate.via);
+        when.chain(own).chain(&mut self.via)
     }
 
     /// In the order of [`ops_mut`](Self::ops_mut).
     pub(crate) fn ops(&self) -> impl Iterator<Item = &CompiledOp> {
         let when = self.when.iter().flat_map(CompiledCondition::ops);
-        when.chain(&self.via)
+        let own = (self.candidates.iter()).flat_map(|candidate| &candidate.via);
+        when.chain(own).chain(&self.via)
     }
 
     fn convert_got<'a, R: Recorder<'a>>(
         &'a self,
+        candidate: &'a CompiledCandidate,
         got: Got<'a, '_>,
         field: &Field,
         context: &Context,
@@ -245,46 +386,50 @@ impl CompiledRule {
         scratch: &mut MapScratch,
     ) -> Option<(Value<'a>, Vec<usize>)> {
         match got {
-            Got::Read(read) => self.convert(read, field, context, recorder, scratch),
-            Got::Detached(text) => self.detached(text, field, context, scratch),
+            Got::Read(read) => self.convert(candidate, read, field, context, recorder, scratch),
+            Got::Detached(text) => self.detached(candidate, text, field, context, scratch),
         }
     }
 
     fn detached(
         &self,
+        candidate: &CompiledCandidate,
         text: &str,
         field: &Field,
         context: &Context,
         scratch: &mut MapScratch,
     ) -> Option<(Value<'static>, Vec<usize>)> {
         let read = Read::Text(Cow::Borrowed(text));
-        let (value, failed) = self.convert(read, field, context, &mut Discard, scratch)?;
+        let (value, failed) =
+            self.convert(candidate, read, field, context, &mut Discard, scratch)?;
         Some((value.into_owned(), failed))
     }
 
     fn convert<'a, R: Recorder<'a>>(
         &'a self,
+        candidate: &'a CompiledCandidate,
         read: Read<'a>,
         field: &Field,
         context: &Context,
         recorder: &mut R,
         scratch: &mut MapScratch,
     ) -> Option<(Value<'a>, Vec<usize>)> {
+        let chain = Chain {
+            own: &candidate.via,
+            shared: &self.via,
+        };
         let Some(limit) = field.item_limit() else {
             let Read::Text(text) = read else {
                 return None;
             };
-            return convert_text(&self.via, text, field.ty(), context, recorder, scratch)
+            return convert_text(chain, text, field.ty(), context, recorder, scratch)
                 .map(|value| (value, Vec::new()));
         };
         let (items, per_item) = match read {
-            Read::Items(items) => (items, &self.via[..]),
+            Read::Items(items) => (items, chain),
             Read::Text(text) => {
-                let (leading, list_op, per_item) = match self.list_op {
-                    Some(i) => (&self.via[..i], self.via.get(i), &self.via[i + 1..]),
-                    None => (&[][..], None, &self.via[..]),
-                };
-                let text = apply_ops(leading, text, context, recorder, scratch)?;
+                let (leading, list_op, per_item) = chain.around(candidate.list_op, self.list_op);
+                let text = leading.apply(text, context, recorder, scratch)?;
                 (op::items(text, list_op), per_item)
             }
         };
@@ -305,7 +450,7 @@ impl CompiledRule {
 }
 
 fn convert_text<'a, R: Recorder<'a>>(
-    ops: &'a [CompiledOp],
+    ops: Chain<'a>,
     text: Cow<'a, str>,
     ty: Type,
     context: &Context,
@@ -314,12 +459,12 @@ fn convert_text<'a, R: Recorder<'a>>(
 ) -> Option<Value<'a>> {
     let value = match (ops.split_last(), ty) {
         (Some((last @ CompiledOp::Timestamp(reader), leading)), Type::Timestamp) => {
-            let text = apply_ops(leading, text, context, recorder, scratch)?;
+            let text = leading.apply(text, context, recorder, scratch)?;
             let time = reader.read_rfc3339(&text, context.reference());
             recorder.step_time(last, time.as_ref());
             to_timestamp(time?).map(Value::Timestamp)
         }
-        _ => coerce(apply_ops(ops, text, context, recorder, scratch)?, ty),
+        _ => coerce(ops.apply(text, context, recorder, scratch)?, ty),
     };
     recorder.coerced(value.as_ref());
     value

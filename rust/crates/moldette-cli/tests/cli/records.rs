@@ -8,12 +8,7 @@ use flate2::Compression;
 use flate2::write::GzEncoder;
 
 use super::run::responses;
-use super::{CONFIG_FIXTURES, DATA, FIXTURES, moldette, moldette_with_input, stderr};
-
-const CONFORMANCE: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../../specification/conformance"
-);
+use super::{CONFIG_FIXTURES, CONFORMANCE, DATA, FIXTURES, moldette, moldette_with_input, stderr};
 
 fn config() -> String {
     format!("{CONFIG_FIXTURES}/order_api.yaml")

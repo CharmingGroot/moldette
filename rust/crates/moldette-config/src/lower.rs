@@ -1,6 +1,7 @@
 use moldette_core::{Field, OutputSchema, SpecError};
 use moldette_mapper::{
-    Classifier, ClassifierRule, Condition, MapperSpec, Ops, Rule, TimestampDefaults, Unmatched,
+    Candidate, Classifier, ClassifierRule, Condition, MapperSpec, Ops, Rule, TimestampDefaults,
+    Unmatched,
 };
 use moldette_parser::{Format, ParserSpec};
 use moldette_resp::RespSpec;
@@ -11,9 +12,9 @@ use crate::error::{LoadError, LoadErrorKind};
 use crate::fields::{body_path, parser_field_names};
 use crate::lineage::Lineage;
 use crate::model::{
-    ClassifierEntry, ClassifierRuleEntry, ConditionEntry, Config, FieldEntry, FieldTestEntry,
-    FormatEntry, LimitsSection, MapperSection, OpEntry, ParserSection, RespSection, RuleEntry,
-    SchemaEntry, SchemaRef, SourceEntry, TestEntry,
+    CandidateEntry, ClassifierEntry, ClassifierRuleEntry, ConditionEntry, Config, FieldEntry,
+    FieldTestEntry, FormatEntry, LimitsSection, MapperSection, OpEntry, ParserSection, RespSection,
+    RuleEntry, SchemaEntry, SchemaRef, SourceEntry, TestEntry,
 };
 use crate::node::{index_path, key_path, position_at};
 use crate::registry::Registry;
@@ -368,8 +369,9 @@ fn mapper_spec(
         let path = index_path("mapper.classifiers", i);
         builder = builder.classifier(classifier(entry, &path, registry)?);
     }
-    for entry in &section.rules {
-        builder = builder.rule(rule(entry, registry)?);
+    for (i, entry) in section.rules.iter().enumerate() {
+        let path = index_path("mapper.rules", i);
+        builder = builder.rule(rule(entry, &path, registry)?);
     }
     if section.explicit_rules {
         builder = builder.explicit_rules();
@@ -416,10 +418,8 @@ fn classifier(
         SourceEntry::From(from) => Classifier::new(from, fields),
         SourceEntry::Coalesce(from) => Classifier::coalesce(from, fields),
         SourceEntry::Template(template) => Classifier::template(template, fields),
-        SourceEntry::Constant(_) => {
-            let kind = LoadErrorKind::UnknownKey("constant".to_owned());
-            return Err(LoadError::new(kind, path.to_owned(), None));
-        }
+        SourceEntry::Constant(_) => return Err(unknown_key("constant", path)),
+        SourceEntry::Candidates(_) => return Err(unknown_key("candidates", path)),
     };
     classifier = classifier.with_ops(ops(via, registry)?);
     for (i, entry) in rules.iter().enumerate() {
@@ -452,12 +452,43 @@ fn classifier(
     Ok(default.iter().fold(classifier, with_default))
 }
 
-fn rule(entry: &RuleEntry, registry: &Registry) -> Result<Rule, LoadError> {
+/// A source key that the model holds but the section at `path` does not take.
+fn unknown_key(key: &str, path: &str) -> LoadError {
+    LoadError::new(
+        LoadErrorKind::UnknownKey(key.to_owned()),
+        path.to_owned(),
+        None,
+    )
+}
+
+fn candidate(
+    entry: &CandidateEntry,
+    path: &str,
+    registry: &Registry,
+) -> Result<Candidate, LoadError> {
+    let candidate = match &entry.source {
+        SourceEntry::From(from) => Candidate::new(from),
+        SourceEntry::Template(template) => Candidate::template(template),
+        SourceEntry::Coalesce(_) => return Err(unknown_key("coalesce", path)),
+        SourceEntry::Constant(_) => return Err(unknown_key("constant", path)),
+        SourceEntry::Candidates(_) => return Err(unknown_key("candidates", path)),
+    };
+    Ok(candidate.with_ops(ops(&entry.via, registry)?))
+}
+
+fn rule(entry: &RuleEntry, path: &str, registry: &Registry) -> Result<Rule, LoadError> {
     let rule = match &entry.source {
         SourceEntry::From(from) => Rule::new(&entry.target, from),
         SourceEntry::Coalesce(from) => Rule::coalesce(&entry.target, from),
         SourceEntry::Constant(value) => Rule::constant(&entry.target, value),
         SourceEntry::Template(template) => Rule::template(&entry.target, template),
+        SourceEntry::Candidates(entries) => {
+            let path = key_path(path, "candidates");
+            let candidates = (entries.iter().enumerate())
+                .map(|(i, entry)| candidate(entry, &index_path(&path, i), registry))
+                .collect::<Result<Vec<_>, _>>()?;
+            Rule::candidates(&entry.target, candidates)
+        }
     };
     let rule = match &entry.fallback {
         Some(from) => rule.fallback(from),
@@ -689,9 +720,9 @@ fn argument_path(rule: &RuleEntry, name: &str, value: &str) -> Option<String> {
     if name == "default" {
         return (rule.default.as_deref() == Some(value)).then(|| "default".to_owned());
     }
-    if name == "template" {
-        return matches!(&rule.source, SourceEntry::Template(template) if template == value)
-            .then(|| "template".to_owned());
+    if matches!(&rule.source, SourceEntry::Template(template) if name == "template" && template == value)
+    {
+        return Some("template".to_owned());
     }
     let when = rule.when.as_ref();
     if let Some(path) = when.and_then(|when| condition_path(when, name, value, "when")) {
@@ -700,6 +731,23 @@ fn argument_path(rule: &RuleEntry, name: &str, value: &str) -> Option<String> {
     if name == "coalesce.from" {
         return matches!(&rule.source, SourceEntry::Coalesce(from) if from.is_empty())
             .then(|| "coalesce".to_owned());
+    }
+    if let SourceEntry::Candidates(candidates) = &rule.source {
+        if name == "candidates" && candidates.is_empty() {
+            return Some("candidates".to_owned());
+        }
+        let own = candidates.iter().enumerate().find_map(|(i, candidate)| {
+            let argument = match &candidate.source {
+                SourceEntry::Template(template) if name == "template" && template == value => {
+                    Some("template".to_owned())
+                }
+                _ => op_path(&candidate.via, name, value),
+            };
+            argument.map(|argument| key_path(&index_path("candidates", i), &argument))
+        });
+        if own.is_some() {
+            return own;
+        }
     }
     op_path(&rule.via, name, value)
 }

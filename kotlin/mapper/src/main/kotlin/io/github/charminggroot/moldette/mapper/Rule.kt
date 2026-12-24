@@ -19,14 +19,14 @@ import io.github.charminggroot.moldette.regex.BacktrackLimits
 @ConsistentCopyVisibility
 public data class Rule private constructor(
     internal val target: String,
-    internal val source: Source,
+    internal val candidates: List<Candidate>,
     internal val fallback: String?,
     internal val via: List<DeclaredOp>,
     internal val default: String?,
     internal val condition: Condition?,
 ) : OpMethods<Rule>() {
     /** Reads the output field `target` from the source field `from`. */
-    public constructor(target: String, from: String) : this(target, Source.Field(from), null, emptyList(), null, null)
+    public constructor(target: String, from: String) : this(target, listOf(Candidate(from)), null, emptyList(), null, null)
 
     /** Reads the source field `from` when the primary source yields no value. The ops of the rule run on it as well. */
     public fun fallback(from: String): Rule = copy(fallback = from)
@@ -58,13 +58,26 @@ public data class Rule private constructor(
         nextSlot: () -> Int,
     ): CompiledRule {
         val compiledCondition = condition?.compile(limits, nextSlot)
-        val template = source.compile()
+        if (candidates.isEmpty()) throw invalidArgument("candidates", "")
+        val candidates = candidates + listOfNotNull(fallback?.let(::Candidate))
+        val templates = candidates.map { it.source.compile() }
         if (default != null && (field.isList || coerce(default, field.type) == null)) {
             throw invalidArgument("default", default)
         }
-        val listOps = via.indices.filter { via[it] is DeclaredOp.SplitAll }
-        if (listOps.size > (if (field.isList) 1 else 0)) throw invalidArgument("split.index", "")
-        return CompiledRule(this, compiledCondition, template, via.map { it.compile(limits, nextSlot) }, listOps.firstOrNull())
+        val listOp = listOpOf(via, field)
+        val own =
+            candidates.map { candidate ->
+                val ownListOp = listOpOf(candidate.via, field)
+                if (ownListOp != null && listOp != null) throw invalidArgument("split.index", "")
+                candidate.via.map { it.compile(limits, nextSlot) } to (ownListOp ?: listOp?.plus(candidate.via.size))
+            }
+        val shared = via.map { it.compile(limits, nextSlot) }
+        val sources =
+            candidates.indices.map { i ->
+                val (ops, position) = own[i]
+                CompiledCandidate(candidates[i].source, templates[i], ops + shared, position)
+            }
+        return CompiledRule(this, compiledCondition, sources, own.flatMap { it.first } + shared)
     }
 
     public companion object {
@@ -73,14 +86,14 @@ public data class Rule private constructor(
         public fun coalesce(
             target: String,
             from: List<String>,
-        ): Rule = Rule(target, Source.Coalesce(from.toList()), null, emptyList(), null, null)
+        ): Rule = withSource(target, Source.Coalesce(from.toList()))
 
         /** Takes `value` without reading the record. */
         @JvmStatic
         public fun constant(
             target: String,
             value: String,
-        ): Rule = Rule(target, Source.Const(value), null, emptyList(), null, null)
+        ): Rule = withSource(target, Source.Const(value))
 
         /**
          * Writes `template`, where `{name}` is the text of the source field
@@ -93,24 +106,82 @@ public data class Rule private constructor(
         public fun template(
             target: String,
             template: String,
-        ): Rule = Rule(target, Source.Template(template), null, emptyList(), null, null)
+        ): Rule = withSource(target, Source.Template(template))
+
+        /**
+         * Takes the value of the first of `candidates` that gives one after its
+         * ops, those of the rule and the conversion to the field's schema type.
+         * The ops of the rule run after those of the candidate. The build fails
+         * when `candidates` is empty (#331).
+         */
+        @JvmStatic
+        public fun candidates(
+            target: String,
+            candidates: List<Candidate>,
+        ): Rule = Rule(target, candidates.toList(), null, emptyList(), null, null)
+
+        private fun withSource(
+            target: String,
+            source: Source,
+        ): Rule = candidates(target, listOf(Candidate.of(source)))
     }
 }
+
+/** One of the sources a rule tries in order, with its own ops (#331). */
+@ConsistentCopyVisibility
+public data class Candidate private constructor(
+    internal val source: Source,
+    internal val via: List<DeclaredOp>,
+) : OpMethods<Candidate>() {
+    /** Reads the source field `from`. */
+    public constructor(from: String) : this(Source.Field(from), emptyList())
+
+    /** Adds the ops of `ops` after those the candidate has. */
+    public fun withOps(ops: Ops): Candidate = copy(via = via + ops.declared)
+
+    override fun push(op: DeclaredOp): Candidate = copy(via = via + op)
+
+    public companion object {
+        /** Writes `template` as [Rule.template] does. */
+        @JvmStatic
+        public fun template(template: String): Candidate = of(Source.Template(template))
+
+        internal fun of(source: Source): Candidate = Candidate(source, emptyList())
+    }
+}
+
+/** The position of the op that splits the text into the items of `field`. */
+private fun listOpOf(
+    via: List<DeclaredOp>,
+    field: Field,
+): Int? {
+    val listOps = via.indices.filter { via[it] is DeclaredOp.SplitAll }
+    if (listOps.size > (if (field.isList) 1 else 0)) throw invalidArgument("split.index", "")
+    return listOps.firstOrNull()
+}
+
+/** A source with its ops followed by those of its rule. */
+internal class CompiledCandidate(
+    val source: Source,
+    val template: List<TemplatePiece>,
+    val via: List<CompiledOp>,
+    val listOp: Int?,
+)
 
 internal class CompiledRule(
     private val declared: Rule,
     private val condition: CompiledCondition?,
-    private val template: List<TemplatePiece>,
-    private val via: List<CompiledOp>,
-    private val listOp: Int?,
+    /** The sources in the order they are tried, with the fallback last. */
+    private val candidates: List<CompiledCandidate>,
+    private val ops: List<CompiledOp>,
 ) {
     override fun equals(other: Any?): Boolean = other is CompiledRule && declared == other.declared
 
     override fun hashCode(): Int = declared.hashCode()
 
-    /** In the order [Rule.compile] numbers the ops: those of the condition first. */
+    /** In the order [Rule.compile] numbers the ops: those of the condition, the candidates and the rule. */
     fun matchers(): List<Matcher> =
-        (condition?.ops().orEmpty() + via).filterIsInstance<CompiledOp.Extract>().map { it.matcher() }
+        (condition?.ops().orEmpty() + ops).filterIsInstance<CompiledOp.Extract>().map { it.matcher() }
 
     fun applies(
         position: Int,
@@ -129,13 +200,13 @@ internal class CompiledRule(
         scratch: MapScratch?,
     ) {
         val list = field.isList
-        val primary = declared.source.read(template, fields, list, recorder)
-        var found = primary != null
-        var value = primary?.let { convert(it, field, context, recorder, scratch) }
-        if (value == null) {
-            val fallback = declared.fallback?.let { readField(it, fields, list, recorder) }
-            found = found || fallback != null
-            value = fallback?.let { convert(it, field, context, recorder, scratch) }
+        var found = false
+        var value: Pair<Value, List<Int>>? = null
+        for (candidate in candidates) {
+            val read = candidate.source.read(candidate.template, fields, list, recorder) ?: continue
+            found = true
+            value = convert(candidate, read, field, context, recorder, scratch)
+            if (value != null) break
         }
         val default = declared.default
         if (!found && default != null) {
@@ -154,12 +225,15 @@ internal class CompiledRule(
     }
 
     private fun convert(
+        candidate: CompiledCandidate,
         read: Read,
         field: Field,
         context: Context,
         recorder: Recorder,
         scratch: MapScratch?,
     ): Pair<Value, List<Int>>? {
+        val via = candidate.via
+        val listOp = candidate.listOp
         val limit = field.itemLimit
         if (limit == null) {
             if (read !is Read.Text) return null

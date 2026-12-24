@@ -7,8 +7,9 @@ use crate::recorder::Recorder;
 
 /// Ops applied in order to a text, with the methods of [`Rule`](crate::Rule)
 /// that add one. They are given to a rule with
-/// [`Rule::with_ops`](crate::Rule::with_ops) or to a condition with
-/// [`Condition::with_ops`](crate::Condition::with_ops) (#318).
+/// [`Rule::with_ops`](crate::Rule::with_ops), to a candidate with
+/// [`Candidate::with_ops`](crate::Candidate::with_ops) or to a condition with
+/// [`Condition::with_ops`](crate::Condition::with_ops) (#318, #331).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Ops(Vec<DeclaredOp>);
 

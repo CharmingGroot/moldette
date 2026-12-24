@@ -78,7 +78,7 @@ serialization dependency (#84).
 | Layer | Components |
 |---|---|
 | parser | `json`, `delimited`, `regex`, `kv` (`value_end` #330), header + body composition; `empty_as_none`, `none_values` (#95), `ignored` (#252), `columns` and `header` (#125) |
-| mapper | rule keys `target`, `from`, `coalesce`, `constant`, `template` (#209), `via`, `fallback` (#14), `default` (#95); ops `trim`, `split`, `extract`, `replace`, `lowercase`, `uppercase` (#209), `lookup` (`default`, `keep_unmatched`), `timestamp` (`year`, `offset`, `time_zone` #208, the caller's reference time #149), `classify` (`default`, #151), `empty_as_none`; implicit coercion to string, int, float, bool, timestamp, ip; `explain` (#6, #39) |
+| mapper | rule keys `target`, `from`, `coalesce`, `constant`, `template` (#209), `candidates` (#331), `via`, `fallback` (#14), `default` (#95); ops `trim`, `split`, `extract`, `replace`, `lowercase`, `uppercase` (#209), `lookup` (`default`, `keep_unmatched`), `timestamp` (`year`, `offset`, `time_zone` #208, the caller's reference time #149), `classify` (`default`, #151), `empty_as_none`; implicit coercion to string, int, float, bool, timestamp, ip; `explain` (#6, #39) |
 | resp | statuses `Ok`, `Malformed`, `MissingRequired`, `Emptied` (strict mode, #5); strict mode |
 
 Custom parsers and ops are registered as Rust types. Configuration has no
@@ -315,6 +315,7 @@ release `v0.17.0`, the conditions release `v0.18.0`, the classifiers release
 1. the error of an `extract` pattern without exactly one capture group states the reason, in Rust and Kotlin, specification 0.21 (#335)
 2. a warning about a `timestamp` format that reads a time in UTC as local time, in Rust and Kotlin, specification 0.21 (#333)
 3. `value_end: next_key` of the `kv` format, for values without quotes that contain the pair delimiter, in Rust and Kotlin, specification 0.21 (#330)
+4. `candidates` of a rule, sources with their own ops that are tried in order, in Rust and Kotlin, specification 0.21 (#331)
 
 ## After v0.21
 

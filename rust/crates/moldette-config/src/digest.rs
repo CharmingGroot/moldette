@@ -5,9 +5,9 @@ use sha2::{Digest, Sha256};
 
 use crate::arguments::Arguments;
 use crate::model::{
-    BodyEntry, ClassifierEntry, ClassifierRuleEntry, ConditionEntry, Config, FieldEntry,
-    FieldTestEntry, FormatEntry, LimitsSection, MapperSection, OpEntry, ParserSection, RespSection,
-    RuleEntry, SchemaEntry, SchemaRef, SourceEntry, TestEntry,
+    BodyEntry, CandidateEntry, ClassifierEntry, ClassifierRuleEntry, ConditionEntry, Config,
+    FieldEntry, FieldTestEntry, FormatEntry, LimitsSection, MapperSection, OpEntry, ParserSection,
+    RespSection, RuleEntry, SchemaEntry, SchemaRef, SourceEntry, TestEntry,
 };
 use crate::node::{Node, NodeValue, Scalar};
 
@@ -245,6 +245,23 @@ impl Encoder {
             source_positions: _,
             field_positions: _,
         } = entry;
+        self.source(source);
+        self.list(via, Self::op);
+        self.list(fields, |encoder, name| encoder.text(name));
+        self.list(rules, |encoder, rule| {
+            let ClassifierRuleEntry {
+                pattern,
+                when,
+                values,
+            } = rule;
+            encoder.option(pattern.as_ref(), |encoder, pattern| encoder.text(pattern));
+            encoder.option(when.as_ref(), Self::condition);
+            encoder.pairs(values);
+        });
+        self.pairs(default);
+    }
+
+    fn source(&mut self, source: &SourceEntry) {
         match source {
             SourceEntry::From(name) => {
                 self.tag(0);
@@ -262,20 +279,21 @@ impl Encoder {
                 self.tag(3);
                 self.text(template);
             }
+            SourceEntry::Candidates(candidates) => {
+                self.tag(4);
+                self.list(candidates, Self::candidate);
+            }
         }
+    }
+
+    fn candidate(&mut self, entry: &CandidateEntry) {
+        let CandidateEntry {
+            source,
+            via,
+            source_positions: _,
+        } = entry;
+        self.source(source);
         self.list(via, Self::op);
-        self.list(fields, |encoder, name| encoder.text(name));
-        self.list(rules, |encoder, rule| {
-            let ClassifierRuleEntry {
-                pattern,
-                when,
-                values,
-            } = rule;
-            encoder.option(pattern.as_ref(), |encoder, pattern| encoder.text(pattern));
-            encoder.option(when.as_ref(), Self::condition);
-            encoder.pairs(values);
-        });
-        self.pairs(default);
     }
 
     fn schema_ref(&mut self, reference: &SchemaRef) {
@@ -323,6 +341,10 @@ impl Encoder {
             SourceEntry::Template(template) => {
                 self.tag(with_when + 6 + with_default / 3);
                 self.text(template);
+            }
+            SourceEntry::Candidates(candidates) => {
+                self.tag(24 + with_when / 4 + with_default / 3);
+                self.list(candidates, Self::candidate);
             }
         }
         self.option(fallback.as_ref(), |encoder, name| encoder.text(name));
