@@ -877,6 +877,26 @@ mod limits {
     }
 
     #[test]
+    fn regex_size_kib_reaches_the_parser_its_bodies_and_the_mapper() {
+        let limits = |kib: u32| format!("limits: {{regex_size_kib: {kib}}}\n");
+        assert!(build_yaml(&config(&limits(65_536)), &Registry::new()).is_ok());
+        for (yaml, path) in [
+            (config(&limits(256)), "parser.bodies[0].pattern"),
+            (
+                "limits: {regex_size_kib: 1}\nparser: {format: regex, pattern: '(?P<a>\\w)', fields: {a: a}}\n".to_owned(),
+                "parser.pattern",
+            ),
+            (
+                "limits: {regex_size_kib: 1}\nschemas: [{name: a, version: 1, fields: [{name: b, type: string}]}]\nmapper: {schema: {name: a, version: 1}, rules: [{target: b, from: b, via: [{extract: {pattern: '(\\w)'}}]}]}\n".to_owned(),
+                "mapper.rules[0].via[0].extract.pattern",
+            ),
+        ] {
+            let err = build_yaml(&yaml, &Registry::new()).expect_err("above the limit");
+            assert_eq!(err.path(), path);
+        }
+    }
+
+    #[test]
     fn locates_the_classify_rule_that_exceeds_the_size_limit() {
         let yaml = r"limits: {regex_size_mib: 1}
 schemas:

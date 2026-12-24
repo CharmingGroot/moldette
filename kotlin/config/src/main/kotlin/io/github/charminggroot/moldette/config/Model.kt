@@ -434,12 +434,14 @@ public data class RespSection internal constructor(
 )
 
 /**
- * Limits of the regular expressions of the configuration: sizes in MiB (#193), and the
- * steps of the patterns that need backtracking (#196).
+ * Limits of the regular expressions of the configuration: sizes in MiB (#193) or, for
+ * [regexSizeKib], in KiB (#332), and the steps of the patterns that need backtracking
+ * (#196). [regexSizeKib] is not given together with [regexSizeMib].
  */
 @ConsistentCopyVisibility
 public data class LimitsSection internal constructor(
     public val regexSizeMib: Long?,
+    public val regexSizeKib: Long?,
     public val regexCacheMib: Long?,
     public val classifyCacheMib: Long?,
     public val backtrackSteps: Long?,
@@ -490,9 +492,11 @@ private fun decode(root: Node): Config {
 
 private fun limits(cursor: Cursor): LimitsSection {
     val map = cursor.map()
-    map.allow(listOf("regex_size_mib", "regex_cache_mib", "classify_cache_mib", "backtrack_steps"))
+    map.allow(listOf("regex_size_mib", "regex_size_kib", "regex_cache_mib", "classify_cache_mib", "backtrack_steps"))
+    map.atMostOneOf(listOf("regex_size_mib", "regex_size_kib"))
     return LimitsSection(
         regexSizeMib = map.get("regex_size_mib")?.integer(U32_MAX),
+        regexSizeKib = map.get("regex_size_kib")?.integer(U32_MAX, min = 1),
         regexCacheMib = map.get("regex_cache_mib")?.integer(U32_MAX),
         classifyCacheMib = map.get("classify_cache_mib")?.integer(U32_MAX),
         backtrackSteps = map.get("backtrack_steps")?.integer(U32_MAX),
