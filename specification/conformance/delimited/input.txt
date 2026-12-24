@@ -1,3 +1,6 @@
 S-1,Desk lamp,3
 S-2,"Chair, oak",12
 S-3,"The ""Big"" box",
+S-4, "Shelf, white",4
+S-5, "Lamp" ,5
+S-6, "Desk" oak,6

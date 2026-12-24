@@ -131,11 +131,21 @@ fn cases() -> Vec<(Value, Vec<String>)> {
                 "".into(),
                 "a,b,c,d,e,f,g,h,i,j,k".into(),
                 "é,ü,日本".into(),
+                "a, \"b,1\", c".into(),
+                " \"a\"\t,b,\t \"c\"\"d\"  \r\n".into(),
+                "a, \"b\" x,c".into(),
+                "a, \"b,c".into(),
+                "a, b \"x\" ,\u{a0}\"c\"".into(),
+                "a, ,  ".into(),
             ],
         ),
         (
             json!({"format": "delimited", "delimiter": "\t", "fields": [["c0", "0"], ["c1", "1"]]}),
-            vec!["a\tb".into(), "a,b\tc".into()],
+            vec!["a\tb".into(), "a,b\tc".into(), " \"a\tx\" \t\t\"b\"".into()],
+        ),
+        (
+            json!({"format": "delimited", "delimiter": " ", "fields": [["c0", "0"], ["c1", "1"], ["c2", "2"]]}),
+            vec!["a  \"b c\" d".into(), "\t\"a b\"\t c".into()],
         ),
         (
             json!({"format": "regex", "pattern": r"^(?P<ip>\S+) (?P<user>\w+)?(?: (?P<n>\d+))?$", "fields": [["ip", "ip"], ["user", "user"], ["n", "n"]]}),

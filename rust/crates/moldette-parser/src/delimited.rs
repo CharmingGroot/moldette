@@ -128,22 +128,40 @@ impl DelimitedColumns {
         &self,
         text: &'a str,
     ) -> Result<(Cow<'a, str>, Option<&'a str>), Malformed> {
-        match text.strip_prefix(QUOTE) {
-            Some(quoted) => {
-                let (value, after) = unquote(quoted)?;
-                if after.is_empty() {
-                    return Ok((value, None));
-                }
-                after
-                    .strip_prefix(self.delimiter)
-                    .map(|next| (value, Some(next)))
-                    .ok_or_else(|| Malformed::new("text follows a closing quote"))
-            }
-            None => Ok(match text.split_once(self.delimiter) {
-                Some((value, next)) => (Cow::Borrowed(value), Some(next)),
-                None => (Cow::Borrowed(text), None),
-            }),
+        let quoted = match text.as_bytes().first() {
+            Some(b'"') => text.strip_prefix(QUOTE),
+            Some(b' ' | b'\t') => self.without_blanks(text).strip_prefix(QUOTE),
+            _ => None,
+        };
+        if let Some(quoted) = quoted {
+            return self.split_quoted(quoted);
         }
+        Ok(match text.split_once(self.delimiter) {
+            Some((value, next)) => (Cow::Borrowed(value), Some(next)),
+            None => (Cow::Borrowed(text), None),
+        })
+    }
+
+    /// The column after its opening quote.
+    fn split_quoted<'a>(
+        &self,
+        quoted: &'a str,
+    ) -> Result<(Cow<'a, str>, Option<&'a str>), Malformed> {
+        let (value, after) = unquote(quoted)?;
+        let after = self.without_blanks(after);
+        if after.is_empty() {
+            return Ok((value, None));
+        }
+        after
+            .strip_prefix(self.delimiter)
+            .map(|next| (value, Some(next)))
+            .ok_or_else(|| Malformed::new("text follows a closing quote"))
+    }
+
+    /// `text` without the spaces and tabs at its start that are not the
+    /// delimiter.
+    fn without_blanks<'a>(&self, text: &'a str) -> &'a str {
+        text.trim_start_matches(|c| matches!(c, ' ' | '\t') && c != self.delimiter)
     }
 }
 

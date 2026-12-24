@@ -82,7 +82,7 @@ is the one used.
 | Format | Common reasons |
 |---|---|
 | `json` | the record is not one JSON object, such as a partial line or an array |
-| `delimited` | an unterminated quoted column |
+| `delimited` | a quoted column without a closing quote, or with text after it, such as `"5" wide` |
 | `regex` | the pattern does not match the record; the pattern may match anywhere, so anchor it with `^` and `$` and check each group against a failing line |
 | `kv` | a pair with an empty key |
 | `text` | none; every record is read |

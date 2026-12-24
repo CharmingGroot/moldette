@@ -88,9 +88,19 @@ R	"\"\""	{"lists":[],"texts":[["c0",""],["again",""]]}
 R	""	{"lists":[],"texts":[["c0",""],["again",""]]}
 R	"a,b,c,d,e,f,g,h,i,j,k"	{"lists":[],"texts":[["c0","a"],["c2","c"],["again","a"],["far","k"]]}
 R	"é,ü,日本"	{"lists":[],"texts":[["c0","é"],["c2","日本"],["again","é"]]}
+R	"a, \"b,1\", c"	{"lists":[],"texts":[["c0","a"],["c2"," c"],["again","a"]]}
+R	" \"a\"\t,b,\t \"c\"\"d\"  \r\n"	{"lists":[],"texts":[["c0","a"],["c2","c\"d"],["again","a"]]}
+R	"a, \"b\" x,c"	malformed
+R	"a, \"b,c"	malformed
+R	"a, b \"x\" , \"c\""	{"lists":[],"texts":[["c0","a"],["c2"," \"c\""],["again","a"]]}
+R	"a, ,  "	{"lists":[],"texts":[["c0","a"],["c2","  "],["again","a"]]}
 S	{"delimiter":"\t","fields":[["c0","0"],["c1","1"]],"format":"delimited"}	ok
 R	"a\tb"	{"lists":[],"texts":[["c0","a"],["c1","b"]]}
 R	"a,b\tc"	{"lists":[],"texts":[["c0","a,b"],["c1","c"]]}
+R	" \"a\tx\" \t\t\"b\""	{"lists":[],"texts":[["c0","a\tx"],["c1",""]]}
+S	{"delimiter":" ","fields":[["c0","0"],["c1","1"],["c2","2"]],"format":"delimited"}	ok
+R	"a  \"b c\" d"	{"lists":[],"texts":[["c0","a"],["c1",""],["c2","b c"]]}
+R	"\t\"a b\"\t c"	{"lists":[],"texts":[["c0","a b"],["c1","c"]]}
 S	{"fields":[["ip","ip"],["user","user"],["n","n"]],"format":"regex","pattern":"^(?P<ip>\\S+) (?P<user>\\w+)?(?: (?P<n>\\d+))?$"}	ok
 R	"10.0.0.1 bob 42"	{"lists":[],"texts":[["ip","10.0.0.1"],["user","bob"],["n","42"]]}
 R	"10.0.0.1 "	{"lists":[],"texts":[["ip","10.0.0.1"]]}

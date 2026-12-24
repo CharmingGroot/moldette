@@ -1,3 +1,6 @@
 {"status":"ok","fields":{"id":"S-1","name":"Desk lamp","quantity":3},"emptied":[]}
 {"status":"ok","fields":{"id":"S-2","name":"Chair, oak","quantity":12},"emptied":[]}
 {"status":"ok","fields":{"id":"S-3","name":"The \"Big\" box"},"emptied":["quantity"],"emptied_by":{"quantity":"type"}}
+{"status":"ok","fields":{"id":"S-4","name":"Shelf, white","quantity":4},"emptied":[]}
+{"status":"ok","fields":{"id":"S-5","name":"Lamp","quantity":5},"emptied":[]}
+{"status":"malformed","reason":"text follows a closing quote","record":6}

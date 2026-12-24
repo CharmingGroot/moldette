@@ -31,6 +31,10 @@ implements specification 0.20, 0.21.0 implements specification 0.21, and
 
 ### Changed
 
+- `moldette-parser`: spaces and tabs around the quotes of a `delimited` column
+  are skipped, so `1, "a,b", 7` has three columns. It had four, with ` "a` and
+  `b"`. A column such as ` "a" b`, which was a text without quotes, now makes
+  the record `malformed`, as `"a" b` did (#350).
 - `moldette-mapper`: a part that several expressions of a configuration have
   in common, such as a pattern on the same field, is computed once for a
   record. Results do not change (#341).
