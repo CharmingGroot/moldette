@@ -77,6 +77,11 @@ impl<'l, L: Library> Checker<'l, L> {
                 let (left, right) = (self.check(*left)?, self.check(*right)?);
                 binary(operator, left, right, offset)?
             }
+            SyntaxKind::Chain {
+                operator,
+                first,
+                rest,
+            } => self.chain(operator, *first, rest)?,
             SyntaxKind::In(operand, items) => {
                 let (node, ty) = self.check(*operand)?;
                 let mut values = Vec::with_capacity(items.len());
@@ -95,6 +100,37 @@ impl<'l, L: Library> Checker<'l, L> {
                 named,
             } => self.call(&name, arguments, named, offset)?,
         })
+    }
+
+    fn chain(
+        &mut self,
+        operator: Operator,
+        first: Syntax,
+        rest: Vec<(usize, Syntax)>,
+    ) -> Result<Typed, ExpressionError> {
+        let (first, mut left) = self.check(first)?;
+        let mut parts = Vec::with_capacity(1 + rest.len());
+        let mut add = |part| match (operator, part) {
+            (Operator::And, Node::And(own)) | (Operator::Or, Node::Or(own)) => parts.extend(own),
+            (_, part) => parts.push(part),
+        };
+        add(first);
+        for (offset, condition) in rest {
+            let (part, right) = self.check(condition)?;
+            if let Some(ty) = [left, right].into_iter().find(|ty| *ty != Type::Bool) {
+                return Err(type_error(
+                    format!("`{}` takes two bool, not {ty}", operator.symbol()),
+                    offset,
+                ));
+            }
+            add(part);
+            left = right;
+        }
+        let node = match operator {
+            Operator::And => Node::And(parts),
+            _ => Node::Or(parts),
+        };
+        Ok((node, Type::Bool))
     }
 
     fn call(
@@ -461,28 +497,6 @@ fn binary(
     let symbol = operator.symbol();
     let types = (left.1, right.1);
     match operator {
-        Operator::Or | Operator::And => {
-            if let Some(ty) = [types.0, types.1].into_iter().find(|ty| *ty != Type::Bool) {
-                return Err(type_error(
-                    format!("`{symbol}` takes two bool, not {ty}"),
-                    offset,
-                ));
-            }
-            let mut parts = Vec::new();
-            for side in [left.0, right.0] {
-                match (operator, side) {
-                    (Operator::And, Node::And(own)) | (Operator::Or, Node::Or(own)) => {
-                        parts.extend(own);
-                    }
-                    (_, side) => parts.push(side),
-                }
-            }
-            let node = match operator {
-                Operator::And => Node::And(parts),
-                _ => Node::Or(parts),
-            };
-            Ok((node, Type::Bool))
-        }
         Operator::Coalesce => {
             let (first, second, ty) = one_type(symbol, left, right, offset)?;
             Ok((Node::Coalesce(Box::new(first), Box::new(second)), ty))

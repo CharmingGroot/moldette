@@ -57,7 +57,7 @@ version.
 | 0.20 | the warnings of the configuration check about rules of a `classify` op or a classifier that never apply because of an earlier rule (#324) |
 | 0.21 | the kind `capture_groups` of the error of an `extract` pattern without exactly one capture group (#335); the warning of the configuration check about a `timestamp` format that has `Z`, `UTC` or `GMT` as text and is read in another offset (#333); `value_end` of the `kv` format (#330); the `candidates` of a rule, sources with their own ops that are tried in order (#331); `regex_size_kib` of the `limits` section (#332); the `text` format (#334); the member `emptied_by` of a response, what gave no value for each emptied field (#157) |
 | 0.22 | expressions, as the `expr` of a rule and as a `when` written as a text, experimental (#341) |
-| 0.23 | spaces and tabs around the quotes of a `delimited` column, which made the column one without quotes or the record `malformed` (#350) |
+| 0.23 | spaces and tabs around the quotes of a `delimited` column, which made the column one without quotes or the record `malformed` (#350); a chain of `&&` or `||` in an expression is one level deep (#341) |
 
 Each implementation records the specification version it implements in its
 README and CHANGELOG. A release of an implementation that fixes a difference
