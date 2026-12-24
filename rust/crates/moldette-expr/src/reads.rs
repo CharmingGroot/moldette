@@ -67,6 +67,12 @@ impl ExpressionReads {
                 self.add(*left);
                 self.add(*right);
             }
+            SyntaxKind::Chain { first, rest, .. } => {
+                self.add(*first);
+                for (_, condition) in rest {
+                    self.add(condition);
+                }
+            }
             SyntaxKind::Call {
                 name,
                 arguments,

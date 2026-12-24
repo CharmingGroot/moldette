@@ -35,6 +35,9 @@ implements specification 0.20, 0.21.0 implements specification 0.21, and
   are skipped, so `1, "a,b", 7` has three columns. It had four, with ` "a` and
   `b"`. A column such as ` "a" b`, which was a text without quotes, now makes
   the record `malformed`, as `"a" b` did (#350).
+- `moldette-expr`: a chain of `&&`, or of `||`, is one level deep however long
+  it is, so an expression can join more than 62 conditions. The limit of 1,000
+  nodes is as before (#341).
 - `moldette-mapper`: a part that several expressions of a configuration have
   in common, such as a pattern on the same field, is computed once for a
   record. Results do not change (#341).

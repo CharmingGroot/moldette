@@ -1,8 +1,8 @@
 # Expressions
 
 Status: Draft\
-Version: 0.22\
-Date: 2026-12-24
+Version: 0.23\
+Date: 2026-12-25
 
 ## Scope
 
@@ -208,7 +208,8 @@ record.
 - An expression is at most 64 levels deep. A literal and a field are one level.
   An operator, a call and a pair of parentheses are one level more than the
   deepest of their operands, arguments or content. As operators group from the
-  left, `a + b + c` is three levels deep.
+  left, `a + b + c` is three levels deep. A chain of `&&`, or of `||`, is one
+  level however long it is, so `a && b && c` is two levels deep.
 - An expression has at most 1,000 nodes. Each literal, those of lists
   included, each field, each operator and each call is one, and `in` with its
   list is one and its literals.

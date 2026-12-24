@@ -29,6 +29,13 @@ pub(crate) enum SyntaxKind {
         left: Box<Syntax>,
         right: Box<Syntax>,
     },
+    /// Conditions joined by `&&`, or by `||`, with the place of the operator
+    /// before each but the first.
+    Chain {
+        operator: Operator,
+        first: Box<Syntax>,
+        rest: Vec<(usize, Syntax)>,
+    },
     In(Box<Syntax>, Vec<(usize, Literal)>),
     Call {
         name: String,
@@ -280,19 +287,16 @@ impl Parser {
     /// An expression of operators that bind as `lowest` or tighter.
     fn binary(&mut self, lowest: u8) -> Result<Syntax, ExpressionError> {
         let mut left = self.unary()?;
+        let mut chain = None;
         while let Some(infix) = self.infix().filter(|infix| infix.precedence() >= lowest) {
             let offset = self.offset();
             self.at += 1;
             left = match infix {
                 Infix::Operator(operator) => {
                     let right = self.binary(operator.precedence() + 1)?;
-                    let below = left.depth.max(right.depth);
-                    let kind = SyntaxKind::Binary {
-                        operator,
-                        left: Box::new(left),
-                        right: Box::new(right),
-                    };
-                    self.node(kind, offset, below)?
+                    let continues = chain == Some(operator);
+                    chain = matches!(operator, Operator::And | Operator::Or).then_some(operator);
+                    self.join(operator, offset, left, right, chain.is_some(), continues)?
                 }
                 Infix::In => {
                     let list = self.list()?;
@@ -311,6 +315,52 @@ impl Parser {
             }
         }
         Ok(left)
+    }
+
+    /// The operator at `offset` between `left` and `right`. With `continues`,
+    /// `left` is a chain of the operator, which `right` makes longer.
+    fn join(
+        &mut self,
+        operator: Operator,
+        offset: usize,
+        left: Syntax,
+        right: Syntax,
+        chains: bool,
+        continues: bool,
+    ) -> Result<Syntax, ExpressionError> {
+        let (kind, below) = match left.kind {
+            SyntaxKind::Chain {
+                first, mut rest, ..
+            } if continues => {
+                let below = right.depth.max(left.depth - 1);
+                rest.push((offset, right));
+                let kind = SyntaxKind::Chain {
+                    operator,
+                    first,
+                    rest,
+                };
+                (kind, below)
+            }
+            _ => {
+                let below = left.depth.max(right.depth);
+                let left = Box::new(left);
+                let kind = if chains {
+                    SyntaxKind::Chain {
+                        operator,
+                        first: left,
+                        rest: vec![(offset, right)],
+                    }
+                } else {
+                    SyntaxKind::Binary {
+                        operator,
+                        left,
+                        right: Box::new(right),
+                    }
+                };
+                (kind, below)
+            }
+        };
+        self.node(kind, offset, below)
     }
 
     fn list(&mut self) -> Result<Vec<(usize, Literal)>, ExpressionError> {
