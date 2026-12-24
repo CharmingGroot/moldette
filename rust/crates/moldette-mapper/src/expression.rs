@@ -98,6 +98,10 @@ impl CompiledExpression {
         }
     }
 
+    pub(crate) fn declared_mut(&mut self) -> &mut Expression<Function> {
+        &mut self.expression
+    }
+
     pub(crate) fn ops_mut(&mut self) -> impl Iterator<Item = &mut CompiledOp> {
         let functions = self.expression.functions_mut().iter_mut();
         functions.filter_map(|function| match function {
@@ -115,6 +119,7 @@ impl CompiledExpression {
         })
     }
 
+    #[inline(never)]
     pub(crate) fn value<'a, R: Recorder<'a>>(
         &'a self,
         fields: Fields<'_, 'a>,
@@ -123,17 +128,19 @@ impl CompiledExpression {
         scratch: &mut MapScratch,
     ) -> Result<Value<'a>, Missing> {
         recorder.expression(&self.text);
-        let value = self.expression.evaluate(&mut Record {
+        let record = &mut Record {
             fields,
             context,
             recorder,
             scratch,
-        });
+        };
+        let value = self.expression.evaluate(record, fields.memo());
         recorder.evaluated(value.as_ref().ok());
         value
     }
 
     /// Tests the condition of the rule at `rule` among those of its field.
+    #[inline(never)]
     pub(crate) fn holds<'a, R: Recorder<'a>>(
         &'a self,
         rule: usize,
@@ -143,12 +150,13 @@ impl CompiledExpression {
         scratch: &mut MapScratch,
     ) -> bool {
         recorder.condition_expression(rule, &self.text);
-        let holds = self.expression.holds(&mut Record {
+        let record = &mut Record {
             fields,
             context,
             recorder,
             scratch,
-        });
+        };
+        let holds = self.expression.holds(record, fields.memo());
         recorder.tested(holds);
         holds
     }
@@ -174,13 +182,15 @@ impl<'a, R: Recorder<'a>> Environment<'a, Function> for Record<'_, '_, 'a, R> {
         text.is_some() || self.fields.list(field).is_some()
     }
 
-    fn call(&mut self, function: &'a Function, text: Cow<'a, str>) -> Option<Value<'a>> {
+    fn call(&mut self, function: &'a Function, text: Cow<'_, Cow<'a, str>>) -> Option<Value<'a>> {
         match function {
             Function::Op(CompiledOp::Timestamp(reader)) => reader
                 .read_rfc3339(&text, self.context.reference())
                 .and_then(to_timestamp)
                 .map(Value::Timestamp),
-            Function::Op(op) => op.apply(text, self.context, self.scratch).map(Value::Str),
+            Function::Op(op) => op
+                .apply(text.into_owned(), self.context, self.scratch)
+                .map(Value::Str),
             Function::Matches(regex) => Some(Value::Bool(regex.is_match(&text))),
             Function::Backtracking { regex, steps } => {
                 let mut steps = *steps;

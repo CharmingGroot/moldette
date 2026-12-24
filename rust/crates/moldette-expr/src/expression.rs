@@ -4,7 +4,8 @@ use std::cmp::Ordering;
 use moldette_core::{ExpressionError, ExpressionErrorKind, Timestamp, Type, Value};
 
 use crate::checker::Checker;
-use crate::library::Library;
+use crate::library::{Library, TextFunction};
+use crate::memo::{Memo, Missing};
 use crate::node::{Function, Node};
 use crate::number::{float_text, round, to_int};
 use crate::parser::{Operator, parse};
@@ -18,7 +19,7 @@ pub trait Environment<'a, F> {
     fn exists(&mut self, field: &'a str) -> bool;
 
     /// Runs a function of the [`Library`].
-    fn call(&mut self, function: &'a F, text: Cow<'a, str>) -> Option<Value<'a>>;
+    fn call(&mut self, function: &'a F, text: Cow<'_, Cow<'a, str>>) -> Option<Value<'a>>;
 
     /// Converts a text as a field of the type `ty` does.
     fn convert(&mut self, text: Cow<'a, str>, ty: Type) -> Option<Value<'a>>;
@@ -34,21 +35,12 @@ pub trait Environment<'a, F> {
     fn evaluated(&mut self, _value: &Value<'a>) {}
 }
 
-/// Why an expression gives no value.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Missing {
-    /// A field it needs is not in the record.
-    Absent,
-    /// The function or operator of this name failed, or `type` for a
-    /// conversion.
-    Failed(&'static str),
-}
-
 /// An expression that passed all checks.
 #[derive(Debug, Clone)]
 pub struct Expression<F> {
-    root: Node,
+    pub(crate) root: Node,
     functions: Vec<F>,
+    pub(crate) declared: Vec<TextFunction>,
     conversion: Option<Type>,
 }
 
@@ -85,9 +77,11 @@ impl<F> Expression<F> {
             let message = format!("the expression gives {given}, not {ty}");
             return Err(ExpressionError::new(ExpressionErrorKind::Type, message, 0));
         }
+        let (functions, declared) = checker.into_functions();
         Ok(Self {
             root,
-            functions: checker.into_functions(),
+            functions,
+            declared,
             conversion: (given != ty).then_some(ty),
         })
     }
@@ -101,15 +95,20 @@ impl<F> Expression<F> {
         &mut self.functions
     }
 
+    /// The value for one record. With a `memo`, a part that
+    /// [`share_parts`](crate::share_parts) found is computed once for all
+    /// expressions, and `environment` is told about it only then.
     pub fn evaluate<'a>(
         &'a self,
         environment: &mut impl Environment<'a, F>,
+        memo: Option<&Memo<'a>>,
     ) -> Result<Value<'a>, Missing> {
         let mut evaluation = Evaluation {
             functions: &self.functions,
             environment,
+            memo,
         };
-        let value = evaluation.value(&self.root)?;
+        let value = evaluation.value(&self.root)?.into_owned();
         evaluation.environment.evaluated(&value);
         match (self.conversion, value) {
             (Some(ty), Value::Str(text)) => {
@@ -121,68 +120,50 @@ impl<F> Expression<F> {
     }
 
     /// Whether the expression gives `true`.
-    pub fn holds<'a>(&'a self, environment: &mut impl Environment<'a, F>) -> bool {
-        self.evaluate(environment) == Ok(Value::Bool(true))
+    pub fn holds<'a>(
+        &'a self,
+        environment: &mut impl Environment<'a, F>,
+        memo: Option<&Memo<'a>>,
+    ) -> bool {
+        self.evaluate(environment, memo) == Ok(Value::Bool(true))
     }
 }
 
 struct Evaluation<'a, 'e, F, E> {
     functions: &'a [F],
     environment: &'e mut E,
+    memo: Option<&'e Memo<'a>>,
 }
 
-impl<'a, F, E: Environment<'a, F>> Evaluation<'a, '_, F, E> {
-    fn value(&mut self, node: &'a Node) -> Result<Value<'a>, Missing> {
-        Ok(match node {
+/// A value of the evaluation, borrowed from the [`Memo`] when it is there.
+type Computed<'e, 'a> = Result<Cow<'e, Value<'a>>, Missing>;
+
+impl<'a, 'e, F, E: Environment<'a, F>> Evaluation<'a, 'e, F, E> {
+    fn value(&mut self, node: &'a Node) -> Computed<'e, 'a> {
+        Ok(Cow::Owned(match node {
             Node::Literal(value) => borrowed(value),
             Node::Field(name) => Value::Str(self.environment.text(name).ok_or(Missing::Absent)?),
-            Node::Exists(name) => {
-                let value = Value::Bool(self.environment.exists(name));
-                self.environment.called("exists", Some(&value));
-                value
-            }
-            Node::ToFloat(value) => as_float(self.value(value)?),
-            Node::Not(value) => Value::Bool(self.value(value)? == Value::Bool(false)),
-            Node::Negate(value) => match self.value(value)? {
-                Value::Int(value) => Value::Int(value.checked_neg().ok_or(Missing::Failed("-"))?),
-                Value::Float(value) => Value::Float(-value),
-                other => other,
-            },
-            Node::And(left, right) => self.decided_by(false, left, right)?,
-            Node::Or(left, right) => self.decided_by(true, left, right)?,
-            Node::Coalesce(first, second) => match self.value(first) {
-                Ok(value) => value,
-                Err(missing) => match self.value(second) {
-                    Err(Missing::Absent) => return Err(missing),
-                    other => return other,
-                },
-            },
-            Node::Compare(operator, left, right) => {
-                let (left, right) = (self.value(left)?, self.value(right)?);
-                let ordering = order(&left, &right);
-                Value::Bool(ordering.is_some_and(|ordering| holds(*operator, ordering)))
-            }
-            Node::Arithmetic(operator, left, right) => {
-                let (left, right) = (self.value(left)?, self.value(right)?);
-                arithmetic(*operator, left, right).ok_or(Missing::Failed(operator.symbol()))?
-            }
-            Node::In(value, items) => {
-                let value = self.value(value)?;
-                let is_equal = |item| order(&value, item).is_some_and(Ordering::is_eq);
-                Value::Bool(items.iter().any(is_equal))
+            Node::ToFloat(_) | Node::Negate(_) | Node::Arithmetic(..) => self.number(node)?.into(),
+            Node::Coalesce(first, second) => {
+                return self
+                    .value(first)
+                    .or_else(|missing| match self.value(second) {
+                        Err(Missing::Absent) => Err(missing),
+                        other => other,
+                    });
             }
             Node::If(parts) => {
                 let [condition, yes, no] = &**parts;
-                let is_yes = self.value(condition)? == Value::Bool(true);
+                let is_yes = self.test(condition)?;
                 let value = self.value(if is_yes { yes } else { no })?;
                 self.environment.called("if", Some(&value));
-                value
+                return Ok(value);
             }
             Node::Concat(parts) => {
                 let mut joined = String::new();
                 for part in parts {
-                    if let Value::Str(text) = self.value(part)? {
-                        joined.push_str(&text);
+                    if let Value::Str(text) = &*self.value(part)? {
+                        joined.push_str(text);
                     }
                 }
                 let value = Value::Str(Cow::Owned(joined));
@@ -198,32 +179,128 @@ impl<'a, F, E: Environment<'a, F>> Evaluation<'a, '_, F, E> {
                     _ => function.name(),
                 }))?
             }
+            Node::Shared(position, part) => {
+                let Some(result) = self.memo.and_then(|memo| memo.part(*position)) else {
+                    return self.value(part);
+                };
+                let result = match result.get() {
+                    Some(result) => result,
+                    None => {
+                        let value = self.value(part).map(Cow::into_owned);
+                        result.get_or_init(|| value)
+                    }
+                };
+                return result
+                    .as_ref()
+                    .map(Cow::Borrowed)
+                    .map_err(|missing| *missing);
+            }
+            Node::Exists(_)
+            | Node::Not(_)
+            | Node::And(_)
+            | Node::Or(_)
+            | Node::Compare(..)
+            | Node::CompareNumbers(..)
+            | Node::In(..) => Value::Bool(self.test(node)?),
+        }))
+    }
+
+    /// The value of a node that gives a `bool`.
+    fn test(&mut self, node: &'a Node) -> Result<bool, Missing> {
+        Ok(match node {
+            Node::Literal(value) => *value == Value::Bool(true),
+            Node::Exists(name) => {
+                let exists = self.environment.exists(name);
+                self.environment
+                    .called("exists", Some(&Value::Bool(exists)));
+                exists
+            }
+            Node::Not(value) => !self.test(value)?,
+            Node::And(parts) => self.decided_by(false, parts)?,
+            Node::Or(parts) => self.decided_by(true, parts)?,
+            Node::Coalesce(first, second) => match self.test(first) {
+                Ok(value) => value,
+                Err(missing) => match self.test(second) {
+                    Err(Missing::Absent) => return Err(missing),
+                    other => other?,
+                },
+            },
+            Node::Compare(operator, left, right) => {
+                let (left, right) = (self.value(left)?, self.value(right)?);
+                order(&left, &right).is_some_and(|ordering| holds(*operator, ordering))
+            }
+            Node::CompareNumbers(operator, left, right) => {
+                let (left, right) = (self.number(left)?, self.number(right)?);
+                (left.order(right)).is_some_and(|ordering| holds(*operator, ordering))
+            }
+            Node::In(value, items) => {
+                let value = self.value(value)?;
+                let is_equal = |item| order(&value, item).is_some_and(Ordering::is_eq);
+                items.iter().any(is_equal)
+            }
+            Node::Shared(position, part) => match self.memo.and_then(|memo| memo.part(*position)) {
+                None => self.test(part)?,
+                Some(result) => match result.get() {
+                    Some(result) => {
+                        (result.as_ref()).map_err(|missing| *missing)? == &Value::Bool(true)
+                    }
+                    None => {
+                        let value = self.test(part);
+                        result.get_or_init(|| value.map(Value::Bool));
+                        value?
+                    }
+                },
+            },
+            _ => *self.value(node)? == Value::Bool(true),
         })
     }
 
-    /// `&&` when `decisive` is `false` and `||` when it is `true`: one side
-    /// with this value decides the result, also when the other has none.
-    fn decided_by(
-        &mut self,
-        decisive: bool,
-        left: &'a Node,
-        right: &'a Node,
-    ) -> Result<Value<'a>, Missing> {
-        let decisive = Value::Bool(decisive);
-        let left = self.value(left);
-        if left.as_ref() == Ok(&decisive) {
-            return left;
-        }
-        let right = self.value(right);
-        if left.is_ok() || right.as_ref() == Ok(&decisive) {
-            right
-        } else {
-            left
-        }
+    /// The value of a node that gives an `int` or a `float`.
+    fn number(&mut self, node: &'a Node) -> Result<Number, Missing> {
+        Ok(match node {
+            Node::ToFloat(value) => Number::Float(self.number(value)?.to_f64()),
+            Node::Negate(value) => self.number(value)?.negated().ok_or(Missing::Failed("-"))?,
+            Node::Arithmetic(operator, left, right) => {
+                let (left, right) = (self.number(left)?, self.number(right)?);
+                arithmetic(*operator, left, right).ok_or(Missing::Failed(operator.symbol()))?
+            }
+            Node::If(parts) => {
+                let [condition, yes, no] = &**parts;
+                let is_yes = self.test(condition)?;
+                let number = self.number(if is_yes { yes } else { no })?;
+                self.environment.called("if", Some(&number.into()));
+                number
+            }
+            Node::Literal(value) => Number::of(value)?,
+            _ => Number::of(&*self.value(node)?)?,
+        })
     }
 
-    fn call(&mut self, function: Function, value: Value<'a>) -> Option<Value<'a>> {
-        match (function, value) {
+    /// `&&` when `decisive` is `false` and `||` when it is `true`: one
+    /// condition with this value decides the result, also when another has
+    /// none.
+    fn decided_by(&mut self, decisive: bool, parts: &'a [Node]) -> Result<bool, Missing> {
+        let mut result = Ok(!decisive);
+        for part in parts {
+            let value = self.test(part);
+            if value == Ok(decisive) {
+                return value;
+            }
+            result = result.and(value);
+        }
+        result
+    }
+
+    fn call(&mut self, function: Function, value: Cow<'_, Value<'a>>) -> Option<Value<'a>> {
+        if let Function::Library(_, index) = function {
+            let text = match value {
+                Cow::Borrowed(Value::Str(text)) => Cow::Borrowed(text),
+                Cow::Owned(Value::Str(text)) => Cow::Owned(text),
+                _ => return None,
+            };
+            return self.environment.call(self.functions.get(index)?, text);
+        }
+        match (function, value.into_owned()) {
             (Function::Convert(_, ty), Value::Str(text)) => self.environment.convert(text, ty),
             (Function::Convert(_, Type::Int), Value::Float(value)) => to_int(value).map(Value::Int),
             (Function::Convert(_, Type::Float), value) => Some(as_float(value)),
@@ -233,12 +310,12 @@ impl<'a, F, E: Environment<'a, F>> Evaluation<'a, '_, F, E> {
                 value_text(value, time).map(Value::Str)
             }
             (Function::Round(digits), value) => match as_float(value) {
-                Value::Float(value) => finite(round(value, digits)),
+                Value::Float(value) => {
+                    let value = round(value, digits);
+                    value.is_finite().then_some(Value::Float(value))
+                }
                 _ => None,
             },
-            (Function::Library(_, index), Value::Str(text)) => {
-                self.environment.call(self.functions.get(index)?, text)
-            }
             (Function::Library(..), _) => None,
         }
     }
@@ -275,38 +352,82 @@ fn as_float(value: Value<'_>) -> Value<'_> {
     }
 }
 
-fn finite(value: f64) -> Option<Value<'static>> {
-    value.is_finite().then_some(Value::Float(value))
+#[derive(Debug, Clone, Copy)]
+enum Number {
+    Int(i64),
+    Float(f64),
 }
 
-fn arithmetic<'a>(operator: Operator, left: Value<'a>, right: Value<'a>) -> Option<Value<'a>> {
+impl Number {
+    fn of(value: &Value<'_>) -> Result<Self, Missing> {
+        match value {
+            Value::Int(value) => Ok(Self::Int(*value)),
+            Value::Float(value) => Ok(Self::Float(*value)),
+            _ => Err(Missing::Absent),
+        }
+    }
+
+    fn to_f64(self) -> f64 {
+        match self {
+            Self::Int(value) => value as f64,
+            Self::Float(value) => value,
+        }
+    }
+
+    fn negated(self) -> Option<Self> {
+        match self {
+            Self::Int(value) => value.checked_neg().map(Self::Int),
+            Self::Float(value) => Some(Self::Float(-value)),
+        }
+    }
+
+    fn order(self, other: Self) -> Option<Ordering> {
+        match (self, other) {
+            (Self::Int(left), Self::Int(right)) => Some(left.cmp(&right)),
+            _ => self.to_f64().partial_cmp(&other.to_f64()),
+        }
+    }
+}
+
+impl From<Number> for Value<'_> {
+    fn from(number: Number) -> Self {
+        match number {
+            Number::Int(value) => Self::Int(value),
+            Number::Float(value) => Self::Float(value),
+        }
+    }
+}
+
+fn arithmetic(operator: Operator, left: Number, right: Number) -> Option<Number> {
     match (left, right) {
-        (Value::Int(left), Value::Int(right)) => match operator {
+        (Number::Int(left), Number::Int(right)) => match operator {
             Operator::Add => left.checked_add(right),
             Operator::Subtract => left.checked_sub(right),
             Operator::Multiply => left.checked_mul(right),
             Operator::Remainder if right != 0 => Some(left.wrapping_rem(right)),
             _ => None,
         }
-        .map(Value::Int),
-        (Value::Float(left), Value::Float(right)) => match operator {
-            Operator::Add => finite(left + right),
-            Operator::Subtract => finite(left - right),
-            Operator::Multiply => finite(left * right),
-            Operator::Divide => finite(left / right),
-            _ => None,
-        },
-        _ => None,
+        .map(Number::Int),
+        _ => {
+            let (left, right) = (left.to_f64(), right.to_f64());
+            let result = match operator {
+                Operator::Add => left + right,
+                Operator::Subtract => left - right,
+                Operator::Multiply => left * right,
+                Operator::Divide => left / right,
+                _ => return None,
+            };
+            result.is_finite().then_some(Number::Float(result))
+        }
     }
 }
 
 fn order(left: &Value<'_>, right: &Value<'_>) -> Option<Ordering> {
     match (left, right) {
         (Value::Str(left), Value::Str(right)) => Some(left.cmp(right)),
-        (Value::Int(left), Value::Int(right)) => Some(left.cmp(right)),
-        (Value::Int(left), Value::Float(right)) => (*left as f64).partial_cmp(right),
-        (Value::Float(left), Value::Int(right)) => left.partial_cmp(&(*right as f64)),
-        (Value::Float(left), Value::Float(right)) => left.partial_cmp(right),
+        (Value::Int(_) | Value::Float(_), Value::Int(_) | Value::Float(_)) => {
+            Number::of(left).ok()?.order(Number::of(right).ok()?)
+        }
         (Value::Bool(left), Value::Bool(right)) => Some(left.cmp(right)),
         (Value::Timestamp(left), Value::Timestamp(right)) => {
             Some((left.seconds(), left.nanos()).cmp(&(right.seconds(), right.nanos())))

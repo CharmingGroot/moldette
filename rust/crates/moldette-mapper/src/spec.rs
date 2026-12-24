@@ -3,11 +3,13 @@ use moldette_core::{
     validate_field_names,
 };
 
+use moldette_expr::{Memo, share_parts};
+
 use crate::classifier::{Classifier, CompiledClassifier};
 use crate::op::{CompiledOp, MapScratch};
 use crate::recorder::{Discard, ExplainRecorder, Recorder};
 use crate::rule::{CompiledRule, Rule};
-use crate::source::Fields;
+use crate::source::{Fields, More};
 use crate::telemetry;
 
 /// Rules for every field of an output schema, validated and immutable.
@@ -19,6 +21,11 @@ pub struct MapperSpec {
     schema: OutputSchema,
     classifiers: Vec<CompiledClassifier>,
     rules: Vec<Vec<CompiledRule>>,
+    /// How many results the conditions of the classifiers and the expressions
+    /// of the rules share. They are apart, as a rule reads the fields that the
+    /// classifiers give.
+    classifier_parts: usize,
+    rule_parts: usize,
     regex_limits: RegexLimits,
 }
 
@@ -101,28 +108,66 @@ impl MapperSpec {
         scratch: &mut MapScratch,
     ) -> Mapped<'a> {
         telemetry::map_span(&self.schema).in_scope(|| {
-            let classified = (!self.classifiers.is_empty()).then(|| {
-                let count = self.classifiers.iter().map(CompiledClassifier::field_count);
-                let mut classified = FieldRecord::with_capacity(count.sum());
-                for classifier in &self.classifiers {
-                    classifier.run(record, context, &mut classified, recorder, scratch);
-                }
-                classified
-            });
-            let fields = Fields::new(record, classified.as_ref());
-            let mut mapped = Mapped::with_capacity(self.schema.fields().len());
-            for (field, rules) in self.schema.fields().iter().zip(&self.rules) {
-                recorder.field(field.name());
-                let mut rules = rules.iter().enumerate();
-                if let Some((_, rule)) = rules.find(|(position, rule)| {
-                    rule.applies(*position, fields, context, recorder, scratch)
-                }) {
-                    rule.run(field, fields, context, &mut mapped, recorder, scratch);
-                }
+            if self.classifiers.is_empty() && self.rule_parts == 0 {
+                self.run_rules(Fields::new(record), context, recorder, scratch)
+            } else {
+                self.run_all(record, context, recorder, scratch)
             }
-            mapped
         })
     }
+
+    /// Runs the classifiers and then the rules, with the results that their
+    /// expressions share.
+    #[inline(never)]
+    fn run_all<'a, R: Recorder<'a>>(
+        &'a self,
+        record: &FieldRecord<'a>,
+        context: &Context,
+        recorder: &mut R,
+        scratch: &mut MapScratch,
+    ) -> Mapped<'a> {
+        let mut more = More {
+            classified: None,
+            memo: memo::<R>(self.classifier_parts),
+        };
+        if !self.classifiers.is_empty() {
+            let count = self.classifiers.iter().map(CompiledClassifier::field_count);
+            let mut classified = FieldRecord::with_capacity(count.sum());
+            let fields = Fields::with(record, &more);
+            for classifier in &self.classifiers {
+                classifier.run(fields, context, &mut classified, recorder, scratch);
+            }
+            more.classified = Some(classified);
+        }
+        more.memo = memo::<R>(self.rule_parts);
+        self.run_rules(Fields::with(record, &more), context, recorder, scratch)
+    }
+
+    fn run_rules<'a, R: Recorder<'a>>(
+        &'a self,
+        fields: Fields<'_, 'a>,
+        context: &Context,
+        recorder: &mut R,
+        scratch: &mut MapScratch,
+    ) -> Mapped<'a> {
+        let mut mapped = Mapped::with_capacity(self.schema.fields().len());
+        for (field, rules) in self.schema.fields().iter().zip(&self.rules) {
+            recorder.field(field.name());
+            let mut rules = rules.iter().enumerate();
+            if let Some((_, rule)) = rules.find(|(position, rule)| {
+                rule.applies(*position, fields, context, recorder, scratch)
+            }) {
+                rule.run(field, fields, context, &mut mapped, recorder, scratch);
+            }
+        }
+        mapped
+    }
+}
+
+/// The results that expressions share for one record. An explanation shows what
+/// each expression reads and runs, so they share nothing then.
+fn memo<'a, R: Recorder<'a>>(parts: usize) -> Option<Memo<'a>> {
+    (parts > 0 && !R::RECORDS).then(|| Memo::new(parts))
 }
 
 pub struct MapperSpecBuilder {
@@ -242,8 +287,20 @@ impl MapperSpecBuilder {
                 next += 1;
             }
         }
+        let mut expressions = Vec::new();
+        for classifier in &mut classifiers {
+            classifier.expressions_mut(&mut expressions);
+        }
+        let classifier_parts = share_parts(&mut expressions);
+        let mut expressions = Vec::new();
+        for rule in rules.iter_mut().flatten() {
+            rule.expressions_mut(&mut expressions);
+        }
+        let rule_parts = share_parts(&mut expressions);
         Ok(MapperSpec {
             schema: self.schema,
+            classifier_parts,
+            rule_parts,
             classifiers,
             rules,
             regex_limits: self.regex_limits,

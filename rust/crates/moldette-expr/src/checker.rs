@@ -11,6 +11,8 @@ const MAX_DIGITS: i64 = 15;
 pub(crate) struct Checker<'l, L: Library> {
     library: &'l L,
     functions: Vec<L::Function>,
+    /// What each of `functions` was compiled from.
+    declared: Vec<TextFunction>,
 }
 
 type Typed = (Node, Type);
@@ -41,11 +43,12 @@ impl<'l, L: Library> Checker<'l, L> {
         Self {
             library,
             functions: Vec::new(),
+            declared: Vec::new(),
         }
     }
 
-    pub(crate) fn into_functions(self) -> Vec<L::Function> {
-        self.functions
+    pub(crate) fn into_functions(self) -> (Vec<L::Function>, Vec<TextFunction>) {
+        (self.functions, self.declared)
     }
 
     pub(crate) fn check(&mut self, syntax: Syntax) -> Result<Typed, ExpressionError> {
@@ -273,13 +276,14 @@ impl<'l, L: Library> Checker<'l, L> {
             TextFunction::Timestamp { .. } => Type::Timestamp,
             _ => Type::String,
         };
-        let compiled = (self.library.compile(function)).map_err(|error| {
+        let compiled = (self.library.compile(function.clone())).map_err(|error| {
             let kind = match error {
                 SpecError::InvalidPattern { kind, .. } => ExpressionErrorKind::Pattern(kind),
                 _ => ExpressionErrorKind::Argument,
             };
             ExpressionError::new(kind, error.to_string(), offset)
         })?;
+        self.declared.push(function);
         let function = Function::Library(name, self.functions.len());
         self.functions.push(compiled);
         Ok((Node::Call(function, Box::new(node)), ty))
@@ -464,10 +468,18 @@ fn binary(
                     offset,
                 ));
             }
-            let (left, right) = (Box::new(left.0), Box::new(right.0));
+            let mut parts = Vec::new();
+            for side in [left.0, right.0] {
+                match (operator, side) {
+                    (Operator::And, Node::And(own)) | (Operator::Or, Node::Or(own)) => {
+                        parts.extend(own);
+                    }
+                    (_, side) => parts.push(side),
+                }
+            }
             let node = match operator {
-                Operator::And => Node::And(left, right),
-                _ => Node::Or(left, right),
+                Operator::And => Node::And(parts),
+                _ => Node::Or(parts),
             };
             Ok((node, Type::Bool))
         }
@@ -493,7 +505,12 @@ fn binary(
                 );
                 return Err(type_error(message, offset));
             }
-            let node = Node::Compare(operator, Box::new(left.0), Box::new(right.0));
+            let (left, right) = (Box::new(left.0), Box::new(right.0));
+            let node = if are_numbers {
+                Node::CompareNumbers(operator, left, right)
+            } else {
+                Node::Compare(operator, left, right)
+            };
             Ok((node, Type::Bool))
         }
         Operator::Remainder if types != (Type::Int, Type::Int) => Err(type_error(

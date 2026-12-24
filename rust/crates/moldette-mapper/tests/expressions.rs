@@ -1,10 +1,12 @@
 use std::thread;
 
 use moldette_core::{
-    Context, ExplainSource, ExpressionErrorKind, Field, FieldRecord, OutputSchema,
+    Context, ExplainSource, ExpressionErrorKind, Field, FieldRecord, Mapped, OutputSchema,
     PatternErrorKind, SpecError, Type, Value,
 };
-use moldette_mapper::{Condition, MapperSpec, MapperSpecBuilder, Ops, Rule};
+use moldette_mapper::{
+    Classifier, ClassifierRule, Condition, MapperSpec, MapperSpecBuilder, Ops, Rule,
+};
 
 fn builder() -> MapperSpecBuilder {
     let schema = OutputSchema::builder("order", 1)
@@ -206,6 +208,7 @@ fn expressions_at_the_depth_limit_fit_the_stack_of_a_thread() {
         for text in texts {
             let spec = builder()
                 .rule(Rule::expression("code", text.as_str()))
+                .rule(Rule::expression("tier", text.as_str()))
                 .build()
                 .expect("valid rules");
             let mapped = spec.map(&record(&[("id", "x")])).into_owned();
@@ -215,4 +218,77 @@ fn expressions_at_the_depth_limit_fit_the_stack_of_a_thread() {
     let thread = thread::Builder::new().stack_size(2 * 1024 * 1024);
     let mapped = thread.spawn(map).expect("a thread").join();
     mapped.expect("the stack is large enough");
+}
+
+#[test]
+fn rules_that_share_parts_give_the_results_of_each_rule_alone() {
+    let texts = [
+        "float(total) * 2.0 > 10.0",
+        "float(total) * 2.0 > 10.0 || code == \"A\"",
+        "if(float(total) * 2.0 > 10.0, 1, 0) + if(code == \"A\", 1, 0) >= 1",
+        "((float(total) > 5.0) ?? false) && matches(code, \"^[A-C]\")",
+        "!(matches(code, \"^[A-C]\") ?? true)",
+        "matches(code, \"^[A-C]\") && matches(code, \"[0-9]$\") && float(total) > 5.0",
+        "(int(total) > 5) ?? exists(code)",
+        "int(total) / int(code) > 1.0",
+        "uppercase(trim(code)) in [\"A\", \"B7\"]",
+        "uppercase(trim(code)) != \"A\"",
+    ];
+    let spec = |texts: &[&str]| {
+        let mut schema = OutputSchema::builder("order", 1);
+        for index in 0..texts.len() {
+            schema = schema.field(Field::new(format!("t{index}"), Type::Bool));
+        }
+        let mut builder = MapperSpec::builder(schema.build().expect("valid schema"));
+        for (index, text) in texts.iter().enumerate() {
+            builder = builder.rule(Rule::expression(format!("t{index}"), *text));
+        }
+        builder.build().expect("valid rules")
+    };
+    let together = spec(&texts);
+    let alone = texts.map(|text| spec(&[text]));
+    for total in [None, Some("4"), Some("5.5"), Some("12"), Some("none")] {
+        for code in [None, Some("A"), Some(" b7"), Some("0"), Some("3"), Some("")] {
+            let mut order = FieldRecord::new();
+            for (name, text) in [("total", total), ("code", code)] {
+                if let Some(text) = text {
+                    order.insert(name, text);
+                }
+            }
+            let mapped = together.map(&order);
+            assert_eq!(mapped, together.explain(&order).0);
+            for (index, alone) in alone.iter().enumerate() {
+                let (name, own) = (format!("t{index}"), alone.map(&order));
+                let reason = |mapped: &Mapped<'_>, name: &str| {
+                    let mut emptied = mapped.emptied();
+                    let field = emptied.find(|field| field.name() == name);
+                    field.map(|field| field.by().to_owned())
+                };
+                assert_eq!(mapped.get(&name), own.get("t0"), "{name} {order:?}");
+                assert_eq!(
+                    reason(&mapped, &name),
+                    reason(&own, "t0"),
+                    "{name} {order:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_rule_shares_nothing_with_a_classifier_that_gives_the_field_it_reads() {
+    let condition = || Condition::expression("code == \"A\"");
+    let classifier = Classifier::new("code", ["code"])
+        .rule(ClassifierRule::without_pattern(condition()).value("code", "B"))
+        .rule(ClassifierRule::without_pattern(condition()).value("code", "C"));
+    let spec = builder()
+        .classifier(classifier)
+        .rule(Rule::expression("tier", "string(code == \"A\")"))
+        .rule(Rule::expression("code", "if(code == \"A\", \"x\", code)"))
+        .build()
+        .expect("valid rules");
+    let order = record(&[("code", "A")]);
+    let mapped = spec.map(&order);
+    assert_eq!(mapped.get("tier"), Some(&Value::Str("false".into())));
+    assert_eq!(mapped.get("code"), Some(&Value::Str("B".into())));
 }

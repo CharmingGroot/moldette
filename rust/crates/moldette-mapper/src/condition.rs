@@ -1,9 +1,10 @@
 use std::cmp::Ordering;
 
 use moldette_core::{BacktrackRegex, Context, RegexLimits, Spans, SpecError};
+use moldette_expr::Expression;
 use regex::Regex;
 
-use crate::expression::CompiledExpression;
+use crate::expression::{CompiledExpression, Function};
 use crate::op::{CompiledOp, DeclaredOp, MapScratch, Pattern, compile, invalid_argument};
 use crate::ops::{Ops, apply_ops};
 use crate::recorder::Recorder;
@@ -275,6 +276,21 @@ impl Number {
 }
 
 impl CompiledCondition {
+    pub(crate) fn expressions_mut<'e>(
+        &'e mut self,
+        expressions: &mut Vec<&'e mut Expression<Function>>,
+    ) {
+        match self {
+            Self::Test { .. } => {}
+            Self::All(conditions) | Self::Any(conditions) => {
+                for condition in conditions {
+                    condition.expressions_mut(expressions);
+                }
+            }
+            Self::Expression(expression) => expressions.push(expression.declared_mut()),
+        }
+    }
+
     pub(crate) fn ops_mut(&mut self) -> Box<dyn Iterator<Item = &mut CompiledOp> + '_> {
         match self {
             Self::Test { via, .. } => Box::new(via.iter_mut()),
