@@ -88,6 +88,48 @@ public fun hasYearWithoutCentury(format: String): Boolean {
 }
 
 /**
+ * Whether a branch of a `timestamp` format has the word `Z`, `UTC` or `GMT` as
+ * text and reads no offset, in which case the time takes the offset of the op
+ * and the word is not used (#333). The answer follows the structure of the
+ * format, so a branch that no text can take counts as well. `false` for a
+ * format that does not compile.
+ */
+public fun hasUtcNameWithoutOffset(format: String): Boolean {
+    val item =
+        try {
+            parseTimeFormat(format)
+        } catch (e: FormatException) {
+            return false
+        }
+    return (true to false) in utcBranches(item)
+}
+
+/** For each branch of the item, whether it has a name of UTC as text and whether it reads an offset. */
+private fun utcBranches(item: FormatItem): Set<Pair<Boolean, Boolean>> =
+    when (item) {
+        is FormatItem.Literal -> setOf(namesUtc(String(item.bytes, Charsets.UTF_8)) to false)
+        is FormatItem.Component -> setOf(false to readsOffset(item.component))
+        is FormatItem.Compound ->
+            item.items.fold(setOf(false to false)) { branches, next ->
+                val nextBranches = utcBranches(next)
+                branches.flatMapTo(HashSet()) { a -> nextBranches.map { b -> (a.first || b.first) to (a.second || b.second) } }
+            }
+        is FormatItem.Optional -> utcBranches(item.item) + (false to false)
+        is FormatItem.First -> item.items.flatMapTo(HashSet(), ::utcBranches)
+    }
+
+private fun namesUtc(text: String): Boolean {
+    val words = text.split { it !in 'a'..'z' && it !in 'A'..'Z' && it !in '0'..'9' }
+    return words.any { it == "Z" || it == "UTC" || it == "GMT" }
+}
+
+private fun String.split(isSeparator: (Char) -> Boolean): List<String> =
+    map { if (isSeparator(it)) ' ' else it }.joinToString("").split(' ')
+
+private fun readsOffset(component: TimeComponent): Boolean =
+    component is TimeComponent.OffsetHour || component is TimeComponent.UnixTimestamp
+
+/**
  * Whether some branch of the item reads no part of the year, and whether
  * some branch reads its last two digits and no other part.
  */

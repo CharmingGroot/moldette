@@ -205,6 +205,28 @@ class TimestampTest {
     }
 
     @Test
+    fun findsFormatsWithANameOfUtcAndNoOffset() {
+        val cases =
+            listOf(
+                "[year]-[month]-[day]T[hour]:[minute]:[second]Z" to true,
+                "[hour]:[minute] UTC" to true,
+                "[hour]:[minute] (GMT)" to true,
+                "[hour]:[minute][first [[offset_hour sign:mandatory]:[offset_minute]] [Z]]" to true,
+                "[hour]:[minute][optional [Z]]" to true,
+                "[first [[hour]:[minute]Z] [[hour]:[minute][offset_hour]]]" to true,
+                "[hour]:[minute]" to false,
+                "[hour]:[minute] GMT[offset_hour sign:mandatory]" to false,
+                "[optional [UTC ]][hour][offset_hour]" to false,
+                "[unix_timestamp]Z" to false,
+                "Zone [hour]:[minute]" to false,
+                "[hour]:[minute]z" to false,
+                "[hour]:[minute] KST" to false,
+                "[hour" to false,
+            )
+        for ((format, expected) in cases) assertEquals(expected, hasUtcNameWithoutOffset(format), format)
+    }
+
+    @Test
     fun twoDigitsOfAYearWithoutTheCenturyGiveNoYear() {
         val twoDigits = "[day].[month].[year repr:last_two]"
         val optionalCentury = "[optional [[year repr:century]:]][year repr:last_two]-[month]-[day]"

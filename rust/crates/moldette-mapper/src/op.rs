@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::io;
 use std::panic::RefUnwindSafe;
@@ -229,6 +229,56 @@ pub fn has_year_without_century(format: &str) -> bool {
             .into_iter()
             .any(|iso_week| year_digits(&item, iso_week).1)
     })
+}
+
+/// Whether a branch of a `timestamp` format has the word `Z`, `UTC` or `GMT`
+/// as text and reads no offset, in which case the time takes the offset of
+/// the op and the word is not used (#333). The answer follows the structure
+/// of the format, so a branch that no text can take counts as well. `false`
+/// for a format that does not compile.
+pub fn has_utc_name_without_offset(format: &str) -> bool {
+    format_description::parse_owned::<2>(format)
+        .is_ok_and(|item| utc_branches(&item).contains(&(true, false)))
+}
+
+/// For each branch of the item, whether it has a name of UTC as text and
+/// whether it reads an offset.
+fn utc_branches(item: &OwnedFormatItem) -> BTreeSet<(bool, bool)> {
+    match item {
+        OwnedFormatItem::StringLiteral(text) => [(names_utc(text), false)].into(),
+        OwnedFormatItem::Component(component) => [(false, reads_offset(component))].into(),
+        OwnedFormatItem::Compound(items) => {
+            (items.iter()).fold([(false, false)].into(), |branches, item| {
+                let next = utc_branches(item);
+                (branches.iter())
+                    .flat_map(|a| next.iter().map(|b| (a.0 || b.0, a.1 || b.1)))
+                    .collect()
+            })
+        }
+        OwnedFormatItem::Optional(item) => {
+            let mut branches = utc_branches(item);
+            branches.insert((false, false));
+            branches
+        }
+        OwnedFormatItem::First(items) => items.iter().flat_map(utc_branches).collect(),
+        _ => [(false, false)].into(),
+    }
+}
+
+fn names_utc(text: &str) -> bool {
+    text.split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|word| matches!(word, "Z" | "UTC" | "GMT"))
+}
+
+fn reads_offset(component: &Component) -> bool {
+    matches!(
+        component,
+        Component::OffsetHour(_)
+            | Component::UnixTimestampSecond(_)
+            | Component::UnixTimestampMillisecond(_)
+            | Component::UnixTimestampMicrosecond(_)
+            | Component::UnixTimestampNanosecond(_)
+    )
 }
 
 /// Whether some branch of the item reads no part of the year, and whether

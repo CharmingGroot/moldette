@@ -70,6 +70,7 @@ impl Diagnostic {
             | DiagnosticKind::UnreadField(_)
             | DiagnosticKind::DeprecatedField(_)
             | DiagnosticKind::YearWithoutCentury(_)
+            | DiagnosticKind::UtcNameWithoutOffset(_)
             | DiagnosticKind::RepeatedRule { .. }
             | DiagnosticKind::RuleForEveryText(_) => Severity::Warning,
         }
@@ -146,6 +147,12 @@ pub enum DiagnosticKind {
     /// takes the branch gets no year from the digits (#289). A warning,
     /// reported with the key path of the format and without a position.
     YearWithoutCentury(String),
+    /// A branch of the `timestamp` format has the word `Z`, `UTC` or `GMT` and
+    /// reads no offset, and the op has a `time_zone` or an `offset` other than
+    /// UTC. A text that takes the branch is read in that local time (#333). A
+    /// warning, reported with the key path of the format and without a
+    /// position.
+    UtcNameWithoutOffset(String),
     /// A rule of a `classify` op or a classifier has the same `pattern` as the
     /// rule at the key path `earlier`, which has no `when` or the same one, so
     /// it never applies (#324). A warning.
@@ -195,6 +202,10 @@ impl fmt::Display for DiagnosticKind {
             Self::YearWithoutCentury(format) => write!(
                 f,
                 "format `{format}` can read the last two digits of a year without its century, which are not used as a year"
+            ),
+            Self::UtcNameWithoutOffset(format) => write!(
+                f,
+                "format `{format}` has `Z`, `UTC` or `GMT` as text, which is read in the `time_zone` or `offset` of the op"
             ),
             Self::RepeatedRule { earlier } => {
                 write!(f, "`{earlier}` always applies before this rule")

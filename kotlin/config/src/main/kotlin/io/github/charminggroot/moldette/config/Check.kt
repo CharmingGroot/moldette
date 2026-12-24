@@ -1,6 +1,7 @@
 package io.github.charminggroot.moldette.config
 
 import io.github.charminggroot.moldette.core.templateFields
+import io.github.charminggroot.moldette.mapper.hasUtcNameWithoutOffset
 import io.github.charminggroot.moldette.mapper.hasYearWithoutCentury
 import io.github.charminggroot.moldette.regex.RustRegex
 
@@ -225,14 +226,26 @@ private fun timestampFormats(
         via.forEachIndexed { j, op ->
             if (op !is OpEntry.Timestamp) return@forEachIndexed
             val formatsPath = keyPath(indexPath(viaPath, j), "timestamp.formats")
+            val isLocal = isLocalTime(op.offset, op.timeZone)
             op.formats.forEachIndexed { k, format ->
                 if (hasYearWithoutCentury(format)) {
                     diagnostics.add(Diagnostic(DiagnosticKind.YearWithoutCentury(format), indexPath(formatsPath, k), null))
+                }
+                if (isLocal && hasUtcNameWithoutOffset(format)) {
+                    diagnostics.add(Diagnostic(DiagnosticKind.UtcNameWithoutOffset(format), indexPath(formatsPath, k), null))
                 }
             }
         }
     }
 }
+
+/** Whether a time whose format reads no offset is read in another offset than UTC. */
+private fun isLocalTime(
+    offset: String?,
+    timeZone: String?,
+): Boolean =
+    (offset != null && offset !in setOf("+00:00", "-00:00")) ||
+        (timeZone != null && timeZone !in setOf("UTC", "Etc/UTC", "GMT", "Etc/GMT"))
 
 /** The classification rules that another rule keeps from applying (#324). */
 private fun hiddenRules(

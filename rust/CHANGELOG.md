@@ -30,6 +30,14 @@ implements specification 0.20.
 
 This release implements specification 0.21.
 
+### Added
+
+- `moldette-config`: `moldette check` and the report of a built configuration
+  warn about a `timestamp` format that has `Z`, `UTC` or `GMT` as text and
+  reads no offset, when the op has a `time_zone` or an `offset` other than
+  UTC. The kind is `DiagnosticKind::UtcNameWithoutOffset` (#333).
+- `moldette-mapper`: `has_utc_name_without_offset` (#333).
+
 ### Changed
 
 - An `extract` pattern without exactly one capture group is rejected with the

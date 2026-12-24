@@ -15,6 +15,15 @@ implements specification 0.20.
 
 This release implements specification 0.21.
 
+### Added
+
+- `config`: the check of a configuration warns about a `timestamp` format that
+  has `Z`, `UTC` or `GMT` as text and reads no offset, when the op has a
+  `time_zone` or an `offset` other than UTC. The kind is
+  `DiagnosticKind.UtcNameWithoutOffset` (#333). A `when` over the
+  `DiagnosticKind`s without `else` needs a new branch.
+- `mapper`: `hasUtcNameWithoutOffset` (#333).
+
 ### Changed
 
 - `mapper`: an `extract` pattern without exactly one capture group is rejected

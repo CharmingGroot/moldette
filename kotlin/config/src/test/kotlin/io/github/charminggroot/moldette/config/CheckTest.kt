@@ -321,6 +321,35 @@ mapper:
     }
 
     @Test
+    fun warnsAboutTimestampFormatsThatReadANameOfUtcAsLocalTime() {
+        fun warning(
+            format: String,
+            path: String,
+        ) = Located(DiagnosticKind.UtcNameWithoutOffset(format), Severity.WARNING, path, null)
+        val expected =
+            listOf(
+                warning("[year]-[month]-[day]T[hour]:[minute]:[second]Z", "mapper.rules[0].via[0].timestamp.formats[1]"),
+                warning(
+                    "[year]-[month]-[day]T[hour]:[minute]:[second][first [[offset_hour sign:mandatory]] [ UTC]]",
+                    "mapper.rules[0].via[0].timestamp.formats[2]",
+                ),
+            )
+        val report = buildYaml(UTC_NAMES, Registry()).report
+        assertEquals(expected, diagnostics(report))
+        assertEquals(
+            "mapper.rules[0].via[0].timestamp.formats[1]: format `[year]-[month]-[day]T[hour]:[minute]:[second]Z` " +
+                "has `Z`, `UTC` or `GMT` as text, which is read in the `time_zone` or `offset` of the op",
+            report.diagnostics[0].message,
+        )
+
+        fun with(argument: String) = diagnostics(checkYaml(UTC_NAMES.replace("time_zone: Asia/Seoul", argument)))
+        assertEquals(expected, with("offset: \"+09:00\""))
+        for (argument in listOf("year: 2026", "offset: \"+00:00\"", "time_zone: Etc/UTC")) {
+            assertEquals(emptyList(), with(argument), argument)
+        }
+    }
+
+    @Test
     fun warnsAboutClassificationRulesThatNeverApply() {
         fun repeated(
             path: String,
@@ -379,6 +408,26 @@ mapper:
               - {pattern: '(?i)disk', value: disk}
               - {pattern: 'disk', value: storage}
               - {pattern: '.*', value: other}
+"""
+
+        const val UTC_NAMES =
+            """schemas:
+  - {name: order, version: 1, fields: [{name: placed_at, type: timestamp}]}
+parser: {format: json, fields: {placed: /placed}}
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - target: placed_at
+      from: placed
+      via:
+        - timestamp:
+            formats:
+              - "[year]-[month]-[day]T[hour]:[minute]:[second]"
+              - "[year]-[month]-[day]T[hour]:[minute]:[second]Z"
+              - "[year]-[month]-[day]T[hour]:[minute]:[second][first [[offset_hour sign:mandatory]] [ UTC]]"
+            time_zone: Asia/Seoul
+resp:
+  schema: {name: order, version: 1}
 """
 
         const val TWO_DIGIT_YEARS = """schemas:

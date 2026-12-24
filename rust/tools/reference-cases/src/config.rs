@@ -199,6 +199,16 @@ fn bases(root: &Path) -> Vec<(&'static str, String, bool)> {
             bases.push(("yaml", config, false));
         }
     }
+    for argument in [
+        "time_zone: Asia/Seoul",
+        "time_zone: Etc/UTC",
+        "offset: '+09:00'",
+        "offset: '+00:00'",
+        "year: 2026",
+    ] {
+        let config = UTC_NAMES.replacen("time_zone: Asia/Seoul", argument, 1);
+        bases.push(("yaml", config, false));
+    }
     bases
 }
 
@@ -737,6 +747,25 @@ mapper:
               - {pattern: '(?i)disk', value: disk}
               - {pattern: 'disk', value: storage}
               - {pattern: '.*', value: other}
+"#;
+
+const UTC_NAMES: &str = r#"schemas:
+  - {name: order, version: 1, fields: [{name: placed_at, type: timestamp}]}
+parser: {format: json, fields: {placed: /placed}}
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - target: placed_at
+      from: placed
+      via:
+        - timestamp:
+            formats:
+              - "[year]-[month]-[day]T[hour]:[minute]:[second]"
+              - "[year]-[month]-[day]T[hour]:[minute]:[second]Z"
+              - "[year]-[month]-[day]T[hour]:[minute]:[second][first [[offset_hour sign:mandatory]] [ UTC]]"
+            time_zone: Asia/Seoul
+resp:
+  schema: {name: order, version: 1}
 "#;
 
 const TWO_DIGIT_YEARS: &str = r#"schemas:

@@ -313,6 +313,7 @@ release `v0.17.0`, the conditions release `v0.18.0`, the classifiers release
 ### v0.21 library use
 
 1. the error of an `extract` pattern without exactly one capture group states the reason, in Rust and Kotlin, specification 0.21 (#335)
+2. a warning about a `timestamp` format that reads a time in UTC as local time, in Rust and Kotlin, specification 0.21 (#333)
 
 ## After v0.21
 
