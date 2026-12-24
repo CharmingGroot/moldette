@@ -6,6 +6,9 @@
 //! A value is absent when it is `None`. A missing field and a null are both
 //! absent; an empty string is a value. Ops that cannot handle their input and
 //! failed type conversions also yield `None` (#5, #13).
+//!
+//! The items hidden from this documentation are helpers of the other moldette
+//! crates and can change in any release (#353).
 
 mod backtrack;
 mod context;
@@ -22,6 +25,7 @@ mod template;
 mod timestamp;
 mod value;
 
+#[doc(hidden)]
 pub use backtrack::{BacktrackRegex, Spans, StepLimitError};
 pub use context::Context;
 pub use error::{ExpressionError, ExpressionErrorKind, SpecError};
@@ -30,14 +34,17 @@ pub use explain::{
     ExplainStep,
 };
 pub use mapped::{EmptiedField, Mapped};
+#[doc(hidden)]
 pub use names::validate_field_names;
-pub use pattern::{
-    PatternErrorKind, RegexLimits, can_match_empty, check_pattern, matches_every_text,
-};
+pub use pattern::{PatternErrorKind, RegexLimits};
+#[doc(hidden)]
+pub use pattern::{can_match_empty, check_pattern, matches_every_text};
 pub use record::FieldRecord;
+#[doc(hidden)]
 pub use required::{fold_letters, required_texts};
 pub use response::{Malformed, Response, StatusCounts};
 pub use schema::{Field, OutputSchema, OutputSchemaBuilder, Type};
+#[doc(hidden)]
 pub use template::{TemplatePiece, parse_template, template_fields};
 pub use timestamp::Timestamp;
 pub use value::Value;
