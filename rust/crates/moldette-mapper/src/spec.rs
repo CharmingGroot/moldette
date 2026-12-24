@@ -1532,16 +1532,6 @@ mod tests {
         let empty: [&str; 0] = [];
         let cases = [
             (
-                Rule::new("order_id", "raw").extract("A-1"),
-                "extract.pattern",
-                "A-1",
-            ),
-            (
-                Rule::new("order_id", "raw").extract("(A)-(1)"),
-                "extract.pattern",
-                "(A)-(1)",
-            ),
-            (
                 Rule::new("ordered_at", "at").timestamp([LOCAL_TIME, "[year"]),
                 "timestamp.formats",
                 "[year",
@@ -2596,6 +2586,18 @@ mod tests {
                 "extract.pattern",
                 "(A++)",
                 PatternErrorKind::NestedRepetition,
+            ),
+            (
+                Rule::new("order_id", "raw").extract("A-1"),
+                "extract.pattern",
+                "A-1",
+                PatternErrorKind::CaptureGroups,
+            ),
+            (
+                Rule::new("order_id", "raw").extract("(A|B)-(1)"),
+                "extract.pattern",
+                "(A|B)-(1)",
+                PatternErrorKind::CaptureGroups,
             ),
             (
                 Rule::new("order_id", "raw").classify([("timeout", "t"), ("(A-", "a")]),

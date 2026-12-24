@@ -8,7 +8,8 @@ use std::sync::Arc;
 #[cfg(feature = "time-zone")]
 use jiff::tz::AmbiguousOffset;
 use moldette_core::{
-    BacktrackRegex, Context, RegexLimits, Spans, SpecError, Timestamp, can_match_empty,
+    BacktrackRegex, Context, PatternErrorKind, RegexLimits, Spans, SpecError, Timestamp,
+    can_match_empty,
 };
 use regex::{CaptureLocations, Regex, RegexBuilder};
 
@@ -389,7 +390,11 @@ impl DeclaredOp {
             Self::Extract(pattern) => {
                 let compiled = compile(pattern, "extract.pattern", limits)?;
                 if compiled.group_names().len() != 2 {
-                    return Err(invalid_argument("extract.pattern", pattern));
+                    return Err(SpecError::InvalidPattern {
+                        name: "extract.pattern".into(),
+                        pattern: pattern.clone(),
+                        kind: PatternErrorKind::CaptureGroups,
+                    });
                 }
                 match compiled {
                     Pattern::Linear(regex) => CompiledOp::Extract { regex, slot: 0 },

@@ -187,6 +187,18 @@ fn bases(root: &Path) -> Vec<(&'static str, String, bool)> {
     ] {
         bases.push(("yaml", HIDDEN_RULES.replacen(from, to, 1), false));
     }
+    for pattern in [
+        r"(?:a|b)=(\d+)",
+        r"(a|b)=(\d+)",
+        r"a=\d+",
+        r"(\d+)(?=;)",
+        r"(a)=(\d+)(?=;)",
+    ] {
+        for steps in ["", "limits: {backtrack_steps: 1000}\n"] {
+            let config = EXTRACT.replacen("PATTERN", pattern, 1) + steps;
+            bases.push(("yaml", config, false));
+        }
+    }
     bases
 }
 
@@ -675,6 +687,17 @@ mapper:
     - {target: title, from: message}
 resp:
   schema: {name: event, version: 1}
+"#;
+
+const EXTRACT: &str = r#"schemas:
+  - {name: order, version: 1, fields: [{name: quantity, type: int}]}
+parser: {format: json, fields: {note: /note}}
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - target: quantity
+      from: note
+      via: [trim, {extract: {pattern: 'PATTERN'}}]
 "#;
 
 const HIDDEN_RULES: &str = r#"schemas:

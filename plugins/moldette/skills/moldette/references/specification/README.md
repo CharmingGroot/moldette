@@ -1,8 +1,8 @@
 # moldette specification
 
 Status: Draft\
-Version: 0.20\
-Date: 2026-12-23
+Version: 0.21\
+Date: 2026-12-24
 
 This directory defines what every implementation of moldette does: which
 configurations it accepts, how it splits, parses, maps and writes a record,
@@ -54,6 +54,7 @@ version.
 | 0.18 | `all` and `any` in the `when` of a rule, the tests `gt`, `gte`, `lt` and `lte`, and `via` in a condition (#318) |
 | 0.19 | the `classifiers` of the mapper, lists of rules that each give several fields at once (#320) |
 | 0.20 | the warnings of the configuration check about rules of a `classify` op or a classifier that never apply because of an earlier rule (#324) |
+| 0.21 | the kind `capture_groups` of the error of an `extract` pattern without exactly one capture group (#335) |
 
 Each implementation records the specification version it implements in its
 README and CHANGELOG. A release of an implementation that fixes a difference

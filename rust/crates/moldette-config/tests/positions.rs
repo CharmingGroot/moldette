@@ -39,7 +39,7 @@ fn build_errors_have_the_position_of_the_node_at_their_path() {
         (
             "'^(.+)$'",
             "'^.+$'",
-            "mapper.rules[0].via[1].extract.pattern: argument `extract.pattern` has invalid value `^.+$` at line 13, column 68",
+            "mapper.rules[0].via[1].extract.pattern: argument `extract.pattern` has pattern `^.+$`: needs exactly one capture group; `(?:...)` groups without capturing at line 13, column 68",
         ),
         (
             "name: total,",

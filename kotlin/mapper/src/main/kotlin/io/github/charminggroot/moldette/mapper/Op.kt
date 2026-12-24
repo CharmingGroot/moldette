@@ -2,6 +2,7 @@ package io.github.charminggroot.moldette.mapper
 
 import com.google.re2j.Matcher
 import io.github.charminggroot.moldette.core.Context
+import io.github.charminggroot.moldette.core.PatternErrorKind
 import io.github.charminggroot.moldette.core.SpecException
 import io.github.charminggroot.moldette.regex.RegexSyntaxException
 import io.github.charminggroot.moldette.regex.BacktrackLimits
@@ -88,11 +89,11 @@ internal sealed interface DeclaredOp {
             is Extract -> {
                 val backtracking = compileBacktracking(pattern, "extract.pattern", limits)
                 if (backtracking != null) {
-                    if (backtracking.captureNames.size != 2) throw invalidArgument("extract.pattern", pattern)
+                    if (backtracking.captureNames.size != 2) throw captureGroups(pattern)
                     return CompiledOp.BacktrackExtract(backtracking, limits.steps)
                 }
                 val regex = compileRegex(pattern, "extract.pattern")
-                if (regex.captureCount != 2) throw invalidArgument("extract.pattern", pattern)
+                if (regex.captureCount != 2) throw captureGroups(pattern)
                 CompiledOp.Extract(regex, nextSlot())
             }
             is Replace -> {
@@ -164,6 +165,9 @@ internal fun compileRegex(
     } catch (e: RegexSyntaxException) {
         throw SpecException.InvalidPattern(name, pattern, e.kind)
     }
+
+private fun captureGroups(pattern: String): SpecException =
+    SpecException.InvalidPattern("extract.pattern", pattern, PatternErrorKind.CAPTURE_GROUPS)
 
 /** A piece of the replacement of `replace`: a [String], or the index of a capture group as an [Int]. */
 private fun replacement(

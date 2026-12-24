@@ -13,6 +13,16 @@ implements specification 0.20.
 
 ## Unreleased
 
+This release implements specification 0.21.
+
+### Changed
+
+- `mapper`: an `extract` pattern without exactly one capture group is rejected
+  with the reason. The error is `SpecException.InvalidPattern` with the new
+  `PatternErrorKind.CAPTURE_GROUPS`, where it was
+  `SpecException.InvalidArgument` (#335). A `when` that lists the
+  `PatternErrorKind`s without `else` needs a new branch.
+
 ## 0.9.0 (2026-12-23)
 
 This release implements specification 0.20.

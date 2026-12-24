@@ -39,7 +39,7 @@ class PositionsTest {
             Triple(
                 "'^(.+)$'",
                 "'^.+$'",
-                "mapper.rules[0].via[1].extract.pattern: argument `extract.pattern` has invalid value `^.+$` at line 13, column 68",
+                "mapper.rules[0].via[1].extract.pattern: argument `extract.pattern` has pattern `^.+\$`: needs exactly one capture group; `(?:...)` groups without capturing at line 13, column 68",
             ),
             Triple("name: total,", "name: id,", "schemas[0].fields[1].name: field `id` is declared more than once at line 6, column 16"),
         )) {

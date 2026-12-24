@@ -21,6 +21,9 @@ public enum class PatternErrorKind(
 
     /** The pattern exceeds a limit of the implementation, such as what RE2/J can express. */
     LIMIT("exceeds a limit"),
+
+    /** The pattern of an `extract` op does not have exactly one capture group (#335). */
+    CAPTURE_GROUPS("needs exactly one capture group; `(?:...)` groups without capturing"),
     ;
 
     override fun toString(): String = text

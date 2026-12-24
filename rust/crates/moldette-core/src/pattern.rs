@@ -23,6 +23,9 @@ pub enum PatternErrorKind {
     /// The pattern exceeds a limit of the implementation, such as its compiled
     /// size.
     Limit,
+    /// The pattern of an `extract` op does not have exactly one capture group
+    /// (#335).
+    CaptureGroups,
 }
 
 impl fmt::Display for PatternErrorKind {
@@ -34,6 +37,9 @@ impl fmt::Display for PatternErrorKind {
             Self::AtomicGroup => "atomic groups are not supported",
             Self::NestedRepetition => "a repetition of a repetition needs a group",
             Self::Limit => "exceeds a limit",
+            Self::CaptureGroups => {
+                "needs exactly one capture group; `(?:...)` groups without capturing"
+            }
         })
     }
 }

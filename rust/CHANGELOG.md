@@ -28,6 +28,16 @@ implements specification 0.20.
 
 ## Unreleased
 
+This release implements specification 0.21.
+
+### Changed
+
+- An `extract` pattern without exactly one capture group is rejected with the
+  reason, ``needs exactly one capture group; `(?:...)` groups without
+  capturing``. The error is `SpecError::InvalidPattern` with the new
+  `PatternErrorKind::CaptureGroups`, where it was `SpecError::InvalidArgument`
+  (#335).
+
 ## 0.20.0 (2026-12-23)
 
 This release implements specification 0.20.
