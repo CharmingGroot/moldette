@@ -17,10 +17,7 @@ English | [한국어](https://github.com/CharmingGroot/moldette/blob/main/README
 
 </div>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/pipeline-dark.svg">
-  <img src="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/pipeline.svg" alt="Three orders arrive as JSON, a CSV row and a log line. moldette maps each with rules written in YAML: two come out as records of the same schema with id and total, and the third is missing_required because its total &quot;n/a&quot; is not a number.">
-</picture>
+<img src="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/records.gif" width="880" alt="Orders arrive as JSON from a web shop, a CSV row from a store register and two lines of a payment log. Each passes through moldette: three come out as records of one schema with id, status, total and paid_at, and the last is missing_required because its total &quot;n/a&quot; is not a number.">
 
 ## What is moldette?
 

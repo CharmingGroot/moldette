@@ -17,10 +17,7 @@
 
 </div>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/pipeline-dark.ko.svg">
-  <img src="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/pipeline.ko.svg" alt="주문 세 건이 JSON, CSV 한 줄, 로그 한 줄로 들어옵니다. moldette는 YAML로 작성한 규칙으로 각각을 매핑해, 두 건은 id와 total을 가진 같은 스키마의 레코드가 되고 셋째는 total이 &quot;n/a&quot;여서 missing_required가 됩니다.">
-</picture>
+<img src="https://raw.githubusercontent.com/CharmingGroot/moldette/main/docs/images/records.gif" width="880" alt="주문이 웹 쇼핑몰의 JSON, 매장 단말기의 CSV 한 줄, 결제 로그 두 줄로 들어옵니다. moldette를 거치면 세 건은 id, status, total, paid_at을 가진 같은 스키마의 레코드가 되고, 마지막 한 건은 total이 &quot;n/a&quot;여서 missing_required가 됩니다.">
 
 ## moldette란?
 
