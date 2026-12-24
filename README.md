@@ -32,8 +32,8 @@ mean writing another parser.
   JSON inside a log line.
 - **Cleans up and converts values.** Extract, replace, look up in a table, classify
   by pattern, parse timestamps or combine fields, in any order.
-- **No new language to learn.** Rules are YAML keys, not code in an expression
-  language, so every rule can be checked before it runs.
+- **No scripts to write.** Rules are YAML keys, and a value calculated from several
+  fields takes a one-line expression. Every rule is checked before it runs.
 - **Takes your own ops.** When the built-in ops aren't enough, register an op or
   an input format in your Rust or Kotlin application and use it by name in the
   YAML file.
@@ -194,6 +194,7 @@ Your own ops and input formats go in the `Registry`, as in Rust.
 
 It gives the same results as the Rust version, except that it rejects a few
 regular expressions. They are listed in the [Kotlin README](https://github.com/CharmingGroot/moldette/blob/main/kotlin/README.md).
+Expressions work only in the Rust version for now.
 
 </details>
 
@@ -278,7 +279,7 @@ Release binaries and images are signed with build provenance, which you can
 check:
 
 ```bash
-gh attestation verify moldette-cli-0.21.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
+gh attestation verify moldette-cli-0.22.0-x86_64-unknown-linux-musl.tar.gz -R CharmingGroot/moldette
 ```
 
 ## Contributing

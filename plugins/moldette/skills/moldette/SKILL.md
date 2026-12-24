@@ -9,12 +9,13 @@ moldette turns one raw record into one record of a declared output schema in
 three steps: a **parser** reads the record into named text fields, a **mapper**
 fills each output field from those fields, and **resp** checks the result and
 gives it one status. A configuration file in YAML or JSON describes all three.
-It has no expression language: what a configuration cannot express is done by
-the caller, or by a Rust program that registers its own formats and ops.
+Rules are keys, and a value calculated from several fields takes an expression.
+What a configuration cannot express is done by the caller, or by a Rust program
+that registers its own formats and ops.
 
 The `moldette` command checks a configuration and runs it over records;
 `moldette-sidecar` serves the same over HTTP next to an application. Check
-the installed version with `moldette --version`: this skill describes 0.21, and
+the installed version with `moldette --version`: this skill describes 0.22, and
 notes which version a newer key or option needs.
 
 ## Working on a configuration

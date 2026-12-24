@@ -12,7 +12,9 @@
 //! - A configuration is checked when it is built. An unknown field, a wrong op
 //!   or a required field with no source is an error before any record is
 //!   read.
-//! - Rules are configuration keys, not an expression language. A program can
+//! - Rules are configuration keys, and `expr` calculates a value from several
+//!   fields, as in `float(price) * int(quantity)`. Expressions are
+//!   experimental and not yet in the Kotlin library (#341). A program can
 //!   register its own ops and input formats in the `Registry` of the `config`
 //!   module.
 //! - The same configuration gives the same responses in this crate, in the
