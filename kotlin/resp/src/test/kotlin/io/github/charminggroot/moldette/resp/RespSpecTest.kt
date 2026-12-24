@@ -1,5 +1,6 @@
 package io.github.charminggroot.moldette.resp
 
+import io.github.charminggroot.moldette.core.EmptiedField
 import io.github.charminggroot.moldette.core.Field
 import io.github.charminggroot.moldette.core.Mapped
 import io.github.charminggroot.moldette.core.OutputSchema
@@ -46,12 +47,18 @@ class RespSpecTest {
     @Test
     fun strictListsEmptiedFieldsInSchemaOrderThenUnknownOnes() {
         val mapped = completeOrder()
-        mapped.markEmptied("channel")
-        mapped.markEmptied("status")
-        mapped.markEmptied("channel")
-        mapped.markEmptied("coupon")
+        mapped.markEmptied("channel", "trim")
+        mapped.markEmptied("status", "lookup")
+        mapped.markEmptied("channel", "type")
+        mapped.markEmptied("coupon", "extract")
         assertEquals(
-            Response.Emptied(listOf("coupon", "status", "channel")),
+            Response.Emptied(
+                listOf(
+                    EmptiedField("coupon", "extract"),
+                    EmptiedField("status", "lookup"),
+                    EmptiedField("channel", "trim"),
+                ),
+            ),
             orderBuilder().strict().build().respond(mapped),
         )
     }
@@ -60,10 +67,13 @@ class RespSpecTest {
     fun strictReportsMissingRequiredBeforeEmptiedFields() {
         val mapped = Mapped()
         mapped.insert("amount", Value.Float(12.5))
-        mapped.markEmptied("status")
-        mapped.markEmptied("ordered_at")
+        mapped.markEmptied("status", "lookup")
+        mapped.markEmptied("ordered_at", "timestamp")
         assertEquals(
-            Response.MissingRequired(listOf("order_id", "ordered_at"), listOf("status", "ordered_at")),
+            Response.MissingRequired(
+                listOf("order_id", "ordered_at"),
+                listOf(EmptiedField("status", "lookup"), EmptiedField("ordered_at", "timestamp")),
+            ),
             orderBuilder().strict().build().respond(mapped),
         )
     }
@@ -85,9 +95,9 @@ class RespSpecTest {
                     if (i % 3 == 0) {
                         insert("ordered_at", orderedAt())
                     } else if (i % 5 == 0) {
-                        markEmptied("ordered_at")
+                        markEmptied("ordered_at", "type")
                     }
-                    if (i % 7 == 0) markEmptied("status")
+                    if (i % 7 == 0) markEmptied("status", "type")
                 }
             }
         val pool = Executors.newFixedThreadPool(4)

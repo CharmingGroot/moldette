@@ -249,7 +249,10 @@ pub fn same_fields(left: &FieldRecord<'_>, right: &FieldRecord<'_>) -> bool {
 pub fn same_mapped(left: &Mapped<'_>, right: &Mapped<'_>) -> bool {
     fn sorted<'m, 'a>(mapped: &'m Mapped<'a>) -> (Vec<(&'m str, &'m Value<'a>)>, Vec<&'m str>) {
         let mut values: Vec<_> = mapped.iter().collect();
-        let mut emptied: Vec<_> = mapped.emptied().collect();
+        let mut emptied: Vec<_> = mapped
+            .emptied()
+            .map(moldette_core::EmptiedField::name)
+            .collect();
         values.sort_unstable_by_key(|&(name, _)| name);
         emptied.sort_unstable();
         (values, emptied)

@@ -51,9 +51,19 @@ This release implements specification 0.21.
   `LineageCandidate` for each (#331).
 - `moldette-cli`: the lineage that `moldette check` prints has the source of
   such a rule as `{"candidates": [{"source", "reads", "ops"}]}` (#331).
+- `moldette-core`: `EmptiedField`, the name of an emptied field or item and
+  what gave no value for its text: the name of an op, `type` or `max_items`
+  (#157).
+- `moldette-spec`: `emptied_by` in the JSON of a response, after the list of
+  the emptied fields, such as `"emptied_by":{"total":"type"}`. A response
+  without emptied fields does not change (#157).
 
 ### Changed
 
+- `moldette-core`: `Mapped::emptied` gives `EmptiedField`s, `Mapped::mark_emptied`
+  takes the cause as its second argument, and `Response::Emptied` and `emptied`
+  of `Response::MissingRequired` hold `EmptiedField`s, where all of them had
+  names (#157).
 - An `extract` pattern without exactly one capture group is rejected with the
   reason, ``needs exactly one capture group; `(?:...)` groups without
   capturing``. The error is `SpecError::InvalidPattern` with the new

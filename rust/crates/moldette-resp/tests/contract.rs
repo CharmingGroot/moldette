@@ -1,4 +1,4 @@
-use moldette_core::{Field, Mapped, OutputSchema, Response, Type, Value};
+use moldette_core::{EmptiedField, Field, Mapped, OutputSchema, Response, Type, Value};
 use moldette_resp::RespSpec;
 
 fn order() -> OutputSchema {
@@ -20,7 +20,7 @@ fn complete() -> Mapped<'static> {
 
 fn with_emptied(mut mapped: Mapped<'static>, names: &[&'static str]) -> Mapped<'static> {
     for name in names {
-        mapped.mark_emptied(*name);
+        mapped.mark_emptied(*name, "type");
     }
     mapped
 }
@@ -59,13 +59,13 @@ fn missing_required_lists_absent_required_fields_in_schema_order() {
         }
     );
     let mut emptied_amount = Mapped::new();
-    emptied_amount.mark_emptied("amount");
+    emptied_amount.mark_emptied("amount", "extract");
     emptied_amount.insert("coupon", Value::Str("WELCOME".into()));
     assert_eq!(
         spec.respond(emptied_amount),
         Response::MissingRequired {
             fields: vec!["id".into(), "amount".into()],
-            emptied: vec!["amount".into()],
+            emptied: vec![EmptiedField::new("amount", "extract")],
         }
     );
 }
@@ -88,13 +88,16 @@ fn strict_fails_records_with_emptied_fields() {
     assert!(matches!(lenient.respond(mapped()), Response::Ok(_)));
     assert_eq!(
         strict.respond(mapped()),
-        Response::Emptied(vec!["note".into(), "discount".into()])
+        Response::Emptied(vec![
+            EmptiedField::new("note", "type"),
+            EmptiedField::new("discount", "type"),
+        ])
     );
     assert_eq!(
         strict.respond(with_emptied(Mapped::new(), &["note"])),
         Response::MissingRequired {
             fields: vec!["id".into(), "amount".into()],
-            emptied: vec!["note".into()],
+            emptied: vec![EmptiedField::new("note", "type")],
         }
     );
 }

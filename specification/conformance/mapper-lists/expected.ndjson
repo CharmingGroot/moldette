@@ -1,3 +1,3 @@
-{"status":"ok","fields":{"name":"a","addresses":["10.0.0.1","::1"],"ports":[80,443],"tags":["web"],"skus":["S-1"]},"emptied":["addresses[2]","skus[1]"]}
-{"status":"ok","fields":{"name":"b","addresses":[],"tags":[""],"skus":[]},"emptied":["addresses[0]","ports"]}
-{"status":"ok","fields":{"name":"c","ports":[80],"skus":["S-2"]},"emptied":["ports[1]","ports[2]"]}
+{"status":"ok","fields":{"name":"a","addresses":["10.0.0.1","::1"],"ports":[80,443],"tags":["web"],"skus":["S-1"]},"emptied":["addresses[2]","skus[1]"],"emptied_by":{"addresses[2]":"type","skus[1]":"empty_as_none"}}
+{"status":"ok","fields":{"name":"b","addresses":[],"tags":[""],"skus":[]},"emptied":["addresses[0]","ports"],"emptied_by":{"addresses[0]":"type","ports":"max_items"}}
+{"status":"ok","fields":{"name":"c","ports":[80],"skus":["S-2"]},"emptied":["ports[1]","ports[2]"],"emptied_by":{"ports[1]":"type","ports[2]":"type"}}

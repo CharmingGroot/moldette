@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use moldette_core::{Mapped, OutputSchema, Response, StatusCounts};
+use moldette_core::{EmptiedField, Mapped, OutputSchema, Response, StatusCounts};
 
 use crate::telemetry;
 
@@ -71,17 +71,15 @@ impl RespSpec {
         })
     }
 
-    fn emptied_fields<'a>(&'a self, mapped: &Mapped<'a>) -> Vec<Cow<'a, str>> {
-        let mut emptied: Vec<Cow<'a, str>> = self
-            .schema
-            .fields()
-            .iter()
-            .filter(|field| mapped.emptied().any(|name| name == field.name()))
-            .map(|field| Cow::Borrowed(field.name()))
+    fn emptied_fields<'a>(&'a self, mapped: &Mapped<'a>) -> Vec<EmptiedField<'a>> {
+        let mut emptied: Vec<EmptiedField<'a>> = (self.schema.fields().iter())
+            .filter_map(|field| mapped.emptied().find(|other| other.name() == field.name()))
+            .cloned()
             .collect();
-        for name in mapped.emptied() {
-            if self.schema.field(name).is_none() && !emptied.iter().any(|listed| listed == name) {
-                emptied.push(Cow::Owned(name.to_owned()));
+        for field in mapped.emptied() {
+            let name = field.name();
+            if self.schema.field(name).is_none() && !emptied.iter().any(|e| e.name() == name) {
+                emptied.push(field.clone());
             }
         }
         emptied
@@ -153,14 +151,18 @@ mod tests {
     #[test]
     fn strict_lists_emptied_fields_in_schema_order_then_unknown_ones() {
         let mut mapped = complete_order();
-        mapped.mark_emptied("channel");
-        mapped.mark_emptied("status");
-        mapped.mark_emptied("channel");
-        mapped.mark_emptied("coupon");
+        mapped.mark_emptied("channel", "trim");
+        mapped.mark_emptied("status", "lookup");
+        mapped.mark_emptied("channel", "type");
+        mapped.mark_emptied("coupon", "extract");
 
         assert_eq!(
             order_builder().strict().build().respond(mapped),
-            Response::Emptied(vec!["coupon".into(), "status".into(), "channel".into()])
+            Response::Emptied(vec![
+                EmptiedField::new("coupon", "extract"),
+                EmptiedField::new("status", "lookup"),
+                EmptiedField::new("channel", "trim"),
+            ])
         );
     }
 
@@ -168,14 +170,17 @@ mod tests {
     fn strict_reports_missing_required_before_emptied_fields() {
         let mut mapped = Mapped::new();
         mapped.insert("amount", Value::Float(12.5));
-        mapped.mark_emptied("status");
-        mapped.mark_emptied("ordered_at");
+        mapped.mark_emptied("status", "lookup");
+        mapped.mark_emptied("ordered_at", "timestamp");
 
         assert_eq!(
             order_builder().strict().build().respond(mapped),
             Response::MissingRequired {
                 fields: vec!["order_id".into(), "ordered_at".into()],
-                emptied: vec!["status".into(), "ordered_at".into()],
+                emptied: vec![
+                    EmptiedField::new("status", "lookup"),
+                    EmptiedField::new("ordered_at", "timestamp"),
+                ],
             }
         );
     }
@@ -200,10 +205,10 @@ mod tests {
                 if i % 3 == 0 {
                     mapped.insert("ordered_at", ordered_at());
                 } else if i % 5 == 0 {
-                    mapped.mark_emptied("ordered_at");
+                    mapped.mark_emptied("ordered_at", "type");
                 }
                 if i % 7 == 0 {
-                    mapped.mark_emptied("status");
+                    mapped.mark_emptied("status", "type");
                 }
                 mapped
             })

@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use crate::Mapped;
+use crate::{EmptiedField, Mapped};
 
 /// The outcome for one record. Failures are values, not errors (#3).
 #[derive(Debug, Clone, PartialEq)]
@@ -12,10 +12,10 @@ pub enum Response<'a> {
     /// field in both held text that was rejected (#250).
     MissingRequired {
         fields: Vec<Cow<'a, str>>,
-        emptied: Vec<Cow<'a, str>>,
+        emptied: Vec<EmptiedField<'a>>,
     },
     /// Fields emptied by the mapper while strict mode is on (#5).
-    Emptied(Vec<Cow<'a, str>>),
+    Emptied(Vec<EmptiedField<'a>>),
 }
 
 impl Response<'_> {
@@ -24,7 +24,9 @@ impl Response<'_> {
             Self::Ok(mapped) => Response::Ok(mapped.into_owned()),
             Self::Malformed(m) => Response::Malformed(m),
             Self::MissingRequired { fields, emptied } => Response::MissingRequired {
-                fields: owned(fields),
+                fields: (fields.into_iter())
+                    .map(|field| Cow::Owned(field.into_owned()))
+                    .collect(),
                 emptied: owned(emptied),
             },
             Self::Emptied(fields) => Response::Emptied(owned(fields)),
@@ -32,11 +34,8 @@ impl Response<'_> {
     }
 }
 
-fn owned(fields: Vec<Cow<'_, str>>) -> Vec<Cow<'static, str>> {
-    fields
-        .into_iter()
-        .map(|f| Cow::Owned(f.into_owned()))
-        .collect()
+fn owned(emptied: Vec<EmptiedField<'_>>) -> Vec<EmptiedField<'static>> {
+    emptied.into_iter().map(EmptiedField::into_owned).collect()
 }
 
 /// The number of responses per status. The resp layer never returns
@@ -113,10 +112,10 @@ mod tests {
     #[test]
     fn emptied_into_owned_keeps_field_names() {
         let name = String::from("status");
-        let response = Response::Emptied(vec![Cow::Borrowed(name.as_str())]);
+        let response = Response::Emptied(vec![EmptiedField::new(name.as_str(), "type")]);
         assert_eq!(
             response.into_owned(),
-            Response::Emptied(vec!["status".into()])
+            Response::Emptied(vec![EmptiedField::new("status", "type")])
         );
     }
 
@@ -125,13 +124,13 @@ mod tests {
         let name = String::from("amount");
         let response = Response::MissingRequired {
             fields: vec![Cow::Borrowed(name.as_str())],
-            emptied: vec![Cow::Borrowed(name.as_str()), "status".into()],
+            emptied: vec![EmptiedField::new(name.as_str(), "type")],
         };
         assert_eq!(
             response.into_owned(),
             Response::MissingRequired {
                 fields: vec!["amount".into()],
-                emptied: vec!["amount".into(), "status".into()],
+                emptied: vec![EmptiedField::new("amount", "type")],
             }
         );
     }
@@ -146,10 +145,10 @@ mod tests {
                 emptied: Vec::new(),
             },
             Response::Ok(Mapped::new()),
-            Response::Emptied(vec!["status".into()]),
+            Response::Emptied(vec![EmptiedField::new("status", "type")]),
             Response::MissingRequired {
                 fields: vec!["amount".into()],
-                emptied: vec!["amount".into()],
+                emptied: vec![EmptiedField::new("amount", "type")],
             },
             Response::Ok(Mapped::new()),
         ];

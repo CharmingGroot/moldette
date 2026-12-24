@@ -20,7 +20,7 @@ fn order(id: Option<&'static str>, emptied_status: bool) -> Mapped<'static> {
         mapped.insert("order_id", Value::Str(id.into()));
     }
     if emptied_status {
-        mapped.mark_emptied("status");
+        mapped.mark_emptied("status", "type");
     }
     mapped
 }

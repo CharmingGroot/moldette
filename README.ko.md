@@ -96,14 +96,14 @@ moldette run order.yaml orders.ndjson
 
 ```json output
 {"status":"ok","fields":{"id":"A-1","status":"paid","total":25.5,"paid_at":"2026-11-18T09:30:00Z"},"emptied":[]}
-{"status":"ok","fields":{"id":"A-2","status":"paid","total":12.0},"emptied":["paid_at"]}
-{"status":"missing_required","fields":["total"],"emptied":["total"],"record":3}
+{"status":"ok","fields":{"id":"A-2","status":"paid","total":12.0},"emptied":["paid_at"],"emptied_by":{"paid_at":"type"}}
+{"status":"missing_required","fields":["total"],"emptied":["total"],"emptied_by":{"total":"type"},"record":3}
 {"status":"malformed","reason":"invalid JSON: expected ident at line 1 column 2","record":4}
 ```
 
 | 상태 | 의미 |
 |---|---|
-| `ok` | 스키마에 맞는 레코드입니다. `emptied`에 필드가 있으면 `"yesterday"`처럼 변환하지 못한 값이 있었지만, 선택 필드라서 통과한 것입니다. |
+| `ok` | 스키마에 맞는 레코드입니다. `emptied`에 필드가 있으면 `"yesterday"`처럼 변환하지 못한 값이 있었지만, 선택 필드라서 통과한 것입니다. `emptied_by`는 값을 거부한 곳을 알려 줍니다. op이면 그 이름, 필드 타입에 맞지 않으면 `type`입니다. |
 | `missing_required` | 필수 필드에 값이 없습니다. 같은 필드가 `emptied`에도 있으면 값은 있었지만 변환하지 못한 것입니다. |
 | `malformed` | 레코드 자체를 읽지 못했습니다. |
 

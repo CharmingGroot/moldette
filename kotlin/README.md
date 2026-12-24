@@ -33,11 +33,11 @@ when (val response = pipeline.process("""{"id":"A-1","status":"paid","total":25.
     is Response.Ok -> println(response.mapped.get("total")) // Float(value=25.5)
     is Response.MissingRequired -> println("no value for ${response.fields}")
     is Response.Malformed -> println(response.malformed.reason)
-    is Response.Emptied -> println("not converted: ${response.fields}")
+    is Response.Emptied -> println("not converted: ${response.fields.map { it.name }}")
 }
 
 println(JsonResponse(pipeline.process("""{"id":"A-3","total":"n/a"}""")).toJson())
-// {"status":"missing_required","fields":["total"],"emptied":["total"]}
+// {"status":"missing_required","fields":["total"],"emptied":["total"],"emptied_by":{"total":"type"}}
 ```
 
 The same in Java:

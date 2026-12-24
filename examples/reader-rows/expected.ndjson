@@ -1,7 +1,7 @@
 {"status":"ok","fields":{"id":"A-1","customer":"C-100","contact":"555-0100","status":"sent","quantity":3,"placed_at":"2026-11-18T09:30:00Z","reference":"A-1/C-100"},"emptied":[]}
 {"status":"ok","fields":{"id":"A-2","customer":"bo@example.com","contact":"555-0142","status":"open","quantity":1,"placed_at":"2026-11-18T09:31:00Z"},"emptied":[]}
-{"status":"ok","fields":{"id":"A-3","customer":"C-102","status":"sent","placed_at":"2026-11-18T09:32:00Z","reference":"A-3/ C-102 "},"emptied":["quantity"]}
+{"status":"ok","fields":{"id":"A-3","customer":"C-102","status":"sent","placed_at":"2026-11-18T09:32:00Z","reference":"A-3/ C-102 "},"emptied":["quantity"],"emptied_by":{"quantity":"type"}}
 {"status":"missing_required","fields":["id"],"emptied":[],"record":5}
 {"status":"ok","fields":{"id":"A-5","customer":"C-104","status":"open","reference":"A-5/C-104"},"emptied":[]}
 {"status":"ok","fields":{"id":"W-1","customer":"C-200","contact":"555-0155","status":"open","quantity":2,"placed_at":"2026-11-18T10:00:00Z","reference":"W-1/C-200"},"emptied":[]}
-{"status":"ok","fields":{"id":"W-2","customer":"di@example.com","status":"open","quantity":1},"emptied":["placed_at"]}
+{"status":"ok","fields":{"id":"W-2","customer":"di@example.com","status":"open","quantity":1},"emptied":["placed_at"],"emptied_by":{"placed_at":"timestamp"}}

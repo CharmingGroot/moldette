@@ -2,6 +2,7 @@ package io.github.charminggroot.moldette.mapper
 
 import com.google.re2j.Matcher
 import io.github.charminggroot.moldette.core.Context
+import io.github.charminggroot.moldette.core.EmptiedField
 import io.github.charminggroot.moldette.core.Field
 import io.github.charminggroot.moldette.core.Mapped
 import io.github.charminggroot.moldette.core.TemplatePiece
@@ -168,6 +169,21 @@ internal class CompiledCandidate(
     val listOp: Int?,
 )
 
+private const val BY_TYPE = "type"
+private const val BY_MAX_ITEMS = "max_items"
+
+/** What a source that reads a text gives its field, with the causes [EmptiedField.by] names. */
+private sealed interface Outcome {
+    class Filled(
+        val value: Value,
+        val failedItems: List<Pair<Int, String>> = emptyList(),
+    ) : Outcome
+
+    class Absent(
+        val by: String,
+    ) : Outcome
+}
+
 internal class CompiledRule(
     private val declared: Rule,
     private val condition: CompiledCondition?,
@@ -200,27 +216,26 @@ internal class CompiledRule(
         scratch: MapScratch?,
     ) {
         val list = field.isList
-        var found = false
-        var value: Pair<Value, List<Int>>? = null
+        var outcome: Outcome? = null
         for (candidate in candidates) {
             val read = candidate.source.read(candidate.template, fields, list, recorder) ?: continue
-            found = true
-            value = convert(candidate, read, field, context, recorder, scratch)
-            if (value != null) break
+            outcome = convert(candidate, read, field, context, recorder, scratch)
+            if (outcome is Outcome.Filled) break
         }
         val default = declared.default
-        if (!found && default != null) {
+        if (outcome == null && default != null) {
             recorder.constant(default)
             val converted = coerce(default, field.type)
             recorder.coerced(converted)
-            value = converted?.let { it to emptyList() }
+            outcome = converted?.let { Outcome.Filled(it) }
         }
-        when {
-            value != null -> {
-                for (index in value.second) mapped.markEmptied("${field.name}[$index]")
-                mapped.insert(field.name, value.first)
+        when (outcome) {
+            is Outcome.Filled -> {
+                for ((index, by) in outcome.failedItems) mapped.markEmptied("${field.name}[$index]", by)
+                mapped.insert(field.name, outcome.value)
             }
-            found -> mapped.markEmptied(field.name)
+            is Outcome.Absent -> mapped.markEmptied(field.name, outcome.by)
+            null -> {}
         }
     }
 
@@ -231,13 +246,13 @@ internal class CompiledRule(
         context: Context,
         recorder: Recorder,
         scratch: MapScratch?,
-    ): Pair<Value, List<Int>>? {
+    ): Outcome {
         val via = candidate.via
         val listOp = candidate.listOp
         val limit = field.itemLimit
         if (limit == null) {
-            if (read !is Read.Text) return null
-            return convertText(via, read.text, field.type, context, recorder, scratch)?.let { it to emptyList() }
+            if (read !is Read.Text) return Outcome.Absent(BY_TYPE)
+            return Outcome.Filled(convertText(via, read.text, field.type, context, recorder, scratch) { return Outcome.Absent(it) })
         }
         val items: List<String>
         val perItem: List<CompiledOp>
@@ -250,56 +265,64 @@ internal class CompiledRule(
                 val leading = if (listOp != null) via.subList(0, listOp) else emptyList()
                 val op = listOp?.let { via[it] }
                 perItem = if (listOp != null) via.subList(listOp + 1, via.size) else via
-                val text = applyOps(leading, read.text, context, recorder, scratch) ?: return null
+                val text = applyOps(leading, read.text, context, recorder, scratch) { return Outcome.Absent(it.name) }
                 items = items(text, op)
             }
         }
-        if (items.size > limit) return null
+        if (items.size > limit) return Outcome.Absent(BY_MAX_ITEMS)
         val values = ArrayList<Value>(items.size)
-        val failed = ArrayList<Int>()
+        val failed = ArrayList<Pair<Int, String>>()
         for ((index, item) in items.withIndex()) {
             recorder.element(index, item)
-            val value = convertText(perItem, item, field.type, context, recorder, scratch)
-            if (value != null) values.add(value) else failed.add(index)
+            val value =
+                convertText(perItem, item, field.type, context, recorder, scratch) { by ->
+                    failed.add(index to by)
+                    continue
+                }
+            values.add(value)
         }
-        return Value.List(values) to failed
+        return Outcome.Filled(Value.List(values), failed)
     }
 
-    private fun convertText(
+    /** The value of `text`, or what [absent] does with what gave none. */
+    private inline fun convertText(
         ops: List<CompiledOp>,
         text: String,
         type: Type,
         context: Context,
         recorder: Recorder,
         scratch: MapScratch?,
-    ): Value? {
+        absent: (String) -> Nothing,
+    ): Value {
         val last = ops.lastOrNull()
         val value =
             if (last is CompiledOp.Timestamp && type == Type.TIMESTAMP) {
-                val leading = applyOps(ops.subList(0, ops.size - 1), text, context, recorder, scratch) ?: return null
+                val leading = applyOps(ops.subList(0, ops.size - 1), text, context, recorder, scratch) { absent(it.name) }
                 val time = last.reader.readRfc3339(leading, context.reference)
                 recorder.step(last, time?.rfc3339())
-                (time ?: return null).toTimestamp()?.let(Value::Timestamp)
+                (time ?: absent(last.name)).toTimestamp()?.let(Value::Timestamp)
             } else {
-                coerce(applyOps(ops, text, context, recorder, scratch) ?: return null, type)
+                coerce(applyOps(ops, text, context, recorder, scratch) { absent(it.name) }, type)
             }
         recorder.coerced(value)
-        return value
+        return value ?: absent(BY_TYPE)
     }
 }
 
-internal fun applyOps(
+/** The text after `ops`, or what [absent] does with the op that gives none. */
+internal inline fun applyOps(
     ops: List<CompiledOp>,
     text: String,
     context: Context,
     recorder: Recorder,
     scratch: MapScratch?,
-): String? {
+    absent: (CompiledOp) -> Nothing,
+): String {
     var current = text
     for (op in ops) {
         val output = op.apply(current, context, scratch)
         recorder.step(op, output)
-        current = output ?: return null
+        current = output ?: absent(op)
     }
     return current
 }

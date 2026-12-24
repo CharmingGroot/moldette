@@ -1,5 +1,6 @@
 package io.github.charminggroot.moldette.spec
 
+import io.github.charminggroot.moldette.core.EmptiedField
 import io.github.charminggroot.moldette.core.Explain
 import io.github.charminggroot.moldette.core.ExplainClassifier
 import io.github.charminggroot.moldette.core.ExplainCondition
@@ -24,14 +25,14 @@ class JsonTest {
         val mapped = Mapped()
         mapped.insert("id", Value.Str("A-1"))
         mapped.insert("amount", Value.Float(2.5))
-        mapped.markEmptied("paid")
+        mapped.markEmptied("paid", "extract")
         val response = Response.Ok(mapped)
         assertEquals(
-            """{"status":"ok","fields":{"id":"A-1","amount":2.5},"emptied":["paid"]}""",
+            """{"status":"ok","fields":{"id":"A-1","amount":2.5},"emptied":["paid"],"emptied_by":{"paid":"extract"}}""",
             JsonResponse(response).toJson(),
         )
         assertEquals(
-            """{"status":"ok","fields":{"id":"A-1","amount":2.5},"emptied":["paid"],"explain":null}""",
+            """{"status":"ok","fields":{"id":"A-1","amount":2.5},"emptied":["paid"],"emptied_by":{"paid":"extract"},"explain":null}""",
             JsonResponse.withExplain(response, null).toJson(),
         )
     }
@@ -40,9 +41,10 @@ class JsonTest {
     fun responsesOtherThanOkNameTheirReasonOrFields() {
         val cases =
             listOf(
-                Response.MissingRequired(listOf("id"), listOf("id", "paid")) to
-                    """{"status":"missing_required","fields":["id"],"emptied":["id","paid"]}""",
-                Response.Emptied(listOf("total", "paid")) to """{"status":"emptied","fields":["total","paid"]}""",
+                Response.MissingRequired(listOf("id"), listOf(EmptiedField("id", "extract"), EmptiedField("paid", "type"))) to
+                    """{"status":"missing_required","fields":["id"],"emptied":["id","paid"],"emptied_by":{"id":"extract","paid":"type"}}""",
+                Response.Emptied(listOf(EmptiedField("total", "type"))) to
+                    """{"status":"emptied","fields":["total"],"emptied_by":{"total":"type"}}""",
                 Response.Malformed(Malformed("unexpected end")) to """{"status":"malformed","reason":"unexpected end"}""",
             )
         for ((response, expected) in cases) {

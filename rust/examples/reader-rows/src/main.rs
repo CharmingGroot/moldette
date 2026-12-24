@@ -341,7 +341,7 @@ mod tests {
         assert_eq!(
             process(&op, row, |_| true).expect("the header fits").0,
             [
-                r#"{"status":"ok","fields":{"id":"A-2","customer":"","status":"open","reference":"A-2/"},"emptied":["contact"]}"#
+                r#"{"status":"ok","fields":{"id":"A-2","customer":"","status":"open","reference":"A-2/"},"emptied":["contact"],"emptied_by":{"contact":"empty_as_none"}}"#
             ]
         );
     }

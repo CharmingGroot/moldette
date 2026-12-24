@@ -304,7 +304,7 @@ impl CompiledCondition {
             (_, None) => false,
             (_, Some(text)) if via.is_empty() => test.holds(text),
             (_, Some(text)) => apply_ops(via, text.clone(), context, recorder, scratch)
-                .is_some_and(|text| test.holds(&text)),
+                .is_ok_and(|text| test.holds(&text)),
         };
         recorder.tested(holds);
         holds

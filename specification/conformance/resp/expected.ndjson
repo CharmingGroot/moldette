@@ -1,5 +1,5 @@
 {"status":"ok","fields":{"id":"A-1","total":25.5},"emptied":[]}
-{"status":"emptied","fields":["total"],"record":2}
+{"status":"emptied","fields":["total"],"emptied_by":{"total":"type"},"record":2}
 {"status":"ok","fields":{"id":"A-3"},"emptied":[]}
-{"status":"missing_required","fields":["id"],"emptied":["total"],"record":4}
+{"status":"missing_required","fields":["id"],"emptied":["total"],"emptied_by":{"total":"type"},"record":4}
 {"status":"missing_required","fields":["id"],"emptied":[],"record":5}

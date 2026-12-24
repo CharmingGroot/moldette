@@ -173,7 +173,7 @@ internal class CompiledClassifier(
         recorder.classifier()
         val fields = Fields(record, null)
         val read = source.read(template, fields, false, recorder)
-        val text = (read as? Read.Text)?.let { applyOps(via, it.text, context, recorder, scratch) }
+        val text = (read as? Read.Text)?.let { applyOps(via, it.text, context, recorder, scratch) { return@let null } }
         val rule = firstRule(text, fields, context, recorder, scratch)
         val values =
             when (rule) {

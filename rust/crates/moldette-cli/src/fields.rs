@@ -42,8 +42,8 @@ impl FieldCounts {
                 start = i + 1;
             }
         }
-        for name in mapped.emptied() {
-            if let Some(i) = self.position(0, name) {
+        for field in mapped.emptied() {
+            if let Some(i) = self.position(0, field.name()) {
                 self.fields[i].emptied += 1;
             }
         }
@@ -89,7 +89,7 @@ impl FieldCounts {
 
 #[cfg(test)]
 mod tests {
-    use moldette::{Field, Mapped, OutputSchema, Type, Value};
+    use moldette::{EmptiedField, Field, Mapped, OutputSchema, Type, Value};
 
     use super::*;
 
@@ -108,7 +108,7 @@ mod tests {
             mapped.insert(*name, Value::Int(1));
         }
         for name in emptied {
-            mapped.mark_emptied(*name);
+            mapped.mark_emptied(*name, "type");
         }
         Response::Ok(mapped)
     }
@@ -117,7 +117,10 @@ mod tests {
     fn counts_values_of_ok_records_in_schema_order() {
         let mut counts = counts();
         counts.add(1, &ok(&["total", "id"], &[]));
-        counts.add(2, &Response::Emptied(vec!["total".into()]));
+        counts.add(
+            2,
+            &Response::Emptied(vec![EmptiedField::new("total", "type")]),
+        );
         let mut later = self::counts();
         later.add(3, &ok(&["id"], &["total"]));
         counts.merge(&later);

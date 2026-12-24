@@ -30,16 +30,17 @@ impl Ops {
     }
 }
 
-pub(crate) fn apply_ops<'a, R: Recorder<'a>>(
-    ops: &'a [CompiledOp],
+/// The text after `ops`, or the op that gives none.
+pub(crate) fn apply_ops<'o: 'a, 'a, R: Recorder<'a>>(
+    ops: &'o [CompiledOp],
     text: Cow<'a, str>,
     context: &Context,
     recorder: &mut R,
     scratch: &mut MapScratch,
-) -> Option<Cow<'a, str>> {
+) -> Result<Cow<'a, str>, &'o CompiledOp> {
     ops.iter().try_fold(text, |text, op| {
         let output = op.apply(text, context, scratch);
         recorder.step(op, output.as_ref());
-        output
+        output.ok_or(op)
     })
 }

@@ -1,7 +1,7 @@
 {"status":"ok","fields":{"id":"P-1","amount":5.5,"channel":"unknown","note":"","tagged":false,"risk":"none"},"emptied":[]}
 {"status":"ok","fields":{"id":"P-2","amount":40.0,"retry_after":30,"channel":"store","note":"gift","tagged":false,"risk":"none"},"emptied":[]}
 {"status":"ok","fields":{"id":"P-3","amount":7.0,"channel":"pos","tagged":false,"risk":"none"},"emptied":[]}
-{"status":"missing_required","fields":["amount"],"emptied":["amount"],"record":4}
+{"status":"missing_required","fields":["amount"],"emptied":["amount"],"emptied_by":{"amount":"type"},"record":4}
 {"status":"ok","fields":{"id":"P-5","amount":0.0,"channel":"unknown","tagged":true,"risk":"none"},"emptied":[]}
 {"status":"missing_required","fields":["amount"],"emptied":[],"record":6}
 {"status":"ok","fields":{"id":"P-7","amount":1.0,"channel":"unknown","tagged":false,"risk":"review"},"emptied":[]}

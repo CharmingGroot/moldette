@@ -97,14 +97,14 @@ moldette run order.yaml orders.ndjson
 
 ```json output
 {"status":"ok","fields":{"id":"A-1","status":"paid","total":25.5,"paid_at":"2026-11-18T09:30:00Z"},"emptied":[]}
-{"status":"ok","fields":{"id":"A-2","status":"paid","total":12.0},"emptied":["paid_at"]}
-{"status":"missing_required","fields":["total"],"emptied":["total"],"record":3}
+{"status":"ok","fields":{"id":"A-2","status":"paid","total":12.0},"emptied":["paid_at"],"emptied_by":{"paid_at":"type"}}
+{"status":"missing_required","fields":["total"],"emptied":["total"],"emptied_by":{"total":"type"},"record":3}
 {"status":"malformed","reason":"invalid JSON: expected ident at line 1 column 2","record":4}
 ```
 
 | Status | What happened |
 |---|---|
-| `ok` | The record fits the schema. If `emptied` lists a field, its text couldn't be converted, like `"yesterday"` here, but the field is optional. |
+| `ok` | The record fits the schema. If `emptied` lists a field, its text couldn't be converted, like `"yesterday"` here, but the field is optional. `emptied_by` says what rejected it: an op by its name, or `type` when the text doesn't fit the field type. |
 | `missing_required` | A required field has no value. If the field is also in `emptied`, it had text that couldn't be converted. |
 | `malformed` | The record couldn't be read at all. |
 

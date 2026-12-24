@@ -5,6 +5,7 @@ import io.github.charminggroot.moldette.config.Lineage
 import io.github.charminggroot.moldette.config.Registry
 import io.github.charminggroot.moldette.config.Specs
 import io.github.charminggroot.moldette.core.Context
+import io.github.charminggroot.moldette.core.EmptiedField
 import io.github.charminggroot.moldette.core.Field
 import io.github.charminggroot.moldette.core.Malformed
 import io.github.charminggroot.moldette.core.Mapped
@@ -59,17 +60,17 @@ private fun timestamp(
 
 private fun ok(
     values: List<Pair<String, Value>>,
-    emptied: List<String> = emptyList(),
+    emptied: List<EmptiedField> = emptyList(),
 ): Response {
     val mapped = Mapped()
     for ((name, value) in values) mapped.insert(name, value)
-    for (name in emptied) mapped.markEmptied(name)
+    for ((name, by) in emptied) mapped.markEmptied(name, by)
     return Response.Ok(mapped)
 }
 
 private fun missing(
     fields: List<String>,
-    emptied: List<String> = emptyList(),
+    emptied: List<EmptiedField> = emptyList(),
 ): Response = Response.MissingRequired(fields, emptied)
 
 private fun malformed(reason: String): Response = Response.Malformed(Malformed(reason))
@@ -155,7 +156,7 @@ class E2eTest {
                             "user_agent" to text("Mozilla/5.0"),
                             "site" to text("web-01"),
                         ),
-                        listOf("bytes"),
+                        listOf(EmptiedField("bytes", "type")),
                     ),
                     ok(
                         listOf(
@@ -172,8 +173,8 @@ class E2eTest {
                             "site" to text("web-01"),
                         ),
                     ),
-                    missing(listOf("client"), listOf("client")),
-                    missing(listOf("time"), listOf("time")),
+                    missing(listOf("client"), listOf(EmptiedField("client", "type"))),
+                    missing(listOf("time"), listOf(EmptiedField("time", "timestamp"))),
                     malformed("record does not match the pattern"),
                     ok(
                         listOf(
@@ -310,7 +311,14 @@ class E2eTest {
     @Test
     fun processesCsvRowsAfterTheHeaderRow() {
         val pipeline = orderExport(ORDER_EXPORT_YAML)
-        assertEquals(missing(listOf("placed_at", "quantity"), listOf("placed_at", "quantity", "unit_price", "gift")), pipeline.process(HEADER))
+        val emptied =
+            listOf(
+                EmptiedField("placed_at", "timestamp"),
+                EmptiedField("quantity", "type"),
+                EmptiedField("unit_price", "type"),
+                EmptiedField("gift", "lookup"),
+            )
+        assertEquals(missing(listOf("placed_at", "quantity"), emptied), pipeline.process(HEADER))
 
         val (responses, statusCounts) = pipeline.processBatch(lines(rows()))
 
@@ -357,11 +365,11 @@ class E2eTest {
                         "product" to text("Marker"),
                         "quantity" to Value.Int(2),
                     ),
-                    listOf("unit_price", "gift"),
+                    listOf(EmptiedField("unit_price", "type"), EmptiedField("gift", "lookup")),
                 ),
-                missing(listOf("quantity"), listOf("quantity")),
+                missing(listOf("quantity"), listOf(EmptiedField("quantity", "type"))),
                 missing(listOf("id")),
-                missing(listOf("placed_at"), listOf("placed_at")),
+                missing(listOf("placed_at"), listOf(EmptiedField("placed_at", "timestamp"))),
                 missing(listOf("quantity")),
                 ok(
                     listOf(
@@ -385,7 +393,7 @@ class E2eTest {
     fun strictRespFailsCsvRowsWithEmptiedFields() {
         val pipeline = orderExport(ORDER_EXPORT_YAML.replace("resp:\n", "resp:\n  strict: true\n"))
         val (responses, statusCounts) = pipeline.processBatch(lines(rows()))
-        assertEquals(Response.Emptied(listOf("unit_price", "gift")), responses[3])
+        assertEquals(Response.Emptied(listOf(EmptiedField("unit_price", "type"), EmptiedField("gift", "lookup"))), responses[3])
         assertEquals(listOf(4L, 2L, 4L, 1L), counts(statusCounts))
     }
 
@@ -452,10 +460,10 @@ class E2eTest {
                         "total" to Value.Float(9.99),
                         "created_at" to timestamp(1_794_999_600, 0, 0),
                     ),
-                    listOf("first_quantity", "paid"),
+                    listOf(EmptiedField("first_quantity", "type"), EmptiedField("paid", "type")),
                 ),
                 missing(listOf("total")),
-                missing(listOf("id", "created_at"), listOf("created_at")),
+                missing(listOf("id", "created_at"), listOf(EmptiedField("created_at", "type"))),
                 anyMalformed(),
                 anyMalformed(),
                 anyMalformed(),
@@ -509,7 +517,7 @@ class E2eTest {
         assertEquals(expected, pipeline.processBatchWith(lines, context).first)
         assertEquals(expected, pipeline.processIter(lines, context).toList())
         assertEquals(expected, lines.map { pipeline.explainWith(it, context).first })
-        assertEquals(missing(listOf("ordered_at"), listOf("ordered_at")), pipeline.process(lines[0]))
+        assertEquals(missing(listOf("ordered_at"), listOf(EmptiedField("ordered_at", "timestamp"))), pipeline.process(lines[0]))
     }
 
     private companion object {

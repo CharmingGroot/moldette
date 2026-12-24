@@ -278,7 +278,7 @@ fn a_header_is_checked_before_any_record_and_gives_no_response() {
     assert_eq!(
         String::from_utf8_lossy(&fits.stdout),
         "{\"status\":\"ok\",\"fields\":{\"id\":\"S-1\",\"total\":2.0},\"emptied\":[]}\n\
-         {\"status\":\"missing_required\",\"fields\":[\"total\"],\"emptied\":[\"total\"],\"record\":3}\n"
+         {\"status\":\"missing_required\",\"fields\":[\"total\"],\"emptied\":[\"total\"],\"emptied_by\":{\"total\":\"type\"},\"record\":3}\n"
     );
 
     let added = run(&format!("{header};tax\nS-1;2;x;1\n"));

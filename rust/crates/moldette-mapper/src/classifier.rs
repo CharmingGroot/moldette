@@ -260,11 +260,13 @@ impl CompiledClassifier {
         'a: 'r,
     {
         match (self.declared.source).read(&self.template, fields, false, recorder)? {
-            Got::Read(Read::Text(text)) => apply_ops(&self.via, text, context, recorder, scratch),
+            Got::Read(Read::Text(text)) => {
+                apply_ops(&self.via, text, context, recorder, scratch).ok()
+            }
             Got::Read(Read::Items(_)) => None,
             Got::Detached(text) => {
                 let text = Cow::Borrowed(text);
-                apply_ops(&self.via, text, context, &mut Discard, scratch)
+                apply_ops(&self.via, text, context, &mut Discard, scratch).ok()
             }
         }
     }

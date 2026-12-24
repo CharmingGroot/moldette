@@ -1,8 +1,8 @@
 # JSON
 
 Status: Draft\
-Version: 0.12\
-Date: 2026-12-16
+Version: 0.21\
+Date: 2026-12-24
 
 ## Scope
 
@@ -38,13 +38,15 @@ is given (`../core.md`):
 
 ```json
 {"status":"ok","fields":{"id":"A-1","total":25.5},"emptied":[]}
-{"status":"missing_required","fields":["id","total"],"emptied":["total"],"record":2}
-{"status":"emptied","fields":["total"],"record":3}
+{"status":"missing_required","fields":["id","total"],"emptied":["total"],"emptied_by":{"total":"type"},"record":2}
+{"status":"emptied","fields":["total"],"emptied_by":{"total":"extract"},"record":3}
 {"status":"malformed","reason":"record does not match the pattern","record":4}
 ```
 
 The `fields` of `ok` is an object of the fields with a value, in schema order.
-The other lists are arrays of names, and `record` is a number.
+The other lists are arrays of names. `emptied_by` follows the list of the
+emptied fields, as an object with a member for each of its names in the same
+order; it is left out when the list is empty. `record` is a number.
 
 ## Values in a response
 

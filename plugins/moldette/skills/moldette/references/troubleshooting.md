@@ -11,13 +11,23 @@ Every record ends with one status:
 
 | Status | Meaning | What to look at |
 |---|---|---|
-| `ok` | the record maps onto the schema | `emptied` lists the fields whose text was read but did not survive |
-| `emptied` | strict mode is on and a field was emptied | the fields listed |
+| `ok` | the record maps onto the schema | `emptied` lists the fields whose text was read but did not survive, and `emptied_by` why |
+| `emptied` | strict mode is on and a field was emptied | the fields listed, and `emptied_by` |
 | `missing_required` | the required fields in `fields` have no value | `emptied`: a field in both lists held text that was rejected, a field only in `fields` had no text |
 | `malformed` | the parser could not read the record | `reason`, and the record itself; an empty line of a `json` input is an empty record, and a JSON array needs `--records json` |
 
 A required field whose text is rejected has no value, so the record is
 `missing_required` rather than `ok`, with the field in `emptied` too.
+
+`emptied_by` tells an optional value that is not in the text from a text that
+was rejected. An `extract` that finds no match gives `"coupon":"extract"`, and
+a text that is not a number for a `float` field gives `"total":"type"`:
+
+| Cause | Meaning |
+|---|---|
+| the name of an op | the op gave no value for the text |
+| `type` | the text does not convert to the field type |
+| `max_items` | a list has more items than its field allows |
 
 The `moldette` command and the sidecar add `record` to every response but
 `ok`: the number of the record in the input file or the request body, counted

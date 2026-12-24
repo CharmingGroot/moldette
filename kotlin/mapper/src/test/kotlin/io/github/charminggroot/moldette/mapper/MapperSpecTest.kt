@@ -1,6 +1,7 @@
 package io.github.charminggroot.moldette.mapper
 
 import io.github.charminggroot.moldette.core.Context
+import io.github.charminggroot.moldette.core.EmptiedField
 import io.github.charminggroot.moldette.core.ExplainField
 import io.github.charminggroot.moldette.core.ExplainRead
 import io.github.charminggroot.moldette.core.ExplainSource
@@ -30,6 +31,12 @@ class MapperSpecTest {
         override val name: String get() = "strip_prefix"
 
         override fun apply(text: String): String = text.removePrefix(prefix.toString())
+    }
+
+    private object Reject : Op {
+        override val name: String get() = "reject"
+
+        override fun apply(text: String): String? = null
     }
 
     private object Cents : Op {
@@ -112,7 +119,7 @@ class MapperSpecTest {
         assertEquals(Value.List(listOf(ip("10.0.0.1"), ip("::1"))), mapped.get("addresses"))
         assertNull(mapped.get("ports"))
         assertEquals(Value.List(listOf(str("web"))), mapped.get("tags"))
-        assertEquals(listOf("addresses[2]", "ports"), mapped.emptied)
+        assertEquals(listOf(EmptiedField("addresses[2]", "type"), EmptiedField("ports", "max_items")), mapped.emptied)
 
         val few = spec.map(record("ports" to "80,443"))
         assertEquals(Value.List(listOf(Value.Int(80), Value.Int(443))), few.get("ports"))
@@ -152,7 +159,7 @@ class MapperSpecTest {
         assertEquals(Value.List(listOf(Value.Int(80), Value.Int(443))), mapped.get("ports"))
         assertEquals(Value.List(emptyList()), mapped.get("tags"))
         assertNull(mapped.get("name"))
-        assertEquals(listOf("ports[1]"), mapped.emptied)
+        assertEquals(listOf(EmptiedField("ports[1]", "type")), mapped.emptied)
 
         val reads = spec.explain(record).second.field("ports")!!.reads
         assertEquals(listOf(0 to " 80", 1 to "x", 2 to "443"), reads.map { it.element to it.text })
@@ -161,7 +168,7 @@ class MapperSpecTest {
         val over = FieldRecord().apply { insertList("ports", listOf("1", "2", "3", "4")) }
         val overMapped = spec.map(over)
         assertNull(overMapped.get("ports"))
-        assertEquals(listOf("ports"), overMapped.emptied)
+        assertEquals(listOf(EmptiedField("ports", "max_items")), overMapped.emptied)
     }
 
     @Test
@@ -217,7 +224,7 @@ class MapperSpecTest {
             if (kind != null) {
                 assertEquals(str(kind), mapped.get("order_id"), message)
             } else {
-                assertEquals(listOf("order_id"), mapped.emptied, message)
+                assertEquals(listOf(EmptiedField("order_id", "classify")), mapped.emptied, message)
             }
             assertEquals(Value.Bool(paid), mapped.get("paid"), message)
         }
@@ -278,7 +285,7 @@ class MapperSpecTest {
         assertEquals(Value.Int(3), trimmedFirst.get("quantity"))
         val splitFirst = mapWith(Rule("quantity", "qty").split(' ', 0).trim(), "qty" to " 3 pcs")
         assertNull(splitFirst.get("quantity"))
-        assertEquals(listOf("quantity"), splitFirst.emptied)
+        assertEquals(listOf(EmptiedField("quantity", "type")), splitFirst.emptied)
     }
 
     @Test
@@ -306,7 +313,7 @@ class MapperSpecTest {
         assertTrue(mapped.emptied.isEmpty())
 
         mapped = mapWith(rule(), "date" to "2026-11-18", "time" to "")
-        assertEquals(listOf("ordered_at"), mapped.emptied.toList())
+        assertEquals(listOf(EmptiedField("ordered_at", "type")), mapped.emptied)
 
         mapped = mapWith(rule().fallback("at"), "date" to "2026-11-18", "at" to "2026-11-18T00:00:00Z")
         assertEquals(ts(1_794_960_000), mapped.get("ordered_at"))
@@ -334,7 +341,7 @@ class MapperSpecTest {
         assertEquals(Value.Int(3), mapWith(rule, "n" to "4", "count" to " 3").get("quantity"))
         val unconvertible = mapWith(rule, "count" to "x", "n" to "4")
         assertNull(unconvertible.get("quantity"))
-        assertEquals(listOf("quantity"), unconvertible.emptied)
+        assertEquals(listOf(EmptiedField("quantity", "type")), unconvertible.emptied)
         assertEquals(Value.Int(4), mapWith(rule.fallback("n"), "count" to "x", "n" to "4").get("quantity"))
         val missing = mapWith(Rule.coalesce("quantity", listOf("qty")))
         assertTrue(missing.values.isEmpty() && missing.emptied.isEmpty())
@@ -348,7 +355,7 @@ class MapperSpecTest {
         assertTrue(fallback.emptied.isEmpty())
         val none = mapWith(rule, "id" to "", "order_no" to "")
         assertNull(none.get("order_id"))
-        assertEquals(listOf("order_id"), none.emptied)
+        assertEquals(listOf(EmptiedField("order_id", "empty_as_none")), none.emptied)
     }
 
     @Test
@@ -363,7 +370,7 @@ class MapperSpecTest {
         assertEquals(str(""), spec.map(record("id" to "", "order_no" to "B-2")).get("order_id"))
         val both = spec.map(record("qty" to "three", "count" to "3.0"))
         assertNull(both.get("quantity"))
-        assertEquals(listOf("quantity"), both.emptied)
+        assertEquals(listOf(EmptiedField("quantity", "type")), both.emptied)
     }
 
     private fun quantityCandidates(): Rule =
@@ -378,21 +385,46 @@ class MapperSpecTest {
             ).trim()
 
     @Test
+    fun anEmptiedFieldNamesTheOpOrTheConversionWithoutAValue() {
+        val day = { Rule("ordered_at", "raw").timestamp(listOf("[year]-[month]-[day]")) }
+        val quantity = { Rule("quantity", "raw") }
+        val cases =
+            listOf(
+                Triple(quantity().extract("a=(\\S+)"), "b=1", "extract"),
+                Triple(quantity().extract("a=(\\S+)"), "a=x", "type"),
+                Triple(quantity().trim().split(' ', 1), "1", "split"),
+                Triple(quantity().lookup(listOf("a" to "1")), "b", "lookup"),
+                Triple(quantity().via(Reject), "1", "reject"),
+                Triple(Rule.template("quantity", "{raw} pieces"), "1", "type"),
+                Triple(Rule("order_id", "raw").emptyAsNone(), "", "empty_as_none"),
+                Triple(day(), "today", "timestamp"),
+                Triple(day().trim(), "today", "timestamp"),
+                Triple(Rule("ordered_at", "raw"), "today", "type"),
+                Triple(quantity().fallback("raw").extract("(b)"), "a", "extract"),
+            )
+        for ((rule, text, by) in cases) {
+            assertEquals(listOf(by), mapWith(rule, "raw" to text).emptied.map { it.by }, "$rule on $text")
+        }
+    }
+
+    @Test
     fun aCandidateRejectedByAnOpOrTheConversionLeavesTheFieldToTheNext() {
         val cases =
             listOf(
-                Triple(listOf("note" to "qty=3, or more"), null, true),
-                Triple(listOf("note" to "qty=3 or 4 pieces"), 3L, false),
-                Triple(listOf("note" to "qty=three, 4 pieces"), 4L, false),
-                Triple(listOf("note" to "none", "tens" to "1", "ones" to "2 "), 12L, false),
-                Triple(listOf("tens" to "1", "ones" to "2"), 12L, false),
-                Triple(listOf("note" to "none", "tens" to "1"), null, true),
-                Triple(listOf("tens" to "1"), null, false),
+                Triple(listOf("note" to "qty=3, or more"), null, "extract"),
+                Triple(listOf("note" to "qty=3 or 4 pieces"), 3L, null),
+                Triple(listOf("note" to "qty=three, 4 pieces"), 4L, null),
+                Triple(listOf("note" to "none", "tens" to "1", "ones" to "2 "), 12L, null),
+                Triple(listOf("note" to "none", "tens" to "1", "ones" to "x"), null, "type"),
+                Triple(listOf("note" to "qty=three"), null, "extract"),
+                Triple(listOf("tens" to "1", "ones" to "2"), 12L, null),
+                Triple(listOf("note" to "none", "tens" to "1"), null, "extract"),
+                Triple(listOf("tens" to "1"), null, null),
             )
-        for ((fields, expected, emptied) in cases) {
+        for ((fields, expected, by) in cases) {
             val mapped = mapWith(quantityCandidates(), *fields.toTypedArray())
             assertEquals(expected?.let(Value::Int), mapped.get("quantity"), "$fields")
-            assertEquals(if (emptied) listOf("quantity") else emptyList(), mapped.emptied, "$fields")
+            assertEquals(listOfNotNull(by?.let { EmptiedField("quantity", it) }), mapped.emptied, "$fields")
         }
     }
 
@@ -402,7 +434,7 @@ class MapperSpecTest {
         assertEquals(Value.Int(1), mapWith(rule, "tens" to "1").get("quantity"))
         val rejected = mapWith(rule, "note" to "none")
         assertNull(rejected.get("quantity"))
-        assertEquals(listOf("quantity"), rejected.emptied)
+        assertEquals(listOf(EmptiedField("quantity", "extract")), rejected.emptied)
         assertEquals(Value.Int(7), mapWith(rule.fallback("n"), "note" to "none", "n" to "7").get("quantity"))
     }
 
@@ -415,7 +447,7 @@ class MapperSpecTest {
             vararg fields: Pair<String, String>,
         ): Pair<Value?, List<String>> {
             val mapped = MapperSpec.builder(schema).rule(rule).build().map(record(*fields))
-            return mapped.get("counts") to mapped.emptied
+            return mapped.get("counts") to mapped.emptied.map { it.name }
         }
 
         fun list(vararg items: Long): Value = Value.List(items.map(Value::Int))
@@ -626,7 +658,7 @@ class MapperSpecTest {
         val spec = paymentSpec()
         val refund = spec.map(record("kind" to "refund", "refunded" to "x"))
         assertNull(refund.get("amount"))
-        assertEquals(listOf("amount"), refund.emptied)
+        assertEquals(listOf(EmptiedField("amount", "type")), refund.emptied)
 
         val charge = spec.map(record("kind" to "charge", "charged" to "9"))
         assertEquals(Value.Float(9.0), charge.get("amount"))
@@ -1003,13 +1035,13 @@ class MapperSpecTest {
             val fields: Array<Pair<String, String>>,
             val outcome: String?,
             val attempts: Long?,
-            val emptied: List<String>,
+            val emptied: List<EmptiedField>,
         )
         val cases =
             listOf(
                 Case(arrayOf(), "success", 0, emptyList()),
                 Case(arrayOf("error" to "AccessDenied", "retries" to "3"), "failure", 3, emptyList()),
-                Case(arrayOf("tries" to "x"), "success", null, listOf("attempts")),
+                Case(arrayOf("tries" to "x"), "success", null, listOf(EmptiedField("attempts", "extract"))),
             )
         for (case in cases) {
             val mapped = spec.map(record(*case.fields))
@@ -1114,14 +1146,14 @@ class MapperSpecTest {
         )) {
             assertEquals(expected?.let { Value.Str(it) }, map(op, 10_000, text).get("order_id"), text)
         }
-        for ((op, text) in listOf(
-            extract to "word ".repeat(1000),
-            replace to "12 ".repeat(1000),
-            classify to "login success ".repeat(1000),
+        for ((op, text, by) in listOf(
+            Triple(extract, "word ".repeat(1000), "extract"),
+            Triple(replace, "12 ".repeat(1000), "replace"),
+            Triple(classify, "login success ".repeat(1000), "classify"),
         )) {
             val mapped = map(op, 1000, text)
             assertNull(mapped.get("order_id"))
-            assertEquals(listOf("order_id"), mapped.emptied)
+            assertEquals(listOf(EmptiedField("order_id", by)), mapped.emptied)
         }
         assertFailsWith<SpecException.InvalidArgument> { map(rule.replace("(?=a)b*", "c"), 1000, "") }
         val withoutGroup = assertFailsWith<SpecException.InvalidPattern> { map(rule.extract("(?=a)b"), 1000, "") }
