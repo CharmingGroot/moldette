@@ -1,8 +1,8 @@
 # Regular expressions
 
 Status: Draft\
-Version: 0.20\
-Date: 2026-12-23
+Version: 0.21\
+Date: 2026-12-24
 
 ## Scope
 
@@ -132,6 +132,7 @@ A rejected pattern is a configuration error of one of these kinds (#194):
 | `atomic_group` | an atomic group, `(?>...)` |
 | `nested_repetition` | a repetition applied to a repetition without a group |
 | `limit` | a pattern beyond a limit of the implementation (Limits) |
+| `capture_groups` | a pattern of an `extract` op without exactly one capture group (#335) |
 
 The kind of a pattern with one of these problems is the same in every
 implementation; the message is not. When a pattern has more than one problem,

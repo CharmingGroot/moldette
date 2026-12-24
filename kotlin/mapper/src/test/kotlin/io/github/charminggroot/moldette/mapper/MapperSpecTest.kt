@@ -389,8 +389,6 @@ class MapperSpecTest {
     fun rejectsInvalidOrEmptyOpArguments() {
         val cases =
             listOf(
-                Triple(Rule("order_id", "raw").extract("A-1"), "extract.pattern", "A-1"),
-                Triple(Rule("order_id", "raw").extract("(A)-(1)"), "extract.pattern", "(A)-(1)"),
                 Triple(Rule.coalesce("quantity", emptyList()), "coalesce.from", ""),
                 Triple(Rule("order_id", "raw").classify(emptyList()), "classify.rules", ""),
                 Triple(Rule("order_id", "raw").split('/', -1), "split.index", "-1"),
@@ -411,6 +409,8 @@ class MapperSpecTest {
             listOf(
                 Triple(Rule("order_id", "raw").extract("(A-"), "extract.pattern", PatternErrorKind.SYNTAX),
                 Triple(Rule("order_id", "raw").extract("A++"), "extract.pattern", PatternErrorKind.NESTED_REPETITION),
+                Triple(Rule("order_id", "raw").extract("A-1"), "extract.pattern", PatternErrorKind.CAPTURE_GROUPS),
+                Triple(Rule("order_id", "raw").extract("(A|B)-(1)"), "extract.pattern", PatternErrorKind.CAPTURE_GROUPS),
                 Triple(
                     Rule("order_id", "raw").classify(listOf("timeout" to "t", "(A-" to "a")),
                     "classify.pattern",
@@ -1011,6 +1011,7 @@ class MapperSpecTest {
             assertEquals(listOf("order_id"), mapped.emptied)
         }
         assertFailsWith<SpecException.InvalidArgument> { map(rule.replace("(?=a)b*", "c"), 1000, "") }
-        assertFailsWith<SpecException.InvalidArgument> { map(rule.extract("(?=a)b"), 1000, "") }
+        val withoutGroup = assertFailsWith<SpecException.InvalidPattern> { map(rule.extract("(?=a)b"), 1000, "") }
+        assertEquals(PatternErrorKind.CAPTURE_GROUPS, withoutGroup.kind)
     }
 }

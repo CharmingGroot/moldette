@@ -110,10 +110,10 @@ error: order.yaml: parser: unknown key `separator` at line 10, column 3
 | `` `mapper.classifiers[0].rules[0]` always applies before this rule`` (warning) | a rule of a classifier or a `classify` op has the pattern of an earlier rule, which has no `when` or the same one | remove one of them, change its pattern, or put the rule with a `when` first |
 | ``later rules with a pattern never apply, as every text matches `x*` `` (warning) | a pattern such as `.*`, or one that ends with a stray vertical bar, matches the empty text as well | fix the pattern, move the rule to the end, or use `default` |
 
-Op arguments are checked too: an `extract` pattern needs exactly one capture
-group, a `replace` pattern must not match the empty text and its `with` may
-refer only to groups the pattern has, as `${1}` or `${name}`, a `timestamp`
-format must be valid, and a `default` must convert to the field type.
+Op arguments are checked too: a `replace` pattern must not match the empty
+text and its `with` may refer only to groups the pattern has, as `${1}` or
+`${name}`, a `timestamp` format must be valid, and a `default` must convert to
+the field type.
 
 A regular expression that is rejected names its kind after the pattern, such
 as ``argument `extract.pattern` has pattern `a++`: a repetition of a
@@ -127,6 +127,7 @@ repetition needs a group``:
 | atomic groups are not supported | write the pattern without the group, and check it on sample records: `(?>a+)a` never matches in a backtracking engine, while `a+a` matches `aa`; or allow them with `limits.backtrack_steps` |
 | a repetition of a repetition needs a group | `a++` from other engines means `a+` here; write `a+`, or `(a+)+` to repeat a repetition; with `limits.backtrack_steps`, `a++` is possessive as in other engines |
 | exceeds a limit | use ASCII classes such as `(?-u:\w)`, or raise `limits.regex_size_mib`; the patterns of a `classify` op or a classifier share the limit, and the error names the first rule that takes them over it |
+| needs exactly one capture group | `extract` gives the text of one group: put the text to extract in `(...)`, and write other groups as `(?:...)`, such as `(?:a\|b)=(\d+)` |
 
 ## A source that changed
 

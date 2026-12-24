@@ -310,7 +310,11 @@ release `v0.17.0`, the conditions release `v0.18.0`, the classifiers release
 2. CLI `test`: example records with the values expected of them, compared with the responses, and the classifier rules without an example (#326)
 3. `CHANGELOG.md` and the plugin version updated; release 0.20.0, confirmed by the maintainer first
 
-## After v0.20
+### v0.21 library use
+
+1. the error of an `extract` pattern without exactly one capture group states the reason, in Rust and Kotlin, specification 0.21 (#335)
+
+## After v0.21
 
 | Item | Content |
 |---|---|
