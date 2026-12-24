@@ -63,6 +63,7 @@ class RustCasesTest {
                 "json" -> Format.Json
                 "delimited" -> Format.Delimited(codePoint("delimiter"))
                 "kv" -> Format.Kv(codePoint("pair"), codePoint("kv"))
+                "text" -> Format.Text
                 else -> Format.Regex(text("pattern"))
             }
         var builder = ParserSpec.builder(format)

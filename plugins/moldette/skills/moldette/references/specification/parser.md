@@ -1,14 +1,14 @@
 # Parser
 
 Status: Draft\
-Version: 0.13\
-Date: 2026-12-16
+Version: 0.21\
+Date: 2026-12-24
 
 ## Scope
 
 This document defines the `parser` section: how one raw record is read into
-named text fields by the built-in formats `json`, `delimited`, `regex` and
-`kv`, and by bodies.
+named text fields by the built-in formats `json`, `delimited`, `regex`, `kv`
+and `text`, and by bodies.
 
 ## Out of scope
 
@@ -28,7 +28,7 @@ read, defined in `syntax/json.md`.
 
 | Key | Value | Required |
 |---|---|---|
-| `format` | `json`, `delimited`, `regex`, `kv`, or a format added by a program | yes |
+| `format` | `json`, `delimited`, `regex`, `kv`, `text`, or a format added by a program | yes |
 | format arguments | the keys of the format, listed below | per format |
 | `fields` | a map from field name to its path in the record | no |
 | `bodies` | fields whose text is parsed again, listed below | no |
@@ -125,6 +125,12 @@ delimiter. The value may thus contain pair delimiters, and a word without a
 key-value delimiter after it is part of the value. In
 `id=A-1 buyer=North Sea Trading status=paid`, `buyer` is `North Sea Trading`.
 Quoted values are read alike with both settings.
+
+## text
+
+One record of any text (#334). The only path is `text`, the whole record
+without its trailing line break. No record is `malformed`, and the format has
+no arguments of its own.
 
 ## Bodies
 

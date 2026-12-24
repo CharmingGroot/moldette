@@ -243,6 +243,24 @@ fn cases() -> Vec<(Value, Vec<String>)> {
             json!({"format": "json", "value_end": "next_key", "fields": [["x", "/a"]]}),
             vec![],
         ),
+        (
+            json!({"format": "text", "fields": [["line", "text"], ["copy", "text"]], "none_values": ["-"]}),
+            vec![
+                "order A-1".into(),
+                " \"order\u{e9}\" \r\n".into(),
+                "a\nb\n\n".into(),
+                "a\r".into(),
+                "-\n".into(),
+                "\u{feff}".into(),
+                "".into(),
+            ],
+        ),
+        (
+            json!({"format": "text", "bodies": [["text", {"format": "json", "fields": [["id", "/id"]]}]]}),
+            vec![r#"{"id":1}"#.into(), "x".into()],
+        ),
+        (json!({"format": "text", "fields": [["line", ""]]}), vec![]),
+        (json!({"format": "text", "fields": [["line", "0"]]}), vec![]),
     ]
 }
 
@@ -258,6 +276,7 @@ fn build(spec: &Value) -> Result<ParserSpec, String> {
             pair_delimiter: char_of("pair"),
             key_value_delimiter: char_of("kv"),
         },
+        Some("text") => Format::Text,
         Some("regex") => Format::Regex {
             pattern: text("pattern"),
         },

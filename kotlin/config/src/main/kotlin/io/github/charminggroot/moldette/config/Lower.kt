@@ -141,6 +141,7 @@ private fun parserSpec(
             is FormatEntry.Delimited -> Format.Delimited(entry.delimiter)
             is FormatEntry.Regex -> Format.Regex(entry.pattern)
             is FormatEntry.Kv -> Format.Kv(entry.pairDelimiter, entry.keyValueDelimiter)
+            FormatEntry.Text -> Format.Text
             is FormatEntry.Custom -> registry.buildFormat(entry.name, entry.arguments)
         }
     val builder = ParserSpec.builder(format)
@@ -175,6 +176,7 @@ private fun pathHint(
                 "a path is one of the names in `columns`"
             }
         is FormatEntry.Regex -> "a path is the name of a group in the pattern"
+        FormatEntry.Text -> "the only path is `text`"
         else -> null
     }
 }

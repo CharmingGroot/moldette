@@ -1,0 +1,20 @@
+schemas:
+  - name: order_event
+    version: 1
+    fields:
+      - {name: line, type: string, required: true}
+      - {name: id, type: string}
+
+parser:
+  format: text
+  fields: {line: text}
+
+mapper:
+  schema: {name: order_event, version: 1}
+  rules:
+    - target: id
+      from: line
+      via: [{extract: {pattern: '^order (\S+)'}}]
+
+resp:
+  schema: {name: order_event, version: 1}

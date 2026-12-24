@@ -252,6 +252,19 @@ fn bases(root: &Path) -> Vec<(&'static str, String, bool)> {
         let config = EXTRACT.replacen("PATTERN", "a=([0-9])", 1);
         bases.push(("yaml", format!("{config}limits: {{{size}}}\n"), false));
     }
+    for parser in [
+        "{format: text, fields: {note: text}}",
+        "{format: text, fields: {note: /text}}",
+        "{format: text, fields: {note: text}, ignored: [text]}",
+        "{format: text, fields: {note: text}, pattern: a}",
+        "{format: json, fields: {id: /id}, bodies: [{path: /note, format: text, fields: {note: text}}]}",
+        "{format: json, bodies: [{path: /note, format: text, fields: {note: note}}]}",
+    ] {
+        let config = EXTRACT
+            .replacen("{format: json, fields: {note: /note}}", parser, 1)
+            .replacen("PATTERN", "a=([0-9])", 1);
+        bases.push(("yaml", config, false));
+    }
     bases
 }
 

@@ -213,6 +213,7 @@ impl Encoder {
                 self.character(*pair_delimiter);
                 self.character(*key_value_delimiter);
             }
+            FormatEntry::Text => self.tag(5),
             FormatEntry::Custom { name, arguments } => {
                 self.tag(4);
                 self.text(name);

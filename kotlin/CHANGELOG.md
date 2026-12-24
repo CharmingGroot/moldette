@@ -20,6 +20,10 @@ This release implements specification 0.21.
 - `config`: `limits.regex_size_kib` and `LimitsSection.regexSizeKib` set the
   size limit of the patterns in KiB, so that it can be below 1 MiB. As
   `regex_size_mib`, it bounds the patterns that need backtracking (#332).
+- `parser`: `Format.Text` gives the whole record without its trailing line break
+  as the path `text` (#334). A `when` over `Format` or `FormatEntry` without
+  `else` needs a new branch.
+- `config`: the format `text`, with `FormatEntry.Text` (#334).
 - `config`: the check of a configuration warns about a `timestamp` format that
   has `Z`, `UTC` or `GMT` as text and reads no offset, when the op has a
   `time_zone` or an `offset` other than UTC. The kind is
@@ -43,6 +47,8 @@ This release implements specification 0.21.
 
 ### Changed
 
+- `config`: `text` is the name of a built-in format, so `Registry.format`
+  rejects a format of a program with this name (#334).
 - `mapper`: an `extract` pattern without exactly one capture group is rejected
   with the reason. The error is `SpecException.InvalidPattern` with the new
   `PatternErrorKind.CAPTURE_GROUPS`, where it was
