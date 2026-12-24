@@ -70,6 +70,14 @@ Version 0.9.0 implements the specification 0.20 in `../specification`. The
 Rust implementation is the reference implementation, and both run the cases in
 `../specification/conformance` (#158, #197).
 
+The Kotlin version on `main` implements the specification 0.21 and has no
+expressions yet (#341). CI builds it with the specification and the documents of
+the tag `v0.21.0`. To do the same in a clean checkout, run:
+
+```bash
+rm -r specification docs && git checkout v0.21.0 -- specification docs
+```
+
 The build uses JDK 21 and produces Java 17 bytecode:
 
 ```bash
