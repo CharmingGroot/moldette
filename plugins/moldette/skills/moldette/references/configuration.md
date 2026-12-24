@@ -113,7 +113,9 @@ this guide uses this format, and [Lists](#lists) shows `-`.
 ### delimited
 
 A path is a zero-based column index such as `"0"`. A column starting with `"`
-may contain the delimiter, and `""` inside it stands for one quote.
+may contain the delimiter, and `""` inside it stands for one quote. Spaces and
+tabs around the quotes are skipped, so `1, "a,b", 7` has three columns; a
+column without quotes keeps them, and the op `trim` removes them.
 
 A record is one line, so a quoted column cannot hold a line break. The line
 that opens such a column is `malformed`, and the rest of the column is read

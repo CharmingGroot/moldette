@@ -23,8 +23,9 @@ pub enum Format {
     /// One line per record, split into columns at `delimiter`. A field path
     /// is a zero-based column index such as `"0"`. A column starting with
     /// `"` is quoted: it may contain the delimiter, and `""` inside it stands
-    /// for one quote. A trailing line break is ignored. The delimiter cannot
-    /// be `"`, `\n` or `\r`.
+    /// for one quote. Spaces and tabs around the quotes are skipped, and a
+    /// column without quotes keeps them. A trailing line break is ignored. The
+    /// delimiter cannot be `"`, `\n` or `\r`.
     Delimited { delimiter: char },
     /// One record searched with `pattern` in the syntax of the `regex` crate.
     /// A field path is the name of a capture group, and a group that takes
@@ -1813,6 +1814,35 @@ mod tests {
     }
 
     #[test]
+    fn blanks_around_the_quotes_of_a_column_are_skipped() {
+        let columns = |format, line: &str| {
+            let spec = spec(format, &[("a", "0"), ("b", "1"), ("c", "2")]);
+            let record = spec.parse(line);
+            record.map(|record| {
+                let texts = ["a", "b", "c"].map(|name| record.get(name).map(str::to_owned));
+                texts.into_iter().flatten().collect::<Vec<_>>()
+            })
+        };
+        for (line, expected) in [
+            (r#"1, "a,b", 7"#, ["1", "a,b", " 7"]),
+            ("\t\"1\" , \"a\"\"b\"\t,\"\"  \r\n", ["1", "a\"b", ""]),
+            (r#"1, a "b" ,"7""#, ["1", r#" a "b" "#, "7"]),
+        ] {
+            assert_eq!(columns(CSV, line).expect("valid record"), expected);
+        }
+        for (delimiter, line, expected) in [
+            ('\t', "\t \"a\tb\" \t7", ["", "a\tb", "7"]),
+            (' ', " \t\"a b\"\t 7", ["", "a b", "7"]),
+        ] {
+            let format = Format::Delimited { delimiter };
+            assert_eq!(columns(format, line).expect("valid record"), expected);
+        }
+        for line in [r#"1, "a" b,7"#, r#"1, "a,7"#, "1,\"a\"\u{a0},7"] {
+            assert!(columns(CSV, line).is_err(), "{line}");
+        }
+    }
+
+    #[test]
     fn delimiter_is_configurable() {
         let line = r#"127.0.0.1 - "GET /orders?id=A-1 HTTP/1.1" 200"#;
         let space = spec(
@@ -1864,7 +1894,7 @@ mod tests {
             r#""A-1"#,
             r#""A-1"x,paid"#,
             r#"A-1,"paid"#,
-            r#"A-1,"paid" ,12.50"#,
+            r#"A-1,"paid" x,12.50"#,
         ] {
             assert!(spec.parse(raw).is_err(), "{raw:?}");
         }

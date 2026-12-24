@@ -1,8 +1,8 @@
 # Parser
 
 Status: Draft\
-Version: 0.21\
-Date: 2026-12-24
+Version: 0.23\
+Date: 2026-12-25
 
 ## Scope
 
@@ -72,7 +72,11 @@ such as `"0"`, or with `columns` one of its names.
 | `header` | `true` when the first record of an input is a header | no, `false` |
 
 A column starting with `"` is quoted: it may contain the delimiter, and `""`
-inside it stands for one quote.
+inside it stands for one quote. Spaces (U+0020) and tabs (U+0009) before the
+opening quote and after the closing one, other than the delimiter, are not
+part of the value, so `1, "a,b" , 7` has the columns `1`, `a,b` and ` 7`. The
+delimiter or the end of the record MUST follow, or else the record is
+`malformed`. A column without quotes keeps its spaces and tabs.
 
 The names of `columns` MUST be unique and not empty. With `columns`, a path
 that is an index and not a name MUST be rejected.
