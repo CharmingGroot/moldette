@@ -101,20 +101,23 @@ patterns of a `classify` or a classifier. When they run out:
 ## Limits
 
 The top-level `limits` section of a configuration sets the limits of its
-patterns (#193). The size and cache keys are in MiB, and each key is optional.
+patterns (#193). The size and cache keys are in the unit of their name, MiB or
+KiB, and each key is optional.
 
 | Key | Default | Limits |
 |---|---|---|
 | `regex_size_mib` | 10 | the compiled size of each pattern |
+| `regex_size_kib` | | the same limit in KiB, an integer from 1 (#332) |
 | `regex_cache_mib` | 2 | the cache of the matching automaton of each pattern of the `regex` format, the `extract` op and the `matches` of a condition, kept by each thread |
 | `classify_cache_mib` | 32 | the cache of the matching automaton of the patterns of each `classify` op and each classifier, kept by each thread |
 | `backtrack_steps` | 0 | the steps of the patterns that need backtracking (Backtracking patterns) |
 
-A pattern larger than `regex_size_mib` is a configuration error of the kind
-`limit`. An implementation MAY apply it as well to patterns of a `classify` op
-or a classifier that it compiles together (#316). The cache limits change how
-fast a pattern matches, never what it matches. An implementation whose engine
-has no such cache MUST accept the cache keys and MAY ignore them.
+`regex_size_mib` and `regex_size_kib` together are a configuration error. A
+pattern larger than the limit is a configuration error of the kind `limit`. An
+implementation MAY apply it as well to patterns of a `classify` op or a
+classifier that it compiles together (#316). The cache limits change how fast
+a pattern matches, never what it matches. An implementation whose engine has
+no such cache MUST accept the cache keys and MAY ignore them.
 
 An implementation MAY reject a pattern that the reference implementation
 accepts, such as one too large to compile within its limits, with a

@@ -85,6 +85,7 @@ is the one used.
 | `delimited` | an unterminated quoted column |
 | `regex` | the pattern does not match the record; the pattern may match anywhere, so anchor it with `^` and `$` and check each group against a failing line |
 | `kv` | a pair with an empty key |
+| `text` | none; every record is read |
 | bodies | the text at a body path is not in the body's format; the reason names the body path |
 
 ## Messages of `moldette check`

@@ -491,6 +491,7 @@ fn format_name(format: &FormatEntry) -> &str {
         FormatEntry::Delimited { .. } => "delimited",
         FormatEntry::Regex { .. } => "regex",
         FormatEntry::Kv { .. } => "kv",
+        FormatEntry::Text => "text",
         FormatEntry::Custom { name, .. } => name,
     }
 }

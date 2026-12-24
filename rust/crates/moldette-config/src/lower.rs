@@ -260,6 +260,7 @@ fn parser_spec(
             pair_delimiter: *pair_delimiter,
             key_value_delimiter: *key_value_delimiter,
         },
+        FormatEntry::Text => Format::Text,
         FormatEntry::Custom { name, arguments } => registry.build_format(name, arguments)?,
     };
     let mut builder = section.fields.iter().fold(
@@ -286,8 +287,8 @@ fn parser_spec(
         builder = builder.header();
     }
     builder = builder.value_end(section.value_end);
-    if let Some(mib) = limits.and_then(|limits| limits.regex_size_mib) {
-        builder = builder.regex_size_limit(bytes(mib));
+    if let Some(size) = limits.and_then(regex_size) {
+        builder = builder.regex_size_limit(size);
     }
     if let Some(mib) = limits.and_then(|limits| limits.regex_cache_mib) {
         builder = builder.regex_cache_limit(bytes(mib));
@@ -319,6 +320,7 @@ fn path_hint(section: &ParserSection, err: &SpecError) -> Option<&'static str> {
         }
         FormatEntry::Delimited { .. } => Some("a path is one of the names in `columns`"),
         FormatEntry::Regex { .. } => Some("a path is the name of a group in the pattern"),
+        FormatEntry::Text => Some("the only path is `text`"),
         _ => None,
     }
 }
@@ -377,8 +379,8 @@ fn mapper_spec(
         builder = builder.explicit_rules();
     }
     if let Some(limits) = limits {
-        if let Some(mib) = limits.regex_size_mib {
-            builder = builder.regex_size_limit(bytes(mib));
+        if let Some(size) = regex_size(limits) {
+            builder = builder.regex_size_limit(size);
         }
         if let Some(mib) = limits.regex_cache_mib {
             builder = builder.regex_cache_limit(bytes(mib));
@@ -397,8 +399,17 @@ fn mapper_spec(
     })
 }
 
+fn regex_size(limits: &LimitsSection) -> Option<usize> {
+    let kib = limits.regex_size_kib.map(|kib| units(kib, 1 << 10));
+    kib.or_else(|| limits.regex_size_mib.map(bytes))
+}
+
 fn bytes(mib: u32) -> usize {
-    usize::try_from(mib).map_or(usize::MAX, |mib| mib.saturating_mul(1 << 20))
+    units(mib, 1 << 20)
+}
+
+fn units(count: u32, unit: usize) -> usize {
+    usize::try_from(count).map_or(usize::MAX, |count| count.saturating_mul(unit))
 }
 
 fn classifier(

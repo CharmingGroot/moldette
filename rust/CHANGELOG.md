@@ -32,6 +32,12 @@ This release implements specification 0.21.
 
 ### Added
 
+- `moldette-config`: `limits.regex_size_kib` and `LimitsSection::regex_size_kib`
+  set the size limit of the patterns in KiB, so that it can be below 1 MiB. It
+  is not given together with `regex_size_mib` (#332).
+- `moldette-parser`: `Format::Text` gives the whole record without its trailing
+  line break as the path `text` (#334).
+- `moldette-config`: the format `text`, with `FormatEntry::Text` (#334).
 - `moldette-config`: `moldette check` and the report of a built configuration
   warn about a `timestamp` format that has `Z`, `UTC` or `GMT` as text and
   reads no offset, when the op has a `time_zone` or an `offset` other than
@@ -60,6 +66,8 @@ This release implements specification 0.21.
 
 ### Changed
 
+- `moldette-config`: `text` is the name of a built-in format, so
+  `Registry::format` rejects a format of a program with this name (#334).
 - `moldette-core`: `Mapped::emptied` gives `EmptiedField`s, `Mapped::mark_emptied`
   takes the cause as its second argument, and `Response::Emptied` and `emptied`
   of `Response::MissingRequired` hold `EmptiedField`s, where all of them had

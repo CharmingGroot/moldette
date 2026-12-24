@@ -320,6 +320,15 @@ private sealed interface Paths {
         ) = keys.find(raw, values)
     }
 
+    data object Text : Paths {
+        override fun find(
+            raw: String,
+            values: Array<String?>,
+            items: Array<MutableList<String>?>,
+            scratch: ParseScratch?,
+        ) = values.fill(withoutLineBreak(raw))
+    }
+
     class Custom(
         val resolved: ResolvedCustom<*>,
     ) : Paths {
@@ -344,6 +353,7 @@ private sealed interface Paths {
                 is Format.Delimited -> Delimited(DelimitedColumns(format.delimiter, paths, columns))
                 is Format.Regex -> Regex(RegexGroups(format.pattern, paths, limits))
                 is Format.Kv -> Kv(KvKeys(format.pairDelimiter, format.keyValueDelimiter, valueEnd, paths))
+                Format.Text -> paths.find { it != "text" }?.let { throw SpecException.InvalidPath(it) } ?: Text
                 is Format.Custom -> Custom(resolve(format.parser, paths))
             }
 

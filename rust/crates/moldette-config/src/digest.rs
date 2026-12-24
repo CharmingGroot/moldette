@@ -103,13 +103,20 @@ impl Encoder {
     fn limits(&mut self, section: &LimitsSection) {
         let LimitsSection {
             regex_size_mib,
+            regex_size_kib,
             regex_cache_mib,
             classify_cache_mib,
             backtrack_steps,
         } = section;
-        for mib in [regex_size_mib, regex_cache_mib, classify_cache_mib] {
-            self.option(mib.as_ref(), |encoder, mib| encoder.number(u64::from(*mib)));
+        let limit = |encoder: &mut Self, mib: &u32| encoder.number(u64::from(*mib));
+        if let Some(kib) = regex_size_kib {
+            self.tag(2);
+            self.number(u64::from(*kib));
+        } else {
+            self.option(regex_size_mib.as_ref(), limit);
         }
+        self.option(regex_cache_mib.as_ref(), limit);
+        self.option(classify_cache_mib.as_ref(), limit);
         if let Some(steps) = backtrack_steps {
             self.number(u64::from(*steps));
         }
@@ -206,6 +213,7 @@ impl Encoder {
                 self.character(*pair_delimiter);
                 self.character(*key_value_delimiter);
             }
+            FormatEntry::Text => self.tag(5),
             FormatEntry::Custom { name, arguments } => {
                 self.tag(4);
                 self.text(name);

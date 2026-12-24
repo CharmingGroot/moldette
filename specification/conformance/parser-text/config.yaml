@@ -1,0 +1,33 @@
+schemas:
+  - name: order_event
+    version: 1
+    fields:
+      - {name: line, type: string}
+      - {name: id, type: string}
+      - {name: quantity, type: int}
+      - {name: note, type: string}
+
+parser:
+  format: json
+  fields: {}
+  bodies:
+    - path: /event
+      format: text
+      fields: {line: text, copy: text}
+      empty_as_none: true
+      none_values: ["-"]
+
+mapper:
+  schema: {name: order_event, version: 1}
+  rules:
+    - target: id
+      from: line
+      via: [{extract: {pattern: 'order (\S+)'}}]
+    - target: quantity
+      from: copy
+      via: [{extract: {pattern: 'quantity (\d+)'}}]
+    - target: note
+      constant: read
+
+resp:
+  schema: {name: order_event, version: 1}

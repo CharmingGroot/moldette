@@ -73,9 +73,15 @@ private class Encoder {
     }
 
     private fun limits(section: LimitsSection) {
-        for (mib in listOf(section.regexSizeMib, section.regexCacheMib, section.classifyCacheMib)) {
-            option(mib, ::number)
+        val kib = section.regexSizeKib
+        if (kib != null) {
+            tag(2)
+            number(kib)
+        } else {
+            option(section.regexSizeMib, ::number)
         }
+        option(section.regexCacheMib, ::number)
+        option(section.classifyCacheMib, ::number)
         section.backtrackSteps?.let(::number)
     }
 
@@ -135,6 +141,7 @@ private class Encoder {
                 number(format.pairDelimiter.toLong())
                 number(format.keyValueDelimiter.toLong())
             }
+            FormatEntry.Text -> tag(5)
             is FormatEntry.Custom -> {
                 tag(4)
                 text(format.name)

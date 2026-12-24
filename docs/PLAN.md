@@ -77,7 +77,7 @@ serialization dependency (#84).
 
 | Layer | Components |
 |---|---|
-| parser | `json`, `delimited`, `regex`, `kv` (`value_end` #330), header + body composition; `empty_as_none`, `none_values` (#95), `ignored` (#252), `columns` and `header` (#125) |
+| parser | `json`, `delimited`, `regex`, `kv` (`value_end` #330), `text` (#334), header + body composition; `empty_as_none`, `none_values` (#95), `ignored` (#252), `columns` and `header` (#125) |
 | mapper | rule keys `target`, `from`, `coalesce`, `constant`, `template` (#209), `candidates` (#331), `via`, `fallback` (#14), `default` (#95); ops `trim`, `split`, `extract`, `replace`, `lowercase`, `uppercase` (#209), `lookup` (`default`, `keep_unmatched`), `timestamp` (`year`, `offset`, `time_zone` #208, the caller's reference time #149), `classify` (`default`, #151), `empty_as_none`; implicit coercion to string, int, float, bool, timestamp, ip; `explain` (#6, #39) |
 | resp | statuses `Ok`, `Malformed`, `MissingRequired`, `Emptied` (strict mode, #5); strict mode |
 
@@ -316,7 +316,9 @@ release `v0.17.0`, the conditions release `v0.18.0`, the classifiers release
 2. a warning about a `timestamp` format that reads a time in UTC as local time, in Rust and Kotlin, specification 0.21 (#333)
 3. `value_end: next_key` of the `kv` format, for values without quotes that contain the pair delimiter, in Rust and Kotlin, specification 0.21 (#330)
 4. `candidates` of a rule, sources with their own ops that are tried in order, in Rust and Kotlin, specification 0.21 (#331)
-5. `emptied_by` in a response, what gave no value for each emptied field, in Rust and Kotlin, specification 0.21 (#157)
+5. `regex_size_kib` of the `limits` section, for size limits below 1 MiB, in Rust and Kotlin, specification 0.21 (#332)
+6. the format `text`, which gives the whole record as one field, in Rust and Kotlin, specification 0.21 (#334)
+7. `emptied_by` in a response, what gave no value for each emptied field, in Rust and Kotlin, specification 0.21 (#157)
 
 ## After v0.21
 

@@ -44,7 +44,10 @@ internal class Cursor(
             else -> throw mismatch(ValueKind.BOOL)
         }
 
-    fun integer(max: Long): Long {
+    fun integer(
+        max: Long,
+        min: Long = 0,
+    ): Long {
         val text =
             when (val value = node.value) {
                 is NodeValue.Plain -> value.text
@@ -53,7 +56,9 @@ internal class Cursor(
             }
         if (text.isNullOrEmpty() || !text.all { it in '0'..'9' }) throw mismatch(ValueKind.INTEGER)
         val number = BigInteger(text)
-        if (number > U64_MAX || number > BigInteger.valueOf(max)) throw error(LoadErrorKind.IntegerOutOfRange(text))
+        if (number > U64_MAX || number > BigInteger.valueOf(max) || number < BigInteger.valueOf(min)) {
+            throw error(LoadErrorKind.IntegerOutOfRange(text))
+        }
         return number.toLong()
     }
 

@@ -275,6 +275,7 @@ private fun formatName(format: FormatEntry): String =
         is FormatEntry.Delimited -> "delimited"
         is FormatEntry.Regex -> "regex"
         is FormatEntry.Kv -> "kv"
+        FormatEntry.Text -> "text"
         is FormatEntry.Custom -> format.name
     }
 

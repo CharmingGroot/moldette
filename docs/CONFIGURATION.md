@@ -100,8 +100,8 @@ each type accepts are in [core.md](../specification/core.md#schemas).
 ## parser
 
 The parser reads one raw record into named text fields with one format:
-`json`, `delimited`, `regex` or `kv`. `fields` maps each field name to its path
-in the notation of the format. The keys of each format are in
+`json`, `delimited`, `regex`, `kv` or `text`. `fields` maps each field name to
+its path in the notation of the format. The keys of each format are in
 [parser.md](../specification/parser.md).
 
 ### json
@@ -341,6 +341,51 @@ id=A-2 buyer=Harbor status=on hold
 A word of the value that is directly followed by the key-value delimiter still
 starts a new pair, as in `note=see lot=3`. A word that belongs to no key, such
 as a flag, becomes part of the value before it.
+
+### text
+
+The only path is `text`, the whole record without its line break. It is for
+records without a structure of their own, whose parts the ops of the mapper
+read. No record is `malformed`, so a record without the expected parts is
+found by a required field:
+
+```yaml
+schemas:
+  - name: order_event
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: quantity, type: int}
+
+parser:
+  format: text
+  fields: {line: text}
+
+mapper:
+  schema: {name: order_event, version: 1}
+  rules:
+    - target: id
+      from: line
+      via: [{extract: {pattern: 'order (\S+)'}}]
+    - target: quantity
+      from: line
+      via: [{extract: {pattern: 'quantity (\d+)'}}]
+
+resp:
+  schema: {name: order_event, version: 1}
+```
+
+```text input
+order A-1 saved, quantity 3
+quantity 2, saved as order A-2
+cache cleared
+```
+
+```json output
+{"status":"ok","fields":{"id":"A-1","quantity":3},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2","quantity":2},"emptied":[]}
+{"status":"missing_required","fields":["id"],"emptied":["id","quantity"],"emptied_by":{"id":"extract","quantity":"extract"},"record":3}
+```
 
 ### ignored
 
@@ -1143,6 +1188,26 @@ Unicode classes such as `\w` and `\d` make a pattern large. A pattern that
 fails with a size error usually repeats one, such as `\w{500}`. The ASCII
 classes `(?-u:\w)` and `(?-u:\d)` are far smaller; otherwise `regex_size_mib`
 can be raised.
+
+The time a pattern takes grows with its compiled size and with the length of
+the text. A program that takes patterns from its users can set a limit below
+1 MiB with `regex_size_kib` in place of `regex_size_mib`, such as
+`limits: {regex_size_kib: 256}`:
+
+| Pattern | Compiled size |
+|---|---|
+| `total=([0-9.]+)` | 0.6 KiB |
+| `id=(\S+)` | 2.2 KiB |
+| `(\d{4}-\d{2}-\d{2})` | 40 KiB |
+| `(\w+)` | 49 KiB |
+| `(\w+)@\w+\.\w+` | 147 KiB |
+| `((?:[ab]{1,1000}){1,5})c` | 547 KiB |
+| `(\w{20})` | 976 KiB |
+
+The last but one takes seconds on a text of 64,000 characters. The limit does
+not bound the time by itself, so the length of the records has to be limited
+as well. The sizes are those of the Rust implementation and can change with
+its version.
 
 A `classify` can have thousands of rules. It stays fast when each pattern
 contains a fixed text that few other rules have, such as `a7` in

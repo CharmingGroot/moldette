@@ -1,0 +1,9 @@
+{"status":"ok","fields":{"line":"order A-1 saved, quantity 3","id":"A-1","quantity":3,"note":"read"},"emptied":[]}
+{"status":"ok","fields":{"line":"\"order A-2\", 주문 quantity 12 ","id":"A-2\",","quantity":12,"note":"read"},"emptied":[]}
+{"status":"ok","fields":{"line":"order A-3 quantity 4","id":"A-3","quantity":4,"note":"read"},"emptied":[]}
+{"status":"ok","fields":{"line":"order A-4 quantity 5\n","id":"A-4","quantity":5,"note":"read"},"emptied":[]}
+{"status":"ok","fields":{"note":"read"},"emptied":[]}
+{"status":"ok","fields":{"note":"read"},"emptied":[]}
+{"status":"ok","fields":{"note":"read"},"emptied":[]}
+{"status":"ok","fields":{"line":"{\"order A-5\":1}","id":"A-5\":1}","note":"read"},"emptied":["quantity"],"emptied_by":{"quantity":"extract"}}
+{"status":"ok","fields":{"note":"read"},"emptied":[]}
