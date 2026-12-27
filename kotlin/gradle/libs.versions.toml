@@ -1,5 +1,5 @@
 [versions]
-jackson = "2.23.0"
+jackson = "2.23.1"
 jmh = "1.37"
 champeau-jmh = "0.7.4"
 junit = "6.1.3"
