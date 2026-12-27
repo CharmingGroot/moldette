@@ -30,7 +30,7 @@ use moldette_core::{
     EmptiedField, Explain, ExplainClassifier, ExplainCondition, ExplainRead, ExplainSource,
     ExplainStep, Mapped, Response, Timestamp, Value,
 };
-use serde_core::ser::{SerializeMap, SerializeStruct};
+use serde_core::ser::{Error, SerializeMap, SerializeStruct};
 use serde_core::{Serialize, Serializer};
 use time::format_description::well_known::Rfc3339;
 use time::{OffsetDateTime, UtcOffset};
@@ -85,10 +85,10 @@ impl Serialize for JsonResponse<'_, '_> {
                 map.serialize_entry("status", "malformed")?;
                 map.serialize_entry("reason", malformed.reason())?;
             }
-            Response::MissingRequired { fields, emptied } => {
+            Response::MissingRequired(missing) => {
                 map.serialize_entry("status", "missing_required")?;
-                map.serialize_entry("fields", fields)?;
-                emptied_entries(&mut map, "emptied", || emptied.iter())?;
+                map.serialize_entry("fields", missing.fields())?;
+                emptied_entries(&mut map, "emptied", || missing.emptied().iter())?;
             }
             Response::Emptied(fields) => {
                 map.serialize_entry("status", "emptied")?;
@@ -116,6 +116,10 @@ impl<'v, 'a> JsonValue<'v, 'a> {
 }
 
 impl Serialize for JsonValue<'_, '_> {
+    #[deny(
+        clippy::wildcard_enum_match_arm,
+        reason = "a new variant needs an arm of its own (#353)"
+    )]
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self.0 {
             Value::Str(text) => serializer.serialize_str(text),
@@ -135,6 +139,7 @@ impl Serialize for JsonValue<'_, '_> {
             },
             Value::Ip(address) => serializer.collect_str(address),
             Value::List(items) => serializer.collect_seq(items.iter().map(JsonValue::new)),
+            _ => Err(S::Error::custom("value of an unknown type")),
         }
     }
 }
@@ -370,7 +375,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use moldette_core::{ExplainField, Malformed};
+    use moldette_core::{ExplainField, Malformed, MissingRequired};
     use serde_json::json;
 
     fn to_json(value: &impl Serialize) -> serde_json::Value {
@@ -402,13 +407,13 @@ mod tests {
     fn responses_other_than_ok_name_their_reason_or_fields() {
         let cases = [
             (
-                Response::MissingRequired {
-                    fields: vec!["id".into()],
-                    emptied: vec![
+                Response::MissingRequired(MissingRequired::new(
+                    vec!["id".into()],
+                    vec![
                         EmptiedField::new("id", "extract"),
                         EmptiedField::new("paid", "type"),
                     ],
-                },
+                )),
                 r#"{"status":"missing_required","fields":["id"],"emptied":["id","paid"],"emptied_by":{"id":"extract","paid":"type"}}"#,
             ),
             (

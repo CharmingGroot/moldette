@@ -274,6 +274,7 @@ README 외의 문서는 영어로 되어 있습니다.
 moldette는 0.x 버전이고 혼자 관리하고 있습니다. minor 릴리스에서는 설정 형식, 출력,
 API가 바뀔 수 있고 patch 릴리스에서는 바뀌지 않습니다. Rust crate는 Rust 1.88
 이상이 필요합니다.
+1.0부터 유지하는 범위는 [호환성 문서](https://github.com/CharmingGroot/moldette/blob/main/docs/COMPATIBILITY.md)에 있습니다.
 
 릴리스 바이너리와 이미지에는 빌드 출처 증명이 있어 직접 확인할 수 있습니다.
 

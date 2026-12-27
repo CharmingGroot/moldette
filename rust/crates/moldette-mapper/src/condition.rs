@@ -44,6 +44,7 @@ enum Test {
 
 /// How a number is compared with the one of a condition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Comparison {
     Greater,
     GreaterOrEqual,

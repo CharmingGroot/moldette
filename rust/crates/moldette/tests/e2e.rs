@@ -3,7 +3,9 @@
 use std::borrow::Cow;
 
 use moldette::config::{Config, Registry, Specs};
-use moldette::{EmptiedField, Malformed, Mapped, Response, StatusCounts, Timestamp, Value};
+use moldette::{
+    EmptiedField, Malformed, Mapped, MissingRequired, Response, StatusCounts, Timestamp, Value,
+};
 
 const ACCESS_LOG_YAML: &str =
     include_str!("../../moldette-config/tests/fixtures/nginx_access.yaml");
@@ -51,12 +53,12 @@ fn ok(
 }
 
 fn missing(fields: &[&'static str], emptied: &[(&'static str, &'static str)]) -> Response<'static> {
-    Response::MissingRequired {
-        fields: fields.iter().map(|name| Cow::Borrowed(*name)).collect(),
-        emptied: (emptied.iter())
+    Response::MissingRequired(MissingRequired::new(
+        fields.iter().map(|name| Cow::Borrowed(*name)).collect(),
+        (emptied.iter())
             .map(|(name, by)| EmptiedField::new(*name, *by))
             .collect(),
-    }
+    ))
 }
 
 fn malformed(reason: &'static str) -> Response<'static> {
@@ -571,7 +573,8 @@ mod kv {
     use moldette::parser::{Format, ParserSpec};
     use moldette::resp::RespSpec;
     use moldette::{
-        Context, EmptiedField, Field, OutputSchema, Pipeline, Response, Timestamp, Type, Value,
+        Context, EmptiedField, Field, MissingRequired, OutputSchema, Pipeline, Response, Timestamp,
+        Type, Value,
     };
 
     #[test]
@@ -600,10 +603,7 @@ mod kv {
         assert_eq!(mapped.get("amount"), Some(&Value::Float(12.5)));
         assert_eq!(
             pipeline.process("amount=3"),
-            Response::MissingRequired {
-                fields: vec!["id".into()],
-                emptied: vec![],
-            }
+            Response::MissingRequired(MissingRequired::new(vec!["id".into()], vec![]))
         );
         assert!(matches!(pipeline.process("=3"), Response::Malformed(_)));
     }
@@ -652,10 +652,10 @@ mod kv {
         }
         assert_eq!(
             pipeline.process(lines[0]),
-            Response::MissingRequired {
-                fields: vec!["ordered_at".into()],
-                emptied: vec![EmptiedField::new("ordered_at", "timestamp")],
-            }
+            Response::MissingRequired(MissingRequired::new(
+                vec!["ordered_at".into()],
+                vec![EmptiedField::new("ordered_at", "timestamp")]
+            ))
         );
     }
 }

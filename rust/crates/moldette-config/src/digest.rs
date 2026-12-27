@@ -134,6 +134,10 @@ impl Encoder {
         self.list(fields, Self::field);
     }
 
+    #[deny(
+        clippy::wildcard_enum_match_arm,
+        reason = "a new variant needs an arm of its own (#353)"
+    )]
     fn field(&mut self, entry: &FieldEntry) {
         let FieldEntry {
             name,
@@ -152,6 +156,10 @@ impl Encoder {
             Type::Bool => 3,
             Type::Timestamp => 4,
             Type::Ip => 5,
+            _ => {
+                self.text(&ty.to_string());
+                12
+            }
         };
         self.tag(if *list { scalar + 6 } else { scalar });
         self.flag(*required);
@@ -401,6 +409,10 @@ impl Encoder {
         }
     }
 
+    #[deny(
+        clippy::wildcard_enum_match_arm,
+        reason = "a new variant needs an arm of its own (#353)"
+    )]
     fn field_test(&mut self, entry: &FieldTestEntry) {
         let FieldTestEntry {
             via: _,
@@ -427,12 +439,17 @@ impl Encoder {
                 self.flag(*expected);
             }
             TestEntry::Compare { comparison, number } => {
-                self.tag(match comparison {
+                let tag = match comparison {
                     Comparison::Greater => 4,
                     Comparison::GreaterOrEqual => 5,
                     Comparison::Less => 6,
                     Comparison::LessOrEqual => 7,
-                });
+                    _ => {
+                        self.text(comparison.key());
+                        8
+                    }
+                };
+                self.tag(tag);
                 self.text(number);
             }
         }

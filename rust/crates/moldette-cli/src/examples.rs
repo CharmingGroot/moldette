@@ -171,6 +171,10 @@ fn is_expected(expected: &ExpectedValue, value: Option<&Value<'_>>) -> bool {
     }
 }
 
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "a new variant needs an arm of its own (#353)"
+)]
 fn is_value_of(text: &str, value: &Value<'_>) -> bool {
     match value {
         Value::Str(value) => value == text,
@@ -180,13 +184,19 @@ fn is_value_of(text: &str, value: &Value<'_>) -> bool {
         Value::Timestamp(value) => rfc3339::parse(text) == Some(*value),
         Value::Ip(value) => text.parse() == Ok(*value),
         Value::List(_) => false,
+        _ => false,
     }
 }
 
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "a new variant needs an arm of its own (#353)"
+)]
 fn shown(expected: &ExpectedValue, ty: Type) -> String {
     let text = |text: &String| match ty {
         Type::Int | Type::Float | Type::Bool => text.clone(),
         Type::String | Type::Timestamp | Type::Ip => json!(text).to_string(),
+        _ => json!(text).to_string(),
     };
     match expected {
         ExpectedValue::Absent => "no value".to_owned(),
@@ -194,6 +204,7 @@ fn shown(expected: &ExpectedValue, ty: Type) -> String {
         ExpectedValue::List(items) => {
             format!("[{}]", items.iter().map(text).collect::<Vec<_>>().join(","))
         }
+        _ => format!("{expected:?}"),
     }
 }
 

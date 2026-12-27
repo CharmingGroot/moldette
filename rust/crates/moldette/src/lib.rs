@@ -101,8 +101,8 @@ pub use moldette_config as config;
 pub use moldette_core::{
     Context, EmptiedField, Explain, ExplainClassifier, ExplainCondition, ExplainField, ExplainRead,
     ExplainSource, ExplainStep, ExpressionError, ExpressionErrorKind, Field, FieldRecord,
-    Malformed, Mapped, OutputSchema, OutputSchemaBuilder, PatternErrorKind, RegexLimits, Response,
-    SpecError, StatusCounts, Timestamp, Type, Value,
+    Malformed, Mapped, MissingRequired, OutputSchema, OutputSchemaBuilder, PatternErrorKind,
+    RegexLimits, Response, SpecError, StatusCounts, Timestamp, Type, Value,
 };
 #[cfg(feature = "mapper")]
 pub use moldette_mapper as mapper;
