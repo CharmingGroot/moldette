@@ -115,7 +115,8 @@ backtracking patterns release `v0.16.0`, the year parts and line limit
 release `v0.17.0`, the conditions release `v0.18.0`, the classifiers release
 `v0.19.0`, the rule checks release `v0.20.0`, the library use release
 `v0.21.0`, the expressions release `v0.22.0`, the faster expressions
-release `v0.23.0` and the public types release `v0.24.0`.
+release `v0.23.0`, the public types release `v0.24.0` and the settled
+expressions release `v0.25.0`.
 
 ### M0 core
 
@@ -343,7 +344,14 @@ release `v0.23.0` and the public types release `v0.24.0`.
 2. `COMPATIBILITY.md`, what version 1.0 keeps (#353)
 3. `CHANGELOG.md` and the plugin version updated; release 0.24.0, confirmed by the maintainer first
 
-## After v0.24
+### v0.25 settled expressions
+
+1. `round(a)`, `floor` and `ceil` that give an `int`, specification 0.24 (#358)
+2. `seconds_between`, the time between two timestamps (#359)
+3. a warning about `exists` of a column that can be empty (#360)
+4. `CHANGELOG.md` and the plugin version updated; release 0.25.0, confirmed by the maintainer first
+
+## After v0.25
 
 | Item | Content |
 |---|---|
