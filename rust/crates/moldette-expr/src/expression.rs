@@ -7,7 +7,7 @@ use crate::checker::Checker;
 use crate::library::{Library, TextFunction};
 use crate::memo::{Memo, Missing};
 use crate::node::{Function, Node};
-use crate::number::{float_text, round, to_int};
+use crate::number::{float_text, round, to_int, to_integer};
 use crate::parser::{Operator, parse};
 
 /// What an expression reads for one record, and the functions the caller runs.
@@ -316,6 +316,10 @@ impl<'a, 'e, F, E: Environment<'a, F>> Evaluation<'a, 'e, F, E> {
                 }
                 _ => None,
             },
+            (Function::ToInteger(rounding), Value::Float(value)) => {
+                to_integer(value, rounding).map(Value::Int)
+            }
+            (Function::ToInteger(_), value) => Some(value),
             (Function::Library(..), _) => None,
         }
     }

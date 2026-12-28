@@ -313,19 +313,33 @@ bool	"matches(missing, \"a\")"	none
 bool	"matches(status, \"[\")"	error:syntax
 bool	"matches(status, \"a++\")"	error:nested_repetition
 bool	"matches(int(quantity), \"3\")"	error:type
-float	"round(2.5)"	float:3.0
-float	"round(-2.5)"	float:-3.0
+int	"round(2.5)"	int:3
+int	"round(-2.5)"	int:-3
+int	"round(0.49999999999999994)"	int:0
+int	"round(4503599627370497.0)"	int:4503599627370497
 float	"round(0.125, 2)"	float:0.13
 float	"round(-0.125, 2)"	float:-0.13
 float	"round(2.675, 2)"	float:2.67
 float	"round(1.005, 2)"	float:1.0
 float	"round(0.285, 2)"	float:0.28
 float	"round(1.115, 2)"	float:1.11
-float	"round(-0.4)"	float:0.0
+int	"round(-0.4)"	int:0
+int	"round(7)"	int:7
 float	"round(7)"	float:7.0
+float	"round(7, 0)"	float:7.0
+float	"round(2.5, 0)"	float:3.0
+float	"round(-0.4, 0)"	float:0.0
 float	"round(1e300, 15)"	float:1e+300
 float	"round(0.000000000000000499, 15)"	float:0.0
-float	"round(9007199254740993)"	float:9007199254740992.0
+int	"round(9007199254740993)"	int:9007199254740993
+float	"round(9007199254740993, 0)"	float:9007199254740992.0
+int	"round(1e300)"	emptied:round
+int	"round(9223372036854775807.0)"	emptied:round
+int	"round(-9223372036854775808.0)"	int:-9223372036854775808
+int	"round(1e300) ?? 1"	int:1
+string	"string(round(93.4))"	string:"93"
+int	"round(float(missing))"	none
+int	"round(float(bad))"	emptied:type
 float	"round(float(price) * float(quantity), 1)"	float:60.0
 int	"int(round(float(price)))"	int:20
 float	"round(price)"	error:type
@@ -334,6 +348,26 @@ float	"round(1.5, -1)"	error:argument
 float	"round(1.5, 1.0)"	error:argument
 float	"round(1.5, int(quantity))"	error:argument
 float	"round(1.5, 1, 2)"	error:argument
+int	"round(1.5, 1)"	error:type
+int	"floor(2.7)"	int:2
+int	"floor(-2.1)"	int:-3
+int	"floor(-0.0)"	int:0
+int	"floor(9007199254740993)"	int:9007199254740993
+int	"floor(9223372036854775807.0)"	emptied:floor
+int	"floor(-9223372036854775808.0)"	int:-9223372036854775808
+int	"floor(float(quantity) / 2)"	int:1
+int	"floor(float(missing))"	none
+int	"floor(price)"	error:type
+int	"floor(2.7, 1)"	error:argument
+int	"ceil(2.1)"	int:3
+int	"ceil(-2.7)"	int:-2
+int	"ceil(-0.5)"	int:0
+int	"ceil(9007199254740993)"	int:9007199254740993
+int	"ceil(-9223372036854775809.0)"	int:-9223372036854775808
+int	"ceil(1e19)"	emptied:ceil
+int	"ceil(float(quantity) / 2)"	int:2
+int	"ceil(status)"	error:type
+int	"ceil()"	error:argument
 string	"lookup(status)"	error:argument
 string	"Trim(status)"	error:argument
 string	"not(true)"	error:syntax

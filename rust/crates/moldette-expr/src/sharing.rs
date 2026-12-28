@@ -4,7 +4,7 @@ use moldette_core::{Type, Value};
 
 use crate::expression::Expression;
 use crate::library::TextFunction;
-use crate::node::{Function, Node};
+use crate::node::{Function, Node, Rounding};
 use crate::parser::Operator;
 
 /// Finds the parts that `expressions` have in common, such as a pattern that
@@ -52,6 +52,7 @@ enum Operation {
     Convert(Type),
     String,
     Round(usize),
+    ToInteger(Rounding),
     Text(TextFunction),
 }
 
@@ -183,6 +184,7 @@ fn operation(node: &Node, declared: &[TextFunction]) -> Option<Operation> {
         Node::Call(Function::Convert(_, ty), _) => Operation::Convert(*ty),
         Node::Call(Function::String, _) => Operation::String,
         Node::Call(Function::Round(digits), _) => Operation::Round(*digits),
+        Node::Call(Function::ToInteger(rounding), _) => Operation::ToInteger(*rounding),
         Node::Call(Function::Library(_, index), _) => {
             Operation::Text(declared.get(*index)?.clone())
         }
@@ -309,6 +311,7 @@ mod tests {
             ["int(qty) > 5", "float(qty) > 5"],
             ["int(qty) > 5", "int(size) > 5"],
             ["round(float(qty)) > 5", "round(float(size), 1) > 5"],
+            ["floor(int(qty)) > 5", "ceil(int(qty)) > 5"],
             [
                 "split(qty, \",\", 1) == \"a\"",
                 "split(size, \",\", 1) == \"b\"",
