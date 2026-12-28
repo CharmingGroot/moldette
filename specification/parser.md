@@ -1,8 +1,8 @@
 # Parser
 
 Status: Draft\
-Version: 0.23\
-Date: 2026-12-25
+Version: 0.25\
+Date: 2026-12-28
 
 ## Scope
 
@@ -120,13 +120,24 @@ both delimiters and uses the backslash escapes of JSON strings. A key without
 a key-value delimiter leaves its field without a value, and a pair with an
 empty key makes the record `malformed`.
 
+A blank is a space (U+0020) or a tab (U+0009) other than the two delimiters.
+Blanks before and after a key are not part of the key, and a path that starts
+or ends with a space or a tab MUST be rejected. Text between pair delimiters
+that has only blanks is not a pair. Blanks before the opening quote and after
+the closing quote of a value are not part of the value; a pair delimiter or
+the end of the record MUST follow them, or else the record is `malformed`. A
+value without quotes keeps its blanks. With `,` and `=` as the delimiters,
+`id = "A-1" , qty = 2` has the keys `id` and `qty` with the values `A-1` and
+` 2`.
+
 A value without quotes ends at the first pair delimiter. With
 `value_end: next_key` it ends before the pair delimiters that precede the next
-key, or at the end of the record without the pair delimiters there. The next
-key is the first text of one or more characters other than the two delimiters
-that follows a pair delimiter and is directly followed by a key-value
-delimiter. The value may thus contain pair delimiters, and a word without a
-key-value delimiter after it is part of the value. In
+key, or at the end of the record without the pair delimiters there; blanks
+after those pair delimiters are not part of the value either. The next key is
+the first text of one or more characters other than the two delimiters, not
+only blanks, that follows a pair delimiter and is directly followed by a
+key-value delimiter. The value may thus contain pair delimiters, and a word
+without a key-value delimiter after it is part of the value. In
 `id=A-1 buyer=North Sea Trading status=paid`, `buyer` is `North Sea Trading`.
 Quoted values are read alike with both settings.
 

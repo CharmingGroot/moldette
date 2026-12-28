@@ -1,0 +1,5 @@
+id=A-1, buyer=North, Sea, total=12.50
+id=A-2, buyer=North, RUSH , note =a, b
+id=A-3, note=x, , total=3, 
+id=A-4, note=see, =2, total=4
+id=A-5, buyer= "North, id=B" , RUSH, total=5

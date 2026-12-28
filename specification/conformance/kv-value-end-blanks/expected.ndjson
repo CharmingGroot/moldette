@@ -1,0 +1,5 @@
+{"status":"ok","fields":{"id":"A-1","buyer":"North, Sea","total":12.5},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2","buyer":"North, RUSH ","note":"a, b"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-3","note":"x","total":3.0},"emptied":[]}
+{"status":"ok","fields":{"id":"A-4","note":"see, =2","total":4.0},"emptied":[]}
+{"status":"ok","fields":{"id":"A-5","buyer":"North, id=B","total":5.0},"emptied":[]}

@@ -84,7 +84,7 @@ is the one used.
 | `json` | the record is not one JSON object, such as a partial line or an array |
 | `delimited` | a quoted column without a closing quote, or with text after it, such as `"5" wide` |
 | `regex` | the pattern does not match the record; the pattern may match anywhere, so anchor it with `^` and `$` and check each group against a failing line |
-| `kv` | a pair with an empty key |
+| `kv` | a pair with an empty key, or a quoted value without a closing quote or with text after it |
 | `text` | none; every record is read |
 | bodies | the text at a body path is not in the body's format; the reason names the body path |
 

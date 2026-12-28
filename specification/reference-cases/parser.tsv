@@ -124,6 +124,62 @@ S	{"delimiter":"\"","fields":[["x","0"]],"format":"delimited"}	error
 S	{"delimiter":",","fields":[["x","01"]],"format":"delimited"}	error
 S	{"fields":[["x","a"]],"format":"kv","kv":" ","pair":" "}	error
 S	{"fields":[["x","a=b"]],"format":"kv","kv":"=","pair":" "}	error
+S	{"fields":[["x"," a"]],"format":"kv","kv":"=","pair":","}	error
+S	{"fields":[["x","a\t"]],"format":"kv","kv":"=","pair":","}	error
+S	{"fields":[["a","a"],["b","b"],["c","c d"]],"format":"kv","kv":"=","pair":","}	ok
+R	"a=1, b=2"	{"lists":[],"texts":[["a","1"],["b","2"]]}
+R	"a=1,\tb=2"	{"lists":[],"texts":[["a","1"],["b","2"]]}
+R	" \ta=1,b=2"	{"lists":[],"texts":[["a","1"],["b","2"]]}
+R	"a =1,b\t=2"	{"lists":[],"texts":[["a","1"],["b","2"]]}
+R	"a = 1 , b = 2 "	{"lists":[],"texts":[["a"," 1 "],["b"," 2 "]]}
+R	"a=\"x, y\", b=\"z\""	{"lists":[],"texts":[["a","x, y"],["b","z"]]}
+R	"a= \"x, y\", b=2"	{"lists":[],"texts":[["a","x, y"],["b","2"]]}
+R	"a=\"x\" , b=2"	{"lists":[],"texts":[["a","x"],["b","2"]]}
+R	"a \t= \"x\" "	{"lists":[],"texts":[["a","x"]]}
+R	"a=1, c d = 3, b=2"	{"lists":[],"texts":[["a","1"],["b","2"],["c"," 3"]]}
+R	"a=1, c d , b=2"	{"lists":[],"texts":[["a","1"],["b","2"]]}
+R	"a , b=2"	{"lists":[],"texts":[["b","2"]]}
+R	"a=1, "	{"lists":[],"texts":[["a","1"]]}
+R	"a=1, , b=2"	{"lists":[],"texts":[["a","1"],["b","2"]]}
+R	"a=1, =2"	malformed
+R	"a=1,=2"	malformed
+R	"a=\"x\" y, b=2"	malformed
+R	"a= \"x\" y, b=2"	malformed
+R	"a= \"x, b=2"	malformed
+R	"a=x \"y\", b=2"	{"lists":[],"texts":[["a","x \"y\""],["b","2"]]}
+R	"a= 1, b=2"	{"lists":[],"texts":[["a"," 1"]]}
+R	" \t"	{"lists":[],"texts":[]}
+S	{"fields":[["a","a"],["b","b"],["c","c d"]],"format":"kv","kv":"=","pair":",","value_end":"next_key"}	ok
+R	"a=1, b=2"	{"lists":[],"texts":[["a","1"],["b","2"]]}
+R	"a=1,\tb=2"	{"lists":[],"texts":[["a","1"],["b","2"]]}
+R	" \ta=1,b=2"	{"lists":[],"texts":[["a","1"],["b","2"]]}
+R	"a =1,b\t=2"	{"lists":[],"texts":[["a","1"],["b","2"]]}
+R	"a = 1 , b = 2 "	{"lists":[],"texts":[["a"," 1 "],["b"," 2 "]]}
+R	"a=\"x, y\", b=\"z\""	{"lists":[],"texts":[["a","x, y"],["b","z"]]}
+R	"a= \"x, y\", b=2"	{"lists":[],"texts":[["a","x, y"],["b","2"]]}
+R	"a=\"x\" , b=2"	{"lists":[],"texts":[["a","x"],["b","2"]]}
+R	"a \t= \"x\" "	{"lists":[],"texts":[["a","x"]]}
+R	"a=1, c d = 3, b=2"	{"lists":[],"texts":[["a","1"],["b","2"],["c"," 3"]]}
+R	"a=1, c d , b=2"	{"lists":[],"texts":[["a","1, c d "],["b","2"]]}
+R	"a , b=2"	{"lists":[],"texts":[["b","2"]]}
+R	"a=1, "	{"lists":[],"texts":[["a","1"]]}
+R	"a=1, , b=2"	{"lists":[],"texts":[["a","1"],["b","2"]]}
+R	"a=1, =2"	{"lists":[],"texts":[["a","1, =2"]]}
+R	"a=1,=2"	{"lists":[],"texts":[["a","1,=2"]]}
+R	"a=\"x\" y, b=2"	malformed
+R	"a= \"x\" y, b=2"	malformed
+R	"a= \"x, b=2"	malformed
+R	"a=x \"y\", b=2"	{"lists":[],"texts":[["a","x \"y\""],["b","2"]]}
+R	"a= 1, b=2"	{"lists":[],"texts":[["a"," 1"]]}
+R	" \t"	{"lists":[],"texts":[]}
+S	{"fields":[["a","a"],["b","b"]],"format":"kv","kv":"=","pair":"\t"}	ok
+R	"a=\tb=2"	{"lists":[],"texts":[["a",""],["b","2"]]}
+R	" a =1 \t b= \"x\ty\" "	{"lists":[],"texts":[["a","1 "],["b","x\ty"]]}
+R	"a=1\t \tb=2"	{"lists":[],"texts":[["a","1"],["b","2"]]}
+S	{"fields":[["a","a"],["b","b"]],"format":"kv","kv":" ","pair":","}	ok
+R	"a 1,b 2"	{"lists":[],"texts":[["a","1"],["b","2"]]}
+R	"a 1,\tb \t\"2\""	{"lists":[],"texts":[["a","1"],["b","2"]]}
+R	"a 1, b 2"	malformed
 S	{"fields":[["x","a"]],"format":"regex","pattern":"(?P<a>x"}	error
 S	{"fields":[["x","b"]],"format":"regex","pattern":"(?P<a>x)"}	error
 S	{"fields":[["x","/a"],["x","/b"]],"format":"json"}	error

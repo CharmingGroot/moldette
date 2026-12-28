@@ -266,7 +266,9 @@ With `none_values: ["-"]`, the `-` of the second record leaves `user` and
 ### kv
 
 Key-value pairs, such as logfmt. A path is a key, and a quoted value may
-contain both delimiters.
+contain both delimiters. Spaces and tabs around a key and around the quotes of
+a value are skipped, so `id=A-1, note="a, b"` has the keys `id` and `note`; a
+value without quotes keeps them, and the op `trim` removes them.
 
 ```yaml
 schemas:

@@ -6,6 +6,7 @@ use crate::slots::with_slots;
 use crate::text::without_line_break;
 
 const QUOTE: char = '"';
+const BLANKS: [char; 2] = [' ', '\t'];
 const BACKSLASH: char = '\\';
 
 /// Where a value without quotes ends in the `kv` format.
@@ -43,10 +44,12 @@ impl KvKeys {
         if is_reserved(key_value_delimiter) || key_value_delimiter == pair_delimiter {
             return Err(invalid_argument("key_value_delimiter", key_value_delimiter));
         }
-        if let Some(key) = keys
-            .iter()
-            .find(|key| key.is_empty() || key.contains([pair_delimiter, key_value_delimiter]))
-        {
+        if let Some(key) = keys.iter().find(|key| {
+            key.is_empty()
+                || key.starts_with(BLANKS)
+                || key.ends_with(BLANKS)
+                || key.contains([pair_delimiter, key_value_delimiter])
+        }) {
             return Err(SpecError::InvalidPath(key.clone()));
         }
         Ok(Self {
@@ -74,7 +77,7 @@ impl KvKeys {
         decided: &mut [Option<()>],
     ) -> Result<(), Malformed> {
         loop {
-            rest = rest.trim_start_matches(self.pair_delimiter);
+            rest = self.at_next_pair(rest);
             if rest.is_empty() {
                 break;
             }
@@ -105,7 +108,7 @@ impl KvKeys {
         let mut unknown = Vec::new();
         let mut rest = without_line_break(raw);
         loop {
-            rest = rest.trim_start_matches(self.pair_delimiter);
+            rest = self.at_next_pair(rest);
             if rest.is_empty() {
                 return unknown;
             }
@@ -126,15 +129,16 @@ impl KvKeys {
         let Some((key, delimiter, after)) =
             split_at_first(text, [self.pair_delimiter, self.key_value_delimiter])
         else {
-            return Ok((text, None, ""));
+            return Ok((self.without_trailing_blanks(text), None, ""));
         };
+        let key = self.without_trailing_blanks(key);
         if delimiter == self.pair_delimiter {
             return Ok((key, None, after));
         }
         if key.is_empty() {
             return Err(Malformed::new("pair has no key"));
         }
-        let Some(quoted) = after.strip_prefix(QUOTE) else {
+        let Some(quoted) = self.without_leading_blanks(after).strip_prefix(QUOTE) else {
             let (value, next) = match self.value_end {
                 ValueEnd::PairDelimiter => {
                     (after.split_once(self.pair_delimiter)).unwrap_or((after, ""))
@@ -144,6 +148,7 @@ impl KvKeys {
             return Ok((key, Some(Cow::Borrowed(value)), next));
         };
         let (value, after) = unquote(quoted)?;
+        let after = self.without_leading_blanks(after);
         if after.is_empty() {
             return Ok((key, Some(value), ""));
         }
@@ -175,11 +180,40 @@ impl KvKeys {
                     return (value, next);
                 }
             } else if follows_pair {
+                if self.is_blank(c) {
+                    continue;
+                }
                 word = Some(at);
             }
             follows_pair = false;
         }
-        (text.trim_end_matches(self.pair_delimiter), "")
+        let value = if follows_pair { text.get(..end) } else { None };
+        (value.unwrap_or(text), "")
+    }
+
+    /// `text` from its first pair on, without the pair delimiters and blanks
+    /// before it.
+    fn at_next_pair<'a>(&self, text: &'a str) -> &'a str {
+        text.trim_start_matches(|c| c == self.pair_delimiter || self.is_blank(c))
+    }
+
+    fn without_leading_blanks<'a>(&self, text: &'a str) -> &'a str {
+        match text.as_bytes().first() {
+            Some(b' ' | b'\t') => text.trim_start_matches(|c| self.is_blank(c)),
+            _ => text,
+        }
+    }
+
+    fn without_trailing_blanks<'a>(&self, text: &'a str) -> &'a str {
+        match text.as_bytes().last() {
+            Some(b' ' | b'\t') => text.trim_end_matches(|c| self.is_blank(c)),
+            _ => text,
+        }
+    }
+
+    /// Whether `c` is a space or a tab other than the two delimiters.
+    fn is_blank(&self, c: char) -> bool {
+        matches!(c, ' ' | '\t') && c != self.pair_delimiter && c != self.key_value_delimiter
     }
 }
 

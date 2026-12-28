@@ -1,0 +1,8 @@
+{"status":"ok","fields":{"id":"A-1","buyer":"North","total":12.5},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2","buyer":"North, Inc","total":3.0},"emptied":[]}
+{"status":"ok","fields":{"id":"A-3","buyer":" Harbor "},"emptied":["total"],"emptied_by":{"total":"type"}}
+{"status":"ok","fields":{"id":"A-4, B","note":"x"},"emptied":[]}
+{"status":"ok","fields":{"id":"A-5"},"emptied":[]}
+{"status":"malformed","reason":"text follows a closing quote","record":6}
+{"status":"malformed","reason":"quoted value is not closed","record":7}
+{"status":"malformed","reason":"pair has no key","record":8}
