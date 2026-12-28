@@ -37,6 +37,8 @@ This release implements specification 0.24.
 
 - `moldette-mapper`: the functions `floor` and `ceil` in expressions, which
   give an `int` (#358).
+- `moldette-mapper`: the function `seconds_between(from, to)` in expressions,
+  the seconds from one timestamp to another as a `float` (#359).
 
 ### Changed
 

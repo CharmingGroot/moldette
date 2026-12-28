@@ -476,6 +476,44 @@ const ROUND: &[(Type, &str)] = &[
     (Int, "ceil()"),
 ];
 
+const SECONDS: &[(Type, &str)] = &[
+    (Float, "seconds_between(timestamp(sent), timestamp(due))"),
+    (Float, "seconds_between(timestamp(due), timestamp(sent))"),
+    (Float, "seconds_between(timestamp(sent), timestamp(sent))"),
+    (
+        Float,
+        r#"seconds_between(timestamp("2026-12-24T01:00:00.750Z"), timestamp("2026-12-24T10:00:02.5+09:00"))"#,
+    ),
+    (
+        Float,
+        r#"seconds_between(timestamp("2026-12-24T01:00:01.999999999Z"), timestamp("2026-12-24T01:00:02Z"))"#,
+    ),
+    (
+        Float,
+        r#"seconds_between(timestamp("0001-01-01T00:00:00Z"), timestamp("9999-12-31T23:59:59.999999999Z"))"#,
+    ),
+    (
+        Float,
+        r#"seconds_between(timestamp("2025-12-24T01:00:01Z"), timestamp("2026-06-24T01:00:01.123456789Z"))"#,
+    ),
+    (
+        Int,
+        "floor(seconds_between(timestamp(due), timestamp(sent)) / 3600)",
+    ),
+    (Float, "seconds_between(timestamp(missing), timestamp(bad))"),
+    (Float, "seconds_between(timestamp(bad), timestamp(missing))"),
+    (
+        Float,
+        "seconds_between(timestamp(sent), timestamp(missing)) ?? 0.0",
+    ),
+    (Int, "seconds_between(timestamp(sent), timestamp(due))"),
+    (Float, "seconds_between(sent, due)"),
+    (Float, "seconds_between(timestamp(sent), 5)"),
+    (Float, "seconds_between(timestamp(sent))"),
+    (Float, "timestamp(due) - timestamp(sent)"),
+    (Timestamp, "timestamp(due) + 60"),
+];
+
 const CALLS: &[(Type, &str)] = &[
     (String, "lookup(status)"),
     (String, "Trim(status)"),
@@ -550,6 +588,7 @@ pub(crate) fn write() {
         CONVERSIONS,
         TEXTS,
         ROUND,
+        SECONDS,
         CALLS,
     ];
     for (ty, text) in groups.into_iter().flatten() {

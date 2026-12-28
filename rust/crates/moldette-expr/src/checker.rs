@@ -186,6 +186,13 @@ impl<'l, L: Library> Checker<'l, L> {
                 }
                 Ok((Node::Concat(parts), Type::String))
             }
+            "seconds_between" => {
+                arguments.expect(2..=2)?;
+                let from = self.timestamp("seconds_between", arguments.next()?)?;
+                let to = self.timestamp("seconds_between", arguments.next()?)?;
+                let node = Node::SecondsBetween(Box::new(from), Box::new(to));
+                Ok((node, Type::Float))
+            }
             "int" => self.number("int", Type::Int, arguments),
             "float" => self.number("float", Type::Float, arguments),
             "bool" => self.conversion("bool", Type::Bool, arguments),
@@ -275,6 +282,21 @@ impl<'l, L: Library> Checker<'l, L> {
                 format!("`{name}` takes a string, not {ty}; convert it with `string`"),
                 offset,
             )),
+        }
+    }
+
+    fn timestamp(&mut self, name: &str, argument: Syntax) -> Result<Node, ExpressionError> {
+        let offset = argument.offset;
+        match self.check(argument)? {
+            (node, Type::Timestamp) => Ok(node),
+            (_, ty) => {
+                let hint = match ty {
+                    Type::String => "; convert it with `timestamp`",
+                    _ => "",
+                };
+                let message = format!("`{name}` takes a timestamp, not {ty}{hint}");
+                Err(type_error(message, offset))
+            }
         }
     }
 
@@ -468,6 +490,7 @@ fn needs_number(name: &str, ty: Type) -> String {
     let hint = match (ty, name) {
         (Type::String, "+") => "; convert it with `int` or `float`, or join texts with `concat`",
         (Type::String, _) => "; convert it with `int` or `float`",
+        (Type::Timestamp, "-") => "; `seconds_between` gives the time between two timestamps",
         _ => "",
     };
     format!("`{name}` takes numbers, not {ty}{hint}")

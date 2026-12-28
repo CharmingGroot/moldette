@@ -22,6 +22,7 @@ pub(crate) enum Node {
     In(Box<Node>, Vec<Value<'static>>),
     If(Box<[Node; 3]>),
     Concat(Vec<Node>),
+    SecondsBetween(Box<Node>, Box<Node>),
     Call(Function, Box<Node>),
     /// A part that occurs more than once, with its position in a
     /// [`Memo`](crate::Memo).
@@ -41,7 +42,8 @@ impl Node {
             Self::Coalesce(left, right)
             | Self::Compare(_, left, right)
             | Self::CompareNumbers(_, left, right)
-            | Self::Arithmetic(_, left, right) => vec![left, right],
+            | Self::Arithmetic(_, left, right)
+            | Self::SecondsBetween(left, right) => vec![left, right],
             Self::If(parts) => parts.iter().collect(),
             Self::And(parts) | Self::Or(parts) | Self::Concat(parts) => parts.iter().collect(),
         }
@@ -60,7 +62,8 @@ impl Node {
             Self::Coalesce(left, right)
             | Self::Compare(_, left, right)
             | Self::CompareNumbers(_, left, right)
-            | Self::Arithmetic(_, left, right) => vec![left, right],
+            | Self::Arithmetic(_, left, right)
+            | Self::SecondsBetween(left, right) => vec![left, right],
             Self::If(parts) => parts.iter_mut().collect(),
             Self::And(parts) | Self::Or(parts) | Self::Concat(parts) => parts.iter_mut().collect(),
         }

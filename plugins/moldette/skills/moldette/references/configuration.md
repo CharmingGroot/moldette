@@ -841,7 +841,10 @@ backticks.
 
 `round(a)`, `floor(a)` and `ceil(a)` give an `int`, and `round(a, 2)` a
 `float`. `/` always gives a `float`, so whole boxes of 12 are
-`ceil(int(quantity) / 12)`. The functions and the rules for missing values are in
+`ceil(int(quantity) / 12)`. `seconds_between(from, to)` gives the time between
+two timestamps, so the hours from an order to its delivery are
+`round(seconds_between(timestamp(ordered_at), timestamp(delivered_at)) / 3600, 1)`.
+The functions and the rules for missing values are in
 [expression.md](../specification/expression.md).
 
 In YAML, put an expression in single quotes when it starts with a quote, a

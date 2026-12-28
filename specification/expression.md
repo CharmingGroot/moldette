@@ -159,6 +159,7 @@ An argument in *italics* MUST be a literal.
 | `matches(a, `*pattern*`)` | `bool`: whether the pattern matches anywhere in a `string` |
 | `round(a)`, `floor(a)`, `ceil(a)` | `int`: a number rounded to the closest integer, down, or up; an `int` as is |
 | `round(a, `*digits*`)` | `float`: a number rounded to `digits` decimal places, 0 to 15; an `int` is converted first |
+| `seconds_between(from, to)` | `float`: the seconds from one `timestamp` to another, negative when `to` is earlier |
 | `if(c, a, b)` | `a` when the `bool` `c` is `true`, `b` when it is `false`; `a` and `b` are of one type, or two numbers, as for `??` |
 | `exists(field)` | `bool`: whether the field is in the record; it takes the name of a field |
 
@@ -178,6 +179,8 @@ An argument in *italics* MUST be a literal.
   the least that is not below it. So `floor(-2.1)` is `-3`.
 - `round` without `digits`, `floor` and `ceil` fail when the result is out of
   the range of `int`.
+- `seconds_between` gives the double closest to the exact difference of the
+  two instants, their nanoseconds included. The offsets do not matter.
 - The limits of `syntax/regex.md` apply to the patterns. Each call takes at
   most `backtrack_steps` steps for one record.
 

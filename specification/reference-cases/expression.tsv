@@ -368,6 +368,23 @@ int	"ceil(1e19)"	emptied:ceil
 int	"ceil(float(quantity) / 2)"	int:2
 int	"ceil(status)"	error:type
 int	"ceil()"	error:argument
+float	"seconds_between(timestamp(sent), timestamp(due))"	float:1.0
+float	"seconds_between(timestamp(due), timestamp(sent))"	float:-1.0
+float	"seconds_between(timestamp(sent), timestamp(sent))"	float:0.0
+float	"seconds_between(timestamp(\"2026-12-24T01:00:00.750Z\"), timestamp(\"2026-12-24T10:00:02.5+09:00\"))"	float:1.75
+float	"seconds_between(timestamp(\"2026-12-24T01:00:01.999999999Z\"), timestamp(\"2026-12-24T01:00:02Z\"))"	float:1e-9
+float	"seconds_between(timestamp(\"0001-01-01T00:00:00Z\"), timestamp(\"9999-12-31T23:59:59.999999999Z\"))"	float:315537897600.0
+float	"seconds_between(timestamp(\"2025-12-24T01:00:01Z\"), timestamp(\"2026-06-24T01:00:01.123456789Z\"))"	float:15724800.12345679
+int	"floor(seconds_between(timestamp(due), timestamp(sent)) / 3600)"	int:-1
+float	"seconds_between(timestamp(missing), timestamp(bad))"	none
+float	"seconds_between(timestamp(bad), timestamp(missing))"	emptied:type
+float	"seconds_between(timestamp(sent), timestamp(missing)) ?? 0.0"	float:0.0
+int	"seconds_between(timestamp(sent), timestamp(due))"	error:type
+float	"seconds_between(sent, due)"	error:type
+float	"seconds_between(timestamp(sent), 5)"	error:type
+float	"seconds_between(timestamp(sent))"	error:argument
+float	"timestamp(due) - timestamp(sent)"	error:type
+timestamp	"timestamp(due) + 60"	error:type
 string	"lookup(status)"	error:argument
 string	"Trim(status)"	error:argument
 string	"not(true)"	error:syntax
