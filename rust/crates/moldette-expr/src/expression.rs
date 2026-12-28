@@ -7,7 +7,7 @@ use crate::checker::Checker;
 use crate::library::{Library, TextFunction};
 use crate::memo::{Memo, Missing};
 use crate::node::{Function, Node};
-use crate::number::{float_text, round, to_int, to_integer};
+use crate::number::{float_text, round, seconds_between, to_int, to_integer};
 use crate::parser::{Operator, parse};
 
 /// What an expression reads for one record, and the functions the caller runs.
@@ -168,6 +168,15 @@ impl<'a, 'e, F, E: Environment<'a, F>> Evaluation<'a, 'e, F, E> {
                 }
                 let value = Value::Str(Cow::Owned(joined));
                 self.environment.called("concat", Some(&value));
+                value
+            }
+            Node::SecondsBetween(from, to) => {
+                let (from, to) = (self.value(from)?, self.value(to)?);
+                let (Value::Timestamp(from), Value::Timestamp(to)) = (&*from, &*to) else {
+                    return Err(Missing::Absent);
+                };
+                let value = Value::Float(seconds_between(*from, *to));
+                self.environment.called("seconds_between", Some(&value));
                 value
             }
             Node::Call(function, argument) => {

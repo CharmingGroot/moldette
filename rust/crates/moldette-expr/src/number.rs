@@ -1,3 +1,5 @@
+use moldette_core::Timestamp;
+
 use crate::node::Rounding;
 
 /// The first double from which every double is an integer.
@@ -5,6 +7,9 @@ const INTEGERS_FROM: f64 = 9_007_199_254_740_992.0;
 
 /// Two to the 63rd power, the first double above the range of an `int`.
 const INT_END: f64 = 9_223_372_036_854_775_808.0;
+
+/// The nanoseconds of a second.
+const NANOS: i128 = 1_000_000_000;
 
 /// The integer equal to `value`, when it is in the range of an `int`.
 pub(crate) fn to_int(value: f64) -> Option<i64> {
@@ -18,6 +23,23 @@ pub(crate) fn to_integer(value: f64, rounding: Rounding) -> Option<i64> {
         Rounding::Down => value.floor(),
         Rounding::Up => value.ceil(),
     })
+}
+
+/// The double closest to the seconds from `from` to `to`.
+pub(crate) fn seconds_between(from: Timestamp, to: Timestamp) -> f64 {
+    let nanos = |time: Timestamp| i128::from(time.seconds()) * NANOS + i128::from(time.nanos());
+    let difference = nanos(to) - nanos(from);
+    if difference % NANOS == 0 {
+        return (difference / NANOS) as f64;
+    }
+    let closest = difference as f64 / NANOS as f64;
+    if closest.abs() < INTEGERS_FROM / NANOS as f64 {
+        return closest;
+    }
+    let sign = if difference < 0 { "-" } else { "" };
+    let (seconds, nanos) = (difference / NANOS, (difference % NANOS).abs());
+    let text = format!("{sign}{}.{nanos:09}", seconds.abs());
+    text.parse().unwrap_or(closest)
 }
 
 /// The text of a float in a response (`syntax/values.md`).
@@ -162,6 +184,23 @@ mod tests {
                 let expected = to_int(round(value, 0));
                 assert_eq!(to_integer(value, Rounding::Nearest), expected, "{value:?}");
             }
+        }
+    }
+
+    #[test]
+    fn gives_the_closest_double_to_a_time() {
+        let mut state = numbers(60_000);
+        let mut next = || state.next().expect("enough numbers");
+        for i in 0..20_000 {
+            let range = [100, 10_000_000, 400_000_000_000][i % 3];
+            let (seconds, nanos) = (next() % range, next() % 1_000_000_000);
+            let time = |seconds: u64, nanos: u64| {
+                Timestamp::new(seconds as i64, nanos as u32, 0).expect("a time")
+            };
+            let (from, to) = (time(0, 0), time(seconds, nanos));
+            let expected: f64 = format!("{seconds}.{nanos:09}").parse().expect("a number");
+            assert_eq!(seconds_between(from, to), expected);
+            assert_eq!(seconds_between(to, from), -expected);
         }
     }
 
