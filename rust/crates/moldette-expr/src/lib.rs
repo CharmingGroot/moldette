@@ -6,8 +6,7 @@
 //! conversions come from the caller, through [`Library`] and [`Environment`].
 //!
 //! `moldette-mapper` runs the expressions of a configuration. Use this crate
-//! through it; expressions are experimental, and this interface may change in
-//! any minor version.
+//! through it; this interface may change in any minor version.
 
 mod checker;
 mod expression;

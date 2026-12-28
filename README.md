@@ -217,7 +217,7 @@ records and find out why a field is empty:
 |---|---|
 | Input | JSON, CSV and other delimited text, `key=value` pairs, and anything a regular expression can read. One format can be nested in a field of another. |
 | Operations | trim, split, extract, replace, change case, look up in a table, classify by pattern, parse timestamps, combine fields |
-| Expressions (experimental) | calculate a value from several fields, like `round(float(price) * int(quantity), 2)`, with types checked before the first record |
+| Expressions | calculate a value from several fields, like `round(float(price) * int(quantity), 2)`, with types checked before the first record |
 | Missing values | try several fields in order, then a fallback, a default or a constant |
 | Conditions | apply a rule only when other fields equal a text, match a pattern, exist or hold a number above or below a limit |
 | Classification | find the first of many patterns and conditions that applies, and fill several fields from it, such as a code, a category and a level |

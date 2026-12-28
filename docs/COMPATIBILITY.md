@@ -12,7 +12,7 @@ against every later 1.x release.
 | Release | Can |
 |---|---|
 | patch, 1.2.0 to 1.2.1 | fix defects and update dependencies |
-| minor, 1.2 to 1.3 | also add keys, ops, formats, field types, options and API, and raise the minimum Rust version |
+| minor, 1.2 to 1.3 | also add keys, ops, formats, functions and operators of expressions, field types, options and API, and raise the minimum Rust version |
 | major, 1.x to 2.0 | also change or remove what this document covers |
 
 ## What is covered
@@ -42,8 +42,6 @@ behind a new key that is off by default.
 
 ## What is not covered
 
-- Expressions (`expr`, and `when` as a text), while they are marked
-  experimental
 - The text of messages, and the line and column they name
 - The output of `moldette explain`, `moldette check` and `moldette test`, apart
   from the exit status

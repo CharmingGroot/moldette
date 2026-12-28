@@ -134,8 +134,7 @@ impl Condition {
 
     /// Holds when the expression `text`, such as `float(total) > 100`, gives
     /// `true`, and not when it gives no value. The build fails when it is not a
-    /// valid expression of the type `bool`. Expressions are experimental
-    /// (#341).
+    /// valid expression of the type `bool` (#341).
     pub fn expression(text: impl Into<String>) -> Self {
         Self(Kind::Expression(text.into()))
     }

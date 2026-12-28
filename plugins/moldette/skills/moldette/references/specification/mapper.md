@@ -107,9 +107,8 @@ at most one `split` without `index` together (Lists).
 ### Expressions
 
 `expr` is a text with an expression (`expression.md`), which gives the value of
-the field from one or more fields of the record (#341). It is experimental, as
-that document says. The type of the expression MUST be the field type, with two
-exceptions:
+the field from one or more fields of the record (#341). The type of the
+expression MUST be the field type, with two exceptions:
 
 - a `string` is converted to the field type as a source text is
 - an `int` is converted to the closest double for a `float` field
@@ -144,9 +143,9 @@ rules:
 
 - a map with `field`, the parser field it tests, and exactly one test (#309)
 - a map with `all` or `any` alone (#318)
-- a text with an expression of the type `bool` (`expression.md`), which is
-  experimental (#341). The condition holds when the expression gives `true`,
-  and not when it gives `false`, is absent or fails.
+- a text with an expression of the type `bool` (`expression.md`, #341). The
+  condition holds when the expression gives `true`, and not when it gives
+  `false`, is absent or fails.
 
 | Key | Value | The condition holds when |
 |---|---|---|
