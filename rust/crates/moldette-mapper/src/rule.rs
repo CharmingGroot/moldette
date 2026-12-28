@@ -88,7 +88,7 @@ impl Rule {
     /// field's schema type, and an `int` to a `float`. Without a field that it
     /// needs, no source text is read, as for an absent `from`. The build fails
     /// when `text` is not a valid expression for the field, for a list field,
-    /// and with ops or a fallback. Expressions are experimental (#341).
+    /// and with ops or a fallback (#341).
     pub fn expression(target: impl Into<String>, text: impl Into<String>) -> Self {
         Self {
             expression: Some(text.into()),

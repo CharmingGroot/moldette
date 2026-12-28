@@ -14,9 +14,8 @@
 //!   read.
 //! - Rules are configuration keys, and `expr` calculates a value from several
 //!   fields, as in `float(price) * int(quantity)`. Expressions are
-//!   experimental and not yet in the Kotlin library (#341). A program can
-//!   register its own ops and input formats in the `Registry` of the `config`
-//!   module.
+//!   not yet in the Kotlin library (#341). A program can register its own ops
+//!   and input formats in the `Registry` of the `config` module.
 //! - The same configuration gives the same responses in this crate, in the
 //!   `moldette` command, in the `moldette-sidecar` HTTP server and in the
 //!   Kotlin library on the JVM. The library does no I/O and builds for

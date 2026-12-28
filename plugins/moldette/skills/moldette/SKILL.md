@@ -141,7 +141,7 @@ version is unknown.
   field may have several such rules, tried in order, and a rule without `when`
   goes last. There is no `not`: put a rule for the records to leave out first.
 - **A value calculated from several fields takes `expr`** in place of `from`,
-  from moldette 0.22, experimental: `expr: float(price) * int(quantity)`. A
+  from moldette 0.22: `expr: float(price) * int(quantity)`. A
   field is a text, so convert it with `int`, `float`, `bool`, `ip` or
   `timestamp` before arithmetic or an order comparison. `a ?? b` takes `b` when
   `a` has no value, `if(c, a, b)` chooses, and `concat(a, b)` joins texts. It

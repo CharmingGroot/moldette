@@ -31,6 +31,14 @@ specification 0.23, and 0.25.0 implements specification 0.24.
 
 ## Unreleased
 
+This release implements specification 0.24.
+
+### Changed
+
+- Expressions, in `expr` and in a `when` written as a text, are no longer
+  experimental. `COMPATIBILITY.md` covers them as it does the rest of a
+  configuration (#341).
+
 ## 0.25.0 (2026-12-28)
 
 This release implements specification 0.24.

@@ -768,8 +768,6 @@ the tests made for each field, with the text after each op.
 
 ### Expressions
 
-Expressions are experimental: a minor release may change what one means.
-
 `expr` takes the place of `from` when a value is calculated from several
 fields. A field is always a text, so a number is converted first, with `int`
 or `float`. The expression and its types are checked when the configuration is

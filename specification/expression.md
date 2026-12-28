@@ -10,9 +10,6 @@ This document defines the expressions of the `mapper` section (#341): the text
 of `expr`, which gives the value of a rule, and of a `when` written as a text,
 which gives a condition.
 
-Expressions are experimental. Until this note is removed, a `MINOR` version of
-the specification MAY change what an expression means.
-
 ## Out of scope
 
 Where a rule takes an expression, defined in `mapper.md`. The syntax of
