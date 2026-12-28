@@ -74,7 +74,8 @@ impl Diagnostic {
             | DiagnosticKind::UtcNameWithoutOffset(_)
             | DiagnosticKind::RepeatedRule { .. }
             | DiagnosticKind::RuleForEveryText(_)
-            | DiagnosticKind::FieldBeforeFallback(_) => Severity::Warning,
+            | DiagnosticKind::FieldBeforeFallback(_)
+            | DiagnosticKind::ExistsOfEmptyColumn(_) => Severity::Warning,
         }
     }
 
@@ -171,6 +172,10 @@ pub enum DiagnosticKind {
     /// the field is in the record, also when it does not convert (#341). A
     /// warning.
     FieldBeforeFallback(String),
+    /// An `exists` tests a field of a `delimited` format that has neither
+    /// `empty_as_none` nor `none_values`. An empty column is a text, so the
+    /// test holds for it (#360). A warning.
+    ExistsOfEmptyColumn(String),
 }
 
 impl fmt::Display for DiagnosticKind {
@@ -231,6 +236,10 @@ impl fmt::Display for DiagnosticKind {
             Self::FieldBeforeFallback(field) => write!(
                 f,
                 "a field before `??` in the expression of field `{field}` is taken also when its text does not convert; convert each side, as in `float(a) ?? float(b)`"
+            ),
+            Self::ExistsOfEmptyColumn(field) => write!(
+                f,
+                "`exists` holds for field `{field}` also when its column is empty; with `empty_as_none: true` in the parser, an empty column is absent"
             ),
         }
     }

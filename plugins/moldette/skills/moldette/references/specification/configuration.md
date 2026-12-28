@@ -1,8 +1,8 @@
 # Configuration
 
 Status: Draft\
-Version: 0.22\
-Date: 2026-12-24
+Version: 0.24\
+Date: 2026-12-28
 
 ## Scope
 
@@ -85,6 +85,7 @@ error fails the build and a warning does not.
 | a `template` names a parser field whose path has `-` | error |
 | a `when` tests a parser field whose path has `-` with another test than `exists`, or an expression reads it outside `exists` | error |
 | a classifier reads the text of a parser field whose path has `-`, or tests it with another test than `exists` | error |
+| `exists`, in an expression or in a `when`, names a field of a `delimited` format that has neither `empty_as_none: true` nor `none_values` | warning |
 | a branch of a `timestamp` format reads the last two digits of a year without the century or the full year of the same calendar | warning |
 | a branch of a `timestamp` format has the word `Z`, `UTC` or `GMT` as text and reads no offset, and the op or the function has an `offset` or a `time_zone` other than UTC | warning |
 | a rule of a `classify` op or a classifier has the same `pattern` as an earlier rule, or neither has one, and the earlier rule has no `when` or the same one | warning |

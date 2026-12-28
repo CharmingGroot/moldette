@@ -135,6 +135,63 @@ fn warns_about_a_field_before_the_last_fallback_of_a_converted_field() {
 }
 
 #[test]
+fn warns_about_exists_of_a_column_that_can_be_empty() {
+    let text = r#"schemas:
+  - name: order
+    version: 1
+    fields: [{name: sent, type: bool}, {name: team, type: string}]
+parser:
+  format: delimited
+  delimiter: ","
+  fields: {region: "0", sent_at: "1", note: "2"}
+mapper:
+  schema: {name: order, version: 1}
+  classifiers:
+    - from: region
+      fields: [team]
+      rules:
+        - {when: {field: note, exists: false}, values: {team: west}}
+        - {when: {any: [exists(note), region == "kr"]}, values: {team: east}}
+  rules:
+    - {target: sent, expr: 'exists(sent_at) && note != "test"', when: {field: team, exists: true}}
+    - {target: team, from: team}
+resp:
+  schema: {name: order, version: 1}
+"#;
+    let found = |text: &str| -> Vec<_> {
+        let report = Config::from_yaml(text).expect("valid YAML").check();
+        assert!(!report.has_errors(), "{report:?}");
+        (report.diagnostics().iter())
+            .map(|found| {
+                let line = found.position().expect("a position").line();
+                (found.kind().clone(), found.path().to_owned(), line)
+            })
+            .collect()
+    };
+    let warning = |field: &str, path: &str, line| {
+        let kind = DiagnosticKind::ExistsOfEmptyColumn(field.into());
+        (kind, path.to_owned(), line)
+    };
+    assert_eq!(
+        found(text),
+        [
+            warning("note", "mapper.classifiers[0].rules[0].when.field", 15),
+            warning("note", "mapper.classifiers[0].rules[1].when.any[0]", 16),
+            warning("sent_at", "mapper.rules[0].expr", 18),
+        ]
+    );
+
+    let delimited = "format: delimited\n  delimiter: \",\"\n";
+    for keys in [
+        format!("{delimited}  empty_as_none: true\n"),
+        format!("{delimited}  none_values: [\"-\"]\n"),
+        "format: kv\n  pair_delimiter: \" \"\n  key_value_delimiter: \"=\"\n".to_owned(),
+    ] {
+        assert_eq!(found(&text.replace(delimited, &keys)), []);
+    }
+}
+
+#[test]
 fn traces_the_fields_of_expressions() {
     let specs = build_yaml(ORDERS, &Registry::new()).expect("specs are built");
     let lineage = specs.lineage().expect("lineage");
