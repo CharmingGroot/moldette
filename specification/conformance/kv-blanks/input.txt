@@ -1,0 +1,8 @@
+id=A-1, buyer=North, total=12.50
+ 	id=A-2,	buyer="North, Inc", total=3
+id = "A-3" , buyer = Harbor , total = 4
+id= "A-4, B", , note=x, 
+id=A-5, buyer
+id=A-6, buyer= "North" Inc
+id=A-7, buyer= "North, total=1
+id=A-8, =x

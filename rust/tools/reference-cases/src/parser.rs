@@ -200,6 +200,38 @@ fn cases() -> Vec<(Value, Vec<String>)> {
             vec![],
         ),
         (
+            json!({"format": "kv", "pair": ",", "kv": "=", "fields": [["x", " a"]]}),
+            vec![],
+        ),
+        (
+            json!({"format": "kv", "pair": ",", "kv": "=", "fields": [["x", "a\t"]]}),
+            vec![],
+        ),
+        (
+            json!({"format": "kv", "pair": ",", "kv": "=", "fields": [["a", "a"], ["b", "b"], ["c", "c d"]]}),
+            blanks_around_pairs(),
+        ),
+        (
+            json!({"format": "kv", "pair": ",", "kv": "=", "value_end": "next_key", "fields": [["a", "a"], ["b", "b"], ["c", "c d"]]}),
+            blanks_around_pairs(),
+        ),
+        (
+            json!({"format": "kv", "pair": "\t", "kv": "=", "fields": [["a", "a"], ["b", "b"]]}),
+            vec![
+                "a=\tb=2".into(),
+                " a =1 \t b= \"x\ty\" ".into(),
+                "a=1\t \tb=2".into(),
+            ],
+        ),
+        (
+            json!({"format": "kv", "pair": ",", "kv": " ", "fields": [["a", "a"], ["b", "b"]]}),
+            vec![
+                "a 1,b 2".into(),
+                "a 1,\tb \t\"2\"".into(),
+                "a 1, b 2".into(),
+            ],
+        ),
+        (
             json!({"format": "regex", "pattern": "(?P<a>x", "fields": [["x", "a"]]}),
             vec![],
         ),
@@ -347,4 +379,33 @@ pub(crate) fn write() {
             println!("R\t{}\t{result}", json(&raw));
         }
     }
+}
+
+fn blanks_around_pairs() -> Vec<String> {
+    [
+        "a=1, b=2",
+        "a=1,\tb=2",
+        " \ta=1,b=2",
+        "a =1,b\t=2",
+        "a = 1 , b = 2 ",
+        "a=\"x, y\", b=\"z\"",
+        "a= \"x, y\", b=2",
+        "a=\"x\" , b=2",
+        "a \t= \"x\" ",
+        "a=1, c d = 3, b=2",
+        "a=1, c d , b=2",
+        "a , b=2",
+        "a=1, ",
+        "a=1, , b=2",
+        "a=1, =2",
+        "a=1,=2",
+        "a=\"x\" y, b=2",
+        "a= \"x\" y, b=2",
+        "a= \"x, b=2",
+        "a=x \"y\", b=2",
+        "a=\u{a0}1,\u{a0}b=2",
+        " \t",
+    ]
+    .map(String::from)
+    .to_vec()
 }

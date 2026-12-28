@@ -1435,6 +1435,57 @@ mod tests {
     }
 
     #[test]
+    fn kv_skips_blanks_around_keys_and_quoted_values() {
+        let cases = [
+            (',', "id=A-1, qty=2", Some("A-1"), Some("2")),
+            (',', " \tid=A-1,\tqty=2", Some("A-1"), Some("2")),
+            (',', "id =A-1,qty\t=2", Some("A-1"), Some("2")),
+            (',', "id = A-1 , qty = 2 ", Some(" A-1 "), Some(" 2 ")),
+            (',', r#"id= "A, 1" , qty="2" "#, Some("A, 1"), Some("2")),
+            (',', "id=A-1, ", Some("A-1"), None),
+            (',', "id=A-1, , qty=2", Some("A-1"), Some("2")),
+            (',', " \t", None, None),
+            (' ', "id=A-1 \tqty=2", Some("A-1"), Some("2")),
+            (' ', "id= qty=2", Some(""), Some("2")),
+            ('\t', "id=\t qty=2", Some(""), Some("2")),
+        ];
+        for value_end in [ValueEnd::PairDelimiter, ValueEnd::NextKey] {
+            for (pair_delimiter, raw, id, qty) in cases {
+                let spec = ParserSpec::builder(Format::Kv {
+                    pair_delimiter,
+                    key_value_delimiter: '=',
+                })
+                .field("id", "id")
+                .field("qty", "qty")
+                .value_end(value_end)
+                .build()
+                .expect("valid spec");
+                let record = spec.parse(raw).expect("valid record");
+                assert_eq!(record.get("id"), id, "{value_end:?} {raw:?}");
+                assert_eq!(record.get("qty"), qty, "{value_end:?} {raw:?}");
+                assert!(spec.unknown_fields(raw).is_empty(), "{raw:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn kv_rejects_keys_with_blanks_around_them() {
+        for path in [" id", "\tid", "id ", "id\t", " "] {
+            let result = ParserSpec::builder(Format::Kv {
+                pair_delimiter: ',',
+                key_value_delimiter: '=',
+            })
+            .field("id", path)
+            .build();
+            assert_eq!(
+                result.map(|_| ()),
+                Err(SpecError::InvalidPath(path.into())),
+                "{path:?}"
+            );
+        }
+    }
+
+    #[test]
     fn kv_values_up_to_the_next_key_contain_pair_delimiters() {
         let spec = ParserSpec::builder(LOGFMT)
             .field("id", "id")

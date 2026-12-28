@@ -31,6 +31,19 @@ specification 0.23, and 0.25.0 and 0.26.0 implement specification 0.24.
 
 ## Unreleased
 
+This release implements specification 0.25.
+
+### Changed
+
+- `moldette-parser`: spaces and tabs around a key of a `kv` record are not part
+  of the key, so `id=A-1, status=paid` has the key `status`, where it had
+  ` status`. They are also skipped around the quotes of a value: with them
+  before the quote the value was read as one without quotes, and with them
+  after it the record was `malformed`. A path that starts or ends with a space
+  or a tab is rejected, and a record such as `id= "A-1" x`, or with only blanks
+  as a key as in `id=A-1, =2`, is now `malformed`, as `id="A-1" x` and
+  `id=A-1,=2` are (#367).
+
 ## 0.26.0 (2026-12-28)
 
 This release implements specification 0.24.
