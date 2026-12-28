@@ -7,7 +7,9 @@ use moldette_mapper::{has_utc_name_without_offset, has_year_without_century};
 
 use crate::diagnostic::{Diagnostic, DiagnosticKind, Report};
 use crate::digest::condition_key;
-use crate::fields::{ConditionPart, condition_parts, list_field_names, parser_field_names};
+use crate::fields::{
+    ConditionPart, condition_parts, empty_text_columns, list_field_names, parser_field_names,
+};
 use crate::model::{
     CandidateEntry, ClassifierEntry, ConditionEntry, Config, MapperSection, OpEntry, RuleEntry,
     SchemaEntry, SourceEntry, TestEntry,
@@ -24,6 +26,8 @@ struct ConditionRead<'c> {
     position: Option<Position>,
     /// Whether the text is read, and not only that the field is there.
     reads_text: bool,
+    /// Whether `exists` tests the field.
+    tests_presence: bool,
 }
 
 impl Config {
@@ -69,6 +73,7 @@ impl Config {
             let lists = list_field_names(parser);
             classifier_list_sources(section, &lists, &mut diagnostics);
             list_sources(section, i, entry, &lists, &mut diagnostics);
+            tests_of_empty_columns(section, &empty_text_columns(parser), &mut diagnostics);
         }
         if let Some(section) = &self.mapper {
             timestamp_formats(section, &mut diagnostics);
@@ -107,6 +112,7 @@ impl Config {
                 DiagnosticKind::UnknownSourceField(_)
                     | DiagnosticKind::ListSourceInCondition { .. }
                     | DiagnosticKind::ListSourceInClassifier(_)
+                    | DiagnosticKind::ExistsOfEmptyColumn(_)
             );
             is_read && found.position().is_none()
         };
@@ -327,6 +333,38 @@ fn list_sources(
                     };
                     diagnostics.push(Diagnostic::new(kind, read.path, read.position));
                 }
+            }
+        }
+    }
+}
+
+/// Warns about an `exists` of a column that is there also when it is empty.
+fn tests_of_empty_columns(
+    section: &MapperSection,
+    columns: &[&str],
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let mut report = |name: &str, path, position| {
+        if columns.contains(&name) {
+            let kind = DiagnosticKind::ExistsOfEmptyColumn(name.to_owned());
+            diagnostics.push(Diagnostic::new(kind, path, position));
+        }
+    };
+    let is_test = |read: &ConditionRead<'_>| read.tests_presence;
+    for (i, classifier) in section.classifiers.iter().enumerate() {
+        for read in (classifier_conditions(classifier, i).into_iter()).filter(is_test) {
+            report(&read.field, read.path, read.position);
+        }
+    }
+    for (i, rule) in section.rules.iter().enumerate() {
+        for read in (rule_conditions(rule, i).into_iter()).filter(is_test) {
+            report(&read.field, read.path, read.position);
+        }
+        if let SourceEntry::Expression(text) = &rule.source {
+            let path = key_path(&index_path("mapper.rules", i), "expr");
+            let position = rule.source_positions.first().copied().flatten();
+            for name in ExpressionReads::of(text).unwrap_or_default().tested() {
+                report(name, path.clone(), position);
             }
         }
     }
@@ -617,8 +655,9 @@ fn source_fields<'c>(
         }
         SourceEntry::Expression(text) => {
             let path = key_path(path, "expr");
-            (expression_fields(text).into_iter())
-                .map(|(name, _)| (name, path.clone(), position(0)))
+            let reads = ExpressionReads::of(text).unwrap_or_default();
+            (reads.fields().iter())
+                .map(|name| (Cow::Owned(name.clone()), path.clone(), position(0)))
                 .collect()
         }
         SourceEntry::From(name) => vec![(name.into(), key_path(path, "from"), position(0))],
@@ -643,15 +682,6 @@ fn source_fields<'c>(
     }
 }
 
-/// The fields an expression names, each with whether its text is read. None
-/// for an expression that is not valid, which the build rejects.
-fn expression_fields(text: &str) -> Vec<(Cow<'_, str>, bool)> {
-    let reads = ExpressionReads::of(text).unwrap_or_default();
-    (reads.fields().iter())
-        .map(|name| (Cow::Owned(name.clone()), reads.texts().contains(name)))
-        .collect()
-}
-
 /// The parts of the `when` of the rule at `path`, each with its own path.
 fn when_parts<'c>(
     when: Option<&'c ConditionEntry>,
@@ -672,14 +702,16 @@ fn when_reads<'c>(when: Option<&'c ConditionEntry>, path: &str) -> Vec<Condition
                 path: key_path(&path, "field"),
                 position: tested.field_position,
                 reads_text: !matches!(tested.test, TestEntry::Exists(_)),
+                tests_presence: matches!(tested.test, TestEntry::Exists(_)),
             }),
             ConditionPart::Expression(text) => {
-                let fields = expression_fields(text).into_iter();
-                reads.extend(fields.map(|(field, reads_text)| ConditionRead {
-                    field,
+                let named = ExpressionReads::of(text).unwrap_or_default();
+                reads.extend(named.fields().iter().map(|field| ConditionRead {
+                    field: Cow::Owned(field.clone()),
                     path: path.clone(),
                     position: None,
-                    reads_text,
+                    reads_text: named.texts().contains(field),
+                    tests_presence: named.tested().contains(field),
                 }));
             }
         }

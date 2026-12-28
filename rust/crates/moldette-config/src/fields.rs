@@ -60,6 +60,25 @@ pub(crate) fn body_path(path: &str, index: usize) -> String {
     index_path(&key_path(path, "bodies"), index)
 }
 
+/// The fields of `delimited` sections in which an empty column is an empty
+/// text.
+pub(crate) fn empty_text_columns(section: &ParserSection) -> Vec<&str> {
+    let mut names: Vec<&str> = match section.format {
+        FormatEntry::Delimited { .. }
+            if !section.empty_as_none && section.none_values.is_empty() =>
+        {
+            (section.fields.iter())
+                .map(|(name, _)| name.as_str())
+                .collect()
+        }
+        _ => Vec::new(),
+    };
+    for body in &section.bodies {
+        names.extend(empty_text_columns(&body.parser));
+    }
+    names
+}
+
 pub(crate) fn list_field_names(section: &ParserSection) -> Vec<&str> {
     let mut names: Vec<&str> = match section.format {
         FormatEntry::Json => section

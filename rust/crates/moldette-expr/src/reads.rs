@@ -6,6 +6,7 @@ use crate::parser::{Literal, NamedValue, Operator, Syntax, SyntaxKind, parse};
 pub struct ExpressionReads {
     fields: Vec<String>,
     texts: Vec<String>,
+    tested: Vec<String>,
     timestamp_formats: Vec<TimestampFormats>,
     has_field_fallback: bool,
 }
@@ -40,6 +41,11 @@ impl ExpressionReads {
     /// `exists`.
     pub fn texts(&self) -> &[String] {
         &self.texts
+    }
+
+    /// The fields it names in `exists`.
+    pub fn tested(&self) -> &[String] {
+        &self.tested
     }
 
     pub fn timestamp_formats(&self) -> &[TimestampFormats] {
@@ -81,6 +87,7 @@ impl ExpressionReads {
                 for argument in arguments {
                     match argument.kind {
                         SyntaxKind::Field(field) if name == "exists" => {
+                            push_once(&mut self.tested, &field);
                             push_once(&mut self.fields, &field);
                         }
                         _ => self.add(argument),

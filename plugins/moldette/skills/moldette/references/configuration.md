@@ -865,6 +865,64 @@ after `>-`.
 `moldette explain` shows the fields that the expression read and the value of
 each function.
 
+#### Missing and empty values
+
+Three expressions give another result than they seem to when a value is missing
+or empty. This configuration has each of them next to its alternative.
+
+```yaml
+schemas:
+  - name: order
+    version: 1
+    fields:
+      - {name: id, type: string, required: true}
+      - {name: delivered, type: bool}
+      - {name: price_or_zero, type: float}
+      - {name: price, type: float}
+      - {name: unpaid, type: bool}
+      - {name: known_unpaid, type: bool}
+
+parser:
+  format: delimited
+  delimiter: ","
+  columns: [id, price, status, delivered_at]
+  fields: {id: id, listed: price, status: status, delivered_at: delivered_at}
+  empty_as_none: true
+
+mapper:
+  schema: {name: order, version: 1}
+  rules:
+    - {target: delivered, expr: exists(delivered_at)}
+    - {target: price_or_zero, expr: float(listed) ?? 0.0}
+    - {target: price, expr: 'if(exists(listed), float(listed), 0.0)'}
+    - {target: unpaid, expr: '(status ?? "") != "paid"'}
+    - {target: known_unpaid, expr: status != "paid"}
+
+resp:
+  schema: {name: order, version: 1}
+```
+
+```text input
+A-1,19.99,paid,2026-12-01
+A-2,,,
+A-3,n/a,sent,
+```
+
+```json output
+{"status":"ok","fields":{"id":"A-1","delivered":true,"price_or_zero":19.99,"price":19.99,"unpaid":false,"known_unpaid":false},"emptied":[]}
+{"status":"ok","fields":{"id":"A-2","delivered":false,"price_or_zero":0.0,"price":0.0,"unpaid":true},"emptied":[]}
+{"status":"ok","fields":{"id":"A-3","delivered":false,"price_or_zero":0.0,"unpaid":true,"known_unpaid":true},"emptied":["price"],"emptied_by":{"price":"type"}}
+```
+
+- An empty column is a text, so without `empty_as_none: true` in the parser
+  `exists(delivered_at)` is `true` for all three records. `moldette check` warns
+  about it.
+- `float(listed) ?? 0.0` also gives `0.0` for `n/a`, and the response does not
+  show it. `if(exists(listed), float(listed), 0.0)` replaces a missing price only,
+  and a price that is not a number is in `emptied`.
+- `status != "paid"` has no value for the second record, which has no `status`.
+  `(status ?? "") != "paid"` gives `true`.
+
 ### Classifiers
 
 A message often decides several fields at once, such as a code, a category and

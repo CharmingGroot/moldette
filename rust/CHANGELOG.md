@@ -39,6 +39,9 @@ This release implements specification 0.24.
   give an `int` (#358).
 - `moldette-mapper`: the function `seconds_between(from, to)` in expressions,
   the seconds from one timestamp to another as a `float` (#359).
+- `moldette-config`: the check warns about `exists` of a field of a `delimited`
+  format without `empty_as_none` or `none_values`, as it holds for an empty
+  column (`DiagnosticKind::ExistsOfEmptyColumn`, #360).
 
 ### Changed
 
