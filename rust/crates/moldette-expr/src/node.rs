@@ -67,13 +67,24 @@ impl Node {
     }
 }
 
+/// Which integer a number becomes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Rounding {
+    /// The closest one, and of two the one further from zero.
+    Nearest,
+    Down,
+    Up,
+}
+
 /// A function of one value.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Function {
     /// The conversion to a type other than `string`, named as the type.
     Convert(&'static str, Type),
     String,
+    /// A number rounded to a number of decimal places.
     Round(usize),
+    ToInteger(Rounding),
     /// A function of the library with its name and position.
     Library(&'static str, usize),
 }
@@ -83,7 +94,9 @@ impl Function {
         match self {
             Self::Convert(name, _) | Self::Library(name, _) => name,
             Self::String => "string",
-            Self::Round(_) => "round",
+            Self::Round(_) | Self::ToInteger(Rounding::Nearest) => "round",
+            Self::ToInteger(Rounding::Down) => "floor",
+            Self::ToInteger(Rounding::Up) => "ceil",
         }
     }
 }

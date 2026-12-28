@@ -1,3 +1,5 @@
+use crate::node::Rounding;
+
 /// The first double from which every double is an integer.
 const INTEGERS_FROM: f64 = 9_007_199_254_740_992.0;
 
@@ -7,6 +9,15 @@ const INT_END: f64 = 9_223_372_036_854_775_808.0;
 /// The integer equal to `value`, when it is in the range of an `int`.
 pub(crate) fn to_int(value: f64) -> Option<i64> {
     (value.fract() == 0.0 && (-INT_END..INT_END).contains(&value)).then_some(value as i64)
+}
+
+/// `value` without a fraction, when it is in the range of an `int`.
+pub(crate) fn to_integer(value: f64, rounding: Rounding) -> Option<i64> {
+    to_int(match rounding {
+        Rounding::Nearest => value.round(),
+        Rounding::Down => value.floor(),
+        Rounding::Up => value.ceil(),
+    })
 }
 
 /// The text of a float in a response (`syntax/values.md`).
@@ -138,6 +149,18 @@ mod tests {
                         "round({value:?}, {digits})"
                     );
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn rounds_to_an_integer_like_to_no_decimal_places() {
+        for (i, bits) in numbers(20_000).enumerate() {
+            let halves = (bits % 1_000_000) as f64 / 2.0;
+            let near = f64::from_bits(halves.to_bits() - (i % 2) as u64);
+            for value in [halves, -halves, near, -near, f64::from_bits(bits)] {
+                let expected = to_int(round(value, 0));
+                assert_eq!(to_integer(value, Rounding::Nearest), expected, "{value:?}");
             }
         }
     }

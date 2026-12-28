@@ -1,8 +1,8 @@
 # Expressions
 
 Status: Draft\
-Version: 0.23\
-Date: 2026-12-25
+Version: 0.24\
+Date: 2026-12-28
 
 ## Scope
 
@@ -157,7 +157,8 @@ An argument in *italics* MUST be a literal.
 | `extract(a, `*pattern*`)`, `replace(a, `*pattern*`, `*with*`)` | the same |
 | `concat(a, ...)` | one or more `string` joined |
 | `matches(a, `*pattern*`)` | `bool`: whether the pattern matches anywhere in a `string` |
-| `round(a)`, `round(a, `*digits*`)` | `float`: a number rounded to `digits` decimal places, 0 to 15, or 0 without it |
+| `round(a)`, `floor(a)`, `ceil(a)` | `int`: a number rounded to the closest integer, down, or up; an `int` as is |
+| `round(a, `*digits*`)` | `float`: a number rounded to `digits` decimal places, 0 to 15; an `int` is converted first |
 | `if(c, a, b)` | `a` when the `bool` `c` is `true`, `b` when it is `false`; `a` and `b` are of one type, or two numbers, as for `??` |
 | `exists(field)` | `bool`: whether the field is in the record; it takes the name of a field |
 
@@ -170,9 +171,13 @@ An argument in *italics* MUST be a literal.
   `timestamp`, without quotes (`syntax/values.md`, `syntax/timestamps.md`), the
   decimal digits of an `int`, and `true` or `false`.
 - `round` rounds the exact value of the double. A value exactly between two
-  results is rounded away from zero. The result is the closest double, and
-  `0.0` rather than `-0.0`. So `round(2.675, 2)` is `2.67`, as the double is
-  less than 2.675, and `round(0.125, 2)` is `0.13`.
+  results is rounded away from zero. With `digits`, the result is the closest
+  double, and `0.0` rather than `-0.0`. So `round(2.675, 2)` is `2.67`, as the
+  double is less than 2.675, and `round(0.125, 2)` is `0.13`.
+- `floor` gives the greatest integer that is not above the value, and `ceil`
+  the least that is not below it. So `floor(-2.1)` is `-3`.
+- `round` without `digits`, `floor` and `ceil` fail when the result is out of
+  the range of `int`.
 - The limits of `syntax/regex.md` apply to the patterns. Each call takes at
   most `backtrack_steps` steps for one record.
 

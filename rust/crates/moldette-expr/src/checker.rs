@@ -1,7 +1,7 @@
 use moldette_core::{ExpressionError, ExpressionErrorKind, SpecError, Type, Value};
 
 use crate::library::{Library, TextFunction};
-use crate::node::{Function, Node};
+use crate::node::{Function, Node, Rounding};
 use crate::parser::{Literal, Named, NamedValue, Operator, Syntax, SyntaxKind};
 
 /// The most decimal places `round` takes.
@@ -200,22 +200,39 @@ impl<'l, L: Library> Checker<'l, L> {
             }
             "round" => {
                 arguments.expect(1..=2)?;
-                let argument = arguments.next()?;
-                let argument_offset = argument.offset;
-                let (node, ty) = self.check(argument)?;
-                if !is_number(ty) {
-                    return Err(type_error(needs_number("round", ty), argument_offset));
-                }
-                let digits = if arguments.count == 2 {
-                    arguments.integer(0..=MAX_DIGITS)?
+                let node = self.numeric("round", arguments.next()?)?;
+                let (function, ty) = if arguments.count == 2 {
+                    let digits = arguments.integer(0..=MAX_DIGITS)?;
+                    (Function::Round(digits), Type::Float)
                 } else {
-                    0
+                    (Function::ToInteger(Rounding::Nearest), Type::Int)
                 };
-                let call = Node::Call(Function::Round(digits), Box::new(node));
-                Ok((call, Type::Float))
+                Ok((Node::Call(function, Box::new(node)), ty))
             }
+            "floor" => self.integer("floor", Rounding::Down, arguments),
+            "ceil" => self.integer("ceil", Rounding::Up, arguments),
             _ => self.text_function(name, arguments, named),
         }
+    }
+
+    fn numeric(&mut self, name: &str, argument: Syntax) -> Result<Node, ExpressionError> {
+        let offset = argument.offset;
+        match self.check(argument)? {
+            (node, ty) if is_number(ty) => Ok(node),
+            (_, ty) => Err(type_error(needs_number(name, ty), offset)),
+        }
+    }
+
+    fn integer(
+        &mut self,
+        name: &str,
+        rounding: Rounding,
+        mut arguments: Arguments<'_>,
+    ) -> Result<Typed, ExpressionError> {
+        arguments.expect(1..=1)?;
+        let node = self.numeric(name, arguments.next()?)?;
+        let call = Node::Call(Function::ToInteger(rounding), Box::new(node));
+        Ok((call, Type::Int))
     }
 
     /// The conversion of a text or a number to `ty`.

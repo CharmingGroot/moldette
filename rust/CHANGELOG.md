@@ -31,6 +31,20 @@ specification 0.23.
 
 ## Unreleased
 
+This release implements specification 0.24.
+
+### Added
+
+- `moldette-mapper`: the functions `floor` and `ceil` in expressions, which
+  give an `int` (#358).
+
+### Changed
+
+- `moldette-mapper`: `round(a)` in an expression gives an `int`, where it gave
+  a `float`, so `string(round(a))` is `93` and no longer `93.0`, and a value
+  out of the range of `int` has no result. `round(a, 0)` gives the `float`
+  (#358).
+
 ## 0.24.0 (2026-12-27)
 
 This release implements specification 0.23.
