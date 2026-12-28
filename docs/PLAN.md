@@ -115,8 +115,8 @@ backtracking patterns release `v0.16.0`, the year parts and line limit
 release `v0.17.0`, the conditions release `v0.18.0`, the classifiers release
 `v0.19.0`, the rule checks release `v0.20.0`, the library use release
 `v0.21.0`, the expressions release `v0.22.0`, the faster expressions
-release `v0.23.0`, the public types release `v0.24.0` and the settled
-expressions release `v0.25.0`.
+release `v0.23.0`, the public types release `v0.24.0`, the settled
+expressions release `v0.25.0` and the stable expressions release `v0.26.0`.
 
 ### M0 core
 
@@ -351,7 +351,12 @@ expressions release `v0.25.0`.
 3. a warning about `exists` of a column that can be empty (#360)
 4. `CHANGELOG.md` and the plugin version updated; release 0.25.0, confirmed by the maintainer first
 
-## After v0.25
+### v0.26 stable expressions
+
+1. the experimental mark of expressions removed, after a check on public data sets (#341)
+2. `CHANGELOG.md` and the plugin version updated; release 0.26.0, confirmed by the maintainer first
+
+## After v0.26
 
 | Item | Content |
 |---|---|
