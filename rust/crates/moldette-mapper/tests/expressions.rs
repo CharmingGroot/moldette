@@ -292,3 +292,63 @@ fn a_rule_shares_nothing_with_a_classifier_that_gives_the_field_it_reads() {
     assert_eq!(mapped.get("tier"), Some(&Value::Str("false".into())));
     assert_eq!(mapped.get("code"), Some(&Value::Str("B".into())));
 }
+
+#[test]
+fn gives_the_least_the_greatest_the_absolute_value_and_a_power() {
+    let spec = |text: &str| {
+        let schema = OutputSchema::builder("order", 1)
+            .field(Field::new("total", Type::Float))
+            .build()
+            .expect("valid schema");
+        MapperSpec::builder(schema)
+            .rule(Rule::expression("total", text))
+            .build()
+    };
+    let record = record(&[
+        ("total", "820"),
+        ("counted", "7"),
+        ("expected", "12"),
+        ("weeks", "2"),
+        ("least", "-9223372036854775808"),
+        ("status", "paid"),
+    ]);
+    for (text, expected) in [
+        ("min(float(total) * 0.1, 50)", Some(50.0)),
+        ("min(float(total) * 0.01, 50)", Some(8.2)),
+        ("max(int(counted), int(expected), 9)", Some(12.0)),
+        ("min(int(counted), int(expected), 9)", Some(7.0)),
+        ("min(0.0, -0.0)", Some(0.0)),
+        ("max(-0.0, 0.0)", Some(-0.0)),
+        ("min(int(counted), int(absent))", None),
+        ("abs(int(counted) - int(expected))", Some(5.0)),
+        ("abs(-1.5)", Some(1.5)),
+        ("abs(int(least))", None),
+        ("abs(int(least)) ?? 0", Some(0.0)),
+        ("pow(0.5, int(weeks))", Some(0.25)),
+        ("pow(1.1, 10)", Some(2.593_742_460_100_002_3)),
+        ("pow(int(weeks), 0.5)", Some(std::f64::consts::SQRT_2)),
+        ("pow(-8, 0.5)", None),
+        ("pow(10, 400) ?? 1", Some(1.0)),
+    ] {
+        let spec = spec(text).expect("valid rule");
+        let mapped = spec.map(&record);
+        let bits = mapped.get("total").map(|value| match value {
+            Value::Float(value) => value.to_bits(),
+            other => panic!("{text} gives {other:?}"),
+        });
+        assert_eq!(bits, expected.map(f64::to_bits), "{text}");
+    }
+    for (text, kind) in [
+        ("min(1)", ExpressionErrorKind::Argument),
+        ("max(1, status)", ExpressionErrorKind::Type),
+        ("abs(status)", ExpressionErrorKind::Type),
+        ("abs(1, 2)", ExpressionErrorKind::Argument),
+        ("pow(2)", ExpressionErrorKind::Argument),
+        ("pow(2, status)", ExpressionErrorKind::Type),
+    ] {
+        let Err(SpecError::InvalidExpression { error, .. }) = spec(text) else {
+            panic!("{text} is rejected");
+        };
+        assert_eq!(error.kind(), kind, "{text}");
+    }
+}

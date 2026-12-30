@@ -6,8 +6,8 @@ use moldette_core::{ExpressionError, ExpressionErrorKind, Timestamp, Type, Value
 use crate::checker::Checker;
 use crate::library::{Library, TextFunction};
 use crate::memo::{Memo, Missing};
-use crate::node::{Function, Node};
-use crate::number::{float_text, round, seconds_between, to_int, to_integer};
+use crate::node::{Extreme, Function, Node};
+use crate::number::{float_text, power, round, seconds_between, to_int, to_integer};
 use crate::parser::{Operator, parse};
 
 /// What an expression reads for one record, and the functions the caller runs.
@@ -143,7 +143,11 @@ impl<'a, 'e, F, E: Environment<'a, F>> Evaluation<'a, 'e, F, E> {
         Ok(Cow::Owned(match node {
             Node::Literal(value) => borrowed(value),
             Node::Field(name) => Value::Str(self.environment.text(name).ok_or(Missing::Absent)?),
-            Node::ToFloat(_) | Node::Negate(_) | Node::Arithmetic(..) => self.number(node)?.into(),
+            Node::ToFloat(_)
+            | Node::Negate(_)
+            | Node::Arithmetic(..)
+            | Node::Power(..)
+            | Node::Extreme(..) => self.number(node)?.into(),
             Node::Coalesce(first, second) => {
                 return self
                     .value(first)
@@ -280,6 +284,30 @@ impl<'a, 'e, F, E: Environment<'a, F>> Evaluation<'a, 'e, F, E> {
                 self.environment.called("if", Some(&number.into()));
                 number
             }
+            Node::Power(base, exponent) => {
+                let (base, exponent) = (self.number(base)?, self.number(exponent)?);
+                let value = power(base.to_f64(), exponent.to_f64()).map(Value::Float);
+                self.environment.called("pow", value.as_ref());
+                Number::of(&value.ok_or(Missing::Failed("pow"))?)?
+            }
+            Node::Extreme(extreme, parts) => {
+                let mut chosen: Option<Number> = None;
+                for part in parts {
+                    let number = self.number(part)?;
+                    let is_closer = |current: Number| match number.order(current) {
+                        Some(Ordering::Less) => *extreme == Extreme::Least,
+                        Some(Ordering::Greater) => *extreme == Extreme::Greatest,
+                        _ => false,
+                    };
+                    if chosen.is_none_or(is_closer) {
+                        chosen = Some(number);
+                    }
+                }
+                let number = chosen.ok_or(Missing::Absent)?;
+                self.environment
+                    .called(extreme.name(), Some(&number.into()));
+                number
+            }
             Node::Literal(value) => Number::of(value)?,
             _ => Number::of(&*self.value(node)?)?,
         })
@@ -329,6 +357,9 @@ impl<'a, 'e, F, E: Environment<'a, F>> Evaluation<'a, 'e, F, E> {
                 to_integer(value, rounding).map(Value::Int)
             }
             (Function::ToInteger(_), value) => Some(value),
+            (Function::Abs, Value::Int(value)) => value.checked_abs().map(Value::Int),
+            (Function::Abs, Value::Float(value)) => Some(Value::Float(value.abs())),
+            (Function::Abs, _) => None,
             (Function::Library(..), _) => None,
         }
     }

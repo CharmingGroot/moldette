@@ -42,6 +42,13 @@ pub(crate) fn seconds_between(from: Timestamp, to: Timestamp) -> f64 {
     text.parse().unwrap_or(closest)
 }
 
+/// `base` raised to `exponent`, when the result is a number. The algorithm
+/// is the same on every platform, which that of the standard library is not.
+pub(crate) fn power(base: f64, exponent: f64) -> Option<f64> {
+    let value = libm::pow(base, exponent);
+    value.is_finite().then_some(value)
+}
+
 /// The text of a float in a response (`syntax/values.md`).
 pub(crate) fn float_text(value: f64) -> String {
     let scientific = shortest(value);
@@ -201,6 +208,22 @@ mod tests {
             let expected: f64 = format!("{seconds}.{nanos:09}").parse().expect("a number");
             assert_eq!(seconds_between(from, to), expected);
             assert_eq!(seconds_between(to, from), -expected);
+        }
+    }
+
+    #[test]
+    fn raises_to_a_power() {
+        assert_eq!(power(2.0, 10.0), Some(1024.0));
+        assert_eq!(power(0.0, 0.0), Some(1.0));
+        assert_eq!(power(1.1, 10.0), Some(2.593_742_460_100_002_3));
+        assert_eq!(power(-8.0, 0.5), None);
+        assert_eq!(power(0.0, -1.0), None);
+        assert_eq!(power(10.0, 400.0), None);
+        for bits in numbers(20_000) {
+            let value = (bits % 1_000_000_007) as f64 / 7.0;
+            assert_eq!(power(value, 1.0), Some(value));
+            assert_eq!(power(value, 2.0), Some(value * value));
+            assert_eq!(power(value, 0.5), Some(value.sqrt()));
         }
     }
 

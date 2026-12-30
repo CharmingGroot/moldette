@@ -4,7 +4,7 @@ use moldette_core::{Type, Value};
 
 use crate::expression::Expression;
 use crate::library::TextFunction;
-use crate::node::{Function, Node, Rounding};
+use crate::node::{Extreme, Function, Node, Rounding};
 use crate::parser::Operator;
 
 /// Finds the parts that `expressions` have in common, such as a pattern that
@@ -50,6 +50,9 @@ enum Operation {
     If,
     Concat,
     SecondsBetween,
+    Power,
+    Extreme(Extreme),
+    Abs,
     Convert(Type),
     String,
     Round(usize),
@@ -183,6 +186,9 @@ fn operation(node: &Node, declared: &[TextFunction]) -> Option<Operation> {
         Node::If(_) => Operation::If,
         Node::Concat(_) => Operation::Concat,
         Node::SecondsBetween(..) => Operation::SecondsBetween,
+        Node::Power(..) => Operation::Power,
+        Node::Extreme(extreme, _) => Operation::Extreme(*extreme),
+        Node::Call(Function::Abs, _) => Operation::Abs,
         Node::Call(Function::Convert(_, ty), _) => Operation::Convert(*ty),
         Node::Call(Function::String, _) => Operation::String,
         Node::Call(Function::Round(digits), _) => Operation::Round(*digits),

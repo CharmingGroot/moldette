@@ -1,7 +1,7 @@
 # moldette specification
 
 Status: Draft\
-Version: 0.25\
+Version: 0.26\
 Date: 2026-12-28
 
 This directory defines what every implementation of moldette does: which
@@ -60,6 +60,7 @@ version.
 | 0.23 | spaces and tabs around the quotes of a `delimited` column, which made the column one without quotes or the record `malformed` (#350); a chain of `&&` or `||` in an expression is one level deep (#341) |
 | 0.24 | in expressions, `round` without `digits` gives an `int`, where it gave a `float`, and the functions `floor` and `ceil` (#358); the function `seconds_between` in expressions (#359); the warning of the configuration check about `exists` of a column that can be empty (#360) |
 | 0.25 | spaces and tabs around the keys and the quoted values of a `kv` record, which were part of the key or the value or made the record `malformed` (#367) |
+| 0.26 | the functions `min`, `max`, `abs` and `pow` in expressions (#373) |
 
 Each implementation records the specification version it implements in its
 README and CHANGELOG. A release of an implementation that fixes a difference

@@ -11,6 +11,7 @@ keywords = ["etl", "expression", "mapping", "language"]
 categories = ["parser-implementations", "text-processing"]
 
 [dependencies]
+libm = "0.2.16"
 moldette-core = { workspace = true }
 
 [dev-dependencies]

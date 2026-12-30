@@ -385,6 +385,73 @@ float	"seconds_between(timestamp(sent), 5)"	error:type
 float	"seconds_between(timestamp(sent))"	error:argument
 float	"timestamp(due) - timestamp(sent)"	error:type
 timestamp	"timestamp(due) + 60"	error:type
+int	"min(int(quantity), int(amount))"	int:3
+int	"max(int(quantity), int(amount))"	int:50
+int	"min(3, 1, 2)"	int:1
+int	"max(3, 1, 2)"	int:3
+int	"min(int(max), int(min))"	int:-9223372036854775808
+int	"max(int(max), int(min))"	int:9223372036854775807
+float	"min(float(price), 20)"	float:19.99
+float	"max(float(price), 20)"	float:20.0
+float	"min(float(price) * 0.1, 50)"	float:1.9989999999999999
+float	"min(1, 2)"	float:1.0
+float	"min(0.0, -0.0)"	float:0.0
+float	"min(-0.0, 0.0)"	float:-0.0
+float	"max(0.0, -0.0)"	float:0.0
+float	"max(9007199254740993, 9007199254740992.0)"	float:9007199254740992.0
+float	"max(1, 2.5, 2)"	float:2.5
+string	"string(max(1, 2.5))"	string:"2.5"
+bool	"min(2, 1) == 1"	bool:true
+int	"min(int(max), max(1, 2))"	int:2
+int	"min(int(quantity), int(missing))"	none
+int	"min(int(missing), int(bad))"	none
+int	"min(int(bad), int(missing))"	emptied:type
+int	"min(int(quantity), int(missing)) ?? 0"	int:0
+int	"max(float(price), 20)"	error:type
+int	"min(1, status)"	error:type
+timestamp	"min(timestamp(sent), timestamp(due))"	error:type
+int	"min(1)"	error:argument
+int	"max()"	error:argument
+int	"abs(-5)"	int:5
+int	"abs(5)"	int:5
+int	"abs(int(quantity) - int(amount))"	int:47
+int	"abs(int(min) + 1)"	int:9223372036854775807
+int	"abs(int(min))"	emptied:abs
+int	"abs(int(min)) ?? 0"	int:0
+float	"abs(-1.5)"	float:1.5
+float	"abs(-0.0)"	float:0.0
+float	"abs(-5)"	float:5.0
+int	"abs(int(missing))"	none
+int	"abs(int(bad))"	emptied:type
+int	"abs(-1.5)"	error:type
+int	"abs(status)"	error:type
+int	"abs(1, 2)"	error:argument
+float	"pow(2, 10)"	float:1024.0
+float	"pow(2, 0.5)"	float:1.4142135623730951
+float	"pow(4, 0.5)"	float:2.0
+float	"pow(0.5, 2)"	float:0.25
+float	"pow(10, -2)"	float:0.01
+float	"pow(-2, 3)"	float:-8.0
+float	"pow(0, 0)"	float:1.0
+float	"pow(-0.0, 3)"	float:-0.0
+float	"pow(1.1, 10)"	float:2.5937424601000023
+float	"pow(2, 0.1)"	float:1.0717734625362931
+float	"pow(10, 0.3)"	float:1.9952623149688795
+float	"pow(1.0001, 10000)"	float:2.7181459268249255
+float	"pow(float(price), int(quantity))"	float:7988.005998999998
+float	"pow(0.5, seconds_between(timestamp(due), timestamp(sent)) / 3600)"	float:1.0001925594206744
+int	"round(pow(2, 10))"	int:1024
+float	"pow(-8, 0.5)"	emptied:pow
+float	"pow(0, -1)"	emptied:pow
+float	"pow(10, 400)"	emptied:pow
+float	"pow(10, 400) ?? 0.0"	float:0.0
+float	"pow(2, int(missing))"	none
+float	"pow(float(missing), int(bad))"	none
+float	"pow(float(bad), int(missing))"	emptied:type
+int	"pow(2, 10)"	error:type
+float	"pow(2, status)"	error:type
+float	"pow(2)"	error:argument
+float	"pow(2, 3, 4)"	error:argument
 string	"lookup(status)"	error:argument
 string	"Trim(status)"	error:argument
 string	"not(true)"	error:syntax

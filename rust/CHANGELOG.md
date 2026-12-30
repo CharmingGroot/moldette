@@ -32,6 +32,14 @@ specification 0.23, 0.25.0 and 0.26.0 implement specification 0.24, and
 
 ## Unreleased
 
+### Added
+
+- `moldette-mapper`: the functions `min(a, b, ...)`, `max(a, b, ...)`,
+  `abs(a)` and `pow(base, exponent)` in expressions (#373). `min` and `max`
+  give an `int` for `int` arguments, or else a `float`, and `pow` a `float`.
+  `pow` gives the same double on every platform, for which `moldette-expr`
+  depends on `libm`.
+
 ## 0.27.0 (2026-12-28)
 
 This release implements specification 0.25.

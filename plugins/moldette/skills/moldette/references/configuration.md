@@ -844,6 +844,11 @@ backticks.
 `ceil(int(quantity) / 12)`. `seconds_between(from, to)` gives the time between
 two timestamps, so the hours from an order to its delivery are
 `round(seconds_between(timestamp(ordered_at), timestamp(delivered_at)) / 3600, 1)`.
+`min(a, b, ...)` and `max(a, b, ...)` give the least and the greatest of two or
+more numbers, so a discount of 10 %, at most 50, is
+`min(float(total) * 0.1, 50)`. `abs(a)` gives a number without its sign, and
+`pow(base, exponent)` a power as a `float`: `pow(0.5, weeks)` is halved for
+each week.
 The functions and the rules for missing values are in
 [expression.md](../specification/expression.md).
 
