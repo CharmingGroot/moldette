@@ -157,6 +157,9 @@ An argument in *italics* MUST be a literal.
 | `round(a)`, `floor(a)`, `ceil(a)` | `int`: a number rounded to the closest integer, down, or up; an `int` as is |
 | `round(a, `*digits*`)` | `float`: a number rounded to `digits` decimal places, 0 to 15; an `int` is converted first |
 | `seconds_between(from, to)` | `float`: the seconds from one `timestamp` to another, negative when `to` is earlier |
+| `min(a, b, ...)`, `max(a, b, ...)` | the least or the greatest of two or more numbers: an `int` for `int` arguments, or else a `float` |
+| `abs(a)` | a number without its sign, of the same type |
+| `pow(base, exponent)` | `float`: a number raised to a power; an `int` is converted first |
 | `if(c, a, b)` | `a` when the `bool` `c` is `true`, `b` when it is `false`; `a` and `b` are of one type, or two numbers, as for `??` |
 | `exists(field)` | `bool`: whether the field is in the record; it takes the name of a field |
 
@@ -178,6 +181,15 @@ An argument in *italics* MUST be a literal.
   the range of `int`.
 - `seconds_between` gives the double closest to the exact difference of the
   two instants, their nanoseconds included. The offsets do not matter.
+- `min` and `max` convert each `int` to the closest double when one argument
+  is a `float`. Of equal arguments they give the first, so `min(0.0, -0.0)` is
+  `0.0`.
+- `abs` fails for the least `int`, whose result is out of the range of `int`.
+  `abs(-0.0)` is `0.0`.
+- `pow` gives the double that the function `pow` of FreeBSD msun (`e_pow.c`)
+  gives for the two doubles, on every platform. `pow(0, 0)` is `1.0`. It fails
+  when the result is not a finite number, as for `pow(-8, 0.5)`, `pow(0, -1)`
+  and `pow(10, 400)`.
 - The limits of `syntax/regex.md` apply to the patterns. Each call takes at
   most `backtrack_steps` steps for one record.
 

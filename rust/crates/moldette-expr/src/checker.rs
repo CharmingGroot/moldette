@@ -1,7 +1,7 @@
 use moldette_core::{ExpressionError, ExpressionErrorKind, SpecError, Type, Value};
 
 use crate::library::{Library, TextFunction};
-use crate::node::{Function, Node, Rounding};
+use crate::node::{Extreme, Function, Node, Rounding};
 use crate::parser::{Literal, Named, NamedValue, Operator, Syntax, SyntaxKind};
 
 /// The most decimal places `round` takes.
@@ -216,6 +216,25 @@ impl<'l, L: Library> Checker<'l, L> {
                 };
                 Ok((Node::Call(function, Box::new(node)), ty))
             }
+            "min" => self.extreme(Extreme::Least, arguments),
+            "max" => self.extreme(Extreme::Greatest, arguments),
+            "abs" => {
+                arguments.expect(1..=1)?;
+                let argument = arguments.next()?;
+                let offset = argument.offset;
+                match self.check(argument)? {
+                    (node, ty) if is_number(ty) => {
+                        Ok((Node::Call(Function::Abs, Box::new(node)), ty))
+                    }
+                    (_, ty) => Err(type_error(needs_number("abs", ty), offset)),
+                }
+            }
+            "pow" => {
+                arguments.expect(2..=2)?;
+                let base = self.numeric("pow", arguments.next()?)?;
+                let exponent = self.numeric("pow", arguments.next()?)?;
+                Ok((Node::Power(Box::new(base), Box::new(exponent)), Type::Float))
+            }
             "floor" => self.integer("floor", Rounding::Down, arguments),
             "ceil" => self.integer("ceil", Rounding::Up, arguments),
             _ => self.text_function(name, arguments, named),
@@ -228,6 +247,30 @@ impl<'l, L: Library> Checker<'l, L> {
             (node, ty) if is_number(ty) => Ok(node),
             (_, ty) => Err(type_error(needs_number(name, ty), offset)),
         }
+    }
+
+    /// `min` or `max`: an `int` for `int` arguments, or else a `float`.
+    fn extreme(
+        &mut self,
+        extreme: Extreme,
+        arguments: Arguments<'_>,
+    ) -> Result<Typed, ExpressionError> {
+        arguments.expect(2..=usize::MAX)?;
+        let mut parts = Vec::with_capacity(arguments.count);
+        for argument in arguments.values {
+            let offset = argument.offset;
+            let part = self.check(argument)?;
+            if !is_number(part.1) {
+                return Err(type_error(needs_number(extreme.name(), part.1), offset));
+            }
+            parts.push(part);
+        }
+        if parts.iter().all(|(_, ty)| *ty == Type::Int) {
+            let parts = parts.into_iter().map(|(node, _)| node).collect();
+            return Ok((Node::Extreme(extreme, parts), Type::Int));
+        }
+        let parts = parts.into_iter().map(to_float).collect();
+        Ok((Node::Extreme(extreme, parts), Type::Float))
     }
 
     fn integer(

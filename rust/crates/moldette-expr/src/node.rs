@@ -23,6 +23,9 @@ pub(crate) enum Node {
     If(Box<[Node; 3]>),
     Concat(Vec<Node>),
     SecondsBetween(Box<Node>, Box<Node>),
+    Power(Box<Node>, Box<Node>),
+    /// Two or more numbers of one type.
+    Extreme(Extreme, Vec<Node>),
     Call(Function, Box<Node>),
     /// A part that occurs more than once, with its position in a
     /// [`Memo`](crate::Memo).
@@ -43,9 +46,12 @@ impl Node {
             | Self::Compare(_, left, right)
             | Self::CompareNumbers(_, left, right)
             | Self::Arithmetic(_, left, right)
-            | Self::SecondsBetween(left, right) => vec![left, right],
+            | Self::SecondsBetween(left, right)
+            | Self::Power(left, right) => vec![left, right],
             Self::If(parts) => parts.iter().collect(),
-            Self::And(parts) | Self::Or(parts) | Self::Concat(parts) => parts.iter().collect(),
+            Self::And(parts) | Self::Or(parts) | Self::Concat(parts) | Self::Extreme(_, parts) => {
+                parts.iter().collect()
+            }
         }
     }
 
@@ -63,9 +69,12 @@ impl Node {
             | Self::Compare(_, left, right)
             | Self::CompareNumbers(_, left, right)
             | Self::Arithmetic(_, left, right)
-            | Self::SecondsBetween(left, right) => vec![left, right],
+            | Self::SecondsBetween(left, right)
+            | Self::Power(left, right) => vec![left, right],
             Self::If(parts) => parts.iter_mut().collect(),
-            Self::And(parts) | Self::Or(parts) | Self::Concat(parts) => parts.iter_mut().collect(),
+            Self::And(parts) | Self::Or(parts) | Self::Concat(parts) | Self::Extreme(_, parts) => {
+                parts.iter_mut().collect()
+            }
         }
     }
 }
@@ -79,6 +88,22 @@ pub(crate) enum Rounding {
     Up,
 }
 
+/// Which of several numbers a function gives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Extreme {
+    Least,
+    Greatest,
+}
+
+impl Extreme {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Least => "min",
+            Self::Greatest => "max",
+        }
+    }
+}
+
 /// A function of one value.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Function {
@@ -88,6 +113,7 @@ pub(crate) enum Function {
     /// A number rounded to a number of decimal places.
     Round(usize),
     ToInteger(Rounding),
+    Abs,
     /// A function of the library with its name and position.
     Library(&'static str, usize),
 }
@@ -100,6 +126,7 @@ impl Function {
             Self::Round(_) | Self::ToInteger(Rounding::Nearest) => "round",
             Self::ToInteger(Rounding::Down) => "floor",
             Self::ToInteger(Rounding::Up) => "ceil",
+            Self::Abs => "abs",
         }
     }
 }
