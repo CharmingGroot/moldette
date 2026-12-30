@@ -116,8 +116,9 @@ release `v0.17.0`, the conditions release `v0.18.0`, the classifiers release
 `v0.19.0`, the rule checks release `v0.20.0`, the library use release
 `v0.21.0`, the expressions release `v0.22.0`, the faster expressions
 release `v0.23.0`, the public types release `v0.24.0`, the settled
-expressions release `v0.25.0`, the stable expressions release `v0.26.0` and
-the blanks of `kv` records release `v0.27.0`.
+expressions release `v0.25.0`, the stable expressions release `v0.26.0`, the
+blanks of `kv` records release `v0.27.0` and the numeric functions release
+`v0.28.0`.
 
 ### M0 core
 
@@ -362,7 +363,12 @@ the blanks of `kv` records release `v0.27.0`.
 1. spaces and tabs around the keys and the quoted values skipped, specification 0.25 (#367)
 2. `CHANGELOG.md` and the plugin version updated; release 0.27.0, confirmed by the maintainer first
 
-## After v0.27
+### v0.28 numeric functions of expressions
+
+1. `min`, `max`, `abs` and `pow` in expressions, specification 0.26 (#373)
+2. `CHANGELOG.md` and the plugin version updated; release 0.28.0, confirmed by the maintainer first
+
+## After v0.28
 
 | Item | Content |
 |---|---|

@@ -18,8 +18,9 @@ specification 0.14, 0.17.0 implements specification 0.15, 0.18.0 implements
 specification 0.16, 0.19.0 implements specification 0.19, 0.20.0
 implements specification 0.20, 0.21.0 implements specification 0.21,
 0.22.0 implements specification 0.22, 0.23.0 and 0.24.0 implement
-specification 0.23, 0.25.0 and 0.26.0 implement specification 0.24, and
-0.27.0 implements specification 0.25.
+specification 0.23, 0.25.0 and 0.26.0 implement specification 0.24,
+0.27.0 implements specification 0.25, and 0.28.0 implements
+specification 0.26.
 
 - A minor release (0.5 to 0.6) may change the public Rust API, the
   configuration format, the output of the `moldette` command and the HTTP
@@ -31,6 +32,10 @@ specification 0.23, 0.25.0 and 0.26.0 implement specification 0.24, and
   (#78).
 
 ## Unreleased
+
+## 0.28.0 (2026-12-30)
+
+This release implements specification 0.26.
 
 ### Added
 
