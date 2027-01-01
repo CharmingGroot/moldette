@@ -33,6 +33,13 @@ specification 0.26.
 
 ## Unreleased
 
+### Changed
+
+- `moldette-mapper`: leading ops that several sources of rules, tests of
+  conditions or classifiers have in common on the same source run once for a
+  record. `trim`, `split` and `empty_as_none` are not shared on their own,
+  and a custom op runs as often as before. Results do not change (#376).
+
 ## 0.28.0 (2026-12-30)
 
 This release implements specification 0.26.

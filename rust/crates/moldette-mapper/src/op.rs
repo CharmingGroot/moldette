@@ -1,7 +1,9 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::hash::{Hash, Hasher};
 use std::io;
+use std::mem;
 use std::panic::RefUnwindSafe;
 use std::sync::Arc;
 
@@ -117,6 +119,32 @@ pub(crate) enum DeclaredOp {
     },
     EmptyAsNone,
     Custom(CustomOp),
+}
+
+impl DeclaredOp {
+    /// Whether the op gives the text or a part of it without a search.
+    pub(crate) fn takes_a_part(&self) -> bool {
+        matches!(self, Self::Trim | Self::Split { .. } | Self::EmptyAsNone)
+    }
+}
+
+impl Hash for DeclaredOp {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        mem::discriminant(self).hash(state);
+        match self {
+            Self::Split { separator, index } => (separator, index).hash(state),
+            Self::SplitAll(separator) => separator.hash(state),
+            Self::Extract(pattern) | Self::Replace { pattern, .. } => pattern.hash(state),
+            Self::Lookup { table, .. } => table.hash(state),
+            Self::Timestamp { formats, .. } => formats.hash(state),
+            Self::Classify { rules, .. } => rules.hash(state),
+            Self::Trim
+            | Self::Lowercase
+            | Self::Uppercase
+            | Self::EmptyAsNone
+            | Self::Custom(_) => {}
+        }
+    }
 }
 
 /// What the `lookup` op writes for a text that is not in its table (#95).

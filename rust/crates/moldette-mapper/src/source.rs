@@ -3,11 +3,12 @@ use std::borrow::Cow;
 use moldette_core::{FieldRecord, SpecError, TemplatePiece, parse_template};
 use moldette_expr::Memo;
 
+use crate::kept::Kept;
 use crate::op::invalid_argument;
 use crate::recorder::Recorder;
 
 /// Where a rule or a classifier takes its text from.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) enum Source {
     Field(String),
     Coalesce(Vec<String>),
@@ -69,7 +70,8 @@ impl Source {
 }
 
 /// The fields a rule reads: those the classifiers give, and those of the
-/// record (#320). With a memo, the expressions that read them share results.
+/// record (#320). With a memo, the expressions that read them share results,
+/// and with kept texts, the sources that start with the same ops (#376).
 #[derive(Clone, Copy)]
 pub(crate) struct Fields<'r, 'a> {
     record: &'r FieldRecord<'a>,
@@ -81,6 +83,7 @@ pub(crate) struct Fields<'r, 'a> {
 pub(crate) struct More<'a> {
     pub(crate) classified: Option<FieldRecord<'a>>,
     pub(crate) memo: Option<Memo<'a>>,
+    pub(crate) kept: Option<Kept<'a>>,
 }
 
 impl<'r, 'a> Fields<'r, 'a> {
@@ -97,6 +100,10 @@ impl<'r, 'a> Fields<'r, 'a> {
 
     pub(crate) fn memo(self) -> Option<&'r Memo<'a>> {
         self.more.and_then(|more| more.memo.as_ref())
+    }
+
+    pub(crate) fn kept(self) -> Option<&'r Kept<'a>> {
+        self.more.and_then(|more| more.kept.as_ref())
     }
 
     #[inline]

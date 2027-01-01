@@ -6,9 +6,11 @@ use moldette_core::{
 use moldette_expr::{Memo, share_parts};
 
 use crate::classifier::{Classifier, CompiledClassifier};
+use crate::kept::Kept;
 use crate::op::{CompiledOp, MapScratch};
 use crate::recorder::{Discard, ExplainRecorder, Recorder};
 use crate::rule::{CompiledRule, Rule};
+use crate::shared::share_ops;
 use crate::source::{Fields, More};
 use crate::telemetry;
 
@@ -26,6 +28,10 @@ pub struct MapperSpec {
     /// classifiers give.
     classifier_parts: usize,
     rule_parts: usize,
+    /// How many texts the sources of the classifiers and of the rules keep
+    /// after leading ops that they have in common (#376).
+    classifier_texts: usize,
+    rule_texts: usize,
     regex_limits: RegexLimits,
 }
 
@@ -108,7 +114,7 @@ impl MapperSpec {
         scratch: &mut MapScratch,
     ) -> Mapped<'a> {
         telemetry::map_span(&self.schema).in_scope(|| {
-            if self.classifiers.is_empty() && self.rule_parts == 0 {
+            if self.classifiers.is_empty() && self.rule_parts == 0 && self.rule_texts == 0 {
                 self.run_rules(Fields::new(record), context, recorder, scratch)
             } else {
                 self.run_all(record, context, recorder, scratch)
@@ -117,7 +123,7 @@ impl MapperSpec {
     }
 
     /// Runs the classifiers and then the rules, with the results that their
-    /// expressions share.
+    /// expressions share and the texts that their sources keep.
     #[inline(never)]
     fn run_all<'a, R: Recorder<'a>>(
         &'a self,
@@ -129,6 +135,7 @@ impl MapperSpec {
         let mut more = More {
             classified: None,
             memo: memo::<R>(self.classifier_parts),
+            kept: kept::<R>(self.classifier_texts),
         };
         if !self.classifiers.is_empty() {
             let count = self.classifiers.iter().map(CompiledClassifier::field_count);
@@ -140,6 +147,7 @@ impl MapperSpec {
             more.classified = Some(classified);
         }
         more.memo = memo::<R>(self.rule_parts);
+        more.kept = kept::<R>(self.rule_texts);
         self.run_rules(Fields::with(record, &more), context, recorder, scratch)
     }
 
@@ -168,6 +176,12 @@ impl MapperSpec {
 /// each expression reads and runs, so they share nothing then.
 fn memo<'a, R: Recorder<'a>>(parts: usize) -> Option<Memo<'a>> {
     (parts > 0 && !R::RECORDS).then(|| Memo::new(parts))
+}
+
+/// The texts that sources keep for one record. An explanation shows the ops
+/// that each source runs, so they keep none then.
+fn kept<'a, R: Recorder<'a>>(texts: usize) -> Option<Kept<'a>> {
+    (texts > 0 && !R::RECORDS).then(|| Kept::new(texts))
 }
 
 pub struct MapperSpecBuilder {
@@ -297,10 +311,24 @@ impl MapperSpecBuilder {
             rule.expressions_mut(&mut expressions);
         }
         let rule_parts = share_parts(&mut expressions);
+        let mut sites = Vec::new();
+        for classifier in &mut classifiers {
+            classifier.sites(&mut sites);
+        }
+        let classifier_texts = share_ops(sites);
+        let mut sites = Vec::new();
+        for (field, rules) in self.schema.fields().iter().zip(&mut rules) {
+            for rule in rules {
+                rule.sites(field, &mut sites);
+            }
+        }
+        let rule_texts = share_ops(sites);
         Ok(MapperSpec {
             schema: self.schema,
             classifier_parts,
             rule_parts,
+            classifier_texts,
+            rule_texts,
             classifiers,
             rules,
             regex_limits: self.regex_limits,
@@ -321,7 +349,9 @@ mod tests {
     };
 
     use super::*;
-    use crate::{Candidate, Comparison, Condition, Op, Ops, TimestampDefaults, Unmatched};
+    use crate::{
+        Candidate, ClassifierRule, Comparison, Condition, Op, Ops, TimestampDefaults, Unmatched,
+    };
 
     fn emptied<'m>(mapped: &'m Mapped<'_>) -> Vec<(&'m str, &'m str)> {
         let fields = mapped.emptied();
@@ -3049,6 +3079,177 @@ mod tests {
                 name: "replace.pattern".into(),
                 value: "(?=a)b*".into(),
             })
+        );
+    }
+
+    fn kept_texts(
+        classifiers: impl IntoIterator<Item = Classifier>,
+        rules: impl IntoIterator<Item = Rule>,
+    ) -> (usize, usize) {
+        let schema = OutputSchema::builder("order", 1)
+            .field(Field::new("sku", Type::String))
+            .field(Field::new("family", Type::String))
+            .field(Field::new("number", Type::Int))
+            .field(Field::new("shipped_at", Type::Timestamp))
+            .field(Field::new("packed_at", Type::Timestamp))
+            .field(Field::new("parts", Type::String).list())
+            .build()
+            .expect("valid schema");
+        let builder = MapperSpec::builder(schema).explicit_rules();
+        let builder = (classifiers.into_iter()).fold(builder, MapperSpecBuilder::classifier);
+        let builder = rules.into_iter().fold(builder, MapperSpecBuilder::rule);
+        let spec = builder.build().expect("valid rules");
+        (spec.classifier_texts, spec.rule_texts)
+    }
+
+    #[test]
+    fn keeps_a_text_where_sources_with_the_same_leading_ops_part_or_end() {
+        let sku = || Ops::new().extract(r"sku (B-\d+)");
+        let from = |target: &str, ops: Ops| Rule::new(target, "note").with_ops(ops);
+        let texts = |rules: Vec<Rule>| kept_texts([], rules).1;
+        assert_eq!(
+            texts(vec![
+                from("sku", sku()),
+                from("family", sku().split('-', 0)),
+                from("number", sku().split('-', 1)),
+            ]),
+            1
+        );
+        assert_eq!(
+            texts(vec![
+                from("sku", sku()),
+                from("family", sku().lowercase()),
+                from("number", sku().lowercase().split('-', 1)),
+            ]),
+            2
+        );
+        assert_eq!(
+            texts(vec![
+                from("sku", Ops::new().trim().extract(r"(\d+)")),
+                from("family", Ops::new().trim().extract(r"(\d+)").lowercase()),
+            ]),
+            1
+        );
+        assert_eq!(
+            texts(vec![from("sku", sku()), from("family", sku())]),
+            1,
+            "all the ops of two sources"
+        );
+        for (rules, why) in [
+            (vec![from("sku", sku())], "one source"),
+            (
+                vec![
+                    from("sku", sku()),
+                    Rule::new("family", "memo").with_ops(sku()),
+                ],
+                "two source fields",
+            ),
+            (
+                vec![
+                    from("sku", Ops::new().trim().split(' ', 0)),
+                    from("family", Ops::new().trim().split(' ', 1)),
+                    from("number", Ops::new().empty_as_none()),
+                    Rule::new("parts", "note").with_ops(Ops::new().empty_as_none()),
+                ],
+                "ops that take a part of the text",
+            ),
+            (
+                vec![
+                    from("sku", sku().split('-', 0)),
+                    from("family", Ops::new().extract(r"sku (C-\d+)").split('-', 0)),
+                ],
+                "two patterns",
+            ),
+        ] {
+            assert_eq!(texts(rules), 0, "{why}");
+        }
+    }
+
+    #[test]
+    fn keeps_no_text_that_a_source_reads_in_another_way() {
+        let sku = || Ops::new().extract(r"sku (B-\d+)");
+        let time = || Ops::new().extract(r"at (\S+ \S+)").timestamp([LOCAL_TIME]);
+        let from = |target: &str, ops: Ops| Rule::new(target, "note").with_ops(ops);
+        let texts = |rules: Vec<Rule>| kept_texts([], rules).1;
+        assert_eq!(
+            texts(vec![from("shipped_at", time()), from("packed_at", time())]),
+            1,
+            "the text before the `timestamp` op that reads the value"
+        );
+        assert_eq!(
+            texts(vec![
+                from("shipped_at", time()),
+                from("sku", time()),
+                from("family", time()),
+            ]),
+            2,
+            "and the text of the `timestamp` op for the fields that take it"
+        );
+        assert_eq!(
+            texts(vec![from("parts", sku()), from("sku", sku())]),
+            0,
+            "a list that no op splits"
+        );
+        assert_eq!(
+            texts(vec![
+                from("parts", sku().split_all('-').lowercase()),
+                from("sku", sku()),
+            ]),
+            1,
+            "the text before the op that splits a list"
+        );
+        let custom = Ops::new().via(StripPrefix('#'));
+        let after_custom = |target: &str| from(target, custom.clone().extract(r"(\d+)"));
+        assert_eq!(texts(vec![after_custom("sku"), after_custom("family")]), 0);
+        let before_custom = |target: &str| from(target, sku()).with_ops(custom.clone());
+        assert_eq!(
+            texts(vec![before_custom("sku"), before_custom("family")]),
+            1
+        );
+    }
+
+    #[test]
+    fn keeps_texts_for_candidates_conditions_and_classifiers() {
+        let sku = || Ops::new().extract(r"sku (B-\d+)");
+        let candidate = |from: &str| Candidate::new(from).with_ops(sku());
+        assert_eq!(
+            kept_texts(
+                [],
+                [
+                    Rule::candidates("sku", [candidate("note"), candidate("memo")]).lowercase(),
+                    Rule::new("family", "memo").with_ops(sku()).fallback("note"),
+                    Rule::new("number", "note").with_ops(sku().split('-', 1)),
+                ]
+            ),
+            (0, 2)
+        );
+        let when = |text: &str| Condition::equals("note", text).with_ops(sku());
+        assert_eq!(
+            kept_texts(
+                [],
+                [
+                    Rule::constant("family", "b").when(when("B-1")),
+                    Rule::constant("family", "c").when(Condition::any([
+                        when("B-2"),
+                        Condition::all([when("B-3"), Condition::exists("memo")]),
+                    ])),
+                    Rule::new("sku", "note").with_ops(sku()),
+                ]
+            ),
+            (0, 1)
+        );
+        let classifier = |fields: [&str; 1]| {
+            Classifier::new("note", fields)
+                .with_ops(sku())
+                .rule(ClassifierRule::new("B-1").when(when("B-1")))
+        };
+        assert_eq!(
+            kept_texts(
+                [classifier(["kind"]), classifier(["tier"])],
+                [Rule::new("sku", "note").with_ops(sku())]
+            ),
+            (1, 0),
+            "a rule reads the fields that the classifiers give"
         );
     }
 }

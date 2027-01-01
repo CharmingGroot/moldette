@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::iter;
 
 use moldette_core::{
     Context, ExpressionError, ExpressionErrorKind, Field, Mapped, RegexLimits, SpecError,
@@ -9,9 +10,11 @@ use moldette_expr::{Expression, Missing};
 use crate::coerce::{coerce, to_timestamp};
 use crate::condition::{CompiledCondition, Condition};
 use crate::expression::{CompiledExpression, Function};
+use crate::kept::{Kept, Point, Text, leading};
 use crate::op::{self, CompiledOp, DeclaredOp, MapScratch, invalid_argument};
 use crate::ops::{Ops, apply_ops};
 use crate::recorder::{Discard, Recorder};
+use crate::shared::Site;
 use crate::source::{Fields, Got, Read, Source};
 use crate::telemetry;
 
@@ -227,12 +230,14 @@ impl Rule {
                 source: candidate.source,
                 template,
                 steps: steps.map(|steps| steps.then(shared.clone())),
+                points: Vec::new(),
             })
             .collect();
         Ok(Texts {
             source: first.source.clone(),
             template,
             steps: steps.then(shared),
+            points: Vec::new(),
             others,
         })
     }
@@ -306,6 +311,7 @@ struct CompiledCandidate {
     template: Vec<TemplatePiece>,
     /// `None` when they are those of the first source.
     steps: Option<Steps>,
+    points: Vec<Point>,
 }
 
 #[derive(Debug, Clone)]
@@ -327,6 +333,7 @@ struct Texts {
     source: Source,
     template: Vec<TemplatePiece>,
     steps: Steps,
+    points: Vec<Point>,
     /// The sources after the first, with the fallback last.
     others: Vec<CompiledCandidate>,
 }
@@ -349,6 +356,17 @@ impl CompiledRule {
         }
         if let Body::Expression(expression) = &mut self.body {
             expressions.push(expression.declared_mut());
+        }
+    }
+
+    /// The sources and the tests of the condition that run ops, for
+    /// [`share_ops`](crate::shared::share_ops).
+    pub(crate) fn sites<'s>(&'s mut self, field: &Field, sites: &mut Vec<Site<'s>>) {
+        if let (Some(when), Some(declared)) = (&mut self.when, &self.declared.when) {
+            when.sites(declared, sites);
+        }
+        if let Body::Texts(texts) = &mut self.body {
+            texts.sites(&self.declared, field, sites);
         }
     }
 
@@ -442,8 +460,10 @@ impl Texts {
     ) -> Option<Outcome<'a, 'a>> {
         let list = field.is_list();
         let primary = (self.source).read(&self.template, fields, list, recorder);
-        let outcome =
-            primary.map(|got| (self.steps).convert_got(got, field, context, recorder, scratch));
+        let outcome = primary.map(|got| {
+            let site = (&self.steps, &self.points[..]);
+            convert_site(site, got, field, fields, context, recorder, scratch)
+        });
         if matches!(outcome, Some(Ok(_))) || self.others.is_empty() {
             return outcome;
         }
@@ -466,14 +486,29 @@ impl Texts {
         for other in &self.others {
             let read = (other.source).read(&other.template, fields, field.is_list(), recorder);
             let Some(got) = read else { continue };
-            let steps = other.steps.as_ref().unwrap_or(&self.steps);
-            let converted = steps.convert_got(got, field, context, recorder, scratch);
+            let site = (
+                other.steps.as_ref().unwrap_or(&self.steps),
+                &other.points[..],
+            );
+            let converted = convert_site(site, got, field, fields, context, recorder, scratch);
             if converted.is_ok() {
                 return Some(converted);
             }
             outcome = Some(converted);
         }
         outcome
+    }
+
+    fn sites<'s>(&'s mut self, declared: &'s Rule, field: &Field, sites: &mut Vec<Site<'s>>) {
+        let own = (declared.candidates.iter()).map(|candidate| &candidate.via[..]);
+        let others = self.others.iter_mut();
+        let compiled = iter::once((&self.source, &mut self.points))
+            .chain(others.map(|other| (&other.source, &mut other.points)));
+        for ((source, points), own) in compiled.zip(own.chain(iter::repeat(&[][..]))) {
+            let ops = own.iter().chain(&declared.via);
+            let count = shareable(ops.clone(), field);
+            sites.push(Site::new(Cow::Borrowed(source), ops.take(count), points));
+        }
     }
 
     fn ops_mut(&mut self) -> impl Iterator<Item = &mut CompiledOp> {
@@ -522,24 +557,112 @@ impl Steps {
         self
     }
 
+    fn whole(&self) -> Rest<'_> {
+        Rest {
+            via: &self.via,
+            list_op: self.list_op,
+        }
+    }
+
+    fn rest(&self, after: usize) -> Rest<'_> {
+        Rest {
+            via: self.via.get(after..).unwrap_or_default(),
+            list_op: self.list_op.and_then(|i| i.checked_sub(after)),
+        }
+    }
+
+    /// The outcome of a text whose leading ops other sources run as well.
+    /// Texts are kept only when nothing is recorded.
+    #[inline(never)]
+    fn shared<'a, 'r>(
+        &'a self,
+        points: &[Point],
+        got: Got<'a, 'r>,
+        kept: &'r Kept<'a>,
+        field: &Field,
+        context: &Context,
+        scratch: &mut MapScratch,
+    ) -> Outcome<'a, 'a> {
+        let recorder = &mut Discard;
+        let text = match got {
+            Got::Read(Read::Text(text)) => Text::Whole(text),
+            Got::Detached(text) => Text::Detached(text),
+            items => return (self.whole()).convert_got(items, field, context, recorder, scratch),
+        };
+        let rest = self.rest(points.last().map_or(0, |point| point.after));
+        let text = leading(points, &self.via, text, kept, context, scratch);
+        match text.map_err(Cause::Op)? {
+            Text::Whole(text) => rest.convert(Read::Text(text), field, context, recorder, scratch),
+            Text::Detached(text) => rest.detached(text, field, context, scratch),
+        }
+    }
+}
+
+/// How many of `ops` may run before a point of `field`. A list without an op
+/// that splits its text reports an op that gives none for its item, and a
+/// last `timestamp` op gives the value of a timestamp without writing a text.
+fn shareable<'s>(ops: impl Iterator<Item = &'s DeclaredOp> + Clone, field: &Field) -> usize {
+    if field.is_list() {
+        let mut ops = ops;
+        return ops
+            .position(|op| matches!(op, DeclaredOp::SplitAll(_)))
+            .unwrap_or(0);
+    }
+    let last = ops.clone().last();
+    let reads_time =
+        matches!(field.ty(), Type::Timestamp) && matches!(last, Some(DeclaredOp::Timestamp { .. }));
+    ops.count().saturating_sub(usize::from(reads_time))
+}
+
+// On the path of every rule, as `convert_got`; see #157.
+#[inline(always)]
+fn convert_site<'a, R: Recorder<'a>>(
+    (steps, points): (&'a Steps, &[Point]),
+    got: Got<'a, '_>,
+    field: &Field,
+    fields: Fields<'_, 'a>,
+    context: &Context,
+    recorder: &mut R,
+    scratch: &mut MapScratch,
+) -> Outcome<'a, 'a> {
+    if !points.is_empty()
+        && let Some(kept) = fields.kept()
+    {
+        return steps.shared(points, got, kept, field, context, scratch);
+    }
+    (steps.whole()).convert_got(got, field, context, recorder, scratch)
+}
+
+/// The ops left for a text, and the position among them of the one that
+/// splits it into the items of a list field.
+#[derive(Clone, Copy)]
+struct Rest<'o> {
+    via: &'o [CompiledOp],
+    list_op: Option<usize>,
+}
+
+impl<'o> Rest<'o> {
     // On the path of every rule, as `convert` and `convert_text`; see #157.
     #[inline(always)]
     fn convert_got<'a, R: Recorder<'a>>(
-        &'a self,
+        self,
         got: Got<'a, '_>,
         field: &Field,
         context: &Context,
         recorder: &mut R,
         scratch: &mut MapScratch,
-    ) -> Outcome<'a, 'a> {
+    ) -> Outcome<'o, 'a>
+    where
+        'o: 'a,
+    {
         match got {
             Got::Read(read) => self.convert(read, field, context, recorder, scratch),
             Got::Detached(text) => self.detached(text, field, context, scratch),
         }
     }
 
-    fn detached<'o>(
-        &'o self,
+    fn detached(
+        self,
         text: &str,
         field: &Field,
         context: &Context,
@@ -551,40 +674,46 @@ impl Steps {
     }
 
     #[inline(always)]
-    fn convert<'o: 'a, 'a, R: Recorder<'a>>(
-        &'o self,
+    fn convert<'a, R: Recorder<'a>>(
+        self,
         read: Read<'a>,
         field: &Field,
         context: &Context,
         recorder: &mut R,
         scratch: &mut MapScratch,
-    ) -> Outcome<'o, 'a> {
+    ) -> Outcome<'o, 'a>
+    where
+        'o: 'a,
+    {
         let Some(limit) = field.item_limit() else {
             let Read::Text(text) = read else {
                 return Err(Cause::Type);
             };
-            return convert_text(&self.via, text, field.ty(), context, recorder, scratch)
+            return convert_text(self.via, text, field.ty(), context, recorder, scratch)
                 .map(|value| (value, Vec::new()));
         };
         self.convert_list(read, limit, field.ty(), context, recorder, scratch)
     }
 
     #[inline(never)]
-    fn convert_list<'o: 'a, 'a, R: Recorder<'a>>(
-        &'o self,
+    fn convert_list<'a, R: Recorder<'a>>(
+        self,
         read: Read<'a>,
         limit: usize,
         ty: Type,
         context: &Context,
         recorder: &mut R,
         scratch: &mut MapScratch,
-    ) -> Outcome<'o, 'a> {
+    ) -> Outcome<'o, 'a>
+    where
+        'o: 'a,
+    {
         let (items, per_item) = match read {
-            Read::Items(items) => (items, &self.via[..]),
+            Read::Items(items) => (items, self.via),
             Read::Text(text) => {
                 let (leading, list_op, per_item) = match self.list_op {
                     Some(i) => (&self.via[..i], self.via.get(i), &self.via[i + 1..]),
-                    None => (&[][..], None, &self.via[..]),
+                    None => (&[][..], None, self.via),
                 };
                 let text =
                     apply_ops(leading, text, context, recorder, scratch).map_err(Cause::Op)?;
