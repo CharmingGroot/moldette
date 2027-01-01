@@ -11,7 +11,9 @@ tests of its examples. `moldette-cli`, `moldette-sidecar` and a crate under
 `examples/` or `benches/` skip the wasm32 build and, unless they changed themselves, are only
 compiled (#84); a benchmark crate with allocation tests runs those instead
 (#64). The browser module is compared with the command when a crate it is built
-from or an example changes (#253).
+from or an example changes (#253). The reference cases are compared with what
+the implementation writes when a crate they are written from, a file they
+hold or a case file changes (#377).
 
 Usage: affected.py BASE_REF HEAD_REF
        affected.py --full
@@ -51,6 +53,12 @@ REVIEWED_HUB_MODULES = {
 LOWERING_CRATE = "moldette-config"
 FACADE_CRATE = "moldette"
 PLAYGROUND_CRATE = "moldette-playground"
+REFERENCE_CASES_CRATE = "moldette-reference-cases"
+# Files outside the crates that the reference cases hold or are compared with.
+REFERENCE_CASES_PATHS = (
+    "specification/reference-cases/", "specification/conformance/", EXAMPLES_DIR,
+    "docs/CONFIGURATION.md", "README.md",
+)
 FORMAT_CRATE = "moldette-parser"
 TEST_TRACING_CRATE = "moldette-test-tracing"
 HOST_ONLY_DIRS = (
@@ -156,6 +164,12 @@ def runs_fuzz(files: list[str], workspace: Workspace) -> bool:
 def runs_playground(files: list[str], entries: list[dict]) -> bool:
     return (any(entry["crate"] == PLAYGROUND_CRATE for entry in entries)
             or any(f.startswith(EXAMPLES_DIR) for f in files))
+
+
+def runs_reference_cases(files: list[str], entries: list[dict]) -> bool:
+    return (any(entry["crate"] == REFERENCE_CASES_CRATE for entry in entries)
+            or any(f.startswith(path) if path.endswith("/") else f == path
+                   for f in files for path in REFERENCE_CASES_PATHS))
 
 
 def module_of(path: Path, graph: Graph, kernels: set[str]) -> Optional[str]:
@@ -362,7 +376,7 @@ def load_workspace() -> Workspace:
 def main() -> None:
     workspace = load_workspace()
     if sys.argv[1:] == ["--full"]:
-        entries, deny, fuzz, playground = full_plan(workspace), True, True, True
+        entries, deny, fuzz, playground, reference_cases = full_plan(workspace), True, True, True, True
     else:
         base, head = sys.argv[1], sys.argv[2]
         files = [line for line in git("diff", "--name-only", f"{base}...{head}").splitlines() if line]
@@ -378,6 +392,7 @@ def main() -> None:
         deny = runs_deny(files)
         fuzz = runs_fuzz(files, workspace)
         playground = runs_playground(files, entries)
+        reference_cases = runs_reference_cases(files, entries)
         prefix = "::warning::" if os.environ.get("GITHUB_ACTIONS") == "true" else "warning: "
         for warning in shared_module_warnings(graphs):
             print(prefix + warning, file=sys.stderr)
@@ -385,6 +400,7 @@ def main() -> None:
     print(f"deny={'true' if deny else 'false'}")
     print(f"fuzz={'true' if fuzz else 'false'}")
     print(f"playground={'true' if playground else 'false'}")
+    print(f"reference_cases={'true' if reference_cases else 'false'}")
 
 
 if __name__ == "__main__":

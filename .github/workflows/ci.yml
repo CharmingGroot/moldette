@@ -31,6 +31,7 @@ jobs:
       deny: ${{ steps.affected.outputs.deny }}
       fuzz: ${{ steps.affected.outputs.fuzz }}
       playground: ${{ steps.affected.outputs.playground }}
+      reference_cases: ${{ steps.affected.outputs.reference_cases }}
       kotlin: ${{ steps.kotlin.outputs.kotlin }}
     env:
       BASE_REF: ${{ github.base_ref }}
@@ -223,9 +224,37 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - run: ./gradlew build
 
+  # Compares the reference cases with what the implementation writes; see #377.
+  reference-cases:
+    needs: changes
+    if: needs.changes.outputs.reference_cases == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master 2026-11-15
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+          key: reference-cases
+      - run: cargo build --locked -p moldette-reference-cases
+      - run: |
+          written="$(mktemp -d)"
+          for kind in regex backtrack mapper expression timestamp parser spec config framing; do
+            file="../specification/reference-cases/$kind.tsv"
+            cargo run --locked -q -p moldette-reference-cases -- "$kind" > "$written/$kind.tsv"
+            if ! cmp "$written/$kind.tsv" "$file"; then
+              echo "::error file=specification/reference-cases/$kind.tsv::Write the file again: cargo run -p moldette-reference-cases -- $kind > $file"
+              exit 1
+            fi
+          done
+
   # Single required check; see #9.
   ci-ok:
-    needs: [changes, fmt, scripts, crate, msrv, deny, fuzz, playground, kotlin]
+    needs: [changes, fmt, scripts, crate, msrv, deny, fuzz, playground, reference-cases, kotlin]
     if: always()
     runs-on: ubuntu-latest
     # Runs without a checkout, so without the `rust` directory.
