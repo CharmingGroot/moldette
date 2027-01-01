@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::cmp::Ordering;
 
 use moldette_core::{BacktrackRegex, Context, RegexLimits, Spans, SpecError};
@@ -5,10 +6,12 @@ use moldette_expr::Expression;
 use regex::Regex;
 
 use crate::expression::{CompiledExpression, Function};
+use crate::kept::{Point, Text, apply_shared};
 use crate::op::{CompiledOp, DeclaredOp, MapScratch, Pattern, compile, invalid_argument};
 use crate::ops::{Ops, apply_ops};
 use crate::recorder::Recorder;
-use crate::source::Fields;
+use crate::shared::Site;
+use crate::source::{Fields, Source};
 
 /// A test on one source field, or several conditions, that decides whether a
 /// rule applies, added to the rule with [`Rule::when`](crate::Rule::when)
@@ -186,6 +189,7 @@ impl Condition {
                         .iter()
                         .map(|op| op.compile(limits))
                         .collect::<Result<_, _>>()?,
+                    points: Vec::new(),
                     test: test.compile(limits)?,
                 }
             }
@@ -230,6 +234,7 @@ pub(crate) enum CompiledCondition {
     Test {
         field: String,
         via: Vec<CompiledOp>,
+        points: Vec<Point>,
         test: CompiledTest,
     },
     All(Vec<CompiledCondition>),
@@ -291,6 +296,24 @@ impl CompiledCondition {
         }
     }
 
+    /// The tests that run ops, for [`share_ops`](crate::shared::share_ops).
+    /// `declared` is the condition this one is compiled from.
+    pub(crate) fn sites<'s>(&'s mut self, declared: &'s Condition, sites: &mut Vec<Site<'s>>) {
+        match (self, &declared.0) {
+            (Self::Test { field, points, .. }, Kind::Test { via, .. }) => {
+                let source = Cow::Owned(Source::Field(field.clone()));
+                sites.push(Site::new(source, via, points));
+            }
+            (Self::All(conditions), Kind::All(declared))
+            | (Self::Any(conditions), Kind::Any(declared)) => {
+                for (condition, declared) in conditions.iter_mut().zip(declared) {
+                    condition.sites(declared, sites);
+                }
+            }
+            _ => {}
+        }
+    }
+
     pub(crate) fn ops_mut(&mut self) -> Box<dyn Iterator<Item = &mut CompiledOp> + '_> {
         match self {
             Self::Test { via, .. } => Box::new(via.iter_mut()),
@@ -322,13 +345,18 @@ impl CompiledCondition {
     ) -> bool {
         let mut each =
             |condition: &'a Self| condition.holds(rule, fields, context, recorder, scratch);
-        let (field, via, test) = match self {
+        let (field, via, points, test) = match self {
             Self::All(conditions) => return conditions.iter().all(each),
             Self::Any(conditions) => return conditions.iter().any(&mut each),
             Self::Expression(expression) => {
                 return expression.holds(rule, fields, context, recorder, scratch);
             }
-            Self::Test { field, via, test } => (field, via, test),
+            Self::Test {
+                field,
+                via,
+                points,
+                test,
+            } => (field, via, points, test),
         };
         let text = fields.text(field);
         recorder.condition(rule, field, text);
@@ -338,8 +366,15 @@ impl CompiledCondition {
             }
             (_, None) => false,
             (_, Some(text)) if via.is_empty() => test.holds(text),
-            (_, Some(text)) => apply_ops(via, text.clone(), context, recorder, scratch)
-                .is_ok_and(|text| test.holds(&text)),
+            (_, Some(text)) => match fields.kept().filter(|_| !points.is_empty()) {
+                Some(kept) => {
+                    let text = Text::field(text);
+                    apply_shared(points, via, text, kept, context, scratch)
+                        .is_ok_and(|text| test.holds(&text))
+                }
+                None => apply_ops(via, text.clone(), context, recorder, scratch)
+                    .is_ok_and(|text| test.holds(&text)),
+            },
         };
         recorder.tested(holds);
         holds

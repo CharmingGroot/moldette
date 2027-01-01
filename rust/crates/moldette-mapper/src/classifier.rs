@@ -11,9 +11,11 @@ use moldette_expr::Expression;
 use crate::classify::Patterns;
 use crate::condition::{CompiledCondition, Condition};
 use crate::expression::Function;
+use crate::kept::{Point, Text, apply_shared};
 use crate::op::{CompiledOp, DeclaredOp, MapScratch, backtracking_pattern, invalid_argument};
 use crate::ops::{Ops, apply_ops};
 use crate::recorder::{Discard, Recorder};
+use crate::shared::Site;
 use crate::source::{Fields, Got, Read, Source};
 
 /// Rules that give several fields at once, added to a mapper with
@@ -137,6 +139,7 @@ impl Classifier {
         Ok(CompiledClassifier {
             template,
             via,
+            points: Vec::new(),
             patterns: Patterns::new(&linear, "classifier", limits)?,
             others,
             conditions,
@@ -197,6 +200,7 @@ pub(crate) struct CompiledClassifier {
     declared: Classifier,
     template: Vec<TemplatePiece>,
     via: Vec<CompiledOp>,
+    points: Vec<Point>,
     patterns: Patterns,
     others: Vec<OtherRule>,
     /// One for each rule.
@@ -230,6 +234,19 @@ impl CompiledClassifier {
     ) {
         for condition in self.conditions.iter_mut().flatten() {
             condition.expressions_mut(expressions);
+        }
+    }
+
+    /// The text and the tests of the conditions that run ops, for
+    /// [`share_ops`](crate::shared::share_ops).
+    pub(crate) fn sites<'s>(&'s mut self, sites: &mut Vec<Site<'s>>) {
+        let source = Cow::Borrowed(&self.declared.source);
+        sites.push(Site::new(source, &self.declared.via, &mut self.points));
+        let declared = self.declared.rules.iter().map(|rule| rule.when.as_ref());
+        for (condition, declared) in self.conditions.iter_mut().zip(declared) {
+            if let (Some(condition), Some(declared)) = (condition, declared) {
+                condition.sites(declared, sites);
+            }
         }
     }
 
@@ -269,7 +286,16 @@ impl CompiledClassifier {
     where
         'a: 'r,
     {
-        match (self.declared.source).read(&self.template, fields, false, recorder)? {
+        let got = (self.declared.source).read(&self.template, fields, false, recorder)?;
+        if let Some(kept) = fields.kept().filter(|_| !self.points.is_empty()) {
+            let text = match got {
+                Got::Read(Read::Text(text)) => Text::Whole(text),
+                Got::Read(Read::Items(_)) => return None,
+                Got::Detached(text) => Text::Detached(text),
+            };
+            return apply_shared(&self.points, &self.via, text, kept, context, scratch).ok();
+        }
+        match got {
             Got::Read(Read::Text(text)) => {
                 apply_ops(&self.via, text, context, recorder, scratch).ok()
             }
