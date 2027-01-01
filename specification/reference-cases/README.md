@@ -32,6 +32,8 @@ cargo run -p moldette-reference-cases -- config > ../specification/reference-cas
 cargo run -p moldette-reference-cases -- framing > ../specification/reference-cases/framing.tsv
 ```
 
+CI compares these nine files with what the tool writes.
+
 After a change of the `encoding_rs` version locked in `../../rust/Cargo.lock`,
 write the encoding tables again, then `framing.tsv`:
 

@@ -1,6 +1,9 @@
 import unittest
 
-from affected import Workspace, lock_changes, plan, runs_deny, runs_fuzz, runs_playground, shared_module_warnings
+from affected import (
+    Workspace, lock_changes, plan, runs_deny, runs_fuzz, runs_playground, runs_reference_cases,
+    shared_module_warnings,
+)
 
 CORE, PARSER, MAPPER, RESP = "moldette-core", "moldette-parser", "moldette-mapper", "moldette-resp"
 CONFIG, FACADE, TEST_TRACING = "moldette-config", "moldette", "moldette-test-tracing"
@@ -232,6 +235,15 @@ class RunsFuzzTest(unittest.TestCase):
         self.assertTrue(runs_playground(["rust/crates/moldette-mapper/src/op.rs"], built))
         self.assertTrue(runs_playground(["examples/configs/syslog/config.yaml"], []))
         self.assertFalse(runs_playground(["docs/PLAN.md"], [{"crate": CONFIG, "scope": "edge"}]))
+
+    def test_reference_cases_are_compared_on_changes_to_their_crates_and_the_files_they_hold(self):
+        built = [{"crate": "moldette-reference-cases", "scope": "check"}]
+        self.assertTrue(runs_reference_cases(["rust/crates/moldette-mapper/src/op.rs"], built))
+        for path in ("specification/reference-cases/config.tsv", "specification/conformance/kv-blanks/config.yaml",
+                     "examples/configs/syslog/config.yaml", "docs/CONFIGURATION.md", "README.md"):
+            self.assertTrue(runs_reference_cases([path], []), path)
+        for path in ("docs/PLAN.md", "README.ko.md", "specification/mapper.md"):
+            self.assertFalse(runs_reference_cases([path], [{"crate": CONFIG, "scope": "edge"}]), path)
 
 
 class LockChangesTest(unittest.TestCase):
